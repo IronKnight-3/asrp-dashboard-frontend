@@ -1,71 +1,116 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import { Users, Activity, ShieldAlert, MessageSquare, ArrowRight, Server, Clock } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 
-export default function Watchdog() {
-  const [alerts, setAlerts] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function Home() {
+  const { data: session } = useSession();
+  const [stats, setStats] = useState(null);
 
   useEffect(() => {
-    fetch('https://asrp-dash-start.onrender.com/api/watchdog')
+    fetch('https://asrp-dash-start.onrender.com/api/stats')
       .then(res => res.json())
-      .then(data => {
-        setAlerts(data);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+      .then(data => setStats(data))
+      .catch(() => {});
   }, []);
 
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-500"></div>
-        <p className="ml-4 text-gray-400">Waking up API server (this takes ~50s on free tier)...</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <h1 className="text-3xl font-bold text-white mb-8 flex items-center gap-3">
-        <ShieldAlert className="text-red-500" /> Watchdog Alerts
-      </h1>
+    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 space-y-8">
       
-      <div className="bg-white/5 backdrop-blur-md rounded-xl border border-white/10 overflow-hidden shadow-2xl">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-white/5 text-gray-400 text-sm">
-              <th className="p-5 border-b border-white/10 font-semibold">Target User</th>
-              <th className="p-5 border-b border-white/10 font-semibold">Reason</th>
-              <th className="p-5 border-b border-white/10 font-semibold">Time</th>
-              <th className="p-5 border-b border-white/10 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {alerts.length === 0 ? (
-              <tr>
-                <td colSpan="4" className="p-8 text-center text-gray-500">
-                  No pending watchdog alerts. The server is safe! 🛡️
-                </td>
-              </tr>
-            ) : (
-              alerts.map(alert => (
-                <tr key={alert._id} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
-                  <td className="p-5 font-semibold text-white">{alert.targetUsername}</td>
-                  <td className="p-5 text-red-400 text-sm">{alert.alertType} - {alert.aiReason}</td>
-                  <td className="p-5 text-gray-400 text-sm">
-                    {new Date(alert.createdAt).toLocaleTimeString()}
-                  </td>
-                  <td className="p-5 text-right space-x-3">
-                    <button className="bg-green-500/10 text-green-400 border border-green-500/20 hover:bg-green-500 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all">Approve</button>
-                    <button className="bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all">Deny</button>
-                  </td>
-                </tr>
-              ))
+      {/* Welcome Banner */}
+      <div className="bg-gradient-to-r from-[#5865F2] to-[#4752C4] rounded-2xl p-8 flex justify-between items-center shadow-2xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20"></div>
+        <div className="relative z-10">
+          <h1 className="text-3xl font-bold text-white mb-2">Welcome back, {session?.user?.name || 'Staff'}!</h1>
+          <p className="text-blue-100">Here is what is happening in the Arkansas State Roleplay community today.</p>
+        </div>
+        <ShieldAlert size={80} className="text-white/20 absolute right-8 top-4" />
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-[#1e1f22] p-6 rounded-xl border border-white/5 shadow-xl hover:border-[#5865F2]/50 transition-all group">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-[#5865F2]/10 rounded-lg group-hover:bg-[#5865F2]/20 transition-all">
+              <Users className="text-[#5865F2]" size={24} />
+            </div>
+            <span className="text-xs font-bold text-green-400 bg-green-400/10 px-2 py-1 rounded">Active</span>
+          </div>
+          <h3 className="text-gray-400 text-sm font-semibold mb-1">Total Members</h3>
+          <p className="text-3xl font-bold text-white">{stats?.members || 0}</p>
+        </div>
+
+        <div className="bg-[#1e1f22] p-6 rounded-xl border border-white/5 shadow-xl hover:border-green-500/50 transition-all group">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-green-500/10 rounded-lg group-hover:bg-green-500/20 transition-all">
+              <Clock className="text-green-400" size={24} />
+            </div>
+          </div>
+          <h3 className="text-gray-400 text-sm font-semibold mb-1">Active Shifts</h3>
+          <p className="text-3xl font-bold text-white">{stats?.activeShifts || 0}</p>
+        </div>
+
+        <div className="bg-[#1e1f22] p-6 rounded-xl border border-white/5 shadow-xl hover:border-red-500/50 transition-all group">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-red-500/10 rounded-lg group-hover:bg-red-500/20 transition-all">
+              <ShieldAlert className="text-red-400" size={24} />
+            </div>
+            {stats?.pendingAlerts > 0 && <span className="text-xs font-bold text-red-400 bg-red-400/10 px-2 py-1 rounded animate-pulse">Action Needed</span>}
+          </div>
+          <h3 className="text-gray-400 text-sm font-semibold mb-1">Pending Alerts</h3>
+          <p className="text-3xl font-bold text-white">{stats?.pendingAlerts || 0}</p>
+        </div>
+
+        <div className="bg-[#1e1f22] p-6 rounded-xl border border-white/5 shadow-xl hover:border-blue-500/50 transition-all group">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-blue-500/10 rounded-lg group-hover:bg-blue-500/20 transition-all">
+              <MessageSquare className="text-blue-400" size={24} />
+            </div>
+          </div>
+          <h3 className="text-gray-400 text-sm font-semibold mb-1">Messages Today</h3>
+          <p className="text-3xl font-bold text-white">{stats?.messagesToday || 0}</p>
+        </div>
+      </div>
+
+      {/* Quick Links / Info Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-[#1e1f22] p-6 rounded-xl border border-white/5 shadow-xl">
+          <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2"><Server size={20} className="text-[#5865F2]"/> Server Infrastructure</h2>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+              <span className="text-gray-300">Discord Gateway</span>
+              <span className="text-green-400 font-bold flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-green-400"></div> Online</span>
+            </div>
+            <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+              <span className="text-gray-300">API Server (Render)</span>
+              <span className="text-green-400 font-bold flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-green-400"></div> Online</span>
+            </div>
+            <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+              <span className="text-gray-300">Database (MongoDB)</span>
+              <span className="text-green-400 font-bold flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-green-400"></div> Connected</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-[#1e1f22] p-6 rounded-xl border border-white/5 shadow-xl">
+          <h2 className="text-xl font-bold text-white mb-4">Quick Actions</h2>
+          <div className="space-y-3">
+            <a href="/watchdog" className="flex items-center justify-between p-4 bg-white/5 hover:bg-white/10 rounded-lg transition-all group">
+              <span className="text-gray-300 font-medium group-hover:text-white">Go to Moderation Panel</span>
+              <ArrowRight size={18} className="text-gray-500 group-hover:text-white transition-all" />
+            </a>
+            {session?.user?.isManager && (
+              <a href="/marketplace" className="flex items-center justify-between p-4 bg-white/5 hover:bg-white/10 rounded-lg transition-all group">
+                <span className="text-gray-300 font-medium group-hover:text-white">View Marketplace Queue</span>
+                <ArrowRight size={18} className="text-gray-500 group-hover:text-white transition-all" />
+              </a>
             )}
-          </tbody>
-        </table>
+            <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg opacity-50 cursor-not-allowed">
+              <span className="text-gray-300 font-medium">View Server Logs (Coming Soon)</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  )
+  );
 }
