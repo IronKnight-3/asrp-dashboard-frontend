@@ -6,10 +6,28 @@ const MANAGER_ROLE_ID = "1482023429719724225";
 const STAFF_ROLE_ID = "1459609014865236034"; 
 
 const handler = NextAuth({
-  // Force NextAuth to use the correct URL
-  url: process.env.NEXTAUTH_URL, 
-  // Enable debug logs to see the exact error
-  debug: true, 
+  // 1. Force NextAuth to use your production URL
+  url: process.env.NEXTAUTH_URL,
+  
+  // 2. Explicitly pass the secret
+  secret: process.env.NEXTAUTH_SECRET,
+  
+  // 3. Enable debug logs so we can see the exact error if it fails again
+  debug: true,
+  
+  // 4. Fix the "State Cookie Missing" issue on Vercel
+  useSecureCookies: true,
+  cookies: {
+    state: {
+      name: "__Secure-next-auth.state",
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: true },
+    },
+    pkceCodeVerifier: {
+      name: "__Secure-next-auth.pkce.code_verifier",
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: true },
+    },
+  },
+
   providers: [
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID,
@@ -17,7 +35,15 @@ const handler = NextAuth({
       authorization: { params: { scope: 'identify guilds guilds.members.read' } },
     }),
   ],
+
   callbacks: {
+    // 5. Force the redirect callback to use your production URL
+    async redirect({ url, baseUrl }) {
+      if (url.startsWith("/")) {
+        return `${process.env.NEXTAUTH_URL}${url}`;
+      }
+      return url;
+    },
     async jwt({ token, account }) {
       if (account) {
         token.accessToken = account.access_token;
