@@ -6,6 +6,10 @@ const MANAGER_ROLE_ID = "1482023429719724225";
 const STAFF_ROLE_ID = "1459609014865236034"; 
 
 const handler = NextAuth({
+  // Force NextAuth to use the correct URL
+  url: process.env.NEXTAUTH_URL, 
+  // Enable debug logs to see the exact error
+  debug: true, 
   providers: [
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID,
