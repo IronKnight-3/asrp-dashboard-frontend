@@ -18,8 +18,8 @@ const handler = NextAuth({
       clientId: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
       // Fixes "issuer must be configured on the issuer" (RFC 9207 `iss` parameter).
-      // If the logs say "unexpected iss value ... got: X", replace this with X.
-      issuer: "https://discord.com/oauth2",
+      // Verified in the browser: Discord's callback URL contains iss=https://discord.com
+      issuer: "https://discord.com",
       authorization: {
         params: { scope: "identify guilds guilds.members.read" },
       },
