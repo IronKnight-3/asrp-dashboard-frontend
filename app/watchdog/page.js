@@ -1,35 +1,68 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { ShieldAlert } from 'lucide-react';
+
 export default function Watchdog() {
-  const mockAlerts = [
-    { id: 1, user: 'TrollGuy123', reason: 'Mass RDM detected', time: '2 mins ago' },
-    { id: 2, user: 'BadDriver99', reason: 'VDM suspected', time: '15 mins ago' },
-  ]
+  const [alerts, setAlerts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('https://asrp-dash-start.onrender.com/api/watchdog')
+      .then(res => res.json())
+      .then(data => {
+        setAlerts(data);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-500"></div>
+        <p className="ml-4 text-gray-400">Waking up API server (this takes ~50s on free tier)...</p>
+      </div>
+    );
+  }
 
   return (
-    <div>
-      <h1 className="text-3xl font-bold text-white mb-6">Watchdog Alerts</h1>
+    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <h1 className="text-3xl font-bold text-white mb-8 flex items-center gap-3">
+        <ShieldAlert className="text-red-500" /> Watchdog Alerts
+      </h1>
       
-      <div className="bg-discord-sidebar rounded-lg border border-discord-darker shadow-lg overflow-hidden">
+      <div className="bg-white/5 backdrop-blur-md rounded-xl border border-white/10 overflow-hidden shadow-2xl">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-discord-darker text-gray-400 text-sm">
-              <th className="p-4 border-b border-discord-darker">Time</th>
-              <th className="p-4 border-b border-discord-darker">Target User</th>
-              <th className="p-4 border-b border-discord-darker">Reason</th>
-              <th className="p-4 border-b border-discord-darker text-right">Actions</th>
+            <tr className="bg-white/5 text-gray-400 text-sm">
+              <th className="p-5 border-b border-white/10 font-semibold">Target User</th>
+              <th className="p-5 border-b border-white/10 font-semibold">Reason</th>
+              <th className="p-5 border-b border-white/10 font-semibold">Time</th>
+              <th className="p-5 border-b border-white/10 font-semibold text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {mockAlerts.map(alert => (
-              <tr key={alert.id} className="border-b border-discord-darker hover:bg-[#35373c]">
-                <td className="p-4 text-gray-400">{alert.time}</td>
-                <td className="p-4 font-semibold text-white">{alert.user}</td>
-                <td className="p-4 text-red-400">{alert.reason}</td>
-                <td className="p-4 text-right space-x-2">
-                  <button className="bg-green-600 hover:bg-green-500 text-white px-3 py-1 rounded text-sm transition-colors">Approve</button>
-                  <button className="bg-red-600 hover:bg-red-500 text-white px-3 py-1 rounded text-sm transition-colors">Deny</button>
+            {alerts.length === 0 ? (
+              <tr>
+                <td colSpan="4" className="p-8 text-center text-gray-500">
+                  No pending watchdog alerts. The server is safe! 🛡️
                 </td>
               </tr>
-            ))}
+            ) : (
+              alerts.map(alert => (
+                <tr key={alert._id} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
+                  <td className="p-5 font-semibold text-white">{alert.targetUsername}</td>
+                  <td className="p-5 text-red-400 text-sm">{alert.alertType} - {alert.aiReason}</td>
+                  <td className="p-5 text-gray-400 text-sm">
+                    {new Date(alert.createdAt).toLocaleTimeString()}
+                  </td>
+                  <td className="p-5 text-right space-x-3">
+                    <button className="bg-green-500/10 text-green-400 border border-green-500/20 hover:bg-green-500 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all">Approve</button>
+                    <button className="bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all">Deny</button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
