@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { ShieldAlert, Ban, AlertTriangle, Gavel, RefreshCw, Search, Edit2, Check, X, FileWarning } from "lucide-react";
+import { ShieldAlert, Ban, AlertTriangle, Gavel, RefreshCw, Search, Edit2, Check, X, FileWarning, Users } from "lucide-react";
 
 export default function ModerationPage() {
   const [players, setPlayers] = useState([]);
