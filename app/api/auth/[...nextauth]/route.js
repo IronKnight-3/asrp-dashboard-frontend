@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import DiscordProvider from "next-auth/providers/discord";
 
-export const authOptions = {
+const handler = NextAuth({
   providers: [
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID,
@@ -15,10 +15,6 @@ export const authOptions = {
     }),
   ],
   secret: process.env.NEXTAUTH_SECRET,
-  pages: {
-    signIn: "/auth/signin", // Custom Sign-In Page
-    error: "/auth/error", // Error Page
-  },
   callbacks: {
     async jwt({ token, account, profile }) {
       if (account && profile) {
@@ -35,9 +31,7 @@ export const authOptions = {
       return session;
     },
   },
-  debug: process.env.NODE_ENV === "development",
-};
-
-const handler = NextAuth(authOptions);
+  debug: true, // ← WICHTIG: Zeigt Fehler in Vercel Logs
+});
 
 export { handler as GET, handler as POST };
