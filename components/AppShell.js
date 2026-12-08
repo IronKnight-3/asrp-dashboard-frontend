@@ -42,7 +42,7 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="flex h-screen bg-[#0a0a0a] overflow-hidden text-gray-200">
+    <div className="flex h-screen w-full bg-[#0a0a0a] overflow-hidden text-gray-200">
       
       {/* Mobile Top Header */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-16 bg-[#141414] border-b border-gray-800 flex items-center justify-between px-4 z-40">
@@ -55,18 +55,15 @@ export default function AppShell({ children }) {
       </div>
 
       {/* Desktop Sidebar (Always visible on lg screens) */}
-      <div className="hidden lg:flex w-64 flex-col bg-[#141414] border-r border-gray-800 z-30 shrink-0">
+      <div className="hidden lg:flex w-64 flex-col bg-[#141414] border-r border-gray-800 shrink-0 h-full">
         <Sidebar user={user} />
       </div>
 
       {/* Mobile Sidebar Drawer */}
       {isOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          {/* Dark Overlay */}
           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsOpen(false)} />
-          
-          {/* Drawer */}
-          <div className="relative w-64 max-w-[80%] flex flex-col bg-[#141414] border-r border-gray-800 animate-in slide-in-from-left duration-200">
+          <div className="relative w-64 max-w-[80%] flex flex-col bg-[#141414] border-r border-gray-800 animate-in slide-in-from-left duration-200 h-full">
             <button onClick={() => setIsOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white z-50">
               <X className="w-6 h-6" />
             </button>
@@ -76,11 +73,9 @@ export default function AppShell({ children }) {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden pt-16 lg:pt-0">
-        <div className="flex-1 overflow-y-auto p-4 lg:p-8">
-          <div className="max-w-7xl mx-auto w-full">
-            {children}
-          </div>
+      <main className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto pt-16 lg:pt-0">
+        <div className="p-4 lg:p-8 w-full max-w-[1400px] mx-auto">
+          {children}
         </div>
       </main>
     </div>
