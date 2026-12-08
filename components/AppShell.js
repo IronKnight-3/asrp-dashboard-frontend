@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Shield, LogIn, Menu } from "lucide-react";
+import { Shield, LogIn, Menu, X } from "lucide-react";
 import Sidebar from "./Sidebar";
 
 export default function AppShell({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -42,29 +42,45 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="flex h-screen bg-[#0a0a0a] overflow-hidden">
-      {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-[#141414] border-b border-gray-800 flex items-center px-4 z-50">
-        <button onClick={() => setSidebarOpen(true)} className="text-gray-400 hover:text-white">
+    <div className="flex h-screen bg-[#0a0a0a] overflow-hidden text-gray-200">
+      
+      {/* Mobile Top Header */}
+      <div className="lg:hidden fixed top-0 inset-x-0 h-16 bg-[#141414] border-b border-gray-800 flex items-center justify-between px-4 z-40">
+        <div className="flex items-center gap-2 font-bold text-white">
+          <Shield className="text-red-500 w-6 h-6" /> ASRP Panel
+        </div>
+        <button onClick={() => setIsOpen(true)} className="text-gray-400 hover:text-white p-2">
           <Menu className="w-6 h-6" />
         </button>
-        <span className="ml-4 font-bold text-white">ASRP Panel</span>
       </div>
 
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/70 z-50 lg:hidden" onClick={() => setSidebarOpen(false)} />
+      {/* Desktop Sidebar (Always visible on lg screens) */}
+      <div className="hidden lg:flex w-64 flex-col bg-[#141414] border-r border-gray-800 z-30 shrink-0">
+        <Sidebar user={user} />
+      </div>
+
+      {/* Mobile Sidebar Drawer */}
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          {/* Dark Overlay */}
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsOpen(false)} />
+          
+          {/* Drawer */}
+          <div className="relative w-64 max-w-[80%] flex flex-col bg-[#141414] border-r border-gray-800 animate-in slide-in-from-left duration-200">
+            <button onClick={() => setIsOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white z-50">
+              <X className="w-6 h-6" />
+            </button>
+            <Sidebar user={user} />
+          </div>
+        </div>
       )}
 
-      {/* Sidebar */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#141414] border-r border-gray-800 transform ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static lg:block transition-transform duration-300 ease-in-out flex-shrink-0 h-full`}>
-        <Sidebar user={user} closeSidebar={() => setSidebarOpen(false)} />
-      </div>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto h-full pt-16 lg:pt-0">
-        <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-          {children}
+      {/* Main Content Area */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden pt-16 lg:pt-0">
+        <div className="flex-1 overflow-y-auto p-4 lg:p-8">
+          <div className="max-w-7xl mx-auto w-full">
+            {children}
+          </div>
         </div>
       </main>
     </div>

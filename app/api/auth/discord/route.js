@@ -5,10 +5,12 @@ export const dynamic = 'force-dynamic';
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 
+// Force the production URL for OAuth
+const PRODUCTION_URL = 'https://aksrp-dashboard-frontend.vercel.app';
+const REDIRECT_URI = `${PRODUCTION_URL}/api/auth/discord`;
+
 export async function GET(request) {
   const url = new URL(request.url);
-  const origin = url.origin;
-  const REDIRECT_URI = `${origin}/api/auth/discord`;
   const code = url.searchParams.get('code');
 
   if (!code) {
@@ -24,7 +26,7 @@ export async function GET(request) {
       client_secret: DISCORD_CLIENT_SECRET,
       grant_type: 'authorization_code',
       code,
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: REDIRECT_URI, // Must match exactly
     }),
   });
 
@@ -50,8 +52,8 @@ export async function GET(request) {
     }
   } catch(e) {}
 
-  const response = NextResponse.redirect(`${origin}/`);
-  const cookieOptions = { httpOnly: true, secure: origin.startsWith('https'), sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
+  const response = NextResponse.redirect(`${PRODUCTION_URL}/`);
+  const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
   
   response.cookies.set('discord_user', JSON.stringify(user), cookieOptions);
   response.cookies.set('discord_token', tokenData.access_token, cookieOptions);

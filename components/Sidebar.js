@@ -1,12 +1,12 @@
 "use client";
-import { Users, BarChart3, Crown, LogOut, Home, X } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
 const MGMT = ["management", "ownership"];
 
-export default function Sidebar({ user, closeSidebar }) {
+export default function Sidebar({ user }) {
   const pathname = usePathname();
 
   const tabs = [
@@ -18,28 +18,22 @@ export default function Sidebar({ user, closeSidebar }) {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="p-5 border-b border-gray-800 flex items-center justify-between">
-        <div>
-          <h1 className="text-red-500 font-bold text-lg flex items-center gap-2">
-            <Crown className="w-5 h-5" /> ASRP Panel
-          </h1>
-          {user && (
-            <div className="flex items-center gap-3 mt-4">
-              {user.avatar && (
-                <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-10 h-10 rounded-full border-2 border-gray-700" alt="" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-white text-sm font-medium truncate">{user.global_name || user.username}</p>
-                <p className="text-gray-500 text-xs truncate">@{user.username}</p>
-              </div>
+      {/* Profile Header */}
+      <div className="p-5 border-b border-gray-800">
+        <h1 className="text-red-500 font-bold text-lg flex items-center gap-2 mb-4">
+          <Crown className="w-5 h-5" /> ASRP Panel
+        </h1>
+        {user && (
+          <div className="flex items-center gap-3">
+            {user.avatar && (
+              <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-10 h-10 rounded-full border-2 border-gray-700" alt="" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-white text-sm font-medium truncate">{user.global_name || user.username}</p>
+              <p className="text-gray-500 text-xs truncate">@{user.username}</p>
             </div>
-          )}
-        </div>
-        {/* Mobile Close Button */}
-        <button onClick={closeSidebar} className="lg:hidden text-gray-400 hover:text-white">
-          <X className="w-6 h-6" />
-        </button>
+          </div>
+        )}
       </div>
 
       {/* Navigation */}
@@ -50,7 +44,6 @@ export default function Sidebar({ user, closeSidebar }) {
             <Link
               key={t.name}
               href={t.href}
-              onClick={closeSidebar}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
                 active ? "bg-red-600 text-white font-medium" : "text-gray-400 hover:bg-gray-800 hover:text-white"
               }`}
@@ -61,7 +54,7 @@ export default function Sidebar({ user, closeSidebar }) {
         })}
       </nav>
 
-      {/* Footer */}
+      {/* Logout */}
       <div className="p-3 border-t border-gray-800">
         <a href="/api/auth/logout" className="flex items-center gap-2 text-red-400 hover:bg-red-500/10 px-3 py-2 rounded-lg text-sm transition-colors">
           <LogOut className="w-4 h-4" /> Logout
