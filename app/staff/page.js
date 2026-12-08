@@ -1,343 +1,131 @@
 "use client";
 import { useState, useEffect } from "react";
-import Link from "next/link";
-import { Play, Square, Pause, FileText, CalendarOff, Zap, Search, Send, AlertTriangle, Shield, Check, X, FileWarning } from "lucide-react";
+import { CalendarOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
-export default function StaffPage() {
-  const [user, setUser] = useState(null);
-  const [role, setRole] = useState(null);
-  const [shift, setShift] = useState(null);
-  const [logs, setLogs] = useState([]);
-  const [bolos, setBolos] = useState([]);
-  const [watchdogAlerts, setWatchdogAlerts] = useState([]);
-  const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("punish");
-  const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
-  const [boloForm, setBoloForm] = useState({ user: "", reason: "" });
-  const [mobileTab, setMobileTab] = useState("shift");
+export default function LoaPage() {
+  const [loas, setLoas] = useState([]);
+  const [f, setF] = useState({ days: 7, reason: "" });
+  const [msg, setMsg] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const hasAdminAccess = role && ['administration', 'internal_affairs', 'management', 'ownership'].includes(role);
+  const fetchLoas = () => apiFetch('/api/staff/loa/me').then(r => r.json()).then(setLoas).catch(() => {});
 
-  useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data) => {
-        setUser(data.user);
-        setRole(data.role);
-      })
-      .catch(() => {});
-    fetchShift();
-    fetchLogs();
-    fetchWatchdog();
-    if (hasAdminAccess) fetchBolos();
-    const i = setInterval(fetchShift, 15000);
-    return () => clearInterval(i);
-  }, []);
+  useEffect(() => { fetchLoas(); }, []);
 
-  const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
-  const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then(setLogs).catch(() => {});
-  const fetchWatchdog = () => apiFetch('/api/watchdog').then((r) => r.json()).then(setWatchdogAlerts).catch(() => {});
-  const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
-
-  const shiftAction = async (a) => {
-    setLoading(true);
-    try {
-      await apiFetch(`/api/staff/shift/${a}`, { method: "POST" });
-      fetchShift();
-    } catch (err) {
-      alert("Failed");
-    }
-    setLoading(false);
-  };
-
-  const submitPunish = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await apiFetch('/api/erlc/punish', {
+      const res = await apiFetch('/api/staff/loa', {
         method: "POST",
-        body: JSON.stringify({ targetUsername: form.user, action: form.action, reason: form.reason }),
+        body: JSON.stringify({ days: parseInt(f.days), reason: f.reason }),
       });
       const data = await res.json();
-      if (data.success) {
-        setForm({ user: "", reason: "", action: "warn" });
-        fetchLogs();
-        alert("Punishment logged!");
+      if (data.success) { 
+        setMsg({ ok: true, text: "LOA request submitted!" }); 
+        setF({ days: 7, reason: "" }); 
+        fetchLoas(); 
       } else {
-        alert(`Error: ${data.error}`);
+        setMsg({ ok: false, text: data.error });
       }
     } catch (err) {
-      alert("Failed to submit");
+      setMsg({ ok: false, text: "Failed to submit" });
     }
     setLoading(false);
   };
-
-  const submitBolo = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/erlc/bolo', {
-        method: "POST",
-        body: JSON.stringify({ targetUsername: boloForm.user, reason: boloForm.reason }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setBoloForm({ user: "", reason: "" });
-        fetchLogs();
-        if (hasAdminAccess) fetchBolos();
-        alert("BOLO created!");
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert("Failed to submit");
-    }
-    setLoading(false);
-  };
-
-  const boloAction = async (punishmentId, action) => {
-    setLoading(true);
-    try {
-      const res = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" });
-      const data = await res.json();
-      if (data.success) {
-        fetchBolos();
-        fetchLogs();
-        alert(`BOLO ${action}d!`);
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert("Failed");
-    }
-    setLoading(false);
-  };
-
-  const requestStaffHelp = async () => {
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/staff/request', { method: "POST" });
-      const data = await res.json();
-      if (data.success) {
-        alert("Staff request sent!");
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert("Failed to send request");
-    }
-    setLoading(false);
-  };
-
-  const filtered = logs.filter((l) => l.robloxUsername?.toLowerCase().includes(search.toLowerCase()));
-  const onDuty = shift && shift.status === "active";
-  const onBreak = shift && shift.status === "break";
 
   return (
-    <div className="space-y-4 min-w-0">
-      <div className="md:hidden flex gap-2 overflow-x-auto pb-2">
-        {["shift", "log", "punishments", "bolos", "watchdog"].filter(t => t !== "bolos" || hasAdminAccess).map((t) => (
-          <button
-            key={t}
-            onClick={() => setMobileTab(t)}
-            className={`px-4 py-2 rounded-lg text-sm whitespace-nowrap ${mobileTab === t ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400"}`}
-          >
-            {t === "shift" ? "Shift" : t === "log" ? "Create Log" : t === "punishments" ? "Logs" : t === "bolos" ? "BOLOs" : "Watchdog"}
-          </button>
-        ))}
-      </div>
+    <div style={{ maxWidth: "48rem" }}>
+      <h1 style={{ fontSize: "1.875rem", fontWeight: "bold", color: "white", marginBottom: "1.5rem" }}>Leave of Absence</h1>
+      
+      {msg && (
+        <div style={{ 
+          padding: "0.75rem", 
+          borderRadius: "0.5rem", 
+          fontSize: "0.875rem", 
+          marginBottom: "1rem",
+          background: msg.ok ? "#064e3b" : "#7f1d1d",
+          color: msg.ok ? "#6ee7b7" : "#fca5a5"
+        }}>
+          {msg.text}
+        </div>
+      )}
 
-      <div className="flex flex-col md:flex-row gap-4 md:gap-6 min-w-0">
-        <div className={`w-full md:w-72 shrink-0 space-y-4 ${mobileTab !== "shift" ? "hidden md:block" : ""}`}>
-          <div className="flex items-center gap-3">
-            {user?.avatar && (
-              <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-12 h-12 rounded-full" alt="" />
-            )}
-            <div className="min-w-0">
-              <p className="text-white font-bold text-sm md:text-base truncate">Hey, {user?.global_name || user?.username}!</p>
-              <span className={`text-xs ${onDuty ? "text-green-500" : onBreak ? "text-yellow-500" : "text-red-500"}`}>
-                ● {onDuty ? "On Duty" : onBreak ? "On Break" : "Offline"}
-              </span>
-            </div>
-          </div>
-
-          {!shift && (
-            <button onClick={() => shiftAction("start")} disabled={loading} className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold">
-              Start Shift
-            </button>
-          )}
-          {onDuty && (
-            <div className="flex gap-2">
-              <button onClick={() => shiftAction("pause")} disabled={loading} className="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-1">
-                <Pause className="w-4 h-4" /> Break
-              </button>
-              <button onClick={() => shiftAction("end")} disabled={loading} className="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-1">
-                <Square className="w-4 h-4" /> End
-              </button>
-            </div>
-          )}
-          {onBreak && (
-            <button onClick={() => shiftAction("resume")} disabled={loading} className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-1">
-              <Play className="w-4 h-4" /> Resume
-            </button>
-          )}
-
-          <div>
-            <p className="text-gray-400 text-sm font-bold mb-3">Toolbox</p>
-            <div className="space-y-2">
-              <Link href="/staff/loa" className="flex items-center gap-2 bg-green-700 hover:bg-green-600 text-white px-4 py-3 rounded-lg text-sm">
-                <CalendarOff className="w-5 h-5" /> Manage LOA
-              </Link>
-              <button onClick={requestStaffHelp} disabled={loading} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-3 rounded-lg text-sm w-full">
-                <Send className="w-5 h-5" /> {loading ? "Sending..." : "Request Staff Help"}
-              </button>
-              <Link href="/management" className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white px-4 py-3 rounded-lg text-sm">
-                <Zap className="w-5 h-5" /> Manage Session
-              </Link>
-            </div>
-          </div>
+      <form onSubmit={submit} style={{ background: "#141414", padding: "1.5rem", borderRadius: "0.75rem", border: "1px solid #1f2937" }}>
+        <div style={{ marginBottom: "1rem" }}>
+          <label style={{ color: "#9ca3af", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Duration (days, min 7)</label>
+          <input 
+            type="number" 
+            value={f.days} 
+            onChange={e => setF({ ...f, days: e.target.value })} 
+            min="7" 
+            required 
+            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #374151", borderRadius: "0.5rem", padding: "0.75rem", color: "white", fontSize: "0.875rem" }}
+          />
         </div>
 
-        <div className={`flex-1 bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800 min-w-0 ${mobileTab !== "log" ? "hidden md:block" : ""}`}>
-          <h2 className="text-lg md:text-xl font-bold text-white mb-4">Create New Log</h2>
-          <div className="flex gap-2 mb-4 flex-wrap">
-            <button onClick={() => setTab("punish")} className={`px-4 py-2 rounded-lg text-sm ${tab === "punish" ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400"}`}>
-              Punishment
-            </button>
-            <button onClick={() => setTab("bolo")} className={`px-4 py-2 rounded-lg text-sm ${tab === "bolo" ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400"}`}>
-              BOLO
-            </button>
-          </div>
+        <div style={{ marginBottom: "1rem" }}>
+          <label style={{ color: "#9ca3af", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Reason (be specific)</label>
+          <textarea 
+            value={f.reason} 
+            onChange={e => setF({ ...f, reason: e.target.value })} 
+            required 
+            placeholder="e.g. University exams from Dec 15-22" 
+            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #374151", borderRadius: "0.5rem", padding: "0.75rem", color: "white", fontSize: "0.875rem", minHeight: "6rem" }}
+          />
+        </div>
 
-          {tab === "punish" && (
-            <form onSubmit={submitPunish} className="space-y-4">
-              <div>
-                <label className="text-gray-400 text-sm">User *</label>
-                <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder="Enter username" required className="w-full bg-[#0f0f0f] border border-gray-700 rounded-lg px-4 py-3 text-white mt-1" />
-              </div>
-              <div>
-                <label className="text-gray-400 text-sm">Type</label>
-                <div className="flex gap-2 mt-1 flex-wrap">
-                  {["warn", "kick", "ban"].map((t) => (
-                    <button type="button" key={t} onClick={() => setForm({ ...form, action: t })} className={`px-4 py-2 rounded-lg text-sm ${form.action === t ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400"}`}>
-                      {t.toUpperCase()}
-                    </button>
-                  ))}
+        <button 
+          type="submit" 
+          disabled={loading}
+          style={{ 
+            display: "flex", 
+            alignItems: "center", 
+            gap: "0.5rem", 
+            background: "#16a34a", 
+            color: "white", 
+            padding: "0.75rem 1.5rem", 
+            borderRadius: "0.5rem", 
+            fontWeight: "bold", 
+            border: "none", 
+            cursor: "pointer",
+            fontSize: "0.875rem"
+          }}
+        >
+          <CalendarOff style={{ width: "1rem", height: "1rem" }} />
+          {loading ? "Submitting..." : "Request LOA"}
+        </button>
+      </form>
+
+      <div style={{ marginTop: "2rem" }}>
+        <h2 style={{ fontSize: "1.25rem", fontWeight: "bold", color: "white", marginBottom: "1rem" }}>My LOAs</h2>
+        {loas.length === 0 ? (
+          <p style={{ color: "#6b7280" }}>No LOA requests yet.</p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            {loas.map(l => (
+              <div key={l._id} style={{ background: "#141414", padding: "1rem", borderRadius: "0.5rem", border: "1px solid #1f2937", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div>
+                  <p style={{ color: "white", fontSize: "0.875rem", margin: 0 }}>{l.days} days — {l.reason}</p>
+                  <p style={{ color: "#6b7280", fontSize: "0.75rem", margin: "0.25rem 0 0" }}>
+                    {new Date(l.startsAt).toLocaleDateString()} → {new Date(l.endsAt).toLocaleDateString()}
+                  </p>
                 </div>
+                <span style={{ 
+                  fontSize: "0.75rem", 
+                  padding: "0.25rem 0.5rem", 
+                  borderRadius: "0.25rem",
+                  background: l.status === "approved" ? "#064e3b" : l.status === "denied" ? "#7f1d1d" : "#713f12",
+                  color: l.status === "approved" ? "#6ee7b7" : l.status === "denied" ? "#fca5a5" : "#fcd34d",
+                  textTransform: "capitalize"
+                }}>
+                  {l.status}
+                </span>
               </div>
-              <div>
-                <label className="text-gray-400 text-sm">Reason *</label>
-                <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required className="w-full bg-[#0f0f0f] border border-gray-700 rounded-lg px-4 py-3 text-white h-24 mt-1" />
-              </div>
-              <button type="submit" disabled={loading} className="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-bold disabled:opacity-50">
-                {loading ? "Submitting..." : "Log Punishment"}
-              </button>
-            </form>
-          )}
-
-          {tab === "bolo" && (
-            <form onSubmit={submitBolo} className="space-y-4">
-              <div>
-                <label className="text-gray-400 text-sm">Target Username *</label>
-                <input value={boloForm.user} onChange={(e) => setBoloForm({ ...boloForm, user: e.target.value })} placeholder="Enter username" required className="w-full bg-[#0f0f0f] border border-gray-700 rounded-lg px-4 py-3 text-white mt-1" />
-              </div>
-              <div>
-                <label className="text-gray-400 text-sm">Reason *</label>
-                <textarea value={boloForm.reason} onChange={(e) => setBoloForm({ ...boloForm, reason: e.target.value })} required placeholder="Why should this player be banned?" className="w-full bg-[#0f0f0f] border border-gray-700 rounded-lg px-4 py-3 text-white h-24 mt-1" />
-              </div>
-              <button type="submit" disabled={loading} className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-lg font-bold disabled:opacity-50">
-                {loading ? "Submitting..." : "Create BOLO"}
-              </button>
-            </form>
-          )}
-        </div>
-
-        <div className={`w-full md:w-96 shrink-0 space-y-4 ${mobileTab !== "punishments" && mobileTab !== "bolos" && mobileTab !== "watchdog" ? "hidden md:block" : ""}`}>
-          {mobileTab === "bolos" && hasAdminAccess && (
-            <div className="bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800">
-              <h2 className="text-lg md:text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <FileWarning className="w-6 h-6 text-orange-500" /> Pending BOLOs ({bolos.length})
-              </h2>
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {bolos.length === 0 ? (
-                  <p className="text-gray-500 text-sm">No pending BOLOs.</p>
-                ) : (
-                  bolos.map((b) => (
-                    <div key={b._id} className="bg-[#0f0f0f] p-3 rounded-lg border border-gray-700">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-white text-sm font-medium">{b.robloxUsername}</span>
-                        <span className="text-orange-500 text-xs">PENDING</span>
-                      </div>
-                      <p className="text-gray-400 text-xs mb-2">{b.reason}</p>
-                      <div className="flex gap-2">
-                        <button onClick={() => boloAction(b.punishmentId, "approve")} disabled={loading} className="flex-1 bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-xs flex items-center justify-center gap-1">
-                          <Check className="w-3 h-3" /> Approve
-                        </button>
-                        <button onClick={() => boloAction(b.punishmentId, "deny")} disabled={loading} className="flex-1 bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs flex items-center justify-center gap-1">
-                          <X className="w-3 h-3" /> Deny
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-
-          {mobileTab === "watchdog" && (
-            <div className="bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800">
-              <h2 className="text-lg md:text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <AlertTriangle className="w-6 h-6 text-yellow-500" /> Watchdog Alerts
-              </h2>
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {watchdogAlerts.length === 0 ? (
-                  <p className="text-gray-500 text-sm">No active alerts.</p>
-                ) : (
-                  watchdogAlerts.map((alert) => (
-                    <div key={alert._id} className="bg-[#0f0f0f] p-3 rounded-lg border border-gray-700">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-yellow-500" />
-                        <span className="text-white text-sm font-medium">{alert.targetUsername}</span>
-                      </div>
-                      <p className="text-gray-400 text-xs mt-1">{alert.aiReason}</p>
-                      <p className="text-gray-600 text-xs">{new Date(alert.createdAt).toLocaleString()}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-
-          {mobileTab !== "watchdog" && mobileTab !== "bolos" && (
-            <div className="bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800">
-              <h2 className="text-lg md:text-xl font-bold text-white mb-4">Punishment Logs</h2>
-              <div className="relative mb-4">
-                <Search className="w-4 h-4 text-gray-500 absolute left-3 top-3" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by username" className="w-full bg-[#0f0f0f] border border-gray-700 rounded-lg pl-9 pr-3 py-2 text-white text-sm" />
-              </div>
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {filtered.length === 0 ? (
-                  <p className="text-gray-500 text-sm">No logs found.</p>
-                ) : (
-                  filtered.map((l) => (
-                    <div key={l._id} className="bg-[#0f0f0f] p-3 rounded-lg border border-gray-700">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-xs font-bold ${l.type === "ban" ? "text-red-500" : l.type === "kick" ? "text-yellow-500" : l.type === "bolo" ? "text-orange-500" : "text-blue-500"}`}>
-                          {l.type.toUpperCase()}
-                        </span>
-                        <span className="text-white text-sm font-medium">{l.robloxUsername}</span>
-                      </div>
-                      <p className="text-gray-400 text-xs mt-1">{l.reason}</p>
-                      <p className="text-gray-600 text-xs">{new Date(l.timestamp).toLocaleString()}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

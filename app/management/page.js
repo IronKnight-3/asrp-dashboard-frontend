@@ -8,6 +8,7 @@ export default function ManagementPage() {
   const [loas, setLoas] = useState([]);
   const [bolos, setBolos] = useState([]);
   const [shifts, setShifts] = useState([]);
+  const [loading, setLoading] = useState(false);
 
   const fetchAll = () => {
     apiFetch('/api/admin/session/status').then(r => r.json()).then(setS).catch(() => {});
@@ -18,65 +19,172 @@ export default function ManagementPage() {
 
   useEffect(() => { fetchAll(); const i = setInterval(fetchAll, 30000); return () => clearInterval(i); }, []);
 
-  const act = (a) => apiFetch(`/api/admin/session/${a}`, { method: "POST" }).then(fetchAll);
-  const loaAction = (id, action) => apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST" }).then(fetchAll);
-  const boloAction = (id, action) => apiFetch(`/api/management/bolo/${id}/${action}`, { method: "POST" }).then(fetchAll);
-  const forceEnd = (id) => apiFetch(`/api/management/shifts/${id}/force-end`, { method: "POST" }).then(fetchAll);
+  const act = async (a) => {
+    setLoading(true);
+    try {
+      await apiFetch(`/api/admin/session/${a}`, { method: "POST" });
+      fetchAll();
+    } catch (err) {
+      alert("Failed");
+    }
+    setLoading(false);
+  };
+
+  const loaAction = async (id, action) => {
+    setLoading(true);
+    try {
+      await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST" });
+      fetchAll();
+    } catch (err) {
+      alert("Failed");
+    }
+    setLoading(false);
+  };
+
+  const boloAction = async (id, action) => {
+    setLoading(true);
+    try {
+      await apiFetch(`/api/management/bolo/${id}/${action}`, { method: "POST" });
+      fetchAll();
+    } catch (err) {
+      alert("Failed");
+    }
+    setLoading(false);
+  };
+
+  const forceEnd = async (id) => {
+    setLoading(true);
+    try {
+      await apiFetch(`/api/management/shifts/${id}/force-end`, { method: "POST" });
+      fetchAll();
+    } catch (err) {
+      alert("Failed");
+    }
+    setLoading(false);
+  };
 
   return (
-    <div className="space-y-6 min-w-0">
-      <h1 className="text-2xl md:text-3xl font-bold text-white">Management Control</h1>
+    <div>
+      <h1 style={{ fontSize: "1.875rem", fontWeight: "bold", color: "white", marginBottom: "1.5rem" }}>Management Control</h1>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-[#1a1a1a] p-4 rounded-xl border border-gray-800 min-w-0"><Users className="w-6 h-6 text-blue-500 mb-1" /><p className="text-gray-400 text-xs">Players</p><p className="text-2xl font-bold text-white">{s.players}</p></div>
-        <div className="bg-[#1a1a1a] p-4 rounded-xl border border-gray-800 min-w-0"><Clock className="w-6 h-6 text-yellow-500 mb-1" /><p className="text-gray-400 text-xs">Queue</p><p className="text-2xl font-bold text-white">{s.queue}</p></div>
-        <div className="bg-[#1a1a1a] p-4 rounded-xl border border-gray-800 min-w-0"><Shield className="w-6 h-6 text-green-500 mb-1" /><p className="text-gray-400 text-xs">Staff</p><p className="text-2xl font-bold text-white">{s.staff}</p></div>
-        <div className="bg-[#1a1a1a] p-4 rounded-xl border border-gray-800 min-w-0"><p className="text-gray-400 text-xs">Status</p><p className={`text-2xl font-bold ${s.isOnline ? "text-green-500" : "text-red-500"}`}>{s.isOnline ? "Online" : "Offline"}</p></div>
+      {/* Stats Grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
+        <div style={{ background: "#141414", padding: "1rem", borderRadius: "0.75rem", border: "1px solid #1f2937" }}>
+          <Users style={{ width: "1.5rem", height: "1.5rem", color: "#3b82f6", marginBottom: "0.5rem" }} />
+          <p style={{ color: "#9ca3af", fontSize: "0.75rem", margin: 0 }}>Players</p>
+          <p style={{ color: "white", fontSize: "1.5rem", fontWeight: "bold", margin: "0.25rem 0 0" }}>{s.players || 0}</p>
+        </div>
+        <div style={{ background: "#141414", padding: "1rem", borderRadius: "0.75rem", border: "1px solid #1f2937" }}>
+          <Clock style={{ width: "1.5rem", height: "1.5rem", color: "#eab308", marginBottom: "0.5rem" }} />
+          <p style={{ color: "#9ca3af", fontSize: "0.75rem", margin: 0 }}>Queue</p>
+          <p style={{ color: "white", fontSize: "1.5rem", fontWeight: "bold", margin: "0.25rem 0 0" }}>{s.queue || 0}</p>
+        </div>
+        <div style={{ background: "#141414", padding: "1rem", borderRadius: "0.75rem", border: "1px solid #1f2937" }}>
+          <Shield style={{ width: "1.5rem", height: "1.5rem", color: "#22c55e", marginBottom: "0.5rem" }} />
+          <p style={{ color: "#9ca3af", fontSize: "0.75rem", margin: 0 }}>Staff</p>
+          <p style={{ color: "white", fontSize: "1.5rem", fontWeight: "bold", margin: "0.25rem 0 0" }}>{s.staff || 0}</p>
+        </div>
+        <div style={{ background: "#141414", padding: "1rem", borderRadius: "0.75rem", border: "1px solid #1f2937" }}>
+          <p style={{ color: "#9ca3af", fontSize: "0.75rem", margin: 0 }}>Status</p>
+          <p style={{ color: s.isOnline ? "#22c55e" : "#ef4444", fontSize: "1.5rem", fontWeight: "bold", margin: "0.25rem 0 0" }}>
+            {s.isOnline ? "Online" : "Offline"}
+          </p>
+        </div>
       </div>
 
-      <div className="bg-[#1a1a1a] p-5 rounded-xl border border-gray-800 flex flex-col md:flex-row gap-3">
-        <button onClick={() => act("start")} className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-5 py-3 rounded-lg font-bold flex-1"><Play className="w-4 h-4" />Start</button>
-        <button onClick={() => act("boost")} className="flex items-center justify-center gap-2 bg-yellow-600 hover:bg-yellow-700 text-white px-5 py-3 rounded-lg font-bold flex-1"><Zap className="w-4 h-4" />Boost</button>
-        <button onClick={() => act("shutdown")} className="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white px-5 py-3 rounded-lg font-bold flex-1"><Square className="w-4 h-4" />Shutdown</button>
+      {/* Session Controls */}
+      <div style={{ background: "#141414", padding: "1.5rem", borderRadius: "0.75rem", border: "1px solid #1f2937", marginBottom: "1.5rem", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+        <button onClick={() => act("start")} disabled={loading} style={{ flex: 1, minWidth: "120px", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", background: "#16a34a", color: "white", padding: "0.75rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer" }}>
+          <Play style={{ width: "1rem", height: "1rem" }} /> Start
+        </button>
+        <button onClick={() => act("boost")} disabled={loading} style={{ flex: 1, minWidth: "120px", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", background: "#ca8a04", color: "white", padding: "0.75rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer" }}>
+          <Zap style={{ width: "1rem", height: "1rem" }} /> Boost
+        </button>
+        <button onClick={() => act("shutdown")} disabled={loading} style={{ flex: 1, minWidth: "120px", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", background: "#dc2626", color: "white", padding: "0.75rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer" }}>
+          <Square style={{ width: "1rem", height: "1rem" }} /> Shutdown
+        </button>
       </div>
 
-      <div className="bg-[#1a1a1a] p-5 rounded-xl border border-gray-800">
-        <h2 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><CalendarOff className="w-5 h-5 text-green-500" />Pending LOA Requests ({loas.length})</h2>
-        {loas.length === 0 ? <p className="text-gray-500 text-sm">No pending LOAs.</p> :
-          loas.map(l => (
-            <div key={l._id} className="bg-[#0f0f0f] p-3 rounded-lg border border-gray-700 mb-2 flex items-center justify-between flex-wrap gap-2">
-              <div><p className="text-white text-sm font-medium">{l.reason}</p><p className="text-gray-500 text-xs">{l.days} days • {new Date(l.startsAt).toLocaleDateString()}</p></div>
-              <div className="flex gap-2">
-                <button onClick={() => loaAction(l._id, "approve")} className="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm flex items-center gap-1"><Check className="w-4 h-4" />Approve</button>
-                <button onClick={() => loaAction(l._id, "deny")} className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm flex items-center gap-1"><X className="w-4 h-4" />Deny</button>
+      {/* Pending LOAs */}
+      <div style={{ background: "#141414", padding: "1.5rem", borderRadius: "0.75rem", border: "1px solid #1f2937", marginBottom: "1.5rem" }}>
+        <h2 style={{ fontSize: "1.125rem", fontWeight: "bold", color: "white", marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <CalendarOff style={{ width: "1.25rem", height: "1.25rem", color: "#22c55e" }} /> Pending LOA Requests ({loas.length})
+        </h2>
+        {loas.length === 0 ? (
+          <p style={{ color: "#6b7280", fontSize: "0.875rem" }}>No pending LOAs.</p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            {loas.map(l => (
+              <div key={l._id} style={{ background: "#0a0a0a", padding: "1rem", borderRadius: "0.5rem", border: "1px solid #1f2937", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+                <div>
+                  <p style={{ color: "white", fontSize: "0.875rem", fontWeight: 500, margin: 0 }}>{l.reason}</p>
+                  <p style={{ color: "#6b7280", fontSize: "0.75rem", margin: "0.25rem 0 0" }}>{l.days} days • {new Date(l.startsAt).toLocaleDateString()}</p>
+                </div>
+                <div style={{ display: "flex", gap: "0.5rem" }}>
+                  <button onClick={() => loaAction(l._id, "approve")} disabled={loading} style={{ background: "#16a34a", color: "white", padding: "0.5rem 0.75rem", borderRadius: "0.375rem", fontSize: "0.875rem", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                    <Check style={{ width: "1rem", height: "1rem" }} /> Approve
+                  </button>
+                  <button onClick={() => loaAction(l._id, "deny")} disabled={loading} style={{ background: "#dc2626", color: "white", padding: "0.5rem 0.75rem", borderRadius: "0.375rem", fontSize: "0.875rem", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                    <X style={{ width: "1rem", height: "1rem" }} /> Deny
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="bg-[#1a1a1a] p-5 rounded-xl border border-gray-800">
-        <h2 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-500" />Pending BOLOs ({bolos.length})</h2>
-        {bolos.length === 0 ? <p className="text-gray-500 text-sm">No pending BOLOs.</p> :
-          bolos.map(b => (
-            <div key={b._id} className="bg-[#0f0f0f] p-3 rounded-lg border border-gray-700 mb-2 flex items-center justify-between flex-wrap gap-2">
-              <div><p className="text-white text-sm font-medium">{b.robloxUsername}</p><p className="text-gray-500 text-xs">{b.reason}</p></div>
-              <div className="flex gap-2">
-                <button onClick={() => boloAction(b.punishmentId, "approve")} className="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm flex items-center gap-1"><Check className="w-4 h-4" />Approve Ban</button>
-                <button onClick={() => boloAction(b.punishmentId, "deny")} className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm flex items-center gap-1"><X className="w-4 h-4" />Deny</button>
+      {/* Pending BOLOs */}
+      <div style={{ background: "#141414", padding: "1.5rem", borderRadius: "0.75rem", border: "1px solid #1f2937", marginBottom: "1.5rem" }}>
+        <h2 style={{ fontSize: "1.125rem", fontWeight: "bold", color: "white", marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <FileWarning style={{ width: "1.25rem", height: "1.25rem", color: "#f97316" }} /> Pending BOLOs ({bolos.length})
+        </h2>
+        {bolos.length === 0 ? (
+          <p style={{ color: "#6b7280", fontSize: "0.875rem" }}>No pending BOLOs.</p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            {bolos.map(b => (
+              <div key={b._id} style={{ background: "#0a0a0a", padding: "1rem", borderRadius: "0.5rem", border: "1px solid #1f2937", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+                <div>
+                  <p style={{ color: "white", fontSize: "0.875rem", fontWeight: 500, margin: 0 }}>{b.robloxUsername}</p>
+                  <p style={{ color: "#6b7280", fontSize: "0.75rem", margin: "0.25rem 0 0" }}>{b.reason}</p>
+                </div>
+                <div style={{ display: "flex", gap: "0.5rem" }}>
+                  <button onClick={() => boloAction(b.punishmentId, "approve")} disabled={loading} style={{ background: "#16a34a", color: "white", padding: "0.5rem 0.75rem", borderRadius: "0.375rem", fontSize: "0.875rem", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                    <Check style={{ width: "1rem", height: "1rem" }} /> Approve Ban
+                  </button>
+                  <button onClick={() => boloAction(b.punishmentId, "deny")} disabled={loading} style={{ background: "#dc2626", color: "white", padding: "0.5rem 0.75rem", borderRadius: "0.375rem", fontSize: "0.875rem", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                    <X style={{ width: "1rem", height: "1rem" }} /> Deny
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="bg-[#1a1a1a] p-5 rounded-xl border border-gray-800">
-        <h2 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><Clock className="w-5 h-5 text-blue-500" />Active Shifts ({shifts.length})</h2>
-        {shifts.length === 0 ? <p className="text-gray-500 text-sm">Nobody on duty.</p> :
-          shifts.map(sh => (
-            <div key={sh._id} className="bg-[#0f0f0f] p-3 rounded-lg border border-gray-700 mb-2 flex items-center justify-between">
-              <div><p className="text-white text-sm font-medium">{sh.discordId}</p><p className="text-gray-500 text-xs">Since {new Date(sh.startedAt).toLocaleString()} • {sh.status}</p></div>
-              <button onClick={() => forceEnd(sh._id)} className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm">Force End</button>
-            </div>
-          ))}
+      {/* Active Shifts */}
+      <div style={{ background: "#141414", padding: "1.5rem", borderRadius: "0.75rem", border: "1px solid #1f2937" }}>
+        <h2 style={{ fontSize: "1.125rem", fontWeight: "bold", color: "white", marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <Clock style={{ width: "1.25rem", height: "1.25rem", color: "#3b82f6" }} /> Active Shifts ({shifts.length})
+        </h2>
+        {shifts.length === 0 ? (
+          <p style={{ color: "#6b7280", fontSize: "0.875rem" }}>Nobody on duty.</p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            {shifts.map(sh => (
+              <div key={sh._id} style={{ background: "#0a0a0a", padding: "1rem", borderRadius: "0.5rem", border: "1px solid #1f2937", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div>
+                  <p style={{ color: "white", fontSize: "0.875rem", fontWeight: 500, margin: 0 }}>{sh.discordId}</p>
+                  <p style={{ color: "#6b7280", fontSize: "0.75rem", margin: "0.25rem 0 0" }}>Since {new Date(sh.startedAt).toLocaleString()} • {sh.status}</p>
+                </div>
+                <button onClick={() => forceEnd(sh._id)} disabled={loading} style={{ background: "#dc2626", color: "white", padding: "0.5rem 0.75rem", borderRadius: "0.375rem", fontSize: "0.875rem", border: "none", cursor: "pointer" }}>
+                  Force End
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
