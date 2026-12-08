@@ -9,11 +9,10 @@ export default function AppShell({ children }) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    // 1. Silently ping the Render API to wake it up while the user is looking at the dashboard
-    const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dash-start.onrender.com';
+    // FIXED: Changed to your actual Render URL
+    const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
     fetch(`${API}/`).catch(() => {});
 
-    // 2. Load the user from the secure cookie
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((data) => {
@@ -49,7 +48,6 @@ export default function AppShell({ children }) {
   return (
     <div className="flex h-screen w-full bg-[#0a0a0a] overflow-hidden text-gray-200">
       
-      {/* Mobile Top Header */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-16 bg-[#141414] border-b border-gray-800 flex items-center justify-between px-4 z-40">
         <div className="flex items-center gap-2 font-bold text-white">
           <Shield className="text-red-500 w-6 h-6" /> ASRP Panel
@@ -59,12 +57,10 @@ export default function AppShell({ children }) {
         </button>
       </div>
 
-      {/* Desktop Sidebar */}
       <div className="hidden lg:flex w-64 flex-col bg-[#141414] border-r border-gray-800 shrink-0 h-full">
         <Sidebar user={user} />
       </div>
 
-      {/* Mobile Sidebar Drawer */}
       {isOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsOpen(false)} />
@@ -77,7 +73,6 @@ export default function AppShell({ children }) {
         </div>
       )}
 
-      {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto pt-16 lg:pt-0">
         <div className="p-4 lg:p-8 w-full max-w-[1400px] mx-auto">
           {children}
