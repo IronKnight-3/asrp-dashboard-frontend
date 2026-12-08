@@ -31,7 +31,7 @@ const handler = NextAuth({
       return session;
     },
   },
-  debug: true, // ← WICHTIG: Zeigt Fehler in Vercel Logs
+  debug: true,
 });
 
 export { handler as GET, handler as POST };
