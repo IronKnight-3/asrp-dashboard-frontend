@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { ShieldAlert, Activity, Power, Play, RefreshCw } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
 
-export default function Moderation() {
+export default function Watchdog() {
   const [alerts, setAlerts] = useState([]);
   const [erlc, setErlc] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -12,12 +13,14 @@ export default function Moderation() {
     setLoading(true);
     try {
       const [alertsRes, erlcRes] = await Promise.all([
-        fetch('https://asrp-dash-start.onrender.com/api/watchdog'),
-        fetch('https://asrp-dash-start.onrender.com/api/erlc/stats')
+        apiFetch('/api/watchdog'),
+        apiFetch('/api/admin/session/status')
       ]);
       setAlerts(await alertsRes.json());
       setErlc(await erlcRes.json());
-    } catch (e) {}
+    } catch (e) {
+      console.error(e);
+    }
     setLoading(false);
   };
 
@@ -25,19 +28,29 @@ export default function Moderation() {
 
   const handleAction = async (id, action) => {
     setActionLoading(`${id}-${action}`);
-    await fetch(`https://asrp-dash-start.onrender.com/api/watchdog/${id}/action`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action })
-    });
-    setAlerts(alerts.filter(a => a._id !== id));
+    try {
+      await apiFetch(`/api/watchdog/${id}/action`, {
+        method: 'POST', 
+        body: JSON.stringify({ action })
+      });
+      setAlerts(alerts.filter(a => a._id !== id));
+    } catch (err) {
+      alert("Action failed");
+    }
     setActionLoading(null);
   };
 
   const handleSession = async (action) => {
     setActionLoading(action);
-    const res = await fetch(`https://asrp-dash-start.onrender.com/api/erlc/session`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action })
-    });
-    if (res.ok) alert(`Session ${action} executed!`);
+    try {
+      await apiFetch(`/api/admin/session/${action}`, {
+        method: 'POST', 
+        body: JSON.stringify({ action })
+      });
+      alert(`Session ${action} executed!`);
+    } catch (err) {
+      alert("Failed to execute session command");
+    }
     setActionLoading(null);
   };
 
@@ -52,7 +65,7 @@ export default function Moderation() {
           <div className="flex gap-6 text-gray-400 text-sm">
             <p>Players: <span className="text-white font-bold">{erlc?.players || 0}/{erlc?.maxPlayers || 40}</span></p>
             <p>Queue: <span className="text-white font-bold">{erlc?.queue || 0}</span></p>
-            <p>Join Code: <span className="text-white font-bold bg-white/10 px-2 py-1 rounded">{erlc?.joinKey || 'N/A'}</span></p>
+            <p>Join Code: <span className="text-white font-bold bg-white/10 px-2 py-1 rounded">{erlc?.joinCode || 'N/A'}</span></p>
           </div>
         </div>
         <div className="flex gap-3">
