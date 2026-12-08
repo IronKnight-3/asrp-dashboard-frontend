@@ -1,67 +1,52 @@
 "use client";
-import { useSession, signIn, signOut } from "next-auth/react";
-import { LayoutDashboard, Shield, Users, LogOut, Briefcase, LogIn } from "lucide-react";
+import { useSession, signOut } from "next-auth/react";
+import { Users, BarChart3, Crown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRole } from "./RoleContext";
+
+const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
+const MGMT = ["management", "ownership"];
 
 export default function Sidebar() {
   const { data: session } = useSession();
+  const { role } = useRole();
   const pathname = usePathname();
 
-  // ⚠️ Zum Testen hardcoden wir die Rolle. Später kommt sie aus der API.
-  const [userRole] = useState("ownership");
-
-  const links = [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard, roles: ["all"] },
-    { name: "Administration", href: "/admin", icon: Shield, roles: ["ownership", "management"] },
-    { name: "Moderation", href: "/moderation", icon: Users, roles: ["ownership", "management", "internal_affairs", "administration", "moderation"] },
-    { name: "Staff Tools", href: "/staff", icon: Briefcase, roles: ["ownership", "management", "internal_affairs", "administration", "moderation"] },
+  const tabs = [
+    { name: "Staff", href: "/staff", icon: Users, roles: STAFF },
+    { name: "Management", href: "/management", icon: BarChart3, roles: MGMT },
+    { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
   ];
 
   return (
     <div className="w-64 bg-[#1a1a1a] h-screen flex flex-col border-r border-gray-800 fixed left-0 top-0">
       <div className="p-6">
         <h1 className="text-red-500 font-bold text-xl flex items-center gap-2">
-          <Shield className="w-6 h-6" /> ASRP Panel
+          <Crown className="w-6 h-6" /> ASRP Panel
         </h1>
+        {role && <p className="text-gray-500 text-xs mt-1 capitalize">Role: {role}</p>}
       </div>
-
       <nav className="flex-1 px-4 space-y-2">
-        {links.map((link) => {
-          if (!link.roles.includes("all") && !link.roles.includes(userRole)) return null;
-          const isActive = pathname === link.href;
+        {tabs.map((t) => {
+          if (!role || !t.roles.includes(role)) return null;
+          const active = pathname === t.href;
           return (
-            <Link
-              key={link.name}
-              href={link.href}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                isActive ? "bg-red-600 text-white" : "text-gray-400 hover:bg-gray-800 hover:text-white"
-              }`}
-            >
-              <link.icon className="w-5 h-5" />
-              {link.name}
+            <Link key={t.name} href={t.href}
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${active ? "bg-red-600 text-white" : "text-gray-400 hover:bg-gray-800 hover:text-white"}`}>
+              <t.icon className="w-5 h-5" /> {t.name}
             </Link>
           );
         })}
       </nav>
-
       <div className="p-4 border-t border-gray-800">
-        {session ? (
-          <button
-            onClick={() => signOut()}
-            className="flex items-center gap-2 text-red-400 hover:text-red-300 w-full px-4 py-2 transition-colors"
-          >
-            <LogOut className="w-5 h-5" /> Logout
-          </button>
-        ) : (
-          <button
-            onClick={() => signIn("discord")}
-            className="flex items-center gap-2 text-green-400 hover:text-green-300 w-full px-4 py-2 transition-colors"
-          >
-            <LogIn className="w-5 h-5" /> Login with Discord
-          </button>
-        )}
+        <div className="flex items-center gap-3 px-2 mb-3">
+          <img src={session?.user?.image} className="w-9 h-9 rounded-full" alt="" />
+          <span className="text-white text-sm truncate">{session?.user?.name}</span>
+        </div>
+        <button onClick={() => signOut()} className="flex items-center gap-2 text-red-400 hover:text-red-300 w-full px-4 py-2">
+          <LogOut className="w-5 h-5" /> Logout
+        </button>
       </div>
     </div>
   );
