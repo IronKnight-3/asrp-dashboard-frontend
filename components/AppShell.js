@@ -9,6 +9,11 @@ export default function AppShell({ children }) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
+    // 1. Silently ping the Render API to wake it up while the user is looking at the dashboard
+    const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dash-start.onrender.com';
+    fetch(`${API}/`).catch(() => {});
+
+    // 2. Load the user from the secure cookie
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((data) => {
@@ -54,7 +59,7 @@ export default function AppShell({ children }) {
         </button>
       </div>
 
-      {/* Desktop Sidebar (Always visible on lg screens) */}
+      {/* Desktop Sidebar */}
       <div className="hidden lg:flex w-64 flex-col bg-[#141414] border-r border-gray-800 shrink-0 h-full">
         <Sidebar user={user} />
       </div>

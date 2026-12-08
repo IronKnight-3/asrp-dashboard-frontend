@@ -5,7 +5,6 @@ export const dynamic = 'force-dynamic';
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 
-// Force the production URL for OAuth
 const PRODUCTION_URL = 'https://aksrp-dashboard-frontend.vercel.app';
 const REDIRECT_URI = `${PRODUCTION_URL}/api/auth/discord`;
 
@@ -44,6 +43,7 @@ export async function GET(request) {
   let role = null;
   let apiToken = null;
 
+  // Try to get the API token, but DON'T FAIL if Render is asleep
   try {
     const roleRes = await fetch(`${API}/api/auth/exchange`, {
       method: 'POST',
@@ -54,16 +54,19 @@ export async function GET(request) {
       role = roleData.role;
       apiToken = roleData.token;
     }
-  } catch(e) { console.error("Backend exchange failed:", e); }
+  } catch(e) { 
+    console.error("Backend exchange failed (Render likely asleep):", e); 
+  }
 
   const response = NextResponse.redirect(`${PRODUCTION_URL}/`);
   const cookieOptions = { secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
   
+  // ALWAYS set the discord cookies so we can log them into the UI
   response.cookies.set('discord_user', JSON.stringify(user), { ...cookieOptions, httpOnly: true });
   response.cookies.set('discord_token', tokenData.access_token, { ...cookieOptions, httpOnly: true });
   response.cookies.set('discord_role', role || 'none', { ...cookieOptions, httpOnly: true });
   
-  // Save the JWT as readable so the frontend can access it instantly
+  // Only set the API token if we actually got it
   if (apiToken) {
     response.cookies.set('api_token', apiToken, { ...cookieOptions, httpOnly: false });
   }
