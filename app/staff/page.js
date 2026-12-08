@@ -10,13 +10,11 @@ export default function StaffPage() {
   const [shift, setShift] = useState(null);
   const [logs, setLogs] = useState([]);
   const [bolos, setBolos] = useState([]);
-  const [watchdogAlerts, setWatchdogAlerts] = useState([]);
   const [erlcStats, setErlcStats] = useState(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("punish");
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
   const [boloForm, setBoloForm] = useState({ user: "", reason: "" });
-  const [mobileTab, setMobileTab] = useState("shift");
   const [loading, setLoading] = useState(false);
 
   const hasAdminAccess = role && ['administration', 'internal_affairs', 'management', 'ownership'].includes(role);
@@ -27,22 +25,16 @@ export default function StaffPage() {
       .then((data) => {
         setUser(data.user);
         setRole(data.role);
-        if (['administration', 'internal_affairs', 'management', 'ownership'].includes(data.role)) {
-          fetchBolos();
-        }
+        if (['administration', 'internal_affairs', 'management', 'ownership'].includes(data.role)) fetchBolos();
       })
       .catch(() => {});
-    fetchShift();
-    fetchLogs();
-    fetchWatchdog();
-    fetchErlcStats();
+    fetchShift(); fetchLogs(); fetchErlcStats();
     const i = setInterval(fetchShift, 15000);
     return () => clearInterval(i);
   }, []);
 
   const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
   const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then(setLogs).catch(() => {});
-  const fetchWatchdog = () => apiFetch('/api/watchdog').then((r) => r.json()).then(setWatchdogAlerts).catch(() => {});
   const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
   const fetchErlcStats = () => apiFetch('/api/admin/session/status').then((r) => r.json()).then(setErlcStats).catch(() => {});
 
@@ -51,9 +43,7 @@ export default function StaffPage() {
     try {
       await apiFetch(`/api/staff/shift/${a}`, { method: "POST" });
       fetchShift();
-    } catch (err) {
-      alert(err.message);
-    }
+    } catch (err) { alert(err.message); }
     setLoading(false);
   };
 
@@ -61,21 +51,11 @@ export default function StaffPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await apiFetch('/api/erlc/punish', {
-        method: "POST",
-        body: JSON.stringify({ targetUsername: form.user, action: form.action, reason: form.reason }),
-      });
+      const res = await apiFetch('/api/erlc/punish', { method: "POST", body: JSON.stringify({ targetUsername: form.user, action: form.action, reason: form.reason }) });
       const data = await res.json();
-      if (data.success) {
-        setForm({ user: "", reason: "", action: "warn" });
-        fetchLogs();
-        alert("Punishment logged!");
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert(err.message);
-    }
+      if (data.success) { setForm({ user: "", reason: "", action: "warn" }); fetchLogs(); alert("Punishment logged!"); } 
+      else { alert(`Error: ${data.error}`); }
+    } catch (err) { alert(err.message); }
     setLoading(false);
   };
 
@@ -83,22 +63,11 @@ export default function StaffPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await apiFetch('/api/erlc/bolo', {
-        method: "POST",
-        body: JSON.stringify({ targetUsername: boloForm.user, reason: boloForm.reason }),
-      });
+      const res = await apiFetch('/api/erlc/bolo', { method: "POST", body: JSON.stringify({ targetUsername: boloForm.user, reason: boloForm.reason }) });
       const data = await res.json();
-      if (data.success) {
-        setBoloForm({ user: "", reason: "" });
-        fetchLogs();
-        if (hasAdminAccess) fetchBolos();
-        alert("BOLO created!");
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert(err.message);
-    }
+      if (data.success) { setBoloForm({ user: "", reason: "" }); fetchLogs(); if (hasAdminAccess) fetchBolos(); alert("BOLO created!"); } 
+      else { alert(`Error: ${data.error}`); }
+    } catch (err) { alert(err.message); }
     setLoading(false);
   };
 
@@ -107,16 +76,9 @@ export default function StaffPage() {
     try {
       const res = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" });
       const data = await res.json();
-      if (data.success) {
-        fetchBolos();
-        fetchLogs();
-        alert(`BOLO ${action}d!`);
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert(err.message);
-    }
+      if (data.success) { fetchBolos(); fetchLogs(); alert(`BOLO ${action}d!`); } 
+      else { alert(`Error: ${data.error}`); }
+    } catch (err) { alert(err.message); }
     setLoading(false);
   };
 
@@ -125,14 +87,9 @@ export default function StaffPage() {
     try {
       const res = await apiFetch('/api/staff/request', { method: 'POST' });
       const data = await res.json();
-      if (data.success) {
-        alert("Staff request sent!");
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert(err.message);
-    }
+      if (data.success) alert("Staff request sent!");
+      else alert(`Error: ${data.error}`);
+    } catch (err) { alert(err.message); }
     setLoading(false);
   };
 
@@ -141,209 +98,175 @@ export default function StaffPage() {
   const onBreak = shift && shift.status === "break";
 
   return (
-    <div style={{ maxWidth: "100rem" }}>
-      {/* ER:LC Server Info */}
+    <div className="space-y-6">
+      {/* ER:LC Server Info Bar */}
       {erlcStats && (
-        <div style={{ background: "#141414", border: "1px solid #1f2937", borderRadius: "0.75rem", padding: "1rem", marginBottom: "1.5rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
-            <Server style={{ width: "1.25rem", height: "1.25rem", color: "#ef4444" }} />
-            <h3 style={{ color: "white", fontWeight: "bold", margin: 0 }}>ER:LC Server</h3>
-            <span style={{ 
-              marginLeft: "auto", 
-              padding: "0.25rem 0.5rem", 
-              borderRadius: "0.25rem", 
-              fontSize: "0.75rem", 
-              fontWeight: "bold",
-              background: erlcStats.isOnline ? "#064e3b" : "#7f1d1d",
-              color: erlcStats.isOnline ? "#6ee7b7" : "#fca5a5"
-            }}>
+        <div className="bg-[#141414] border border-gray-800 rounded-xl p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <Server className="w-5 h-5 text-red-500" />
+            <h3 className="text-white font-bold text-lg">ER:LC Server</h3>
+            <span className={`ml-auto px-3 py-1 rounded-md text-xs font-bold ${erlcStats.isOnline ? "bg-green-900/50 text-green-400 border border-green-800" : "bg-red-900/50 text-red-400 border border-red-800"}`}>
               {erlcStats.isOnline ? "ONLINE" : "OFFLINE"}
             </span>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.75rem" }}>
-            <div style={{ background: "#0a0a0a", padding: "0.75rem", borderRadius: "0.5rem" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", color: "#9ca3af", fontSize: "0.75rem", marginBottom: "0.25rem" }}>
-                <Users style={{ width: "0.75rem", height: "0.75rem" }} /> Players
-              </div>
-              <p style={{ color: "white", fontWeight: "bold", fontSize: "1.125rem", margin: 0 }}>
-                {erlcStats.players}<span style={{ color: "#6b7280", fontSize: "0.875rem" }}>/{erlcStats.maxPlayers}</span>
-              </p>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-[#0a0a0a] p-3 rounded-lg border border-gray-800">
+              <div className="flex items-center gap-2 text-gray-400 text-xs mb-1"><Users className="w-3 h-3" /> Players</div>
+              <p className="text-white font-bold text-xl">{erlcStats.players}<span className="text-gray-500 text-sm">/{erlcStats.maxPlayers}</span></p>
             </div>
-            <div style={{ background: "#0a0a0a", padding: "0.75rem", borderRadius: "0.5rem" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", color: "#9ca3af", fontSize: "0.75rem", marginBottom: "0.25rem" }}>
-                <Clock style={{ width: "0.75rem", height: "0.75rem" }} /> Queue
-              </div>
-              <p style={{ color: "white", fontWeight: "bold", fontSize: "1.125rem", margin: 0 }}>{erlcStats.queue}</p>
+            <div className="bg-[#0a0a0a] p-3 rounded-lg border border-gray-800">
+              <div className="flex items-center gap-2 text-gray-400 text-xs mb-1"><Clock className="w-3 h-3" /> Queue</div>
+              <p className="text-white font-bold text-xl">{erlcStats.queue}</p>
             </div>
-            <div style={{ background: "#0a0a0a", padding: "0.75rem", borderRadius: "0.5rem" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", color: "#9ca3af", fontSize: "0.75rem", marginBottom: "0.25rem" }}>
-                <Shield style={{ width: "0.75rem", height: "0.75rem" }} /> Staff
-              </div>
-              <p style={{ color: "white", fontWeight: "bold", fontSize: "1.125rem", margin: 0 }}>{erlcStats.staff}</p>
+            <div className="bg-[#0a0a0a] p-3 rounded-lg border border-gray-800">
+              <div className="flex items-center gap-2 text-gray-400 text-xs mb-1"><Shield className="w-3 h-3" /> Staff</div>
+              <p className="text-white font-bold text-xl">{erlcStats.staff}</p>
             </div>
-            <div style={{ background: "#0a0a0a", padding: "0.75rem", borderRadius: "0.5rem" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", color: "#9ca3af", fontSize: "0.75rem", marginBottom: "0.25rem" }}>
-                <Server style={{ width: "0.75rem", height: "0.75rem" }} /> Join Code
-              </div>
-              <p style={{ color: "#ef4444", fontWeight: "bold", fontSize: "1.125rem", margin: 0, fontFamily: "monospace" }}>{erlcStats.joinCode}</p>
+            <div className="bg-[#0a0a0a] p-3 rounded-lg border border-gray-800">
+              <div className="flex items-center gap-2 text-gray-400 text-xs mb-1"><Server className="w-3 h-3" /> Join Code</div>
+              <p className="text-red-500 font-bold text-xl font-mono">{erlcStats.joinCode}</p>
             </div>
           </div>
-          {erlcStats.playerList && erlcStats.playerList.length > 0 && (
-            <div style={{ marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid #1f2937" }}>
-              <p style={{ color: "#9ca3af", fontSize: "0.75rem", marginBottom: "0.5rem" }}>Currently in-game:</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem", maxHeight: "5rem", overflowY: "auto" }}>
-                {erlcStats.playerList.map((p, i) => (
-                  <span key={i} style={{ background: "#1f2937", color: "#d1d5db", fontSize: "0.75rem", padding: "0.25rem 0.5rem", borderRadius: "0.25rem" }}>
-                    {p.username}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
-      {/* Main Grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "280px 1fr 320px", gap: "1.5rem" }}>
-        {/* LEFT COLUMN */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          {/* Profile */}
-          <div style={{ background: "#141414", border: "1px solid #1f2937", borderRadius: "0.75rem", padding: "1rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-              {user?.avatar && (
-                <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} style={{ width: "3rem", height: "3rem", borderRadius: "9999px", border: "2px solid #374151" }} alt="" />
-              )}
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <p style={{ color: "white", fontWeight: "bold", fontSize: "0.875rem", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user?.global_name || user?.username}</p>
-                <span style={{ fontSize: "0.75rem", color: onDuty ? "#22c55e" : onBreak ? "#eab308" : "#ef4444" }}>
-                  ● {onDuty ? "On Duty" : onBreak ? "On Break" : "Offline"}
-                </span>
-              </div>
+      {/* Main Grid: Stacks on mobile, 3 columns on large screens */}
+      <div className="grid grid-cols-1 xl:grid-cols-[280px_1fr_320px] gap-6">
+        
+        {/* LEFT COLUMN: Profile + Shift + Toolbox */}
+        <div className="space-y-6">
+          {/* Profile Card */}
+          <div className="bg-[#141414] border border-gray-800 rounded-xl p-4 flex items-center gap-3">
+            {user?.avatar && <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-12 h-12 rounded-full border-2 border-gray-700" alt="" />}
+            <div className="min-w-0 flex-1">
+              <p className="text-white font-bold text-sm truncate">{user?.global_name || user?.username}</p>
+              <span className={`text-xs font-medium ${onDuty ? "text-green-500" : onBreak ? "text-yellow-500" : "text-red-500"}`}>
+                ● {onDuty ? "On Duty" : onBreak ? "On Break" : "Offline"}
+              </span>
             </div>
           </div>
 
           {/* Shift Controls */}
-          <div style={{ background: "#141414", border: "1px solid #1f2937", borderRadius: "0.75rem", padding: "1rem" }}>
-            <p style={{ color: "#9ca3af", fontSize: "0.75rem", fontWeight: "bold", textTransform: "uppercase", marginBottom: "0.75rem", marginTop: 0 }}>Shift Controls</p>
+          <div className="bg-[#141414] border border-gray-800 rounded-xl p-5">
+            <p className="text-gray-400 text-xs font-bold uppercase mb-3 tracking-wider">Shift Controls</p>
             {!shift && (
-              <button onClick={() => shiftAction("start")} disabled={loading} style={{ width: "100%", background: "#16a34a", color: "white", padding: "0.625rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer", fontSize: "0.875rem" }}>
+              <button onClick={() => shiftAction("start")} disabled={loading} className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-lg font-bold text-sm transition-colors shadow-lg shadow-green-900/20">
                 Start Shift
               </button>
             )}
             {onDuty && (
-              <div style={{ display: "flex", gap: "0.5rem" }}>
-                <button onClick={() => shiftAction("pause")} disabled={loading} style={{ flex: 1, background: "#ca8a04", color: "white", padding: "0.625rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer", fontSize: "0.875rem", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.25rem" }}>
-                  <Pause style={{ width: "1rem", height: "1rem" }} /> Break
+              <div className="flex gap-2">
+                <button onClick={() => shiftAction("pause")} disabled={loading} className="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1.5">
+                  <Pause className="w-4 h-4" /> Break
                 </button>
-                <button onClick={() => shiftAction("end")} disabled={loading} style={{ flex: 1, background: "#dc2626", color: "white", padding: "0.625rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer", fontSize: "0.875rem", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.25rem" }}>
-                  <Square style={{ width: "1rem", height: "1rem" }} /> End
+                <button onClick={() => shiftAction("end")} disabled={loading} className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1.5 shadow-lg shadow-red-900/20">
+                  <Square className="w-4 h-4" /> End
                 </button>
               </div>
             )}
             {onBreak && (
-              <button onClick={() => shiftAction("resume")} disabled={loading} style={{ width: "100%", background: "#16a34a", color: "white", padding: "0.625rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer", fontSize: "0.875rem", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.25rem" }}>
-                <Play style={{ width: "1rem", height: "1rem" }} /> Resume
+              <button onClick={() => shiftAction("resume")} disabled={loading} className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1.5">
+                <Play className="w-4 h-4" /> Resume
               </button>
             )}
           </div>
 
           {/* Toolbox */}
-          <div style={{ background: "#141414", border: "1px solid #1f2937", borderRadius: "0.75rem", padding: "1rem" }}>
-            <p style={{ color: "#9ca3af", fontSize: "0.75rem", fontWeight: "bold", textTransform: "uppercase", marginBottom: "0.75rem", marginTop: 0 }}>Toolbox</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-              <Link href="/staff/loa" style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#15803d", color: "white", padding: "0.625rem 0.75rem", borderRadius: "0.5rem", fontSize: "0.875rem", textDecoration: "none" }}>
-                <CalendarOff style={{ width: "1rem", height: "1rem" }} /> Manage LOA
+          <div className="bg-[#141414] border border-gray-800 rounded-xl p-5">
+            <p className="text-gray-400 text-xs font-bold uppercase mb-3 tracking-wider">Toolbox</p>
+            <div className="space-y-2">
+              <Link href="/staff/loa" className="flex items-center gap-2.5 bg-green-700/20 hover:bg-green-700 text-green-400 hover:text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-all border border-green-800/50">
+                <CalendarOff className="w-4 h-4" /> Manage LOA
               </Link>
-              <button onClick={requestStaffHelp} disabled={loading} style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#4338ca", color: "white", padding: "0.625rem 0.75rem", borderRadius: "0.5rem", fontSize: "0.875rem", border: "none", cursor: "pointer", width: "100%" }}>
-                <Send style={{ width: "1rem", height: "1rem" }} /> {loading ? "Sending..." : "Request Staff Help"}
+              <button onClick={requestStaffHelp} disabled={loading} className="flex items-center gap-2.5 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-400 hover:text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-all w-full border border-indigo-800/50">
+                <Send className="w-4 h-4" /> {loading ? "Sending..." : "Request Staff Help"}
               </button>
-              <Link href="/management" style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#ea580c", color: "white", padding: "0.625rem 0.75rem", borderRadius: "0.5rem", fontSize: "0.875rem", textDecoration: "none" }}>
-                <Zap style={{ width: "1rem", height: "1rem" }} /> Manage Session
+              <Link href="/management" className="flex items-center gap-2.5 bg-orange-600/20 hover:bg-orange-600 text-orange-400 hover:text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-all border border-orange-800/50">
+                <Zap className="w-4 h-4" /> Manage Session
               </Link>
             </div>
           </div>
         </div>
 
-        {/* MIDDLE COLUMN */}
-        <div style={{ background: "#141414", border: "1px solid #1f2937", borderRadius: "0.75rem", padding: "1.25rem" }}>
-          <h2 style={{ fontSize: "1.125rem", fontWeight: "bold", color: "white", marginBottom: "1rem", marginTop: 0 }}>Create New Log</h2>
-          <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem", flexWrap: "wrap" }}>
-            <button onClick={() => setTab("punish")} style={{ padding: "0.5rem 1rem", borderRadius: "0.5rem", fontSize: "0.875rem", border: "none", cursor: "pointer", background: tab === "punish" ? "#dc2626" : "#1f2937", color: tab === "punish" ? "white" : "#9ca3af" }}>
+        {/* MIDDLE COLUMN: Create Log */}
+        <div className="bg-[#141414] border border-gray-800 rounded-xl p-6">
+          <h2 className="text-xl font-bold text-white mb-5">Create New Log</h2>
+          <div className="flex gap-2 mb-5 bg-[#0a0a0a] p-1 rounded-lg w-fit">
+            <button onClick={() => setTab("punish")} className={`px-5 py-2 rounded-md text-sm font-medium transition-all ${tab === "punish" ? "bg-red-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}>
               Punishment
             </button>
-            <button onClick={() => setTab("bolo")} style={{ padding: "0.5rem 1rem", borderRadius: "0.5rem", fontSize: "0.875rem", border: "none", cursor: "pointer", background: tab === "bolo" ? "#dc2626" : "#1f2937", color: tab === "bolo" ? "white" : "#9ca3af" }}>
+            <button onClick={() => setTab("bolo")} className={`px-5 py-2 rounded-md text-sm font-medium transition-all ${tab === "bolo" ? "bg-red-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}>
               BOLO
             </button>
           </div>
 
           {tab === "punish" && (
-            <form onSubmit={submitPunish} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <form onSubmit={submitPunish} className="space-y-4">
               <div>
-                <label style={{ color: "#9ca3af", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>User *</label>
-                <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder="Enter username" required style={{ width: "100%", background: "#0a0a0a", border: "1px solid #374151", borderRadius: "0.5rem", padding: "0.625rem 1rem", color: "white", fontSize: "0.875rem" }} />
+                <label className="text-gray-400 text-sm font-medium mb-1 block">User *</label>
+                <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder="Enter Roblox username" required className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-red-500 transition-colors" />
               </div>
               <div>
-                <label style={{ color: "#9ca3af", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Type</label>
-                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <label className="text-gray-400 text-sm font-medium mb-1 block">Type</label>
+                <div className="flex gap-2">
                   {["warn", "kick", "ban"].map((t) => (
-                    <button type="button" key={t} onClick={() => setForm({ ...form, action: t })} style={{ padding: "0.5rem 1rem", borderRadius: "0.5rem", fontSize: "0.875rem", border: "none", cursor: "pointer", background: form.action === t ? "#dc2626" : "#1f2937", color: form.action === t ? "white" : "#9ca3af" }}>
+                    <button type="button" key={t} onClick={() => setForm({ ...form, action: t })} className={`flex-1 py-2 rounded-lg text-sm font-bold transition-colors ${form.action === t ? "bg-red-600 text-white shadow-lg" : "bg-[#0a0a0a] text-gray-400 border border-gray-800 hover:bg-gray-800"}`}>
                       {t.toUpperCase()}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <label style={{ color: "#9ca3af", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Reason *</label>
-                <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required style={{ width: "100%", background: "#0a0a0a", border: "1px solid #374151", borderRadius: "0.5rem", padding: "0.625rem 1rem", color: "white", fontSize: "0.875rem", minHeight: "6rem", fontFamily: "inherit" }} />
+                <label className="text-gray-400 text-sm font-medium mb-1 block">Reason *</label>
+                <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required placeholder="Enter reason for punishment..." className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white text-sm h-28 focus:outline-none focus:border-red-500 transition-colors" />
               </div>
-              <button type="submit" disabled={loading} style={{ width: "100%", background: "#dc2626", color: "white", padding: "0.625rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer", fontSize: "0.875rem" }}>
+              <button type="submit" disabled={loading} className="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-bold transition-colors disabled:opacity-50 shadow-lg shadow-red-900/20">
                 {loading ? "Submitting..." : "Log Punishment"}
               </button>
             </form>
           )}
 
           {tab === "bolo" && (
-            <form onSubmit={submitBolo} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <form onSubmit={submitBolo} className="space-y-4">
               <div>
-                <label style={{ color: "#9ca3af", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Target Username *</label>
-                <input value={boloForm.user} onChange={(e) => setBoloForm({ ...boloForm, user: e.target.value })} placeholder="Enter username" required style={{ width: "100%", background: "#0a0a0a", border: "1px solid #374151", borderRadius: "0.5rem", padding: "0.625rem 1rem", color: "white", fontSize: "0.875rem" }} />
+                <label className="text-gray-400 text-sm font-medium mb-1 block">Target Username *</label>
+                <input value={boloForm.user} onChange={(e) => setBoloForm({ ...boloForm, user: e.target.value })} placeholder="Enter Roblox username" required className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-red-500 transition-colors" />
               </div>
               <div>
-                <label style={{ color: "#9ca3af", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Reason *</label>
-                <textarea value={boloForm.reason} onChange={(e) => setBoloForm({ ...boloForm, reason: e.target.value })} required placeholder="Why should this player be banned?" style={{ width: "100%", background: "#0a0a0a", border: "1px solid #374151", borderRadius: "0.5rem", padding: "0.625rem 1rem", color: "white", fontSize: "0.875rem", minHeight: "6rem", fontFamily: "inherit" }} />
+                <label className="text-gray-400 text-sm font-medium mb-1 block">Reason *</label>
+                <textarea value={boloForm.reason} onChange={(e) => setBoloForm({ ...boloForm, reason: e.target.value })} required placeholder="Why should this player be banned?" className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white text-sm h-28 focus:outline-none focus:border-red-500 transition-colors" />
               </div>
-              <button type="submit" disabled={loading} style={{ width: "100%", background: "#ea580c", color: "white", padding: "0.625rem", borderRadius: "0.5rem", fontWeight: "bold", border: "none", cursor: "pointer", fontSize: "0.875rem" }}>
+              <button type="submit" disabled={loading} className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-lg font-bold transition-colors disabled:opacity-50 shadow-lg shadow-orange-900/20">
                 {loading ? "Submitting..." : "Create BOLO"}
               </button>
             </form>
           )}
         </div>
 
-        {/* RIGHT COLUMN */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          {/* BOLO Approval */}
+        {/* RIGHT COLUMN: Logs & BOLOs */}
+        <div className="space-y-6">
           {hasAdminAccess && (
-            <div style={{ background: "#141414", border: "1px solid #1f2937", borderRadius: "0.75rem", padding: "1.25rem" }}>
-              <h2 style={{ fontSize: "1rem", fontWeight: "bold", color: "white", marginBottom: "0.75rem", marginTop: 0, display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <FileWarning style={{ width: "1.25rem", height: "1.25rem", color: "#f97316" }} /> Pending BOLOs ({bolos.length})
+            <div className="bg-[#141414] border border-gray-800 rounded-xl p-5">
+              <h2 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
+                <FileWarning className="w-4 h-4 text-orange-500" /> Pending BOLOs ({bolos.length})
               </h2>
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", maxHeight: "20rem", overflowY: "auto" }}>
+              <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
                 {bolos.length === 0 ? (
-                  <p style={{ color: "#6b7280", fontSize: "0.875rem", margin: 0 }}>No pending BOLOs.</p>
+                  <p className="text-gray-500 text-sm italic">No pending BOLOs.</p>
                 ) : (
                   bolos.map((b) => (
-                    <div key={b._id} style={{ background: "#0a0a0a", padding: "0.75rem", borderRadius: "0.5rem", border: "1px solid #1f2937" }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-                        <span style={{ color: "white", fontSize: "0.875rem", fontWeight: 500 }}>{b.robloxUsername}</span>
-                        <span style={{ color: "#f97316", fontSize: "0.75rem" }}>PENDING</span>
+                    <div key={b._id} className="bg-[#0a0a0a] p-3 rounded-lg border border-gray-800">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-white text-sm font-bold">{b.robloxUsername}</span>
+                        <span className="text-orange-500 text-[10px] font-bold uppercase tracking-wider bg-orange-500/10 px-2 py-0.5 rounded">Pending</span>
                       </div>
-                      <p style={{ color: "#9ca3af", fontSize: "0.75rem", marginBottom: "0.5rem", margin: "0 0 0.5rem" }}>{b.reason}</p>
-                      <div style={{ display: "flex", gap: "0.5rem" }}>
-                        <button onClick={() => boloAction(b.punishmentId, "approve")} disabled={loading} style={{ flex: 1, background: "#16a34a", color: "white", padding: "0.375rem 0.5rem", borderRadius: "0.375rem", fontSize: "0.75rem", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.25rem" }}>
-                          <Check style={{ width: "0.75rem", height: "0.75rem" }} /> Approve
+                      <p className="text-gray-400 text-xs mb-3">{b.reason}</p>
+                      <div className="flex gap-2">
+                        <button onClick={() => boloAction(b.punishmentId, "approve")} disabled={loading} className="flex-1 bg-green-600/20 hover:bg-green-600 text-green-400 hover:text-white py-1.5 rounded text-xs font-bold transition-colors border border-green-800/50 flex items-center justify-center gap-1">
+                          <Check className="w-3 h-3" /> Approve
                         </button>
-                        <button onClick={() => boloAction(b.punishmentId, "deny")} disabled={loading} style={{ flex: 1, background: "#dc2626", color: "white", padding: "0.375rem 0.5rem", borderRadius: "0.375rem", fontSize: "0.75rem", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.25rem" }}>
-                          <X style={{ width: "0.75rem", height: "0.75rem" }} /> Deny
+                        <button onClick={() => boloAction(b.punishmentId, "deny")} disabled={loading} className="flex-1 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white py-1.5 rounded text-xs font-bold transition-colors border border-red-800/50 flex items-center justify-center gap-1">
+                          <X className="w-3 h-3" /> Deny
                         </button>
                       </div>
                     </div>
@@ -353,27 +276,26 @@ export default function StaffPage() {
             </div>
           )}
 
-          {/* Punishment Logs */}
-          <div style={{ background: "#141414", border: "1px solid #1f2937", borderRadius: "0.75rem", padding: "1.25rem" }}>
-            <h2 style={{ fontSize: "1rem", fontWeight: "bold", color: "white", marginBottom: "0.75rem", marginTop: 0 }}>Punishment Logs</h2>
-            <div style={{ position: "relative", marginBottom: "0.75rem" }}>
-              <Search style={{ width: "1rem", height: "1rem", color: "#6b7280", position: "absolute", left: "0.75rem", top: "0.625rem" }} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by username" style={{ width: "100%", background: "#0a0a0a", border: "1px solid #1f2937", borderRadius: "0.5rem", paddingLeft: "2.25rem", paddingRight: "0.75rem", padding: "0.5rem 0.75rem", color: "white", fontSize: "0.875rem" }} />
+          <div className="bg-[#141414] border border-gray-800 rounded-xl p-5">
+            <h2 className="text-sm font-bold text-white mb-4">Punishment Logs</h2>
+            <div className="relative mb-4">
+              <Search className="w-4 h-4 text-gray-500 absolute left-3 top-3" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by username" className="w-full bg-[#0a0a0a] border border-gray-800 rounded-lg pl-9 pr-3 py-2.5 text-white text-sm focus:outline-none focus:border-gray-600" />
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", maxHeight: "24rem", overflowY: "auto" }}>
+            <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2">
               {filtered.length === 0 ? (
-                <p style={{ color: "#6b7280", fontSize: "0.875rem", margin: 0 }}>No logs found.</p>
+                <p className="text-gray-500 text-sm italic">No logs found.</p>
               ) : (
                 filtered.map((l) => (
-                  <div key={l._id} style={{ background: "#0a0a0a", padding: "0.75rem", borderRadius: "0.5rem", border: "1px solid #1f2937" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <span style={{ fontSize: "0.75rem", fontWeight: "bold", color: l.type === "ban" ? "#ef4444" : l.type === "kick" ? "#eab308" : l.type === "bolo" ? "#f97316" : "#3b82f6" }}>
+                  <div key={l._id} className="bg-[#0a0a0a] p-3 rounded-lg border border-gray-800">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${l.type === "ban" ? "bg-red-500/10 text-red-500" : l.type === "kick" ? "bg-yellow-500/10 text-yellow-500" : l.type === "bolo" ? "bg-orange-500/10 text-orange-500" : "bg-blue-500/10 text-blue-500"}`}>
                         {l.type.toUpperCase()}
                       </span>
-                      <span style={{ color: "white", fontSize: "0.875rem", fontWeight: 500 }}>{l.robloxUsername}</span>
+                      <span className="text-white text-sm font-bold">{l.robloxUsername}</span>
                     </div>
-                    <p style={{ color: "#9ca3af", fontSize: "0.75rem", margin: "0.25rem 0 0" }}>{l.reason}</p>
-                    <p style={{ color: "#4b5563", fontSize: "0.75rem", margin: "0.25rem 0 0" }}>{new Date(l.timestamp).toLocaleString()}</p>
+                    <p className="text-gray-400 text-xs line-clamp-2">{l.reason}</p>
+                    <p className="text-gray-600 text-[10px] mt-1">{new Date(l.timestamp).toLocaleString()}</p>
                   </div>
                 ))
               )}

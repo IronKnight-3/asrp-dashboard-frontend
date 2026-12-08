@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Shield, LogIn } from "lucide-react";
+import { Shield, LogIn, Menu } from "lucide-react";
 import Sidebar from "./Sidebar";
 
 export default function AppShell({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -19,7 +20,7 @@ export default function AppShell({ children }) {
 
   if (loading) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0a0a0a", color: "#6b7280" }}>
+      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] text-gray-500">
         Loading…
       </div>
     );
@@ -27,16 +28,13 @@ export default function AppShell({ children }) {
 
   if (!user) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0a0a0a", padding: "1rem" }}>
-        <div style={{ background: "#1a1a1a", padding: "2rem", borderRadius: "1rem", border: "1px solid #1f2937", textAlign: "center", maxWidth: "28rem", width: "100%" }}>
-          <Shield style={{ width: "3.5rem", height: "3.5rem", color: "#ef4444", margin: "0 auto 1rem" }} />
-          <h1 style={{ fontSize: "1.5rem", fontWeight: "bold", color: "white", marginBottom: "0.5rem" }}>ASRP Panel</h1>
-          <p style={{ color: "#9ca3af", marginBottom: "1.5rem", fontSize: "0.875rem" }}>Login with Discord to access the dashboard.</p>
-          <a
-            href="/api/auth/discord"
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", background: "#4f46e5", color: "white", padding: "0.75rem 1.5rem", borderRadius: "0.5rem", fontWeight: "bold", textDecoration: "none" }}
-          >
-            <LogIn style={{ width: "1.25rem", height: "1.25rem" }} /> Sign in with Discord
+      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] p-4">
+        <div className="bg-[#1a1a1a] p-8 rounded-2xl border border-gray-800 text-center max-w-md w-full">
+          <Shield className="w-14 h-14 text-red-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-white mb-2">ASRP Panel</h1>
+          <p className="text-gray-400 mb-6 text-sm">Login with Discord to access the dashboard.</p>
+          <a href="/api/auth/discord" className="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-bold transition-colors">
+            <LogIn className="w-5 h-5" /> Sign in with Discord
           </a>
         </div>
       </div>
@@ -44,15 +42,28 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", background: "#0a0a0a" }}>
-      {/* Sidebar - immer links, feste Breite */}
-      <div style={{ width: "256px", flexShrink: 0, height: "100vh", position: "sticky", top: 0 }}>
-        <Sidebar user={user} />
+    <div className="flex min-h-screen bg-[#0a0a0a]">
+      {/* Mobile Header */}
+      <div className="lg:hidden fixed top-0 w-full h-16 bg-[#141414] border-b border-gray-800 flex items-center px-4 z-40">
+        <button onClick={() => setSidebarOpen(true)} className="text-gray-400 hover:text-white">
+          <Menu className="w-6 h-6" />
+        </button>
+        <span className="ml-4 font-bold text-white">ASRP Panel</span>
       </div>
 
-      {/* Main Content - nimmt restlichen Platz */}
-      <main style={{ flex: 1, padding: "1.5rem", overflowY: "auto", minHeight: "100vh" }}>
-        <div style={{ maxWidth: "100rem", margin: "0 auto" }}>
+      {/* Sidebar Overlay for Mobile */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
+
+      {/* Sidebar */}
+      <div className={`fixed lg:static inset-y-0 left-0 z-50 transform ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 transition-transform duration-300 w-64 flex-shrink-0 bg-[#141414] border-r border-gray-800 h-screen`}>
+        <Sidebar user={user} closeSidebar={() => setSidebarOpen(false)} />
+      </div>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 pt-20 lg:p-8 overflow-y-auto min-h-screen">
+        <div className="max-w-7xl mx-auto">
           {children}
         </div>
       </main>

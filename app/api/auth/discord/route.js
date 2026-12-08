@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic'; // CRITICAL
+
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 const REDIRECT_URI = 'https://aksrp-dashboard-frontend.vercel.app/api/auth/discord';
@@ -48,15 +50,11 @@ export async function GET(request) {
   } catch(e) {}
 
   const response = NextResponse.redirect('https://aksrp-dashboard-frontend.vercel.app/');
-  response.cookies.set('discord_user', JSON.stringify(user), {
-    httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
-  });
-  response.cookies.set('discord_token', tokenData.access_token, {
-    httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
-  });
-  response.cookies.set('discord_role', role || 'none', {
-    httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
-  });
+  const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
+  
+  response.cookies.set('discord_user', JSON.stringify(user), cookieOptions);
+  response.cookies.set('discord_token', tokenData.access_token, cookieOptions);
+  response.cookies.set('discord_role', role || 'none', cookieOptions);
 
   return response;
 }

@@ -32,54 +32,54 @@ export default function LOAPage() {
         alert(`Error: ${data.error}`);
       }
     } catch (err) {
-      alert("Failed to request LOA");
+      alert(err.message);
     }
     setLoading(false);
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="bg-[#141414] border border-gray-800 rounded-xl p-6">
-        <h1 className="text-2xl font-bold text-white mb-4 flex items-center gap-2">
-          <CalendarOff className="text-green-500" /> Request Leave of Absence
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div className="bg-[#141414] border border-gray-800 rounded-xl p-6 md:p-8">
+        <h1 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
+          <CalendarOff className="text-green-500 w-7 h-7" /> Request Leave of Absence
         </h1>
-        <form onSubmit={submitLOA} className="space-y-4">
+        <form onSubmit={submitLOA} className="space-y-5">
           <div>
-            <label className="text-gray-400 text-sm">How many days? (Minimum 7)</label>
+            <label className="text-gray-400 text-sm font-medium mb-1 block">How many days? (Minimum 7)</label>
             <input 
               type="number" min="7" value={days} onChange={(e) => setDays(e.target.value)} required 
-              className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-2.5 text-white mt-1" 
+              className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-green-500 transition-colors" 
             />
           </div>
           <div>
-            <label className="text-gray-400 text-sm">Reason</label>
+            <label className="text-gray-400 text-sm font-medium mb-1 block">Reason</label>
             <textarea 
               value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="Please provide a detailed reason..."
-              className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-2.5 text-white h-24 mt-1" 
+              className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white h-32 focus:outline-none focus:border-green-500 transition-colors" 
             />
           </div>
-          <button type="submit" disabled={loading} className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-lg font-bold">
+          <button type="submit" disabled={loading} className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold transition-colors shadow-lg shadow-green-900/20">
             {loading ? "Submitting..." : "Submit LOA Request"}
           </button>
         </form>
       </div>
 
-      <div className="bg-[#141414] border border-gray-800 rounded-xl p-6">
+      <div className="bg-[#141414] border border-gray-800 rounded-xl p-6 md:p-8">
         <h2 className="text-lg font-bold text-white mb-4">My LOA History</h2>
         {loas.length === 0 ? (
-          <p className="text-gray-500 text-sm">You have no LOA history.</p>
+          <p className="text-gray-500 text-sm italic">You have no LOA history.</p>
         ) : (
           <div className="space-y-3">
             {loas.map((loa) => (
-              <div key={loa._id} className="bg-[#0a0a0a] p-4 rounded-lg border border-gray-700 flex justify-between items-center">
+              <div key={loa._id} className="bg-[#0a0a0a] p-4 rounded-lg border border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <p className="text-white font-medium">{loa.days} Days - {loa.reason}</p>
-                  <p className="text-gray-500 text-xs">Starts: {new Date(loa.startsAt).toLocaleDateString()}</p>
+                  <p className="text-gray-500 text-xs mt-1">Starts: {new Date(loa.startsAt).toLocaleDateString()}</p>
                 </div>
-                <span className={`px-3 py-1 rounded text-xs font-bold ${
-                  loa.status === 'approved' ? 'bg-green-900 text-green-300' :
-                  loa.status === 'denied' ? 'bg-red-900 text-red-300' :
-                  'bg-yellow-900 text-yellow-300'
+                <span className={`px-3 py-1 rounded text-xs font-bold w-fit ${
+                  loa.status === 'approved' ? 'bg-green-900/50 text-green-400 border border-green-800' :
+                  loa.status === 'denied' ? 'bg-red-900/50 text-red-400 border border-red-800' :
+                  'bg-yellow-900/50 text-yellow-400 border border-yellow-800'
                 }`}>
                   {loa.status.toUpperCase()}
                 </span>
