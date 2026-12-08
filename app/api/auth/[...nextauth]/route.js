@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import DiscordProvider from "next-auth/providers/discord";
 
-const handler = NextAuth({
+export const authOptions = {
   providers: [
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID,
@@ -9,12 +9,16 @@ const handler = NextAuth({
       authorization: {
         params: {
           scope: "identify guilds",
-          prompt: "consent"
-        }
-      }
+          prompt: "consent",
+        },
+      },
     }),
   ],
   secret: process.env.NEXTAUTH_SECRET,
+  pages: {
+    signIn: "/auth/signin", // Custom Sign-In Page
+    error: "/auth/error", // Error Page
+  },
   callbacks: {
     async jwt({ token, account, profile }) {
       if (account && profile) {
@@ -24,11 +28,16 @@ const handler = NextAuth({
       return token;
     },
     async session({ session, token }) {
-      session.user.discordId = token.discordId;
-      session.accessToken = token.accessToken;
+      if (token) {
+        session.user.discordId = token.discordId;
+        session.accessToken = token.accessToken;
+      }
       return session;
     },
   },
-});
+  debug: process.env.NODE_ENV === "development",
+};
+
+const handler = NextAuth(authOptions);
 
 export { handler as GET, handler as POST };
