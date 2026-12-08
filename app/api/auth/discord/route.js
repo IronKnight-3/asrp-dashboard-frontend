@@ -26,7 +26,7 @@ export async function GET(request) {
       client_secret: DISCORD_CLIENT_SECRET,
       grant_type: 'authorization_code',
       code,
-      redirect_uri: REDIRECT_URI, // Must match exactly
+      redirect_uri: REDIRECT_URI,
     }),
   });
 
@@ -42,22 +42,31 @@ export async function GET(request) {
 
   const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dash-start.onrender.com';
   let role = null;
+  let apiToken = null;
+
   try {
-    const roleRes = await fetch(`${API}/api/me/role`, {
+    const roleRes = await fetch(`${API}/api/auth/exchange`, {
+      method: 'POST',
       headers: { Authorization: `Bearer ${tokenData.access_token}` }
     });
     if (roleRes.ok) {
       const roleData = await roleRes.json();
       role = roleData.role;
+      apiToken = roleData.token;
     }
-  } catch(e) {}
+  } catch(e) { console.error("Backend exchange failed:", e); }
 
   const response = NextResponse.redirect(`${PRODUCTION_URL}/`);
-  const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
+  const cookieOptions = { secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
   
-  response.cookies.set('discord_user', JSON.stringify(user), cookieOptions);
-  response.cookies.set('discord_token', tokenData.access_token, cookieOptions);
-  response.cookies.set('discord_role', role || 'none', cookieOptions);
+  response.cookies.set('discord_user', JSON.stringify(user), { ...cookieOptions, httpOnly: true });
+  response.cookies.set('discord_token', tokenData.access_token, { ...cookieOptions, httpOnly: true });
+  response.cookies.set('discord_role', role || 'none', { ...cookieOptions, httpOnly: true });
+  
+  // Save the JWT as readable so the frontend can access it instantly
+  if (apiToken) {
+    response.cookies.set('api_token', apiToken, { ...cookieOptions, httpOnly: false });
+  }
 
   return response;
 }
