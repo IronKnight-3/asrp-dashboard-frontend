@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 
-export async function GET() {
-  const response = NextResponse.redirect('https://aksrp-dashboard-frontend.vercel.app/');
+export const dynamic = 'force-dynamic';
+
+export async function GET(request) {
+  const url = new URL(request.url);
+  const origin = url.origin;
+  const response = NextResponse.redirect(`${origin}/`);
+  
   response.cookies.delete('discord_user');
   response.cookies.delete('discord_token');
+  response.cookies.delete('discord_role');
+  
   return response;
 }

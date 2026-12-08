@@ -42,28 +42,28 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#0a0a0a]">
+    <div className="flex h-screen bg-[#0a0a0a] overflow-hidden">
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 w-full h-16 bg-[#141414] border-b border-gray-800 flex items-center px-4 z-40">
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-[#141414] border-b border-gray-800 flex items-center px-4 z-50">
         <button onClick={() => setSidebarOpen(true)} className="text-gray-400 hover:text-white">
           <Menu className="w-6 h-6" />
         </button>
         <span className="ml-4 font-bold text-white">ASRP Panel</span>
       </div>
 
-      {/* Sidebar Overlay for Mobile */}
+      {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="fixed inset-0 bg-black/70 z-50 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       {/* Sidebar */}
-      <div className={`fixed lg:static inset-y-0 left-0 z-50 transform ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 transition-transform duration-300 w-64 flex-shrink-0 bg-[#141414] border-r border-gray-800 h-screen`}>
+      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#141414] border-r border-gray-800 transform ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static lg:block transition-transform duration-300 ease-in-out flex-shrink-0 h-full`}>
         <Sidebar user={user} closeSidebar={() => setSidebarOpen(false)} />
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 pt-20 lg:p-8 overflow-y-auto min-h-screen">
-        <div className="max-w-7xl mx-auto">
+      <main className="flex-1 overflow-y-auto h-full pt-16 lg:pt-0">
+        <div className="p-4 lg:p-8 max-w-7xl mx-auto">
           {children}
         </div>
       </main>
