@@ -6,10 +6,12 @@ const handler = NextAuth({
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
+      // scope HIER direkt, getrennt durch Leerzeichen – next-auth URL-encodiert das korrekt:
+      scope: "identify email guilds guilds.members.read",
       authorization: {
         params: {
-          scope: "identify,email,guilds,guilds.members.read"
-        }
+          prompt: "consent", // zwingt Discord, die Consent-Seite sauber zu zeigen
+        },
       },
     }),
   ],
