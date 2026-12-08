@@ -27,13 +27,15 @@ export default function StaffPage() {
       .then((data) => {
         setUser(data.user);
         setRole(data.role);
+        if (['administration', 'internal_affairs', 'management', 'ownership'].includes(data.role)) {
+          fetchBolos();
+        }
       })
       .catch(() => {});
     fetchShift();
     fetchLogs();
     fetchWatchdog();
     fetchErlcStats();
-    if (hasAdminAccess) fetchBolos();
     const i = setInterval(fetchShift, 15000);
     return () => clearInterval(i);
   }, []);
@@ -50,7 +52,7 @@ export default function StaffPage() {
       await apiFetch(`/api/staff/shift/${a}`, { method: "POST" });
       fetchShift();
     } catch (err) {
-      alert("Failed");
+      alert(err.message);
     }
     setLoading(false);
   };
@@ -72,7 +74,7 @@ export default function StaffPage() {
         alert(`Error: ${data.error}`);
       }
     } catch (err) {
-      alert("Failed to submit");
+      alert(err.message);
     }
     setLoading(false);
   };
@@ -95,7 +97,7 @@ export default function StaffPage() {
         alert(`Error: ${data.error}`);
       }
     } catch (err) {
-      alert("Failed to submit");
+      alert(err.message);
     }
     setLoading(false);
   };
@@ -113,7 +115,7 @@ export default function StaffPage() {
         alert(`Error: ${data.error}`);
       }
     } catch (err) {
-      alert("Failed");
+      alert(err.message);
     }
     setLoading(false);
   };
@@ -121,7 +123,7 @@ export default function StaffPage() {
   const requestStaffHelp = async () => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/staff/request', { method: "POST" });
+      const res = await apiFetch('/api/staff/request', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
         alert("Staff request sent!");
@@ -129,7 +131,7 @@ export default function StaffPage() {
         alert(`Error: ${data.error}`);
       }
     } catch (err) {
-      alert("Failed to send request");
+      alert(err.message);
     }
     setLoading(false);
   };

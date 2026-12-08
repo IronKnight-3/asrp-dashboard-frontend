@@ -35,11 +35,26 @@ export async function GET(request) {
   });
   const user = await userRes.json();
 
+  const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dash-start.onrender.com';
+  let role = null;
+  try {
+    const roleRes = await fetch(`${API}/api/me/role`, {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+    if (roleRes.ok) {
+      const roleData = await roleRes.json();
+      role = roleData.role;
+    }
+  } catch(e) {}
+
   const response = NextResponse.redirect('https://aksrp-dashboard-frontend.vercel.app/');
   response.cookies.set('discord_user', JSON.stringify(user), {
     httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
   });
   response.cookies.set('discord_token', tokenData.access_token, {
+    httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
+  });
+  response.cookies.set('discord_role', role || 'none', {
     httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
   });
 
