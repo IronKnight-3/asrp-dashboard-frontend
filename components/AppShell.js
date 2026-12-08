@@ -20,7 +20,7 @@ export default function AppShell({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0f0f0f] text-gray-500">
+      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] text-gray-500">
         Loading…
       </div>
     );
@@ -28,7 +28,7 @@ export default function AppShell({ children }) {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0f0f0f] p-4">
+      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] p-4">
         <div className="bg-[#1a1a1a] p-8 rounded-2xl border border-gray-800 text-center max-w-md w-full">
           <Shield className="w-14 h-14 text-red-500 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">ASRP Panel</h1>
@@ -45,18 +45,20 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#0f0f0f]">
-      <div className="md:hidden fixed top-0 left-0 right-0 bg-[#1a1a1a] border-b border-gray-800 p-4 flex items-center justify-between z-50">
+    <div className="min-h-screen bg-[#0a0a0a]">
+      {/* Mobile Header */}
+      <div className="md:hidden fixed top-0 left-0 right-0 bg-[#141414] border-b border-gray-800 p-4 flex items-center justify-between z-50">
         <h1 className="text-red-500 font-bold text-lg">ASRP Panel</h1>
-        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-white">
+        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-white p-1">
           {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
 
+      {/* Mobile Menu Overlay */}
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 bg-black/50 z-40" onClick={() => setMobileMenuOpen(false)}>
+        <div className="md:hidden fixed inset-0 bg-black/60 z-40" onClick={() => setMobileMenuOpen(false)}>
           <div
-            className="absolute top-16 left-0 right-0 bg-[#1a1a1a] border-b border-gray-800 p-4 max-h-[80vh] overflow-y-auto"
+            className="absolute top-16 left-0 right-0 bottom-0 bg-[#141414] p-4 overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <Sidebar mobile onClose={() => setMobileMenuOpen(false)} user={user} />
@@ -64,12 +66,16 @@ export default function AppShell({ children }) {
         </div>
       )}
 
-      <div className="hidden md:block">
+      {/* Desktop Sidebar */}
+      <div className="hidden md:block fixed left-0 top-0 bottom-0 w-64 z-30">
         <Sidebar user={user} />
       </div>
 
-      <main className="md:ml-64 pt-16 md:pt-0 p-4 md:p-8 min-w-0 overflow-x-hidden">
-        {children}
+      {/* Main Content - properly offset from sidebar */}
+      <main className="md:ml-64 min-h-screen p-4 md:p-6 lg:p-8">
+        <div className="max-w-[1600px] mx-auto">
+          {children}
+        </div>
       </main>
     </div>
   );
