@@ -21,31 +21,31 @@ export default function Sidebar({ mobile, onClose, user }) {
   };
 
   return (
-    <div className={`${mobile ? "w-full" : "w-64 h-screen"} bg-[#141414] flex flex-col border-r border-gray-800`}>
+    <div style={{ width: mobile ? "100%" : "256px", height: mobile ? "auto" : "100vh", background: "#141414", display: "flex", flexDirection: "column", borderRight: "1px solid #1f2937" }}>
       {/* Header */}
-      <div className="p-5 border-b border-gray-800">
-        <h1 className="text-red-500 font-bold text-lg flex items-center gap-2">
-          <Crown className="w-5 h-5" /> ASRP Panel
+      <div style={{ padding: "1.25rem", borderBottom: "1px solid #1f2937" }}>
+        <h1 style={{ color: "#ef4444", fontWeight: "bold", fontSize: "1.125rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <Crown style={{ width: "1.25rem", height: "1.25rem" }} /> ASRP Panel
         </h1>
         {user && (
-          <div className="flex items-center gap-3 mt-4">
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginTop: "1rem" }}>
             {user.avatar && (
               <img
                 src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`}
-                className="w-10 h-10 rounded-full border-2 border-gray-700"
+                style={{ width: "2.5rem", height: "2.5rem", borderRadius: "9999px", border: "2px solid #374151" }}
                 alt=""
               />
             )}
-            <div className="min-w-0 flex-1">
-              <p className="text-white text-sm font-medium truncate">{user.global_name || user.username}</p>
-              <p className="text-gray-500 text-xs truncate">@{user.username}</p>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <p style={{ color: "white", fontSize: "0.875rem", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.global_name || user.username}</p>
+              <p style={{ color: "#6b7280", fontSize: "0.75rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{user.username}</p>
             </div>
           </div>
         )}
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav style={{ flex: 1, padding: "1rem 0.75rem", display: "flex", flexDirection: "column", gap: "0.25rem", overflowY: "auto" }}>
         {tabs.map((t) => {
           const active = pathname === t.href;
           return (
@@ -53,25 +53,42 @@ export default function Sidebar({ mobile, onClose, user }) {
               key={t.name}
               href={t.href}
               onClick={handleClick}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm ${
-                active
-                  ? "bg-red-600 text-white font-medium"
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
-              }`}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.75rem",
+                padding: "0.625rem 0.75rem",
+                borderRadius: "0.5rem",
+                fontSize: "0.875rem",
+                textDecoration: "none",
+                transition: "background 0.15s",
+                background: active ? "#dc2626" : "transparent",
+                color: active ? "white" : "#9ca3af",
+                fontWeight: active ? 500 : 400,
+              }}
             >
-              <t.icon className="w-4 h-4" /> {t.name}
+              <t.icon style={{ width: "1rem", height: "1rem" }} /> {t.name}
             </Link>
           );
         })}
       </nav>
 
       {/* Footer */}
-      <div className="p-3 border-t border-gray-800">
+      <div style={{ padding: "0.75rem", borderTop: "1px solid #1f2937" }}>
         <a
           href="/api/auth/logout"
-          className="flex items-center gap-2 text-red-400 hover:text-red-300 px-3 py-2 rounded-lg hover:bg-gray-800 transition-colors text-sm"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            color: "#f87171",
+            padding: "0.5rem 0.75rem",
+            borderRadius: "0.5rem",
+            textDecoration: "none",
+            fontSize: "0.875rem",
+          }}
         >
-          <LogOut className="w-4 h-4" /> Logout
+          <LogOut style={{ width: "1rem", height: "1rem" }} /> Logout
         </a>
       </div>
     </div>
