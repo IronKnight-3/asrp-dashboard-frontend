@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 
-export const dynamic = 'force-dynamic'; // CRITICAL
+export const dynamic = 'force-dynamic';
 
 export async function GET(req) {
   const accessToken = req.cookies.get('discord_token')?.value;
   if (!accessToken) return NextResponse.json({ error: 'no session' }, { status: 401 });
   
-  const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dash-start.onrender.com';
+  // FIXED: Changed to your actual Render URL
+  const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
   
   const r = await fetch(`${API}/api/auth/exchange`, {
     method: 'POST',
