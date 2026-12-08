@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
 const MGMT = ["management", "ownership"];
 
-export default function Sidebar({ mobile, onClose, user }) {
+export default function Sidebar({ user }) {
   const pathname = usePathname();
 
   const tabs = [
@@ -16,15 +16,11 @@ export default function Sidebar({ mobile, onClose, user }) {
     { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
   ];
 
-  const handleClick = () => {
-    if (onClose) onClose();
-  };
-
   return (
-    <div style={{ width: mobile ? "100%" : "256px", height: mobile ? "auto" : "100vh", background: "#141414", display: "flex", flexDirection: "column", borderRight: "1px solid #1f2937" }}>
+    <div style={{ width: "256px", height: "100vh", background: "#141414", display: "flex", flexDirection: "column", borderRight: "1px solid #1f2937", overflowY: "auto" }}>
       {/* Header */}
       <div style={{ padding: "1.25rem", borderBottom: "1px solid #1f2937" }}>
-        <h1 style={{ color: "#ef4444", fontWeight: "bold", fontSize: "1.125rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <h1 style={{ color: "#ef4444", fontWeight: "bold", fontSize: "1.125rem", display: "flex", alignItems: "center", gap: "0.5rem", margin: 0 }}>
           <Crown style={{ width: "1.25rem", height: "1.25rem" }} /> ASRP Panel
         </h1>
         {user && (
@@ -37,22 +33,21 @@ export default function Sidebar({ mobile, onClose, user }) {
               />
             )}
             <div style={{ minWidth: 0, flex: 1 }}>
-              <p style={{ color: "white", fontSize: "0.875rem", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.global_name || user.username}</p>
-              <p style={{ color: "#6b7280", fontSize: "0.75rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{user.username}</p>
+              <p style={{ color: "white", fontSize: "0.875rem", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: 0 }}>{user.global_name || user.username}</p>
+              <p style={{ color: "#6b7280", fontSize: "0.75rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: 0 }}>@{user.username}</p>
             </div>
           </div>
         )}
       </div>
 
       {/* Navigation */}
-      <nav style={{ flex: 1, padding: "1rem 0.75rem", display: "flex", flexDirection: "column", gap: "0.25rem", overflowY: "auto" }}>
+      <nav style={{ flex: 1, padding: "1rem 0.75rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
         {tabs.map((t) => {
           const active = pathname === t.href;
           return (
             <Link
               key={t.name}
               href={t.href}
-              onClick={handleClick}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -61,7 +56,6 @@ export default function Sidebar({ mobile, onClose, user }) {
                 borderRadius: "0.5rem",
                 fontSize: "0.875rem",
                 textDecoration: "none",
-                transition: "background 0.15s",
                 background: active ? "#dc2626" : "transparent",
                 color: active ? "white" : "#9ca3af",
                 fontWeight: active ? 500 : 400,

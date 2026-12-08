@@ -1,12 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Shield, LogIn, Menu, X } from "lucide-react";
+import { Shield, LogIn } from "lucide-react";
 import Sidebar from "./Sidebar";
 
 export default function AppShell({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -46,34 +45,14 @@ export default function AppShell({ children }) {
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#0a0a0a" }}>
-      {/* Desktop Sidebar */}
-      <div style={{ display: "none", width: "256px", flexShrink: 0 }} className="md:block">
+      {/* Sidebar - immer links, feste Breite */}
+      <div style={{ width: "256px", flexShrink: 0, height: "100vh", position: "sticky", top: 0 }}>
         <Sidebar user={user} />
       </div>
 
-      {/* Mobile Header */}
-      <div style={{ display: "flex", position: "fixed", top: 0, left: 0, right: 0, background: "#141414", borderBottom: "1px solid #1f2937", padding: "1rem", alignItems: "center", justifyContent: "space-between", zIndex: 50 }} className="md:hidden">
-        <h1 style={{ color: "#ef4444", fontWeight: "bold", fontSize: "1.125rem" }}>ASRP Panel</h1>
-        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} style={{ color: "white", padding: "0.25rem", background: "none", border: "none", cursor: "pointer" }}>
-          {mobileMenuOpen ? <X style={{ width: "1.5rem", height: "1.5rem" }} /> : <Menu style={{ width: "1.5rem", height: "1.5rem" }} />}
-        </button>
-      </div>
-
-      {/* Mobile Menu */}
-      {mobileMenuOpen && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 40 }} className="md:hidden" onClick={() => setMobileMenuOpen(false)}>
-          <div
-            style={{ position: "absolute", top: "4rem", left: 0, right: 0, bottom: 0, background: "#141414", padding: "1rem", overflowY: "auto" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Sidebar mobile onClose={() => setMobileMenuOpen(false)} user={user} />
-          </div>
-        </div>
-      )}
-
-      {/* Main Content */}
-      <main style={{ flex: 1, padding: "1rem", overflowY: "auto" }} className="md:p-6">
-        <div style={{ maxWidth: "100rem", margin: "0 auto", marginTop: mobileMenuOpen ? "4rem" : "0" }} className="md:mt-0">
+      {/* Main Content - nimmt restlichen Platz */}
+      <main style={{ flex: 1, padding: "1.5rem", overflowY: "auto", minHeight: "100vh" }}>
+        <div style={{ maxWidth: "100rem", margin: "0 auto" }}>
           {children}
         </div>
       </main>
