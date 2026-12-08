@@ -36,9 +36,9 @@ export default function Sidebar({ mobile, onClose, user }) {
                   alt=""
                 />
               )}
-              <div>
-                <p className="text-white text-sm font-medium">{user.global_name || user.username}</p>
-                <p className="text-gray-500 text-xs">@{user.username}</p>
+              <div className="min-w-0">
+                <p className="text-white text-sm font-medium truncate">{user.global_name || user.username}</p>
+                <p className="text-gray-500 text-xs truncate">@{user.username}</p>
               </div>
             </div>
           )}

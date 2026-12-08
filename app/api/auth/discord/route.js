@@ -8,13 +8,11 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
 
-  // Step 1: Redirect to Discord
   if (!code) {
     const discordAuthUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&scope=identify%20guilds`;
     return NextResponse.redirect(discordAuthUrl);
   }
 
-  // Step 2: Exchange code for token
   const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -32,25 +30,17 @@ export async function GET(request) {
     return NextResponse.json({ error: 'Failed to get token' }, { status: 400 });
   }
 
-  // Step 3: Get user info
   const userRes = await fetch('https://discord.com/api/users/@me', {
     headers: { Authorization: `Bearer ${tokenData.access_token}` },
   });
   const user = await userRes.json();
 
-  // Step 4: Set cookie and redirect
-  const response = NextResponse.redirect('https://aksrp-dashboard-frontend.vercel.app/staff');
+  const response = NextResponse.redirect('https://aksrp-dashboard-frontend.vercel.app/');
   response.cookies.set('discord_user', JSON.stringify(user), {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24 * 7, // 7 days
+    httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
   });
   response.cookies.set('discord_token', tokenData.access_token, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24 * 7,
+    httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 7,
   });
 
   return response;

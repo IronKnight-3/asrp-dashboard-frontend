@@ -1,26 +1,21 @@
 "use client";
 import { useState, useEffect } from "react";
-import { CalendarOff, Check, X, Clock } from "lucide-react";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+import { CalendarOff } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 
 export default function LoaPage() {
   const [loas, setLoas] = useState([]);
-  const [role, setRole] = useState(null);
   const [f, setF] = useState({ days: 7, reason: "" });
   const [msg, setMsg] = useState(null);
 
-  const fetchLoas = () => fetch(`${API}/api/staff/loa/me`).then(r => r.json()).then(setLoas).catch(() => {});
+  const fetchLoas = () => apiFetch('/api/staff/loa/me').then(r => r.json()).then(setLoas).catch(() => {});
 
-  useEffect(() => {
-    fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.user?.role || null)).catch(() => {});
-    fetchLoas();
-  }, []);
+  useEffect(() => { fetchLoas(); }, []);
 
   const submit = async (e) => {
     e.preventDefault();
-    const res = await fetch(`${API}/api/staff/loa`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+    const res = await apiFetch('/api/staff/loa', {
+      method: "POST",
       body: JSON.stringify({ days: parseInt(f.days), reason: f.reason }),
     });
     const data = await res.json();
@@ -29,7 +24,7 @@ export default function LoaPage() {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-6 min-w-0">
       <h1 className="text-2xl md:text-3xl font-bold text-white">Leave of Absence</h1>
       {msg && <div className={`p-3 rounded-lg text-sm ${msg.ok ? "bg-green-900 text-green-300" : "bg-red-900 text-red-300"}`}>{msg.text}</div>}
       <form onSubmit={submit} className="bg-[#1a1a1a] p-5 rounded-xl border border-gray-800 space-y-4">

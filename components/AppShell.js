@@ -46,7 +46,6 @@ export default function AppShell({ children }) {
 
   return (
     <div className="min-h-screen bg-[#0f0f0f]">
-      {/* Mobile Header */}
       <div className="md:hidden fixed top-0 left-0 right-0 bg-[#1a1a1a] border-b border-gray-800 p-4 flex items-center justify-between z-50">
         <h1 className="text-red-500 font-bold text-lg">ASRP Panel</h1>
         <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-white">
@@ -54,7 +53,6 @@ export default function AppShell({ children }) {
         </button>
       </div>
 
-      {/* Mobile Menu */}
       {mobileMenuOpen && (
         <div className="md:hidden fixed inset-0 bg-black/50 z-40" onClick={() => setMobileMenuOpen(false)}>
           <div
@@ -66,13 +64,13 @@ export default function AppShell({ children }) {
         </div>
       )}
 
-      {/* Desktop Sidebar */}
       <div className="hidden md:block">
         <Sidebar user={user} />
       </div>
 
-      {/* Main Content */}
-      <main className="md:ml-64 pt-16 md:pt-0 p-4 md:p-8">{children}</main>
+      <main className="md:ml-64 pt-16 md:pt-0 p-4 md:p-8 min-w-0 overflow-x-hidden">
+        {children}
+      </main>
     </div>
   );
 }

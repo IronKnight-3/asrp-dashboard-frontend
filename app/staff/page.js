@@ -2,8 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Play, Square, Pause, FileText, CalendarOff, Zap, Search, Send, AlertTriangle, Shield, Check, X, FileWarning } from "lucide-react";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+import { apiFetch } from "@/lib/api";
 
 export default function StaffPage() {
   const [user, setUser] = useState(null);
@@ -16,11 +15,9 @@ export default function StaffPage() {
   const [tab, setTab] = useState("punish");
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
   const [boloForm, setBoloForm] = useState({ user: "", reason: "" });
-  const [request, setRequest] = useState({ reason: "", robloxUsername: "" });
   const [mobileTab, setMobileTab] = useState("shift");
   const [loading, setLoading] = useState(false);
 
-  // Check if user has admin+ role
   const hasAdminAccess = role && ['administration', 'internal_affairs', 'management', 'ownership'].includes(role);
 
   useEffect(() => {
@@ -39,15 +36,15 @@ export default function StaffPage() {
     return () => clearInterval(i);
   }, []);
 
-  const fetchShift = () => fetch(`${API}/api/staff/shift/me`).then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
-  const fetchLogs = () => fetch(`${API}/api/erlc/punishments`).then((r) => r.json()).then(setLogs).catch(() => {});
-  const fetchWatchdog = () => fetch(`${API}/api/watchdog`).then((r) => r.json()).then(setWatchdogAlerts).catch(() => {});
-  const fetchBolos = () => fetch(`${API}/api/management/bolo/pending`).then((r) => r.json()).then(setBolos).catch(() => {});
+  const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
+  const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then(setLogs).catch(() => {});
+  const fetchWatchdog = () => apiFetch('/api/watchdog').then((r) => r.json()).then(setWatchdogAlerts).catch(() => {});
+  const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
 
   const shiftAction = async (a) => {
     setLoading(true);
     try {
-      await fetch(`${API}/api/staff/shift/${a}`, { method: "POST" });
+      await apiFetch(`/api/staff/shift/${a}`, { method: "POST" });
       fetchShift();
     } catch (err) {
       alert("Failed");
@@ -59,9 +56,8 @@ export default function StaffPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch(`${API}/api/erlc/punish`, {
+      const res = await apiFetch('/api/erlc/punish', {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetUsername: form.user, action: form.action, reason: form.reason }),
       });
       const data = await res.json();
@@ -82,9 +78,8 @@ export default function StaffPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch(`${API}/api/erlc/bolo`, {
+      const res = await apiFetch('/api/erlc/bolo', {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetUsername: boloForm.user, reason: boloForm.reason }),
       });
       const data = await res.json();
@@ -105,7 +100,7 @@ export default function StaffPage() {
   const boloAction = async (punishmentId, action) => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/api/management/bolo/${punishmentId}/${action}`, { method: "POST" });
+      const res = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" });
       const data = await res.json();
       if (data.success) {
         fetchBolos();
@@ -120,19 +115,18 @@ export default function StaffPage() {
     setLoading(false);
   };
 
-  const submitRequest = async (e) => {
-    e.preventDefault();
+  const requestStaffHelp = async () => {
     setLoading(true);
     try {
-      await fetch(`${API}/api/staff/request`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      setRequest({ reason: "", robloxUsername: "" });
-      alert("Staff request sent");
+      const res = await apiFetch('/api/staff/request', { method: "POST" });
+      const data = await res.json();
+      if (data.success) {
+        alert("Staff request sent!");
+      } else {
+        alert(`Error: ${data.error}`);
+      }
     } catch (err) {
-      alert("Failed");
+      alert("Failed to send request");
     }
     setLoading(false);
   };
@@ -142,8 +136,7 @@ export default function StaffPage() {
   const onBreak = shift && shift.status === "break";
 
   return (
-    <div className="space-y-4">
-      {/* Mobile Tab Switcher */}
+    <div className="space-y-4 min-w-0">
       <div className="md:hidden flex gap-2 overflow-x-auto pb-2">
         {["shift", "log", "punishments", "bolos", "watchdog"].filter(t => t !== "bolos" || hasAdminAccess).map((t) => (
           <button
@@ -156,15 +149,14 @@ export default function StaffPage() {
         ))}
       </div>
 
-      <div className="flex flex-col md:flex-row gap-4 md:gap-6">
-        {/* LEFT: Profile + Shift + Toolbox */}
+      <div className="flex flex-col md:flex-row gap-4 md:gap-6 min-w-0">
         <div className={`w-full md:w-72 shrink-0 space-y-4 ${mobileTab !== "shift" ? "hidden md:block" : ""}`}>
           <div className="flex items-center gap-3">
             {user?.avatar && (
               <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-12 h-12 rounded-full" alt="" />
             )}
-            <div>
-              <p className="text-white font-bold text-sm md:text-base">Hey, {user?.global_name || user?.username}!</p>
+            <div className="min-w-0">
+              <p className="text-white font-bold text-sm md:text-base truncate">Hey, {user?.global_name || user?.username}!</p>
               <span className={`text-xs ${onDuty ? "text-green-500" : onBreak ? "text-yellow-500" : "text-red-500"}`}>
                 ● {onDuty ? "On Duty" : onBreak ? "On Break" : "Offline"}
               </span>
@@ -198,9 +190,9 @@ export default function StaffPage() {
               <Link href="/staff/loa" className="flex items-center gap-2 bg-green-700 hover:bg-green-600 text-white px-4 py-3 rounded-lg text-sm">
                 <CalendarOff className="w-5 h-5" /> Manage LOA
               </Link>
-              <div className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-3 rounded-lg text-sm">
-                <FileText className="w-5 h-5" /> Actions
-              </div>
+              <button onClick={requestStaffHelp} disabled={loading} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-3 rounded-lg text-sm w-full">
+                <Send className="w-5 h-5" /> {loading ? "Sending..." : "Request Staff Help"}
+              </button>
               <Link href="/management" className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white px-4 py-3 rounded-lg text-sm">
                 <Zap className="w-5 h-5" /> Manage Session
               </Link>
@@ -208,8 +200,7 @@ export default function StaffPage() {
           </div>
         </div>
 
-        {/* MIDDLE: Create Log */}
-        <div className={`flex-1 bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800 ${mobileTab !== "log" ? "hidden md:block" : ""}`}>
+        <div className={`flex-1 bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800 min-w-0 ${mobileTab !== "log" ? "hidden md:block" : ""}`}>
           <h2 className="text-lg md:text-xl font-bold text-white mb-4">Create New Log</h2>
           <div className="flex gap-2 mb-4 flex-wrap">
             <button onClick={() => setTab("punish")} className={`px-4 py-2 rounded-lg text-sm ${tab === "punish" ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400"}`}>
@@ -217,9 +208,6 @@ export default function StaffPage() {
             </button>
             <button onClick={() => setTab("bolo")} className={`px-4 py-2 rounded-lg text-sm ${tab === "bolo" ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400"}`}>
               BOLO
-            </button>
-            <button onClick={() => setTab("request")} className={`px-4 py-2 rounded-lg text-sm ${tab === "request" ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400"}`}>
-              Request Staff Help
             </button>
           </div>
 
@@ -264,27 +252,9 @@ export default function StaffPage() {
               </button>
             </form>
           )}
-
-          {tab === "request" && (
-            <form onSubmit={submitRequest} className="space-y-4">
-              <div>
-                <label className="text-gray-400 text-sm">Roblox Username</label>
-                <input value={request.robloxUsername} onChange={(e) => setRequest({ ...request, robloxUsername: e.target.value })} placeholder="e.g. thunderflare_48525" className="w-full bg-[#0f0f0f] border border-gray-700 rounded-lg px-4 py-3 text-white mt-1" />
-              </div>
-              <div>
-                <label className="text-gray-400 text-sm">Situation *</label>
-                <textarea value={request.reason} onChange={(e) => setRequest({ ...request, reason: e.target.value })} required placeholder="Describe the situation..." className="w-full bg-[#0f0f0f] border border-gray-700 rounded-lg px-4 py-3 text-white h-24 mt-1" />
-              </div>
-              <button type="submit" disabled={loading} className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-lg font-bold disabled:opacity-50">
-                <Send className="w-4 h-4" /> {loading ? "Sending..." : "Request Help"}
-              </button>
-            </form>
-          )}
         </div>
 
-        {/* RIGHT: Punishment Logs + BOLOs + Watchdog */}
         <div className={`w-full md:w-96 shrink-0 space-y-4 ${mobileTab !== "punishments" && mobileTab !== "bolos" && mobileTab !== "watchdog" ? "hidden md:block" : ""}`}>
-          {/* BOLO Approval (Admin+ only) */}
           {mobileTab === "bolos" && hasAdminAccess && (
             <div className="bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800">
               <h2 className="text-lg md:text-xl font-bold text-white mb-4 flex items-center gap-2">
@@ -316,7 +286,6 @@ export default function StaffPage() {
             </div>
           )}
 
-          {/* Watchdog Alerts */}
           {mobileTab === "watchdog" && (
             <div className="bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800">
               <h2 className="text-lg md:text-xl font-bold text-white mb-4 flex items-center gap-2">
@@ -341,7 +310,6 @@ export default function StaffPage() {
             </div>
           )}
 
-          {/* Punishment Logs */}
           {mobileTab !== "watchdog" && mobileTab !== "bolos" && (
             <div className="bg-[#1a1a1a] p-4 md:p-6 rounded-xl border border-gray-800">
               <h2 className="text-lg md:text-xl font-bold text-white mb-4">Punishment Logs</h2>

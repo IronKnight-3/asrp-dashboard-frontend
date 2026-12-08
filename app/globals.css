@@ -8,4 +8,9 @@ body {
   background-color: #111214;
   color: #dbdee1;
   font-family: 'Inter', sans-serif;
+}html, body {
+  overflow-x: hidden;
+}
+main {
+  min-width: 0;
 }
