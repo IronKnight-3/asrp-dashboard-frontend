@@ -46,6 +46,11 @@ export default function AppShell({ children }) {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a]">
+      {/* Desktop Sidebar - FIXED */}
+      <div className="hidden md:block fixed left-0 top-0 bottom-0 w-64 z-30">
+        <Sidebar user={user} />
+      </div>
+
       {/* Mobile Header */}
       <div className="md:hidden fixed top-0 left-0 right-0 bg-[#141414] border-b border-gray-800 p-4 flex items-center justify-between z-50">
         <h1 className="text-red-500 font-bold text-lg">ASRP Panel</h1>
@@ -66,12 +71,7 @@ export default function AppShell({ children }) {
         </div>
       )}
 
-      {/* Desktop Sidebar */}
-      <div className="hidden md:block fixed left-0 top-0 bottom-0 w-64 z-30">
-        <Sidebar user={user} />
-      </div>
-
-      {/* Main Content - properly offset from sidebar */}
+      {/* Main Content - OFFSET FROM SIDEBAR */}
       <main className="md:ml-64 min-h-screen p-4 md:p-6 lg:p-8">
         <div className="max-w-[1600px] mx-auto">
           {children}

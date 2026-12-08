@@ -21,7 +21,7 @@ export default function Sidebar({ mobile, onClose, user }) {
   };
 
   return (
-    <div className={`${mobile ? "w-full" : "w-64 h-full"} bg-[#141414] flex flex-col border-r border-gray-800`}>
+    <div className={`${mobile ? "w-full" : "w-64 h-screen"} bg-[#141414] flex flex-col border-r border-gray-800`}>
       {/* Header */}
       <div className="p-5 border-b border-gray-800">
         <h1 className="text-red-500 font-bold text-lg flex items-center gap-2">
