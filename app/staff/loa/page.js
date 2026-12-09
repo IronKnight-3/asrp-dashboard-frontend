@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { CalendarOff, Check, X } from "lucide-react";
+import { CalendarOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 export default function LOAPage() {
