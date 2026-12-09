@@ -42,9 +42,13 @@ export default function StaffPage() {
     setLoading(true);
     try {
       await apiFetch(`/api/staff/shift/${a}`, { method: "POST" });
-      fetchShift();
-    } catch (err) { alert(err.message); }
-    setLoading(false);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      // FIXED: ALWAYS refresh the shift state, even if the request failed
+      await fetchShift();
+      setLoading(false);
+    }
   };
 
   const submitPunish = async (e) => {
