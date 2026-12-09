@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60; // Increase Vercel timeout to 60s for Render waking up
+export const maxDuration = 60;
 
 export async function POST(req) {
   const accessToken = req.cookies.get('discord_token')?.value;
@@ -11,10 +11,6 @@ export async function POST(req) {
   const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
 
   try {
-    // 1. Wake up Render if it's asleep
-    await fetch(`${API}/`).catch(() => null);
-
-    // 2. Exchange Discord token for JWT
     const authRes = await fetch(`${API}/api/auth/exchange`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -22,12 +18,11 @@ export async function POST(req) {
 
     if (!authRes.ok) {
       const errText = await authRes.text();
-      return NextResponse.json({ error: `Backend Error: ${errText}` }, { status: authRes.status });
+      return NextResponse.json({ error: `Backend Auth Error: ${errText}` }, { status: 403 });
     }
     
     const { token } = await authRes.json();
 
-    // 3. Forward the actual request
     const backendRes = await fetch(`${API}${path}`, {
       method: method || 'GET',
       headers: {
@@ -37,11 +32,17 @@ export async function POST(req) {
       body: body ? JSON.stringify(body) : undefined,
     });
 
-    const data = await backendRes.json();
+    const text = await backendRes.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return NextResponse.json({ error: `Backend Error: ${text.slice(0, 50) || 'Empty Response'}` }, { status: backendRes.status });
+    }
+
     return NextResponse.json(data, { status: backendRes.status });
 
   } catch (error) {
-    console.error('Proxy error:', error);
     return NextResponse.json({ error: `Proxy Error: ${error.message}` }, { status: 500 });
   }
 }
