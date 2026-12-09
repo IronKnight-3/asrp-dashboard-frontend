@@ -39,37 +39,12 @@ export async function GET(request) {
   });
   const user = await userRes.json();
 
-  const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dash-start.onrender.com';
-  let role = null;
-  let apiToken = null;
-
-  // Try to get the API token, but DON'T FAIL if Render is asleep
-  try {
-    const roleRes = await fetch(`${API}/api/auth/exchange`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${tokenData.access_token}` }
-    });
-    if (roleRes.ok) {
-      const roleData = await roleRes.json();
-      role = roleData.role;
-      apiToken = roleData.token;
-    }
-  } catch(e) { 
-    console.error("Backend exchange failed (Render likely asleep):", e); 
-  }
-
   const response = NextResponse.redirect(`${PRODUCTION_URL}/`);
   const cookieOptions = { secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
   
-  // ALWAYS set the discord cookies so we can log them into the UI
+  // Save the Discord token. The proxy will use this later.
   response.cookies.set('discord_user', JSON.stringify(user), { ...cookieOptions, httpOnly: true });
   response.cookies.set('discord_token', tokenData.access_token, { ...cookieOptions, httpOnly: true });
-  response.cookies.set('discord_role', role || 'none', { ...cookieOptions, httpOnly: true });
-  
-  // Only set the API token if we actually got it
-  if (apiToken) {
-    response.cookies.set('api_token', apiToken, { ...cookieOptions, httpOnly: false });
-  }
 
   return response;
 }
