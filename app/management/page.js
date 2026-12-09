@@ -25,7 +25,7 @@ export default function ManagementPage() {
       await apiFetch(`/api/admin/session/${a}`, { method: "POST" });
       fetchAll();
     } catch (err) {
-      alert("Failed");
+      alert(`Failed: ${err.message}`); // FIXED: Shows the real error
     }
     setLoading(false);
   };
@@ -36,7 +36,7 @@ export default function ManagementPage() {
       await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST" });
       fetchAll();
     } catch (err) {
-      alert("Failed");
+      alert(`Failed: ${err.message}`);
     }
     setLoading(false);
   };
@@ -47,7 +47,7 @@ export default function ManagementPage() {
       await apiFetch(`/api/management/bolo/${id}/${action}`, { method: "POST" });
       fetchAll();
     } catch (err) {
-      alert("Failed");
+      alert(`Failed: ${err.message}`);
     }
     setLoading(false);
   };
@@ -58,7 +58,7 @@ export default function ManagementPage() {
       await apiFetch(`/api/management/shifts/${id}/force-end`, { method: "POST" });
       fetchAll();
     } catch (err) {
-      alert("Failed");
+      alert(`Failed: ${err.message}`);
     }
     setLoading(false);
   };
