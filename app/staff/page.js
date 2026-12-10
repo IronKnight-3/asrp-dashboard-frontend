@@ -1,8 +1,10 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Zap, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Zap, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+
+const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
 export default function StaffPage() {
   const [user, setUser] = useState(null);
@@ -16,6 +18,11 @@ export default function StaffPage() {
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
   const [boloForm, setBoloForm] = useState({ user: "", reason: "" });
   const [loading, setLoading] = useState(false);
+
+  // Modals for High Rank actions
+  const [editingLog, setEditingLog] = useState(null);
+  const [editReason, setEditReason] = useState("");
+  const [viewingLog, setViewingLog] = useState(null);
 
   const hasAdminAccess = role && ['administration', 'internal_affairs', 'management', 'ownership'].includes(role);
 
@@ -85,11 +92,34 @@ export default function StaffPage() {
     setLoading(false);
   };
 
+  // ─── HIGH RANK ACTIONS ───
+  const handleEditSave = async () => {
+    if (!editingLog) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch(`/api/erlc/punishments/${editingLog._id}`, {
+        method: 'PATCH', body: JSON.stringify({ reason: editReason, status: 'active' })
+      });
+      const data = await res.json();
+      if (data.success) { fetchLogs(); setEditingLog(null); } else alert(data.error);
+    } catch (err) { alert(err.message); }
+    setLoading(false);
+  };
+
+  const handleVoid = async (id) => {
+    if (!confirm("Are you sure you want to void this punishment? This cannot be undone.")) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch(`/api/erlc/punishments/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) { fetchLogs(); alert("Punishment voided."); } else alert(data.error);
+    } catch (err) { alert(err.message); }
+    setLoading(false);
+  };
+
   const filtered = logs.filter((l) => l.robloxUsername?.toLowerCase().includes(search.toLowerCase()));
   const onDuty = shift && shift.status === "active";
   const onBreak = shift && shift.status === "break";
-
-  const inputClass = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
   return (
     <div className="space-y-6">
@@ -185,7 +215,7 @@ export default function StaffPage() {
             <form onSubmit={submitPunish} className="space-y-5">
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Roblox Username</label>
-                <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder="Enter username" required className={inputClass} />
+                <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder="Enter username" required className={INPUT} />
               </div>
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Action Type</label>
@@ -199,7 +229,7 @@ export default function StaffPage() {
               </div>
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Reason</label>
-                <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required placeholder="Reason for punishment..." className={`${inputClass} h-32`} />
+                <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required placeholder="Reason for punishment..." className={`${INPUT} h-32`} />
               </div>
               <button type="submit" disabled={loading} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-rose-900/20 disabled:opacity-50">
                 {loading ? "Logging..." : "Submit Punishment"}
@@ -211,11 +241,11 @@ export default function StaffPage() {
             <form onSubmit={submitBolo} className="space-y-5">
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Target Username</label>
-                <input value={boloForm.user} onChange={(e) => setBoloForm({ ...boloForm, user: e.target.value })} placeholder="Enter username" required className={inputClass} />
+                <input value={boloForm.user} onChange={(e) => setBoloForm({ ...boloForm, user: e.target.value })} placeholder="Enter username" required className={INPUT} />
               </div>
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Reason</label>
-                <textarea value={boloForm.reason} onChange={(e) => setBoloForm({ ...boloForm, reason: e.target.value })} required placeholder="Why should this player be banned?" className={`${inputClass} h-32`} />
+                <textarea value={boloForm.reason} onChange={(e) => setBoloForm({ ...boloForm, reason: e.target.value })} required placeholder="Why should this player be banned?" className={`${INPUT} h-32`} />
               </div>
               <button type="submit" disabled={loading} className="w-full bg-amber-600 hover:bg-amber-500 text-white py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-amber-900/20 disabled:opacity-50">
                 {loading ? "Submitting..." : "Create BOLO"}
@@ -265,21 +295,76 @@ export default function StaffPage() {
               {filtered.length === 0 ? (
                 <p className="text-zinc-500 text-sm italic py-4 text-center">No logs found.</p>
               ) : filtered.map((l) => (
-                <div key={l._id} className="bg-[#09090b] p-3.5 rounded-xl border border-zinc-800">
+                <div key={l._id} className="bg-[#09090b] p-4 rounded-xl border border-zinc-800 group hover:border-zinc-700 transition-colors">
                   <div className="flex items-center gap-2 mb-1.5">
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${l.type === "ban" ? "bg-rose-500/10 text-rose-400 border-rose-500/20" : l.type === "kick" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : l.type === "bolo" ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"}`}>
                       {l.type.toUpperCase()}
                     </span>
-                    <span className="text-white text-sm font-bold truncate">{l.robloxUsername}</span>
+                    <span className={`text-sm font-bold truncate ${l.status === 'voided' ? 'text-zinc-500 line-through' : 'text-white'}`}>{l.robloxUsername}</span>
+                    {l.status === 'voided' && <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded">VOIDED</span>}
                   </div>
-                  <p className="text-zinc-400 text-xs line-clamp-2">{l.reason}</p>
+                  <p className={`text-xs line-clamp-2 ${l.status === 'voided' ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}>{l.reason}</p>
                   <p className="text-zinc-600 text-[10px] mt-1.5 font-medium">{new Date(l.timestamp).toLocaleString()}</p>
+                  
+                  {/* High Rank Action Buttons */}
+                  {hasAdminAccess && (
+                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-zinc-800/60 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button onClick={() => { setEditingLog(l); setEditReason(l.reason); }} className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                        <Pencil className="w-3 h-3" /> Edit
+                      </button>
+                      <button onClick={() => handleVoid(l._id)} disabled={l.status === 'voided'} className="flex-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white py-1.5 rounded-lg text-xs font-bold transition-colors border border-rose-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <Trash2 className="w-3 h-3" /> Void
+                      </button>
+                      <button onClick={() => setViewingLog(l)} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 p-1.5 rounded-lg transition-colors">
+                        <Info className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         </div>
       </div>
+
+      {/* ─── EDIT MODAL ─── */}
+      {editingLog && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={() => setEditingLog(null)}>
+          <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold text-lg mb-4 flex items-center gap-2"><Pencil className="w-4 h-4 text-blue-400"/> Edit Punishment</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label>
+                <textarea value={editReason} onChange={e => setEditReason(e.target.value)} className={`${INPUT} h-24`} />
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => setEditingLog(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold">Cancel</button>
+              <button onClick={handleEditSave} disabled={loading} className="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2">
+                <Save className="w-4 h-4" /> Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── VIEW INFO MODAL ─── */}
+      {viewingLog && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={() => setViewingLog(null)}>
+          <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold text-lg mb-4 flex items-center gap-2"><Info className="w-4 h-4 text-purple-400"/> Case Details</h3>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Case ID</span><span className="text-white font-mono">{viewingLog.punishmentId || viewingLog._id}</span></div>
+              <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">User</span><span className="text-white">{viewingLog.robloxUsername}</span></div>
+              <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Type</span><span className="text-white uppercase">{viewingLog.type}</span></div>
+              <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Status</span><span className={`font-bold uppercase ${viewingLog.status === 'voided' ? 'text-rose-400' : 'text-emerald-400'}`}>{viewingLog.status || 'Active'}</span></div>
+              <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Date</span><span className="text-white">{new Date(viewingLog.timestamp).toLocaleString()}</span></div>
+              <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Logged By</span><span className="text-white">{viewingLog.loggedByUsername || 'Dashboard'}</span></div>
+            </div>
+            <button onClick={() => setViewingLog(null)} className="w-full mt-6 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold">Close</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
