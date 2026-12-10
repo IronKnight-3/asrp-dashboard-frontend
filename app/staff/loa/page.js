@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
-import { CalendarOff } from "lucide-react";
+import { CalendarOff, ArrowLeft } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import Link from "next/link";
 
 export default function LOAPage() {
   const [loas, setLoas] = useState([]);
@@ -9,84 +10,74 @@ export default function LOAPage() {
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const fetchLoas = () => {
-    apiFetch('/api/staff/loa/me').then(r => r.json()).then(setLoas).catch(() => {});
-  };
-
+  const fetchLoas = () => { apiFetch('/api/staff/loa/me').then(r => r.json()).then(setLoas).catch(() => {}); };
   useEffect(() => { fetchLoas(); }, []);
 
   const submitLOA = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+    e.preventDefault(); setLoading(true);
     try {
-      const res = await apiFetch('/api/staff/loa', {
-        method: 'POST',
-        body: JSON.stringify({ days: parseInt(days), reason })
-      });
+      const res = await apiFetch('/api/staff/loa', { method: 'POST', body: JSON.stringify({ days: parseInt(days), reason }) });
       const data = await res.json();
-      if (res.ok) {
-        alert("LOA Requested!");
-        setDays(""); setReason("");
-        fetchLoas();
-      } else {
-        alert(`Error: ${data.error}`);
-      }
-    } catch (err) {
-      alert(err.message);
-    }
+      if (res.ok) { alert("LOA Requested!"); setDays(""); setReason(""); fetchLoas(); } 
+      else alert(`Error: ${data.error}`);
+    } catch (err) { alert(err.message); }
     setLoading(false);
   };
 
-  return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="bg-[#141414] border border-gray-800 rounded-xl p-6 md:p-8">
-        <h1 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
-          <CalendarOff className="text-green-500 w-7 h-7" /> Request Leave of Absence
-        </h1>
-        <form onSubmit={submitLOA} className="space-y-5">
-          <div>
-            <label className="text-gray-400 text-sm font-medium mb-1 block">How many days? (Minimum 7)</label>
-            <input 
-              type="number" min="7" value={days} onChange={(e) => setDays(e.target.value)} required 
-              className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-green-500 transition-colors" 
-            />
-          </div>
-          <div>
-            <label className="text-gray-400 text-sm font-medium mb-1 block">Reason</label>
-            <textarea 
-              value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="Please provide a detailed reason..."
-              className="w-full bg-[#0a0a0a] border border-gray-700 rounded-lg px-4 py-3 text-white h-32 focus:outline-none focus:border-green-500 transition-colors" 
-            />
-          </div>
-          <button type="submit" disabled={loading} className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold transition-colors shadow-lg shadow-green-900/20">
-            {loading ? "Submitting..." : "Submit LOA Request"}
-          </button>
-        </form>
-      </div>
+  const inputClass = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all placeholder:text-zinc-600";
 
-      <div className="bg-[#141414] border border-gray-800 rounded-xl p-6 md:p-8">
-        <h2 className="text-lg font-bold text-white mb-4">My LOA History</h2>
-        {loas.length === 0 ? (
-          <p className="text-gray-500 text-sm italic">You have no LOA history.</p>
-        ) : (
-          <div className="space-y-3">
-            {loas.map((loa) => (
-              <div key={loa._id} className="bg-[#0a0a0a] p-4 rounded-lg border border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div>
-                  <p className="text-white font-medium">{loa.days} Days - {loa.reason}</p>
-                  <p className="text-gray-500 text-xs mt-1">Starts: {new Date(loa.startsAt).toLocaleDateString()}</p>
+  return (
+    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
+      <Link href="/staff" className="inline-flex items-center gap-2 text-zinc-400 hover:text-white text-sm font-bold transition-colors">
+        <ArrowLeft className="w-4 h-4" /> Back to Staff Panel
+      </Link>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-8 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/5 rounded-full blur-3xl" />
+          <h1 className="text-2xl font-extrabold text-white mb-8 flex items-center gap-3">
+            <CalendarOff className="text-emerald-400 w-7 h-7" /> Request LOA
+          </h1>
+          <form onSubmit={submitLOA} className="space-y-5 relative z-10">
+            <div>
+              <label className="text-zinc-400 text-sm font-bold mb-2 block">Duration (Days)</label>
+              <input type="number" min="7" value={days} onChange={(e) => setDays(e.target.value)} required placeholder="Minimum 7 days" className={inputClass} />
+            </div>
+            <div>
+              <label className="text-zinc-400 text-sm font-bold mb-2 block">Detailed Reason</label>
+              <textarea value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="Please provide a detailed reason..." className={`${inputClass} h-32`} />
+            </div>
+            <button type="submit" disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-emerald-900/20 disabled:opacity-50">
+              {loading ? "Submitting..." : "Submit Request"}
+            </button>
+          </form>
+        </div>
+
+        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-8">
+          <h2 className="text-lg font-bold text-white mb-6">My LOA History</h2>
+          {loas.length === 0 ? (
+            <p className="text-zinc-500 text-sm italic py-8 text-center border border-dashed border-zinc-800 rounded-xl">You have no LOA history.</p>
+          ) : (
+            <div className="space-y-3">
+              {loas.map((loa) => (
+                <div key={loa._id} className="bg-[#09090b] p-5 rounded-xl border border-zinc-800 flex flex-col justify-between gap-3 hover:border-zinc-700 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <p className="text-white font-bold">{loa.days} Days</p>
+                    <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest border ${
+                      loa.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                      loa.status === 'denied' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
+                      'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                    }`}>
+                      {loa.status}
+                    </span>
+                  </div>
+                  <p className="text-zinc-400 text-sm line-clamp-2">{loa.reason}</p>
+                  <p className="text-zinc-600 text-xs font-medium">Starts: {new Date(loa.startsAt).toLocaleDateString()}</p>
                 </div>
-                <span className={`px-3 py-1 rounded text-xs font-bold w-fit ${
-                  loa.status === 'approved' ? 'bg-green-900/50 text-green-400 border border-green-800' :
-                  loa.status === 'denied' ? 'bg-red-900/50 text-red-400 border border-red-800' :
-                  'bg-yellow-900/50 text-yellow-400 border border-yellow-800'
-                }`}>
-                  {loa.status.toUpperCase()}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
