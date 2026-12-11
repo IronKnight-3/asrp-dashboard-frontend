@@ -819,7 +819,7 @@ function MarketplaceTab() {
   const [viewAd, setViewAd] = useState(null);
   const [busyId, setBusyId] = useState("");
   const [mode, setMode] = useState("role"); // role | ad
-  const [form, setForm] = useState({ discordId: "", gamepassId: "", robloxId: "", adContent: "", giveawayPrize: "", priority: false, reason: "" });
+  const [form, setForm] = useState({ discordId: "", gamepassId: "", reason: "" });
   const [revokeForm, setRevokeForm] = useState({ discordId: "", gamepassId: "", reason: "" });
 
   const load = () => {
@@ -876,10 +876,10 @@ function MarketplaceTab() {
         if (res.ok) notify("Gift DM sent — they'll get the role when they claim it.", "success");
         else notify(d.error || "Grant failed", "error");
       } else {
-        const res = await apiFetch("/api/admin/marketplace/ads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: form.discordId.trim(), robloxId: form.robloxId.trim(), gamepassId: form.gamepassId, adContent: form.adContent, giveawayPrize: form.giveawayPrize, priority: form.priority }) });
+        const res = await apiFetch("/api/admin/marketplace/grant-ad", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: form.discordId.trim(), gamepassId: form.gamepassId, reason: form.reason || "" }) });
         const d = await res.json().catch(() => ({}));
-        if (res.ok) { notify("Advertisement queued.", "success"); load(); }
-        else notify(d.error || "Could not queue advertisement", "error");
+        if (res.ok) notify("Gift DM sent — they'll claim it and submit their advertisement themselves.", "success");
+        else notify(d.error || "Grant failed", "error");
       }
     } catch (e) { notify(e.message, "error"); }
   };
@@ -973,10 +973,10 @@ function MarketplaceTab() {
         <div className="xl:col-span-2 space-y-4">
           <div className="card p-5">
             <h3 className="text-white font-extrabold mb-1">Grant Marketplace Item</h3>
-            <p className="text-zinc-500 text-xs mb-3">Gift a role — the member gets a Claim DM, exactly like the bot&apos;s /marketplace give, and receives the role when they claim it. Or queue an advertisement on someone&apos;s behalf.</p>
+            <p className="text-zinc-500 text-xs mb-3">Gift a role or an advertisement — the member gets a Claim DM, exactly like the bot&apos;s /marketplace give. Roles are added when they claim; advertisements are claimed first, then the member submits their own ad text/prize themselves for review.</p>
             <div className="flex gap-1.5 mb-3">
               <button onClick={() => setMode("role")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === "role" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Role (Plus/Premium)</button>
-              <button onClick={() => setMode("ad")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === "ad" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Queue advertisement</button>
+              <button onClick={() => setMode("ad")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === "ad" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Gift advertisement</button>
             </div>
             <div className="space-y-2.5">
               <input className={INPUT} placeholder="Discord user ID" value={form.discordId} onChange={(e) => setForm({ ...form, discordId: e.target.value })} />
@@ -984,16 +984,8 @@ function MarketplaceTab() {
                 <option value="">Select item…</option>
                 {(mode === "role" ? roleTiers : adTiers).map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
               </select>
-              {mode === "ad" && (
-                <>
-                  <input className={INPUT} placeholder="Roblox ID it was purchased on" value={form.robloxId} onChange={(e) => setForm({ ...form, robloxId: e.target.value })} />
-                  <textarea className={INPUT} rows={3} placeholder="Advertisement text…" value={form.adContent} onChange={(e) => setForm({ ...form, adContent: e.target.value })} />
-                  <input className={INPUT} placeholder="Giveaway prize (giveaways only)" value={form.giveawayPrize} onChange={(e) => setForm({ ...form, giveawayPrize: e.target.value })} />
-                  <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold"><input type="checkbox" checked={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.checked })} className="accent-rose-500" /> Priority (posts first)</label>
-                </>
-              )}
-              {mode === "role" && <input className={INPUT} placeholder="Reason shown in their DM (optional)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />}
-              <button onClick={submitGrant} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98]">{mode === "role" ? "Send gift DM" : "Queue advertisement"}</button>
+              <input className={INPUT} placeholder="Reason shown in their DM (optional)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+              <button onClick={submitGrant} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98]">Send gift DM</button>
             </div>
           </div>
 

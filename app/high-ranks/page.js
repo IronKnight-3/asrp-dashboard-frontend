@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag } from "lucide-react";
+import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
@@ -116,6 +116,14 @@ function InfractionsPanel() {
               <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${INFRACTION_STATUS_STYLE[r.status] || INFRACTION_STATUS_STYLE.active}`}>{r.status}</span>
             </div>
             <p className="text-zinc-400 text-sm mb-3 flex-1">{r.reason}</p>
+            {(Array.isArray(r.evidenceUrls) && r.evidenceUrls.length > 0 || r.evidenceRef) && (
+              <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Proof:</span>
+                {[...new Set([...(r.evidenceUrls || []), ...(r.evidenceRef ? [r.evidenceRef] : [])])].map((u, i) => (
+                  <a key={i} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-white/5 border border-white/10 text-sky-300 hover:bg-white/10 transition-colors"><Paperclip className="w-3 h-3" /> {i + 1}</a>
+                ))}
+              </div>
+            )}
             {r.type === "suspension" && r.endsAt && r.status === "active" && <p className="text-amber-400/90 text-xs mb-2">Suspended until {fmtDT(r.endsAt)}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-3 border-t border-zinc-800/50">
               <p className="text-zinc-600 text-[10px]">{fmtDT(r.timestamp || r.createdAt)} · by {r.issuerName || r.issuedById}</p>
@@ -138,9 +146,31 @@ function InfractionsPanel() {
 function InfractionModal({ onClose, onCreated }) {
   const [staffList, setStaffList] = useState([]);
   const [form, setForm] = useState({ staffId: "", type: "warning", reason: "", durationDays: 3, evidenceUrls: "" });
+  const [evidenceFiles, setEvidenceFiles] = useState([]);
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => { apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {}); }, []);
+
+  const uploadEvidence = async (fileList) => {
+    const files = [...(fileList || [])].filter(Boolean).slice(0, 5 - evidenceFiles.length);
+    if (!files.length) return;
+    setUploadingEvidence(true);
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        if (!/^(image|video)\//.test(file.type || "")) { notify(`"${file.name}" is not an image or video.`, "error"); continue; }
+        if (file.size > 25 * 1024 * 1024) { notify(`"${file.name}" is over the 25MB limit.`, "error"); continue; }
+        const dataBase64 = await new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "").split(",")[1] || ""); rd.onerror = reject; rd.readAsDataURL(file); });
+        const r = await apiFetch("/api/evidence/upload", { method: "POST", body: JSON.stringify({ name: file.name, mime: file.type, dataBase64 }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.url) { notify(d.error || `Upload failed for ${file.name}`, "error"); continue; }
+        uploaded.push({ name: d.filename || file.name, url: d.url });
+      }
+      if (uploaded.length) setEvidenceFiles((prev) => [...prev, ...uploaded].slice(0, 5));
+    } catch (e) { notify(e.message, "error"); }
+    setUploadingEvidence(false);
+  };
 
   const save = async () => {
     setSaving(true);
@@ -149,7 +179,7 @@ function InfractionModal({ onClose, onCreated }) {
         staffId: form.staffId,
         type: form.type,
         reason: form.reason,
-        evidenceUrls: form.evidenceUrls.split(/[\s,]+/).filter(Boolean),
+        evidenceUrls: [...evidenceFiles.map((f) => f.url), ...form.evidenceUrls.split(/[\s,]+/).filter(Boolean)].slice(0, 5),
         ...(form.type === "suspension" ? { durationDays: Number(form.durationDays) || 3 } : {}),
       };
       const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
@@ -174,11 +204,30 @@ function InfractionModal({ onClose, onCreated }) {
           {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
           <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord (<code>/infraction</code>) — they need rank changes / management approval.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Evidence URLs</label><input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="Comma separated" className={INPUT} /></div>
+          <div>
+            <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
+            <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
+              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
+              <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={e => { uploadEvidence(e.target.files); e.target.value = ""; }} />
+            </label>
+            {evidenceFiles.length > 0 && (
+              <div className="mt-2 space-y-1">
+                {evidenceFiles.map((f) => (
+                  <div key={f.url} className="flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs">
+                    <Paperclip className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-zinc-200 truncate flex-1 hover:underline">{f.name}</a>
+                    <button onClick={() => setEvidenceFiles(evidenceFiles.filter((x) => x.url !== f.url))} className="text-zinc-500 hover:text-rose-300 shrink-0" title="Remove"><X className="w-3.5 h-3.5" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="…or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
+            <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered in the infraction log (up to 5 files).</p>
+          </div>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
-          <button onClick={save} disabled={saving || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}>{saving ? "Saving…" : "Create"}</button>
+          <button onClick={save} disabled={saving || uploadingEvidence || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}>{saving ? "Saving…" : "Create"}</button>
         </div>
       </div>
     </div>

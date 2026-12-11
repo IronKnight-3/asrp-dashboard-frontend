@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert } from "lucide-react";
+import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert, Lightbulb, ThumbsUp, ThumbsDown } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { notify, confirmAction } from "@/lib/dialog";
+import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
 // Discord Staff page — visible to the Administration tier + holders of the
 // Discord Staff role (1459609014865236030). Only Ownership and the appeal
@@ -45,6 +45,12 @@ export default function DiscordStaffPage() {
   const [lookupData, setLookupData] = useState(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState("");
+  const [appealCounts, setAppealCounts] = useState(null);
+  const [appealSearch, setAppealSearch] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsError, setSuggestionsError] = useState(null);
+  const [myRole, setMyRole] = useState(null);
+  const [decidingId, setDecidingId] = useState(null);
 
   const doLookup = async (overrideId) => {
     const id = String(overrideId || lookupInput || "").trim();
@@ -65,6 +71,7 @@ export default function DiscordStaffPage() {
       .then((r) => r.json())
       .then((d) => {
         setAppeals(Array.isArray(d.appeals) ? d.appeals : []);
+        if (d.counts) setAppealCounts(d.counts);
         if (typeof d.canReviewAppeals === "boolean") setCanReview(d.canReviewAppeals);
         if (typeof d.canReviewErlcAppeals === "boolean") setCanReviewErlc(d.canReviewErlcAppeals);
       })
@@ -78,11 +85,34 @@ export default function DiscordStaffPage() {
       .catch((e) => setModsError(e.message || "Could not load moderations."));
   };
 
+  const loadSuggestions = () => {
+    apiFetch("/api/suggestions")
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.error || `Request failed (${r.status})`); return d; })
+      .then((d) => { setSuggestions(Array.isArray(d.suggestions) ? d.suggestions : []); setSuggestionsError(null); })
+      .catch((e) => setSuggestionsError(e.message || "Could not load suggestions."));
+  };
+  const decideSuggestion = async (sg, decision) => {
+    let reason = "";
+    if (decision === "denied") {
+      reason = await promptAction({ title: "Deny this suggestion?", message: "The suggestion card in Discord updates with the outcome.", placeholder: "Reason for denying (optional)…", confirmText: "Deny", danger: true });
+      if (reason === null) return;
+    } else if (!(await confirmAction({ title: "Approve this suggestion?", message: "It will be marked approved on the Discord card and the Suggestions page.", confirmText: "Approve" }))) return;
+    setDecidingId(sg.suggestionId);
+    try {
+      const r = await apiFetch(`/api/suggestions/${encodeURIComponent(sg.suggestionId)}/decide`, { method: "POST", body: JSON.stringify({ decision, reason: reason || undefined }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.success) { notify(`Suggestion ${decision}.`, "success"); loadSuggestions(); }
+      else notify(d.error || "Could not decide this suggestion", "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setDecidingId(null); }
+  };
+
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
         const view = !!d.canViewDiscordStaff || d.role === "administration" || d.role === "ownership";
+        setMyRole(d.role || null);
         setCanView(view);
         setCanReview(!!d.canReviewAppeals || d.role === "ownership");
         setCanReviewErlc(!!d.canReviewErlcAppeals || !!d.canReviewAppeals || d.role === "ownership");
@@ -92,7 +122,7 @@ export default function DiscordStaffPage() {
   }, []);
 
   useEffect(() => {
-    if (canView) { loadAppeals(); loadModerations(); }
+    if (canView) { loadAppeals(); loadModerations(); loadSuggestions(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canView, statusFilter]);
 
@@ -129,6 +159,15 @@ export default function DiscordStaffPage() {
     }
   };
 
+  const visibleAppeals = (() => {
+    const q = appealSearch.trim().toLowerCase();
+    if (!q) return appeals;
+    return appeals.filter((a) => [a.discordUsername, a.robloxUsername, a.discordId, a.caseNumber ? `#${a.caseNumber}` : "", String(a.caseNumber || ""), TYPE_LABELS[a.type] || a.type, a.status].some((v) => String(v || "").toLowerCase().includes(q)));
+  })();
+  const isOwner = myRole === "ownership";
+  const pendingSuggestions = suggestions.filter((s) => s.status === "pending");
+  const decidedSuggestions = suggestions.filter((s) => s.status !== "pending");
+
   if (!checked) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking access…</p>;
   if (!canView) {
     return (
@@ -145,7 +184,7 @@ export default function DiscordStaffPage() {
       <div>
         <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Gavel className="w-6 h-6 text-rose-400" /> Discord Staff</h1>
         <p className="text-zinc-500 text-sm mt-1">
-          Ban/kick/blacklist appeals submitted on the public <span className="text-zinc-300 font-bold">/appeals</span> page, plus recent Discord moderations and a user mod-history lookup.
+          Ban/kick/blacklist appeals submitted on the public <span className="text-zinc-300 font-bold">/appeals</span> page, plus recent Discord moderations, member suggestions and a user mod-history lookup.
           {!canReview && !canReviewErlc && <span className="text-amber-300/90"> You have view-only access — only Ownership and the appeal reviewer roles can approve or deny.</span>}
         </p>
       </div>
@@ -235,16 +274,28 @@ export default function DiscordStaffPage() {
                 <button key={s} onClick={() => setStatusFilter(s)} className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all ${statusFilter === s ? "bg-rose-600 text-white" : "text-zinc-400 hover:text-white"}`}>{s}</button>
               ))}
             </div>
-            <button onClick={() => { loadAppeals(); loadModerations(); }} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300" title="Refresh"><RefreshCw className="w-4 h-4" /></button>
+            <button onClick={() => { loadAppeals(); loadModerations(); loadSuggestions(); }} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300" title="Refresh"><RefreshCw className="w-4 h-4" /></button>
           </div>
+        </div>
+        {appealCounts && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-300"><Clock className="w-3.5 h-3.5" /> {appealCounts.pending} pending</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300"><CheckCircle2 className="w-3.5 h-3.5" /> {appealCounts.approved} approved</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-300"><XCircle className="w-3.5 h-3.5" /> {appealCounts.denied} denied</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-300"><Gavel className="w-3.5 h-3.5" /> {appealCounts.total} total</span>
+          </div>
+        )}
+        <div className="relative mb-3">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input value={appealSearch} onChange={(e) => setAppealSearch(e.target.value)} placeholder="Search appeals by username, Roblox name, case # or ID…" className={`${INPUT} pl-10`} />
         </div>
         {loading ? (
           <p className="text-zinc-500 text-sm italic py-6 text-center">Loading appeals…</p>
-        ) : appeals.length === 0 ? (
-          <p className="text-zinc-500 text-sm italic py-6 text-center">No {statusFilter === "all" ? "" : `${statusFilter} `}appeals right now.</p>
+        ) : visibleAppeals.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">{appealSearch.trim() ? "No appeals match your search." : <>No {statusFilter === "all" ? "" : `${statusFilter} `}appeals right now.</>}</p>
         ) : (
           <div className="space-y-2">
-            {appeals.map((a) => (
+            {visibleAppeals.map((a) => (
               <button key={a._id} onClick={() => { setSelected(a); setReviewNote(""); setReviewError(""); }} className="w-full flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3 hover:border-white/15 transition-colors text-left">
                 <div className="min-w-0 flex-1">
                   <p className="text-white text-sm font-bold truncate">
@@ -287,6 +338,45 @@ export default function DiscordStaffPage() {
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold flex items-center gap-2 mb-1"><Lightbulb className="w-5 h-5 text-rose-400" /> Suggestions {pendingSuggestions.length > 0 && <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-300">{pendingSuggestions.length} pending</span>}</h2>
+        <p className="text-zinc-500 text-xs mb-4">Member suggestions submitted with <span className="text-zinc-300 font-bold">/suggestion</span> or the Suggestions page, newest first. {isOwner ? "As Ownership you can approve or deny them right here — the Discord card updates too." : "Deciding suggestions is Ownership-only, so these are read-only for you."}</p>
+        {suggestions.length === 0 ? (
+          suggestionsError ? (
+            <p className="text-rose-400 text-sm py-6 text-center">Couldn’t load suggestions: {suggestionsError}</p>
+          ) : (
+            <p className="text-zinc-500 text-sm italic py-6 text-center">No suggestions yet.</p>
+          )
+        ) : (
+          <div className="space-y-2">
+            {[...pendingSuggestions, ...decidedSuggestions].map((sg) => (
+              <div key={sg.suggestionId} className="bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                <div className="flex items-start gap-3 flex-wrap">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-zinc-100 text-sm whitespace-pre-wrap break-words">{sg.content}</p>
+                    <p className="text-zinc-500 text-[11px] mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-bold text-zinc-300">@{sg.username || sg.userId}</span>
+                      <span className="font-mono">{sg.suggestionId}</span>
+                      {sg.timestamp ? <span>{new Date(sg.timestamp).toLocaleString()}</span> : null}
+                      <span className="inline-flex items-center gap-1 text-emerald-300/90"><ThumbsUp className="w-3 h-3" /> {sg.upvotes}</span>
+                      <span className="inline-flex items-center gap-1 text-rose-300/90"><ThumbsDown className="w-3 h-3" /> {sg.downvotes}</span>
+                    </p>
+                    {sg.actionReason && <p className="text-zinc-500 text-[11px] mt-0.5">Reason: <span className="text-zinc-300">{sg.actionReason}</span>{sg.actionedBy ? <> · by <span className="font-mono">&lt;@{sg.actionedBy}&gt;</span></> : null}</p>}
+                  </div>
+                  <StatusBadge status={sg.status} />
+                </div>
+                {isOwner && sg.status === "pending" && (
+                  <div className="flex gap-2 mt-3">
+                    <button disabled={decidingId === sg.suggestionId} onClick={() => decideSuggestion(sg, "approved")} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3.5 py-2 rounded-xl text-xs flex-1`}><CheckCircle2 className="w-3.5 h-3.5" /> {decidingId === sg.suggestionId ? "Working…" : "Approve"}</button>
+                    <button disabled={decidingId === sg.suggestionId} onClick={() => decideSuggestion(sg, "denied")} className={`${BTN} bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-3.5 py-2 rounded-xl text-xs flex-1`}><XCircle className="w-3.5 h-3.5" /> Deny</button>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>
