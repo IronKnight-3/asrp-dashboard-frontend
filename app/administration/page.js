@@ -232,6 +232,12 @@ function MemberProfilesTab() {
             {p.verification ? (
               <p className="text-sm mt-2">Roblox: <a href={`https://www.roblox.com/users/${p.verification.robloxId}/profile`} target="_blank" rel="noreferrer" className="text-rose-300 font-bold hover:underline inline-flex items-center gap-1">{p.verification.robloxUsername || p.verification.robloxId} <ExternalLink className="w-3 h-3" /></a> <span className="text-zinc-500 text-xs">verified {p.verification.verifiedAt ? fmtDateTime(p.verification.verifiedAt) : ""}</span></p>
             ) : <p className="text-amber-300 text-sm mt-2 font-semibold">Not Discord-verified (no linked Roblox account).</p>}
+            {p.altFlag && (
+              <p className="text-rose-300 text-xs font-bold bg-rose-500/10 border border-rose-500/40 rounded-xl px-3 py-2 mt-2.5 flex items-start gap-1.5">
+                <Flag className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{p.altFlag.reason === "banned_alt" ? "Possible alt of a banned player — " : p.altFlag.reason === "banned_roblox" ? "This Roblox account has an active ER:LC ban — " : "Shared Roblox account — "}{p.altFlag.matched?.length ? `also linked to ${p.altFlag.matched.map((m) => m.discordId).join(", ")}` : ""} Review in Administration → Role Audit.</span>
+              </p>
+            )}
             {p.roles?.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-3">{p.roles.map((r) => <span key={r.id} className="text-[11px] font-bold rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-zinc-200">{r.name}</span>)}</div>
             )}
@@ -321,8 +327,10 @@ function MemberProfilesTab() {
 // ───────────────────── ROLE AUDIT REPORT ─────────────────────
 function RoleAuditTab() {
   const [data, setData] = useState(null);
+  const [altFlags, setAltFlags] = useState(null);
   useEffect(() => {
     apiFetch("/api/admin/role-audit").then((r) => r.json()).then((d) => { if (!d.error) setData(d); else setData({ counts: {}, unverified: [], duplicates: [], inactive14d: [] }); }).catch(() => setData({ counts: {}, unverified: [], duplicates: [] , inactive14d: [] }));
+    apiFetch("/api/admin/alt-flags").then((r) => r.json()).then((d) => setAltFlags(d.error ? { flags: [], count: 0 } : d)).catch(() => setAltFlags({ flags: [], count: 0 }));
   }, []);
   if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Running audit…</p></div>;
   const c = data.counts || {};
@@ -355,6 +363,18 @@ function RoleAuditTab() {
             <span className="text-zinc-500 text-xs">{d.discordIds.join(" · ")}</span>
           </div>
         )) : <p className="text-zinc-600 text-sm italic">No Roblox account is linked to more than one Discord.</p>}
+      </ProfileCard>
+      <ProfileCard title={`Alt-account flags (${altFlags?.count ?? "…"})`}>
+        <p className="text-zinc-500 text-xs mb-3">Roblox accounts linked to multiple Discord accounts, or linked to an account with an active ER:LC ban. Computed live from verifications + bans.</p>
+        {altFlags === null ? <p className="text-zinc-500 text-sm italic">Checking linked accounts…</p> : altFlags.flags?.length ? altFlags.flags.map((f, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2 bg-black/40 border border-rose-500/25 rounded-xl px-3.5 py-2.5 mb-2">
+            <Flag className="w-4 h-4 text-rose-300 shrink-0" />
+            <span className="text-zinc-100 font-bold text-sm">{f.discordUsername || f.discordId}</span>
+            <span className="text-rose-300 text-xs font-semibold">{f.robloxUsername || f.robloxId}</span>
+            <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 uppercase ${f.reason === "shared_roblox" ? "bg-amber-500/15 text-amber-300" : "bg-rose-500/20 text-rose-200"}`}>{f.reason === "shared_roblox" ? "Shared Roblox account" : f.reason === "banned_roblox" ? "Banned Roblox account" : "Possible banned alt"}</span>
+            <span className="text-zinc-500 text-xs">also linked to {(f.matched || []).map((m) => m.discordUsername || m.discordId).join(", ") || "—"}</span>
+          </div>
+        )) : <p className="text-zinc-600 text-sm italic">No shared or banned linked accounts found.</p>}
       </ProfileCard>
       <ProfileCard title={`No shifts in 14 days (${data.inactive14d?.length || 0})`}>
         {data.inactive14d?.length ? data.inactive14d.map((s) => <Row key={s.discordId} name={s.username || s.discordId} sub={s.discordId} />) : <p className="text-zinc-600 text-sm italic">Every tracked staffer shifted within 14 days.</p>}

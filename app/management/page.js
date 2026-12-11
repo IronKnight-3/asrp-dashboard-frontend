@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
-  RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
+  RefreshCw, Server, Shield, UserCheck, Square, Save, Plus, X, CheckCircle,
   Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -33,6 +33,7 @@ const TABS = [
   { id: "applications", label: "Applications", icon: ClipboardList },
   { id: "trainings", label: "Trainings", icon: GraduationCap },
   { id: "feedback", label: "Staff Feedback", icon: Star },
+  { id: "onboarding", label: "Onboarding", icon: UserCheck },
   { id: "auditcad", label: "CAD Audit", icon: History },
 ];
 
@@ -132,6 +133,7 @@ export default function ManagementPage() {
           {tab === "applications" && <ApplicationsTab />}
           {tab === "trainings" && <TrainingsTab />}
           {tab === "feedback" && <FeedbackTab />}
+          {tab === "onboarding" && <OnboardingTab />}
           {tab === "auditcad" && <CadAuditTab />}
           </TabErrorBoundary>
         </div>
@@ -1174,6 +1176,47 @@ function ApplicationsTab() {
       <p className="text-zinc-400 text-sm">Pending civilian license and job applications. Approving DMs the applicant and flags the license/job on their CAD character(s); denying asks for a reason that's sent to them too.</p>
       {card("License Applications", licenses.length, fetchLicenses, "No pending license applications.", licenses.map((a) => ({ ...a, label: `${a.type} license` })), decideLicense)}
       {card("Civilian Job Applications", jobApps.length, fetchJobs, "No pending job applications.", jobApps.map((a) => ({ ...a, label: String(a.job || "").replace(/_/g, " ") })), decideJob)}
+    </div>
+  );
+}
+
+function OnboardingTab() {
+  const [data, setData] = useState(null);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    apiFetch("/api/management/onboarding").then((r) => r.json()).then((d) => {
+      if (d.error) { notify(d.error, "error"); setData({ members: [], counts: {} }); return; }
+      setData(d);
+    }).catch(() => setData({ members: [], counts: {} }));
+  }, []);
+  if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading onboarding…</p></div>;
+  const STAGES = ["Not verified", "Verified", "Training attended", "Passed training", "First shift done", "Established"];
+  const chipCls = ["bg-zinc-500/15 text-zinc-400 border-zinc-500/30", "bg-sky-500/15 text-sky-300 border-sky-500/30", "bg-amber-500/15 text-amber-300 border-amber-500/30", "bg-violet-500/15 text-violet-300 border-violet-500/30", "bg-emerald-500/15 text-emerald-300 border-emerald-500/30", "bg-emerald-500/25 text-emerald-200 border-emerald-500/50"];
+  const fmtD = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short" }) : "—");
+  const members = (data.members || []).filter((m) => !q.trim() || (m.username || "").toLowerCase().includes(q.trim().toLowerCase()) || String(m.discordId).includes(q.trim()));
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold flex items-center gap-2"><UserCheck className="w-5 h-5 text-emerald-300" /> Staff Onboarding</h2>
+        <p className="text-zinc-500 text-xs mt-1">Every tracked staff member tracked through the pipeline: Roblox verified → training attended → passed → first shift → established (30 days since first shift, or 14+ shifts). Amber badges mark anyone who has not progressed in 7+ days.</p>
+        <div className="flex flex-wrap gap-2 mt-3 items-center">
+          {STAGES.map((s, i) => <span key={s} className={`text-[11px] font-bold rounded-full border px-2.5 py-1 ${chipCls[i]}`}>{s}: {data.counts?.[i] || 0}</span>)}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name or ID…" className={`${INPUT} !w-56 ml-auto`} />
+        </div>
+      </div>
+      <div className="card p-5">
+        {members.length ? members.map((m) => (
+          <div key={m.discordId} className="flex flex-wrap items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3 mb-2">
+            <div className="flex-1 min-w-[160px]">
+              <p className="text-zinc-100 font-bold text-sm">{m.username || m.discordId}</p>
+              <p className="text-zinc-500 text-[11px]">Verified {fmtD(m.verifiedAt)} · Trained {fmtD(m.attendedAt)} · Passed {fmtD(m.passedAt)} · First shift {fmtD(m.firstShiftAt)} · {m.shiftsCount} shifts</p>
+            </div>
+            <span className="flex items-center gap-1 shrink-0">{[1, 2, 3, 4, 5].map((n) => <span key={n} className={`w-5 h-1.5 rounded-full ${m.stage >= n ? "bg-rose-400" : "bg-zinc-700"}`} />)}</span>
+            <span className={`text-[11px] font-bold rounded-full border px-2.5 py-1 shrink-0 ${chipCls[m.stage]}`}>{STAGES[m.stage]}</span>
+            {m.stuckDays !== null && m.stuckDays >= 7 && <span className="text-[11px] font-bold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 px-2.5 py-1 shrink-0">Stuck {m.stuckDays}d</span>}
+          </div>
+        )) : <p className="text-zinc-600 text-sm italic">No staff members match.</p>}
+      </div>
     </div>
   );
 }

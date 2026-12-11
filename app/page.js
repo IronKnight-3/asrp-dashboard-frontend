@@ -114,7 +114,8 @@ export default function Home() {
       {boards && (boards.units?.length || boards.earners?.length || boards.compliant?.length || boards.richest?.length) && (
         <div className="card p-5">
           <h2 className="text-white font-extrabold mb-1 flex items-center gap-2"><Trophy className="w-5 h-5 text-amber-300" /> Leaderboards</h2>
-          <p className="text-zinc-500 text-xs mb-4">Busiest units (7 days) · top earners, most compliant and richest (30 days).</p>
+          <p className="text-zinc-500 text-xs mb-1.5">Busiest units (7 days) · top earners, most compliant and richest (30 days).</p>
+          <p className="mb-4"><a href="/leaderboard" className="text-rose-300 text-xs font-bold hover:text-rose-200 transition-colors">View the full staff leaderboard →</a></p>
           <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {[
               { title: "Busiest units", icon: Siren, sub: "calls handled · 7d", rows: boards.units, fmt: (r) => `${r.count} calls` },
