@@ -54,12 +54,12 @@ export default function ManagementPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 bg-[#18181b] border border-zinc-800/80 rounded-2xl p-2 shadow-xl shadow-black/20">
+      <div className="flex gap-2 overflow-x-auto lg:flex-wrap bg-[#18181b] border border-zinc-800/80 rounded-2xl p-2 shadow-xl shadow-black/20 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] -mx-1 px-3 lg:mx-0 lg:px-2">
         {TABS.map(t => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.97] ${active ? "bg-rose-600 text-white shadow-lg shadow-rose-900/40" : "text-zinc-400 hover:text-white hover:bg-zinc-800"}`}>
+            <button key={t.id} onClick={() => setTab(t.id)} className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.97] ${active ? "bg-rose-600 text-white shadow-lg shadow-rose-900/40" : "text-zinc-400 hover:text-white hover:bg-zinc-800"}`}> 
               <Icon className="w-4 h-4" />{t.label}
             </button>
           );
@@ -69,7 +69,7 @@ export default function ManagementPage() {
       {role && !["management", "ownership"].includes(role) ? (
         <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-8 text-rose-400 font-bold text-center">Management access required.</div>
       ) : (
-        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-6 min-h-[500px] shadow-xl shadow-black/20">
+        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-4 sm:p-6 min-h-[500px] shadow-xl shadow-black/20">
           <TabErrorBoundary key={tab}>
           {tab === "overview" && <OverviewTab />}
           {tab === "tickets" && <TicketsTab />}
@@ -133,7 +133,7 @@ function OverviewTab() {
               <div className="flex items-center gap-2"><Server className="w-5 h-5 text-rose-500" /><h3 className="text-white font-bold">ER:LC Live</h3></div>
               <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-md border ${data.erlc.isOnline ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>{data.erlc.isOnline ? "Online" : "Offline"}</span>
             </div>
-            <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
               <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Players</p><p className="text-white text-xl font-bold tabular-nums">{data.erlc.players ?? 0}<span className="text-zinc-500 text-xs">/{data.erlc.maxPlayers || 40}</span></p></div>
               <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Queue</p><p className="text-white text-xl font-bold tabular-nums">{data.erlc.queue ?? 0}</p></div>
               <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Staff</p><p className="text-white text-xl font-bold tabular-nums">{data.erlc.staff ?? 0}</p></div>
@@ -153,7 +153,7 @@ function OverviewTab() {
       </div>
 
       {/* Secondary ops strip */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
           { label: "On Break", value: data.onBreak, color: "text-amber-400" },
           { label: "Open Infractions", value: data.activeInfractions, color: "text-rose-400" },

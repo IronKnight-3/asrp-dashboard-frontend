@@ -214,7 +214,7 @@ export default function PlayPage() {
               </datalist>
               {nowInTz && <p className="text-zinc-500 text-[11px] mt-1.5">That&apos;s <span className="text-zinc-300 font-bold">{nowInTz}</span> for you right now.</p>}
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-zinc-400 text-xs font-bold block mb-2">Usually active from</label>
                 <select value={form.activeStart} onChange={(e) => setForm({ ...form, activeStart: Number(e.target.value) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 

@@ -9,6 +9,18 @@ export default function AppShell({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isOpen, setIsOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  // Desktop sidebar collapse (icon rail), remembered per browser.
+  useEffect(() => {
+    try { if (localStorage.getItem("aksrp-sidebar-collapsed") === "1") setCollapsed(true); } catch {}
+  }, []);
+  const toggleCollapsed = () => {
+    setCollapsed((v) => {
+      try { localStorage.setItem("aksrp-sidebar-collapsed", v ? "0" : "1"); } catch {}
+      return !v;
+    });
+  };
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -53,16 +65,16 @@ export default function AppShell({ children }) {
       {/* Mobile Header */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-16 bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-800 flex items-center justify-between px-4 z-40">
         <div className="flex items-center gap-2 font-extrabold text-white tracking-tight">
-          <Shield className="text-rose-500 w-5 h-5" /> ASRP Panel
+          <img src="/logo.svg" alt="" className="w-7 h-7 rounded-lg" /> ASRP Panel
         </div>
         <button onClick={() => setIsOpen(true)} className="text-zinc-400 hover:text-white p-2 rounded-lg hover:bg-zinc-800 transition-colors">
           <Menu className="w-6 h-6" />
         </button>
       </div>
 
-      {/* Desktop Sidebar */}
-      <div className="hidden lg:flex w-[264px] flex-col bg-zinc-950/80 backdrop-blur-xl border-r border-white/5 shrink-0 h-full z-20">
-        <Sidebar user={user} />
+      {/* Desktop Sidebar (collapsible to an icon rail) */}
+      <div className={`hidden lg:flex ${collapsed ? "w-[76px]" : "w-[264px]"} transition-[width] duration-200 flex-col bg-zinc-950/80 backdrop-blur-xl border-r border-white/5 shrink-0 h-full z-20 overflow-hidden`}>
+        <Sidebar user={user} collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
       </div>
 
       {/* Mobile Sidebar Overlay */}
@@ -86,7 +98,7 @@ export default function AppShell({ children }) {
         {/* Subtle top glow */}
         <div className="absolute top-0 inset-x-0 h-64 bg-gradient-to-b from-zinc-800/20 to-transparent pointer-events-none -z-10" />
         
-        <div className="p-4 lg:p-8 w-full max-w-[1600px] mx-auto animate-fade-in pb-20">
+        <div className="p-4 md:p-6 lg:p-8 w-full max-w-[1600px] mx-auto animate-fade-in pb-20">
           {children}
         </div>
       </main>

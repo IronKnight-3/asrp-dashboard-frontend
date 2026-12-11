@@ -565,7 +565,7 @@ function MarketplaceTab() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 items-start">
         <div className="xl:col-span-3 space-y-4">
           {pending.length > 0 && (
             <div className="card p-5 border-amber-500/20">

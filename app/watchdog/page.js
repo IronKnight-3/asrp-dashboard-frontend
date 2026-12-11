@@ -82,8 +82,8 @@ export default function Watchdog() {
 
       <div>
         <h2 className="text-2xl font-bold text-white flex items-center gap-2 mb-4"><ShieldAlert className="text-red-500"/> Watchdog Alerts</h2>
-        <div className="bg-[#1e1f22] rounded-xl border border-white/5 overflow-hidden">
-          <table className="w-full text-left">
+        <div className="bg-[#1e1f22] rounded-xl border border-white/5 overflow-x-auto">
+          <table className="w-full min-w-[620px] text-left">
             <thead>
               <tr className="bg-white/5 text-gray-400 text-sm">
                 <th className="p-4 border-b border-white/10">Target</th>
