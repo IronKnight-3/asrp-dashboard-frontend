@@ -26,6 +26,8 @@ const TABS = [
   { id: "quotas", label: "Quotas", icon: Target },
   { id: "loa", label: "LOA", icon: CalendarOff },
   { id: "audit", label: "Audit", icon: FileText },
+  { id: "heatmap", label: "Activity Heatmap", icon: TrendingUp },
+  { id: "timeline", label: "Member Timeline", icon: FileText },
 ];
 
 const GUILD_ID = "1459609014475166024"; 
@@ -81,6 +83,8 @@ export default function ManagementPage() {
           {tab === "quotas" && <QuotasTab />}
           {tab === "loa" && <LoaTab />}
           {tab === "audit" && <AuditTab />}
+          {tab === "heatmap" && <HeatmapTab />}
+          {tab === "timeline" && <TimelineTab />}
           </TabErrorBoundary>
         </div>
       )}
@@ -957,6 +961,113 @@ function LoaTab() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function HeatmapTab() {
+  const [data, setData] = useState(null);
+  const [cadQ, setCadQ] = useState(null);
+  const [days, setDays] = useState(30);
+  useEffect(() => {
+    apiFetch(`/api/management/activity-heatmap?days=${days}`).then((r) => r.json()).then((d) => { if (!d.error) setData(d); }).catch(() => {});
+    apiFetch(`/api/management/cad-quota?days=${days}`).then((r) => r.json()).then((d) => { if (!d.error) setCadQ(d); }).catch(() => {});
+  }, [days]);
+  const max = data ? Math.max(1, ...data.grid.flat()) : 1;
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+          <h2 className="text-white font-extrabold">Staff activity heatmap</h2>
+          <div className="flex gap-1.5">
+            {[7, 30, 90].map((d) => (
+              <button key={d} onClick={() => setDays(d)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${days === d ? "bg-rose-600 border-rose-500 text-white" : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-zinc-800"}`}>{d}d</button>
+            ))}
+          </div>
+        </div>
+        <p className="text-zinc-500 text-xs mb-3">When your team is actually active (shift clock-ins + CAD call activity) by hour of day. Dark red = busiest. Spot the quiet hours nobody covers.{data?.total != null ? ` ${data.total} events in the last ${days} days.` : ""}</p>
+        {!data ? <p className="text-zinc-500 text-sm italic">Loading…</p> : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px]">
+              <div className="flex gap-[3px] mb-1 pl-10">
+                {Array.from({ length: 24 }, (_, h) => <div key={h} className="flex-1 text-center text-[9px] text-zinc-600 font-mono">{h}</div>)}
+              </div>
+              {DAYS.map((label, di) => (
+                <div key={label} className="flex items-center gap-[3px] mb-[3px]">
+                  <span className="w-8 shrink-0 text-[10px] font-bold text-zinc-400">{label}</span>
+                  {data.grid[di].map((v, h) => (
+                    <div key={h} title={`${label} ${String(h).padStart(2, "0")}:00 — ${v} events`} className="flex-1 h-4 rounded-[3px] border border-white/5" style={{ backgroundColor: v ? `rgba(244,63,94,${(0.12 + 0.88 * (v / max)).toFixed(2)})` : "rgba(255,255,255,0.03)" }} />
+                  ))}
+                </div>
+              ))}
+              <div className="flex items-center gap-2 mt-2 pl-10 text-[10px] text-zinc-600"><span>Quiet</span><span className="inline-block w-16 h-2.5 rounded" style={{ background: "linear-gradient(90deg, rgba(255,255,255,0.03), rgba(244,63,94,1))" }} /><span>Busiest</span></div>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold mb-1">CAD quota — calls handled (last {days} days)</h2>
+        <p className="text-zinc-500 text-xs mb-3">Closed calls per CAD character, auto-counted from the boards. Use alongside shift quota — CAD-active staff don&apos;t need idle-time padding.</p>
+        {!cadQ || !cadQ.rows?.length ? <p className="text-zinc-500 text-sm italic">No closed CAD calls in this window yet.</p> : (
+          <div className="space-y-1.5">
+            {cadQ.rows.slice(0, 25).map((r) => (
+              <div key={r.characterId} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3 py-2">
+                <span className="text-white text-sm font-bold flex-1 truncate">{r.callsign} · {r.name}</span>
+                <span className="text-[10px] uppercase font-bold text-zinc-500">{r.division}</span>
+                <span className="text-rose-300 text-sm font-extrabold tabular-nums">{r.callsHandled}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TimelineTab() {
+  const [id, setId] = useState("");
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function search() {
+    if (!/^\d{17,20}$/.test(id.trim())) return notify("Enter a valid Discord user ID.", "error");
+    setBusy(true);
+    try {
+      const r = await apiFetch(`/api/management/timeline/${id.trim()}`);
+      const d = await r.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      setRes(d);
+    } catch (e) { notify(e.message || "Search failed.", "error"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold mb-1">Member timeline</h2>
+        <p className="text-zinc-500 text-xs mb-3">Everything touching one Discord user across the whole panel — moderation cases, ER:LC punishments they issued, appeals, tickets, LOA, partnerships, suggestions, reports and licenses. Indispensable for ban appeals and staff disputes.</p>
+        <div className="flex flex-wrap gap-2 max-w-xl">
+          <input value={id} onChange={(e) => setId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} onKeyDown={(e) => { if (e.key === "Enter") search(); }} placeholder="Discord user ID" inputMode="numeric" className={`${INPUT} flex-1`} />
+          <button disabled={busy} onClick={search} className={BTN_PRIMARY + " px-4 py-2.5 rounded-xl text-sm"}>{busy ? "Searching…" : "Search"}</button>
+        </div>
+      </div>
+      {res && (
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold mb-3">{res.entries.length} event(s) for <span className="font-mono text-rose-300">{res.discordId}</span></h3>
+          {res.entries.length === 0 ? <p className="text-zinc-500 text-sm italic">Nothing on file for this user.</p> : (
+            <div className="space-y-2">
+              {res.entries.map((e, i) => (
+                <div key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+                  <span className="text-zinc-500 text-[11px] font-mono shrink-0">{e.at ? new Date(e.at).toLocaleString() : "—"}</span>
+                  <span className="text-[10px] font-bold uppercase rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/25 px-1.5 py-0.5">{e.type}</span>
+                  <span className="text-white text-sm font-bold">{e.label}</span>
+                  {e.detail && <span className="text-zinc-400 text-xs">{String(e.detail).slice(0, 160)}</span>}
+                  {e.status && <span className="ml-auto text-[11px] text-zinc-500 capitalize">{e.status}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

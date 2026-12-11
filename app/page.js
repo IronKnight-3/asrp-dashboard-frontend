@@ -26,6 +26,7 @@ export default function Home() {
   const [role, setRole] = useState(null);
   const [stats, setStats] = useState(null);
   const [erlcStats, setErlcStats] = useState(null);
+  const [statusData, setStatusData] = useState(null);
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -49,6 +50,10 @@ export default function Home() {
         } else setLoading(false);
       })
       .catch(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    apiFetch("/api/status").then((r) => r.json()).then((d) => { if (d && !d.error) setStatusData(d); }).catch(() => {});
   }, []);
 
   if (loading) return null;
@@ -106,6 +111,15 @@ export default function Home() {
         <div className="lg:col-span-2 space-y-6 min-w-0">
 
           {/* ER:LC Status Panel */}
+          {statusData && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-zinc-400 bg-[#18181b] border border-zinc-800/80 rounded-2xl px-4 py-3">
+              <span className="flex items-center gap-2 font-bold text-zinc-200"><span className={`w-2 h-2 rounded-full ${statusData.mongoConnected ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} /> System status</span>
+              <span>API online · uptime {Math.floor((statusData.apiUptimeSec || 0) / 3600)}h {Math.floor(((statusData.apiUptimeSec || 0) % 3600) / 60)}m</span>
+              <span>Database {statusData.mongoConnected ? "connected" : "offline"}</span>
+              <span>ER:LC queue {statusData.erlc?.queue ?? "—"}</span>
+              <span>Checked {statusData.at ? new Date(statusData.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
+            </div>
+          )}
           {erlcStats && (
             <div className="card p-6 relative overflow-hidden group">
               <div className="absolute top-0 right-0 w-64 h-64 bg-rose-500/5 rounded-full blur-3xl group-hover:bg-rose-500/10 transition-colors pointer-events-none" />

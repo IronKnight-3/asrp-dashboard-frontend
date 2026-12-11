@@ -47,6 +47,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "discord", label: "Discord", icon: Server },
     { id: "tickets", label: "Tickets", icon: TicketCheck },
     { id: "partnerships", label: "Partnerships", icon: Handshake },
+    { id: "hints", label: "ER:LC Hints", icon: Megaphone },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
     ...(isServerOwner ? [{ id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
@@ -116,6 +117,7 @@ export default function AdministrationPage() {
       {tab === "discord" && <DiscordTab isServerOwner={isServerOwner} />}
       {tab === "tickets" && <TicketsAdminTab />}
       {tab === "partnerships" && <PartnershipsTab />}
+      {tab === "hints" && <HintsTab />}
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
     </div>
@@ -1236,6 +1238,84 @@ function AllTicketsBrowser() {
 // Tracker of /partner ad postings (bot Partnership collection): who we are
 // partnered with, who posted the ad, jump straight to the message, and view
 // the full advertisement text without digging through Discord.
+function HintsTab() {
+  const [hints, setHints] = useState([]);
+  const [intervalMin, setIntervalMin] = useState(3);
+  const [text, setText] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const load = () => {
+    apiFetch("/api/admin/erlc-hints")
+      .then((r) => r.json())
+      .then((d) => { if (Array.isArray(d.hints)) setHints(d.hints); if (d.intervalMin) setIntervalMin(d.intervalMin); })
+      .catch(() => notify("Failed to load hints", "error"));
+  };
+  useEffect(load, []);
+  async function addHint(e) {
+    e.preventDefault();
+    if (!text.trim()) return notify("Type a hint first.", "error");
+    const res = await apiFetch("/api/admin/erlc-hints", { method: "POST", body: JSON.stringify({ text: text.trim() }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.error) return notify(d.error, "error");
+    setText(""); load();
+  }
+  async function patchHint(h, body) {
+    setBusyId(h._id);
+    try {
+      const res = await apiFetch(`/api/admin/erlc-hints/${h._id}`, { method: "PATCH", body: JSON.stringify(body) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      load();
+    } finally { setBusyId(""); }
+  }
+  async function removeHint(h) {
+    const ok = await confirmAction({ title: "Delete this hint?", message: `This hint will stop rotating.`, confirmText: "Delete", danger: true });
+    if (!ok) return;
+    setBusyId(h._id);
+    try { await apiFetch(`/api/admin/erlc-hints/${h._id}`, { method: "DELETE" }); load(); }
+    finally { setBusyId(""); }
+  }
+  async function sendNow() {
+    setBusyId("send-now");
+    try {
+      const res = await apiFetch("/api/admin/erlc-hints/send-now", { method: "POST", body: "{}" });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify(`Hint sent in-game: ${d.text}`);
+      load();
+    } finally { setBusyId(""); }
+  }
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Megaphone className="w-5 h-5 text-rose-400" /> ER:LC Rotating Hints</h2>
+          <button disabled={busyId === "send-now"} onClick={sendNow} className={`${BTN_GHOST} px-3 py-1.5`}><Megaphone className="w-3.5 h-3.5" /> Send next now</button>
+        </div>
+        <p className="text-zinc-500 text-xs mb-4">Enabled hints rotate in-game as <span className="font-mono text-zinc-300">:hint</span> announcements every ~{intervalMin} minutes (sent through the bot relay, so the bot must be online). They cycle in the order added.</p>
+        <form onSubmit={addHint} className="flex flex-wrap gap-2 mb-4">
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="New hint text (shown in ER:LC)…" maxLength={200} className={`${INPUT} flex-1 min-w-[220px]`} />
+          <button className={`${BTN_RED} px-3 py-2`}><Plus className="w-3.5 h-3.5" /> Add hint</button>
+        </form>
+        {hints.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-4 text-center">No hints yet — add your first one above.</p>
+        ) : (
+          <div className="space-y-2">
+            {hints.map((h) => (
+              <div key={h._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+                <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${h.enabled ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-zinc-700/40 text-zinc-400 border-zinc-600/60"}`}>{h.enabled ? "Rotating" : "Paused"}</span>
+                <span className="text-zinc-200 text-sm flex-1 min-w-[180px]">{h.text}</span>
+                <span className="text-zinc-600 text-[11px]">{h.lastSentAt ? `Last sent ${new Date(h.lastSentAt).toLocaleString()}${h.lastResult && h.lastResult !== "ok" ? ` (${h.lastResult})` : ""}` : "Never sent"}</span>
+                <button disabled={busyId === h._id} onClick={() => patchHint(h, { enabled: !h.enabled })} className={`${BTN_GHOST} px-2.5 py-1.5 text-[11px]`}>{h.enabled ? "Pause" : "Resume"}</button>
+                <button disabled={busyId === h._id} onClick={() => removeHint(h)} className={`${BTN_RED} px-2.5 py-1.5 text-[11px]`}><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PartnershipsTab() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1456,6 +1536,22 @@ const APPLICATION_TYPE_OPTIONS = [
     setSaving(false);
   };
 
+  const exportData = async () => {
+    try {
+      notify("Preparing export…");
+      const res = await apiFetch("/api/admin/export");
+      if (!res.ok) { const d = await res.json().catch(() => ({})); return notify(d.error || "Export failed", "error"); }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `aksrp-export-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify("Export downloaded.");
+    } catch (e) { notify(e.message || "Export failed", "error"); }
+  };
+
   const toggleIn = (key, val) => {
     setControl((c) => ({ ...c, [key]: c[key].includes(val) ? c[key].filter((x) => x !== val) : [...c[key], val] }));
   };
@@ -1468,6 +1564,11 @@ const APPLICATION_TYPE_OPTIONS = [
 
   return (
     <div className="space-y-4">
+      <div className="card p-5 border-emerald-500/20">
+        <h2 className="text-white font-extrabold">Full data export</h2>
+        <p className="text-zinc-500 text-xs mt-1">Download every collection (staff, cases, tickets, CAD, marketplace, appeals…) as one JSON file. Take a backup before risky changes.</p>
+        <button onClick={exportData} className={`${BTN_GHOST} px-3 py-2 mt-3`}>Export all data (JSON)</button>
+      </div>
       <div className="card p-5 border-amber-500/20">
         <div className="flex items-start justify-between flex-wrap gap-3">
           <div>

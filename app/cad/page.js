@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload } from "lucide-react";
+import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -17,6 +17,21 @@ const S_STYLES = {
   onscene: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
   closed: "bg-zinc-700/40 text-zinc-400 border-zinc-600/60",
 };
+
+// Stylised duty map: place pins matched from call location text.
+const CAD_PLACES = [
+  { name: "Fort Smith", x: 90, y: 180 }, { name: "Van Buren", x: 175, y: 150 }, { name: "Booneville", x: 140, y: 295 },
+  { name: "Paris", x: 250, y: 305 }, { name: "Alma", x: 235, y: 215 }, { name: "Ozark", x: 305, y: 255 },
+  { name: "Clarksville", x: 365, y: 220 }, { name: "Russellville", x: 435, y: 265 }, { name: "Dardanelle", x: 485, y: 305 },
+  { name: "Atkins", x: 505, y: 205 }, { name: "Morrilton", x: 525, y: 245 }, { name: "Conway", x: 595, y: 235 },
+  { name: "Clinton", x: 615, y: 160 }, { name: "Mountain View", x: 705, y: 150 }, { name: "Batesville", x: 745, y: 240 },
+  { name: "Little Rock", x: 680, y: 325 },
+];
+function matchPlace(text) {
+  const t = String(text || "").toLowerCase();
+  return CAD_PLACES.find((p) => t.includes(p.name.toLowerCase()) || t.includes(p.name.toLowerCase().split(" ")[0])) || null;
+}
+const PIN_COLORS = { pending: "#eab308", dispatched: "#3b82f6", enroute: "#a855f7", onscene: "#10b981", closed: "#52525b" };
 
 async function j(path, opts = {}) {
   const r = await apiFetch(path, opts);
@@ -63,7 +78,7 @@ export default function CadPage() {
   const [creating, setCreating] = useState(false);
 
   // New call form
-  const [newCall, setNewCall] = useState({ callType: "", location: "", description: "", priority: "" });
+  const [newCall, setNewCall] = useState({ callType: "", location: "", description: "", priority: "", subjectName: "" });
   const [creatingCall, setCreatingCall] = useState(false);
 
   // Per-call action drafts
@@ -126,6 +141,10 @@ export default function CadPage() {
 
   // ── Bodycam (screen-share recording; segments upload to the private channel) ──
   const [bcState, setBcState] = useState(null);
+  const [flags, setFlags] = useState({ warrants: [], bolos: [] });
+  const [checkQ, setCheckQ] = useState("");
+  const [checkRes, setCheckRes] = useState(null);
+  const [warrantReason, setWarrantReason] = useState("");
   const [bcRecording, setBcRecording] = useState(false);
   const [bcElapsed, setBcElapsed] = useState(0);
   const bcStreamRef = useRef(null);
@@ -191,6 +210,143 @@ export default function CadPage() {
     try { bcRecorderRef.current?.stop(); } catch {}
     try { bcStreamRef.current?.getTracks().forEach((t) => t.stop()); } catch {}
     setBcRecording(false);
+  }
+
+  // ── Live bodycam (WebRTC P2P; signaling relayed through the API) ──
+  const [liveOn, setLiveOn] = useState(false);
+  const [liveSessions, setLiveSessions] = useState([]);
+  const [watchingId, setWatchingId] = useState("");
+  const liveRef = useRef({ sessionId: null, stream: null, pcs: {}, since: 0, timer: null, hb: null });
+  const watchRef = useRef({ pc: null, peerId: null, sessionId: null, since: 0, timer: null });
+  const watchVideoRef = useRef(null);
+  async function bcSignal(sessionId, peerId, kind, payload, target) {
+    return j(`/api/cad/bodycam/live/${sessionId}/signal`, { method: "POST", body: JSON.stringify({ peerId, kind, payload, target: target || null }) }).catch(() => ({}));
+  }
+  async function loadLive(div) {
+    if (!div || div === "civmine") { setLiveSessions([]); return; }
+    const d = await j(`/api/cad/bodycam/live?division=${div}`).catch(() => ({}));
+    if (d && !d.error && Array.isArray(d.sessions)) setLiveSessions(d.sessions);
+  }
+  async function loadFlags(div) {
+    if (!div || div === "civmine") { setFlags({ warrants: [], bolos: [] }); return; }
+    const d = await j(`/api/cad/flags?division=${div}`).catch(() => ({}));
+    if (d && !d.error) setFlags(d);
+  }
+  function fmtDur(iso) {
+    if (!iso) return "—";
+    const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60);
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  }
+  async function runCheck() {
+    const div = tabRef.current;
+    if (!div || div === "civmine" || !checkQ.trim()) return;
+    const d = await j(`/api/cad/check?division=${div}&q=${encodeURIComponent(checkQ.trim())}`);
+    if (d.error) return notify(d.error);
+    setCheckRes(d);
+  }
+  async function issueWarrant() {
+    const div = tabRef.current;
+    if (!div || div === "civmine") return;
+    if (!checkQ.trim()) return notify("Search a name first — the warrant uses it as the subject.");
+    const d = await j("/api/cad/warrants", { method: "POST", body: JSON.stringify({ division: div, subjectName: checkQ.trim(), reason: warrantReason.trim() }) });
+    if (d.error) return notify(d.error);
+    notify(`Warrant issued for ${checkQ.trim()}. It flags matching calls and checks.`);
+    setWarrantReason(""); loadFlags(div); runCheck();
+  }
+  async function clearWarrant(id) {
+    const d = await j(`/api/cad/warrants/${id}`, { method: "DELETE" });
+    if (d.error) return notify(d.error);
+    notify("Warrant cleared."); loadFlags(tabRef.current); runCheck();
+  }
+  function callFlag(call) {
+    if (!call?.subjectName) return null;
+    const n = call.subjectName.trim().toLowerCase();
+    const w = (flags.warrants || []).find((x) => (x.subjectName || "").toLowerCase() === n);
+    if (w) return { kind: "WARRANT", reason: w.reason };
+    const b = (flags.bolos || []).find((x) => (x.name || "").toLowerCase() === n);
+    if (b) return { kind: "BOLO", reason: b.reason };
+    return null;
+  }
+  async function startLive() {
+    const sess = sessionRef.current;
+    if (!sess?.token) return notify("Log your character in to broadcast bodycam.");
+    let stream;
+    try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); }
+    catch { return notify("Screen share was cancelled or blocked."); }
+    const d = await j("/api/cad/bodycam/live/start", { method: "POST", body: "{}", cadToken: sess.token });
+    if (d.error) { stream.getTracks().forEach((t) => t.stop()); return notify(d.error); }
+    const L = liveRef.current;
+    L.sessionId = d.sessionId; L.stream = stream; L.pcs = {}; L.since = Date.now();
+    stream.getVideoTracks()[0]?.addEventListener("ended", () => stopLive());
+    setLiveOn(true);
+    notify("You are LIVE — anyone with bodycam access for this division can watch.");
+    L.hb = setInterval(() => { j(`/api/cad/bodycam/live/${L.sessionId}/heartbeat`, { method: "POST", body: "{}", cadToken: sessionRef.current?.token }).catch(() => {}); }, 10000);
+    L.timer = setInterval(async () => {
+      const sd = await j(`/api/cad/bodycam/live/${L.sessionId}/signals?peerId=recorder&since=${L.since}`).catch(() => ({}));
+      if (!sd || sd.error) return;
+      L.since = Date.now() - 1000;
+      for (const sig of (sd.signals || [])) {
+        if (sig.from === "recorder") continue;
+        if (sig.kind === "ice" && sig.payload && L.pcs[sig.from]) { try { await L.pcs[sig.from].addIceCandidate(sig.payload); } catch {} continue; }
+        if (sig.kind !== "offer" || L.pcs[sig.from]) continue;
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+        L.pcs[sig.from] = pc;
+        L.stream.getTracks().forEach((t) => pc.addTrack(t, L.stream));
+        pc.onicecandidate = (e) => { if (e.candidate) bcSignal(L.sessionId, "recorder", "ice", e.candidate, sig.from); };
+        try {
+          await pc.setRemoteDescription(sig.payload);
+          const ans = await pc.createAnswer();
+          await pc.setLocalDescription(ans);
+          await bcSignal(L.sessionId, "recorder", "answer", pc.localDescription, sig.from);
+        } catch {}
+      }
+    }, 2000);
+  }
+  function stopLive() {
+    const L = liveRef.current;
+    if (L.timer) clearInterval(L.timer);
+    if (L.hb) clearInterval(L.hb);
+    Object.values(L.pcs || {}).forEach((pc) => { try { pc.close(); } catch {} });
+    try { L.stream?.getTracks().forEach((t) => t.stop()); } catch {}
+    if (L.sessionId) j(`/api/cad/bodycam/live/${L.sessionId}/stop`, { method: "POST", body: "{}", cadToken: sessionRef.current?.token }).catch(() => {});
+    liveRef.current = { sessionId: null, stream: null, pcs: {}, since: 0, timer: null, hb: null };
+    setLiveOn(false);
+  }
+  async function watchLive(s) {
+    stopWatch();
+    const d = await j(`/api/cad/bodycam/live/${s._id}/join`, { method: "POST", body: "{}" });
+    if (d.error) return notify(d.error);
+    const W = watchRef.current;
+    W.sessionId = s._id; W.peerId = d.peerId; W.since = Date.now();
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    W.pc = pc;
+    pc.ontrack = (e) => { if (watchVideoRef.current) { watchVideoRef.current.srcObject = e.streams[0]; watchVideoRef.current.play().catch(() => {}); } };
+    pc.onicecandidate = (e) => { if (e.candidate) bcSignal(s._id, W.peerId, "ice", e.candidate, "recorder"); };
+    setWatchingId(s._id);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await bcSignal(s._id, W.peerId, "offer", pc.localDescription, "recorder");
+    W.timer = setInterval(async () => {
+      const sd = await j(`/api/cad/bodycam/live/${s._id}/signals?peerId=${encodeURIComponent(W.peerId)}&since=${W.since}`).catch(() => ({}));
+      if (!sd || sd.error) return;
+      W.since = Date.now() - 1000;
+      if (sd.status === "ended") { notify("Broadcast ended."); stopWatch(); return; }
+      for (const sig of (sd.signals || [])) {
+        if (sig.from === W.peerId) continue;
+        try {
+          if (sig.kind === "answer") await pc.setRemoteDescription(sig.payload);
+          else if (sig.kind === "ice" && sig.payload) await pc.addIceCandidate(sig.payload);
+        } catch {}
+      }
+    }, 2000);
+  }
+  function stopWatch() {
+    const W = watchRef.current;
+    if (W.timer) clearInterval(W.timer);
+    try { W.pc?.close(); } catch {}
+    watchRef.current = { pc: null, peerId: null, sessionId: null, since: 0, timer: null };
+    setWatchingId("");
   }
 
   const tabRef = useRef(tab);
@@ -309,7 +465,9 @@ export default function CadPage() {
     if (!tab) return;
     loadBoard(tab);
     loadBodycam(tab);
-    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); }, 15000);
+    loadFlags(tab);
+    loadLive(tab);
+    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); }, 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
   useEffect(() => () => { try { stopBodycam(); } catch {} }, []);
@@ -408,7 +566,7 @@ export default function CadPage() {
     if (!newCall.callType) return notify("Pick a call type.");
     setCreatingCall(true);
     try {
-      const body = { callType: newCall.callType, location: newCall.location.trim(), description: newCall.description.trim() };
+      const body = { callType: newCall.callType, location: newCall.location.trim(), description: newCall.description.trim(), subjectName: newCall.subjectName.trim() || undefined };
       if (newCall.priority) body.priority = Number(newCall.priority);
       const d = await j("/api/cad/calls", { method: "POST", body: JSON.stringify(body), cadToken: session.token });
       if (d.error) return notify(d.error);
@@ -603,6 +761,7 @@ export default function CadPage() {
               </select>
               <input value={newCall.location} onChange={(e) => setNewCall({ ...newCall, location: e.target.value })} placeholder="Location" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <input value={newCall.description} onChange={(e) => setNewCall({ ...newCall, description: e.target.value })} placeholder="Description / details" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
+              <input value={newCall.subjectName} onChange={(e) => setNewCall({ ...newCall, subjectName: e.target.value })} placeholder="Subject name (optional — flags warrants/BOLOs)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <select value={newCall.priority} onChange={(e) => setNewCall({ ...newCall, priority: e.target.value })} className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
                 <option value="">Priority: Auto (AI)</option>
                 <option value="1">P1 · Critical</option>
@@ -645,7 +804,7 @@ export default function CadPage() {
             <input value={radioLoc} onChange={(e) => setRadioLoc(e.target.value)} placeholder="Location heard on radio (optional)" className={`${INPUT} max-w-xs`} />
             <select value={radioUnitId} onChange={(e) => setRadioUnitId(e.target.value)} className={`${INPUT} max-w-xs`}>
               <option value="">Unit for 10-8 / 10-7…</option>
-              {units.map((u) => <option key={u.characterId} value={u.characterId}>{u.callsign} ({u.availability})</option>)}
+              {units.map((u) => <option key={u._id} value={u._id}>{u.callsign} ({u.available ? "available" : "busy"})</option>)}
             </select>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -675,7 +834,29 @@ export default function CadPage() {
                   <button onClick={stopBodycam} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-bold animate-pulse">■ REC {String(Math.floor(bcElapsed / 60)).padStart(2, "0")}:{String(bcElapsed % 60).padStart(2, "0")} — Stop &amp; save</button>
                 )}
                 <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-zinc-200 cursor-pointer"><Upload className="w-3.5 h-3.5" /> Upload a recording<input type="file" accept="video/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await uploadBodycamBlob(f, f.name); e.target.value = ""; }} /></label>
+                {!liveOn ? (
+                  <button onClick={startLive} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-red-600/30 border border-red-500/40 text-xs font-bold text-red-300"><Radio className="w-4 h-4" /> Go live (broadcast)</button>
+                ) : (
+                  <button onClick={stopLive} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-bold animate-pulse">■ LIVE — Stop broadcast</button>
+                )}
               </div>
+              {watchingId && <video ref={watchVideoRef} autoPlay playsInline controls className="w-full rounded-xl border border-red-500/30 bg-black aspect-video" />}
+              {liveSessions.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-red-400 text-xs font-bold">LIVE NOW</p>
+                  {liveSessions.map((s) => (
+                    <div key={s._id} className="flex items-center gap-3 bg-black/40 border border-red-500/20 rounded-xl px-3.5 py-2.5">
+                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
+                      <span className="text-white text-sm font-bold flex-1 truncate">{s.callsign} · {s.name} <span className="text-zinc-500 font-normal text-xs">since {new Date(s.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></span>
+                      {watchingId === s._id ? (
+                        <button onClick={stopWatch} className="px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-bold shrink-0">Stop watching</button>
+                      ) : (
+                        <button onClick={() => watchLive(s)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-red-600/30 border border-white/10 text-[11px] font-bold text-zinc-200 shrink-0"><Eye className="w-3.5 h-3.5" /> Watch live</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </>
           ) : (
             <p className="text-zinc-500 text-xs">Log a character in to record bodycam.</p>
@@ -701,6 +882,92 @@ export default function CadPage() {
         </div>
       )}
 
+      {/* Live map */}
+      {tab && tab !== "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><MapPin className="w-4 h-4 text-rose-400" /> Live map — {DIV_LABELS[tab]}</h2>
+          <svg viewBox="0 0 800 500" className="w-full rounded-xl border border-white/10 bg-[#0a0f14]">
+            {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
+            {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
+            <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
+            <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
+            <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+            {CAD_PLACES.map((p) => (
+              <g key={p.name}><circle cx={p.x} cy={p.y} r="3" fill="#71717a" /><text x={p.x + 7} y={p.y + 4} fontSize="11" fill="#a1a1aa">{p.name}</text></g>
+            ))}
+            {calls.filter((c) => c.status !== "closed").map((c) => {
+              const p = matchPlace(`${c.location} ${c.description || ""}`);
+              if (!p) return null;
+              return (
+                <g key={c._id} onClick={() => notify(`${c.type} — ${c.location} (${c.status})${c.assignedCallsign ? ` · ${c.assignedCallsign}` : ""}`)} className="cursor-pointer">
+                  <circle cx={p.x} cy={p.y - 12} r="8" fill={PIN_COLORS[c.status] || "#eab308"} stroke="#000" strokeOpacity="0.4" />
+                  <text x={p.x} y={p.y - 8} fontSize="9" fontWeight="bold" fill="#000" textAnchor="middle">{(c.assignedCallsign || "!").slice(0, 4)}</text>
+                </g>
+              );
+            })}
+          </svg>
+          <p className="text-zinc-500 text-[11px]">Pins match call locations by place name (put the town in the location field). Click a pin for details. {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).length > 0 && <>Unlocated: {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).map((c) => c.location).join(" · ")}</>}</p>
+        </div>
+      )}
+
+      {/* Duty roster */}
+      {tab && tab !== "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Clock className="w-4 h-4 text-rose-400" /> Duty roster — in service now</h2>
+          {units.filter((u) => u.available).length === 0 ? (
+            <p className="text-zinc-500 text-xs italic">No units in service right now. Availability (10-8) starts the duty clock; closed calls feed quota.</p>
+          ) : units.filter((u) => u.available).map((u) => (
+            <div key={u._id} className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+              <span className="text-white text-sm font-bold">{u.callsign} · {u.name}</span>
+              <span className="text-emerald-400 text-xs font-bold">On duty {fmtDur(u.availableSince)}</span>
+              <span className="text-zinc-500 text-xs">{calls.filter((c) => c.status === "closed" && c.assignedCharacterId === u._id).length} recent call(s) handled</span>
+              <span className="ml-auto text-[11px] text-zinc-400">{u.activeCalls || 0} active</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Record check / warrants */}
+      {tab && tab !== "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Search className="w-4 h-4 text-rose-400" /> Record check — warrants &amp; BOLOs</h2>
+          <div className="flex flex-wrap gap-2">
+            <input value={checkQ} onChange={(e) => setCheckQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runCheck(); }} placeholder="Name, callsign or Roblox username…" className={`${INPUT} max-w-sm`} />
+            <button onClick={runCheck} className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Run check</button>
+          </div>
+          {checkRes && (
+            <div className="space-y-2 text-sm">
+              {(checkRes.warrants || []).map((w, i) => <p key={`w${i}`} className="text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"><b>WARRANT</b> — {w.subjectName}{w.reason ? `: ${w.reason}` : ""} <span className="text-zinc-500 text-xs">(issued by {w.issuedByName || "—"})</span></p>)}
+              {(checkRes.bolos || []).map((b, i) => <p key={`b${i}`} className="text-orange-300 bg-orange-500/10 border border-orange-500/30 rounded-lg px-3 py-2"><b>BOLO</b> — {b.name}{b.reason ? `: ${b.reason}` : ""} <span className="text-zinc-500 text-xs">({b.status})</span></p>)}
+              {(checkRes.characters || []).map((ch, i) => (
+                <p key={`c${i}`} className="text-zinc-300 bg-black/40 border border-white/5 rounded-lg px-3 py-2">
+                  <b className="text-white">{ch.callsign} · {ch.name}</b> <span className="text-zinc-500 text-xs">({DIV_LABELS[ch.division] || ch.division}{ch.robloxUsername ? ` · ${ch.robloxUsername}` : ""})</span>
+                  {Object.entries(ch.licenses || {}).filter(([, v]) => v).map(([k]) => <span key={k} className="ml-1.5 text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 uppercase">{k}</span>)}
+                </p>
+              ))}
+              {(checkRes.calls || []).map((c) => <p key={c._id} className="text-zinc-400 text-xs">Related call: <span className="text-zinc-200 font-bold">{c.type}</span> ({c.status}) at {c.location}</p>)}
+              {!checkRes.warrants?.length && !checkRes.bolos?.length && !checkRes.characters?.length && !checkRes.calls?.length && <p className="text-zinc-500 text-xs italic">Nothing on file for “{checkQ}”.</p>}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/5">
+            <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> Issue warrant for “{checkQ || "…"}”</span>
+            <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} max-w-xs`} />
+            <button onClick={issueWarrant} className="px-3 py-2 rounded-lg bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 text-xs font-bold">Issue warrant</button>
+          </div>
+          {(flags.warrants || []).length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-zinc-400">Active warrants on this board:</p>
+              {flags.warrants.map((w) => (
+                <div key={w._id} className="flex items-center gap-2 text-sm bg-red-500/5 border border-red-500/20 rounded-lg px-3 py-1.5">
+                  <span className="flex-1 text-red-200 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}</span>
+                  <button onClick={() => clearWarrant(w._id)} className="text-[11px] font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-red-600/40 border border-white/10 rounded-lg px-2 py-1 rounded">Clear</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Calls */}
       {tab && (
         <div className="space-y-3">
@@ -713,6 +980,7 @@ export default function CadPage() {
             <div key={call._id} className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-white font-semibold">{call.code10 ? `${call.code10} · ` : ""}{call.type}</span>
+                {(() => { const f = callFlag(call); return f ? <span className="text-[11px] font-bold rounded-full bg-red-500/20 text-red-300 border border-red-500/50 px-2 py-0.5" title={f.reason || ""}>! {f.kind}{call.subjectName ? `: ${call.subjectName}` : ""}</span> : null; })()}
                 <span className={`text-[11px] font-semibold rounded-full border px-2 py-0.5 ${P_STYLES[call.priority] || P_STYLES[3]}`}>{P_LABELS[call.priority] || `P${call.priority}`}</span>
                 <span className={`text-[11px] font-semibold rounded-full border px-2 py-0.5 ${S_STYLES[call.status] || S_STYLES.pending}`}>{statusLabel(call.status)}</span>
                 {call.source && <span className="text-[11px] rounded-full border border-zinc-700 bg-zinc-800/70 text-zinc-400 px-2 py-0.5 capitalize">{call.source === "erlc" ? "ER:LC" : call.source}</span>}
