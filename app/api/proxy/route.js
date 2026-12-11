@@ -7,7 +7,11 @@ export async function POST(req) {
   const accessToken = req.cookies.get('discord_token')?.value;
   if (!accessToken) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
-  const { path, method, body } = await req.json();
+  const { path, method, body } = await req.json().catch(() => ({}));
+  // Only ever proxy to our own API surface — never an arbitrary URL/path.
+  if (!path || typeof path !== 'string' || !path.startsWith('/api/')) {
+    return NextResponse.json({ error: 'Invalid API path' }, { status: 400 });
+  }
   const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
 
   try {

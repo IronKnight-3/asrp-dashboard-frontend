@@ -5,11 +5,14 @@ export const dynamic = 'force-dynamic';
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 
-const PRODUCTION_URL = 'https://aksrp-dashboard-frontend.vercel.app';
-const REDIRECT_URI = `${PRODUCTION_URL}/api/auth/discord`;
+// Redirect URI must match what's registered in the Discord developer portal.
+// Defaults to the site the request came from (so localhost/previews work if
+// you register them); override with NEXT_PUBLIC_APP_URL / DISCORD_REDIRECT_URI.
 
 export async function GET(request) {
   const url = new URL(request.url);
+  const base = process.env.NEXT_PUBLIC_APP_URL || url.origin;
+  const REDIRECT_URI = process.env.DISCORD_REDIRECT_URI || `${base}/api/auth/discord`;
   const code = url.searchParams.get('code');
 
   if (!code) {
@@ -39,8 +42,8 @@ export async function GET(request) {
   });
   const user = await userRes.json();
 
-  const response = NextResponse.redirect(`${PRODUCTION_URL}/`);
-  const cookieOptions = { secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
+  const response = NextResponse.redirect(`${base}/`);
+  const cookieOptions = { secure: base.startsWith('https://'), sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
   
   // Save the Discord token. The proxy will use this later.
   response.cookies.set('discord_user', JSON.stringify(user), { ...cookieOptions, httpOnly: true });

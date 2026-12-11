@@ -2,73 +2,86 @@
 import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
-const MGMT = ["management", "ownership"];
+import { ROLE_LABELS } from "@/lib/roles";
 
 export default function Sidebar({ user }) {
   const pathname = usePathname();
+  const role = user?.role || null;
 
   const tabs = [
-    { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
-    { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
-    { name: "Management", href: "/management", icon: BarChart3, roles: MGMT },
+    { name: "Dashboard", href: "/", icon: Home, roles: ["moderation", "administration", "internal_affairs", "management", "ownership"] },
+    { name: "Staff Panel", href: "/staff", icon: Users, roles: ["moderation", "administration", "internal_affairs", "management", "ownership"] },
+    { name: "Management", href: "/management", icon: BarChart3, roles: ["management", "ownership"] },
     { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
   ];
 
+  // BUG FIX: role filters were declared but never applied — every staff
+  // member saw Management/Administration links. If the role couldn't be
+  // resolved (API hiccup) fall back to showing all; the API still enforces
+  // access server-side on every request.
+  const visibleTabs = tabs.filter((t) => !role || t.roles.includes(role));
+
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0">
       {/* Brand */}
-      <div className="h-16 flex items-center px-6 border-b border-zinc-800/50">
-        <h1 className="text-white font-extrabold text-lg flex items-center gap-2.5 tracking-tight">
-          <div className="w-7 h-7 rounded-lg bg-rose-500/20 flex items-center justify-center border border-rose-500/30">
-            <Shield className="w-4 h-4 text-rose-500" />
+      <div className="h-16 flex items-center px-5 border-b border-white/5 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-rose-700 flex items-center justify-center border border-rose-400/40 shadow-lg shadow-rose-900/40 shrink-0">
+            <Shield className="w-4 h-4 text-white" />
           </div>
-          ASRP Panel
-        </h1>
+          <div className="min-w-0 leading-tight">
+            <p className="text-white font-extrabold text-[15px] tracking-tight truncate">AKSRP Panel</p>
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest truncate">Web Dashboard</p>
+          </div>
+        </div>
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        <p className="px-3 text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3 mt-2">Menu</p>
-        {tabs.map((t) => {
+      <nav className="flex-1 p-3.5 space-y-1 overflow-y-auto min-h-0">
+        <p className="px-3 text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2.5 mt-1">Menu</p>
+        {visibleTabs.map((t) => {
           const active = pathname === t.href;
           return (
             <Link
               key={t.name}
               href={t.href}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 group ${
-                active 
-                  ? "bg-rose-500/10 text-rose-400 border border-rose-500/20 shadow-[0_0_15px_rgba(225,29,72,0.1)]" 
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100 border border-transparent"
+                active
+                  ? "bg-rose-500/10 text-rose-300 border border-rose-500/25 shadow-[0_0_18px_rgba(225,29,72,0.12)]"
+                  : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100 border border-transparent"
               }`}
             >
-              <t.icon className={`w-4 h-4 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} /> 
-              {t.name}
-              {active && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.8)]" />}
+              <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
+              <span className="truncate">{t.name}</span>
+              {active && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)] shrink-0" />}
             </Link>
           );
         })}
       </nav>
 
       {/* User Profile */}
-      <div className="p-4 border-t border-zinc-800/50">
-        <div className="flex items-center gap-3 bg-[#18181b] p-3 rounded-xl border border-zinc-800/80 mb-4 hover:border-zinc-700 transition-colors cursor-pointer">
+      <div className="p-3.5 border-t border-white/5 shrink-0">
+        <div className="flex items-center gap-3 bg-white/[0.03] p-3 rounded-xl border border-white/5 mb-3 hover:border-white/10 transition-colors">
           {user.avatar ? (
-            <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-9 h-9 rounded-full object-cover border border-zinc-700" alt="" />
+            <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0" alt="" />
           ) : (
-            <div className="w-9 h-9 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400 font-bold border border-zinc-700">
-              {user.username[0].toUpperCase()}
+            <div className="w-9 h-9 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-300 font-bold border border-white/10 shrink-0">
+              {(user.username || "?")[0].toUpperCase()}
             </div>
           )}
           <div className="min-w-0 flex-1">
             <p className="text-white text-sm font-bold truncate">{user.global_name || user.username}</p>
             <p className="text-zinc-500 text-[11px] font-mono truncate">@{user.username}</p>
+            {role && (
+              <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/20">
+                {ROLE_LABELS[role] || role}
+              </span>
+            )}
           </div>
-          <Settings className="w-4 h-4 text-zinc-600 hover:text-white transition-colors" />
+          <Settings className="w-4 h-4 text-zinc-600 shrink-0" />
         </div>
-        
-        <a href="/api/auth/logout" className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-400 bg-zinc-900 hover:bg-rose-500/10 border border-zinc-800 hover:border-rose-500/30 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200">
+
+        <a href="/api/auth/logout" className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/25 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200">
           <LogOut className="w-4 h-4" /> Sign Out
         </a>
       </div>

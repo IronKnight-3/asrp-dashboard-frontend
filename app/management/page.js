@@ -6,6 +6,7 @@ import {
   Pencil, Ticket as TicketIcon, ExternalLink
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 const BTN_PRIMARY = `${BASE_BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02]`;
@@ -35,6 +36,7 @@ function fmtDuration(ms) {
 export default function ManagementPage() {
   const [tab, setTab] = useState("overview");
   const [role, setRole] = useState(null);
+  const [staffFilter, setStaffFilter] = useState(""); // set from Staff tab -> Infractions tab
 
   useEffect(() => { fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.role)).catch(() => {}); }, []);
 
@@ -67,8 +69,8 @@ export default function ManagementPage() {
           {tab === "overview" && <OverviewTab />}
           {tab === "tickets" && <TicketsTab />}
           {tab === "duty" && <DutyTab />}
-          {tab === "staff" && <StaffTab />}
-          {tab === "infractions" && <InfractionsTab />}
+          {tab === "staff" && <StaffTab onViewInfractions={(discordId) => { setStaffFilter(discordId); setTab("infractions"); }} />}
+          {tab === "infractions" && <InfractionsTab staffFilter={staffFilter} onClearStaffFilter={() => setStaffFilter("")} />}
           {tab === "quotas" && <QuotasTab />}
           {tab === "audit" && <AuditTab />}
         </div>
@@ -83,6 +85,13 @@ function OverviewTab() {
   const [loading, setLoading] = useState(false);
 
   const load = () => { setLoading(true); apiFetch("/api/management/overview").then(r => r.json()).then(setData).catch(e => alert(e.message)).finally(() => setLoading(false)); };
+
+  const loaAction = async (id, action) => {
+    try { const r = await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST", body: JSON.stringify({}) }); const d = await r.json(); if (d.success) load(); else alert(d.error); } catch (e) { alert(e.message); }
+  };
+  const boloAction = async (punishmentId, action) => {
+    try { const r = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" }); const d = await r.json(); if (d.success) load(); else alert(d.error); } catch (e) { alert(e.message); }
+  };
   useEffect(load, []);
 
   if (!data) return <div className="text-zinc-500 text-sm text-center py-20 animate-pulse">Loading overview…</div>;
@@ -110,24 +119,122 @@ function OverviewTab() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {data.erlc && (
-          <div className="bg-[#09090b] border border-zinc-800 rounded-xl p-5">
-            <div className="flex items-center gap-2 mb-4"><Server className="w-5 h-5 text-rose-500" /><h3 className="text-white font-bold">ER:LC Live</h3></div>
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Players</p><p className="text-white text-xl font-bold">{data.erlc.players}<span className="text-zinc-500 text-xs">/{data.erlc.maxPlayers}</span></p></div>
-              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Queue</p><p className="text-white text-xl font-bold">{data.erlc.queue}</p></div>
-              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Staff</p><p className="text-white text-xl font-bold">{data.erlc.staff}</p></div>
+          <div className="bg-black/40 border border-white/5 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2"><Server className="w-5 h-5 text-rose-500" /><h3 className="text-white font-bold">ER:LC Live</h3></div>
+              <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-md border ${data.erlc.isOnline ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>{data.erlc.isOnline ? "Online" : "Offline"}</span>
             </div>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Players</p><p className="text-white text-xl font-bold tabular-nums">{data.erlc.players ?? 0}<span className="text-zinc-500 text-xs">/{data.erlc.maxPlayers || 40}</span></p></div>
+              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Queue</p><p className="text-white text-xl font-bold tabular-nums">{data.erlc.queue ?? 0}</p></div>
+              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Staff</p><p className="text-white text-xl font-bold tabular-nums">{data.erlc.staff ?? 0}</p></div>
+            </div>
+            <div className="w-full bg-zinc-800 h-1.5 rounded-full mt-4 overflow-hidden"><div className="bg-rose-500 h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((data.erlc.players ?? 0) / (data.erlc.maxPlayers || 40)) * 100)}%` }} /></div>
           </div>
         )}
         {data.discord && (
-          <div className="bg-[#09090b] border border-zinc-800 rounded-xl p-5">
+          <div className="bg-black/40 border border-white/5 rounded-xl p-5">
             <div className="flex items-center gap-2 mb-4"><Shield className="w-5 h-5 text-indigo-500" /><h3 className="text-white font-bold">Discord Server</h3></div>
             <div className="grid grid-cols-2 gap-3 text-center">
-              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Members</p><p className="text-white text-2xl font-extrabold">{data.discord.memberCount}</p></div>
-              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Online</p><p className="text-emerald-400 text-2xl font-extrabold">{data.discord.onlineCount}</p></div>
+              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Members</p><p className="text-white text-2xl font-extrabold tabular-nums">{data.discord.memberCount ?? "—"}</p></div>
+              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Online</p><p className="text-emerald-400 text-2xl font-extrabold tabular-nums">{data.discord.onlineCount ?? "—"}</p></div>
             </div>
           </div>
         )}
+      </div>
+
+      {/* Secondary ops strip */}
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "On Break", value: data.onBreak, color: "text-amber-400" },
+          { label: "Open Infractions", value: data.activeInfractions, color: "text-rose-400" },
+          { label: "Punishments Today", value: data.todayPunishments, color: "text-blue-400" },
+        ].map(c => (
+          <div key={c.label} className="bg-black/40 border border-white/5 rounded-xl px-4 py-3 flex items-center justify-between gap-2 min-w-0">
+            <p className="text-zinc-500 text-[10px] uppercase tracking-widest font-bold truncate">{c.label}</p>
+            <p className={`${c.color} text-xl font-extrabold tabular-nums shrink-0`}>{c.value ?? "—"}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Lower half: duty roster, review queue, recent punishments */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="bg-black/40 border border-white/5 rounded-xl p-5 min-w-0">
+          <h3 className="text-white font-bold flex items-center gap-2 mb-4"><Clock className="w-4 h-4 text-emerald-400" /> On Duty Now ({(data.activeShiftList || []).length})</h3>
+          {(data.activeShiftList || []).length === 0 ? (
+            <p className="text-zinc-500 text-sm italic py-4 text-center">Nobody is on duty right now.</p>
+          ) : (
+            <div className="space-y-2">
+              {data.activeShiftList.map(s => (
+                <div key={s._id} className="flex items-center justify-between gap-3 bg-white/[0.02] border border-white/5 rounded-lg px-3 py-2.5 min-w-0">
+                  <p className="text-white text-sm font-bold truncate">{s.robloxUsername || s.discordId}</p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${s.status === "break" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"}`}>{s.status === "break" ? "Break" : "On Duty"}</span>
+                    <span className="text-zinc-500 text-xs tabular-nums">{s.startedAt ? fmtDuration(Date.now() - new Date(s.startedAt).getTime()) : ""}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-black/40 border border-white/5 rounded-xl p-5 min-w-0">
+          <h3 className="text-white font-bold flex items-center gap-2 mb-4"><CheckCircle className="w-4 h-4 text-blue-400" /> Pending Review</h3>
+          {(data.pendingLOAs || []).length === 0 && (data.pendingBOLOs || []).length === 0 ? (
+            <p className="text-zinc-500 text-sm italic py-4 text-center">Nothing awaiting review.</p>
+          ) : (
+            <div className="space-y-2">
+              {(data.pendingLOAs || []).map(l => (
+                <div key={l._id} className="bg-white/[0.02] border border-white/5 rounded-lg px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <p className="text-sm min-w-0 truncate"><span className="text-blue-300 font-bold">LOA</span> <span className="text-white font-bold">{l.days}d</span> <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button onClick={() => loaAction(l._id, "approve")} className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600 hover:text-white transition-colors">Approve</button>
+                      <button onClick={() => loaAction(l._id, "deny")} className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600 hover:text-white transition-colors">Deny</button>
+                    </div>
+                  </div>
+                  <p className="text-zinc-500 text-xs truncate mt-1">{l.reason}</p>
+                </div>
+              ))}
+              {(data.pendingBOLOs || []).map(b => (
+                <div key={b._id} className="bg-white/[0.02] border border-white/5 rounded-lg px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <p className="text-sm min-w-0 truncate"><span className="text-orange-300 font-bold">BOLO</span> <span className="text-white font-bold">{b.robloxUsername}</span></p>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button onClick={() => boloAction(b.punishmentId, "approve")} className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600 hover:text-white transition-colors">Approve</button>
+                      <button onClick={() => boloAction(b.punishmentId, "deny")} className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600 hover:text-white transition-colors">Deny</button>
+                    </div>
+                  </div>
+                  <p className="text-zinc-500 text-xs truncate mt-1">{b.reason}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-black/40 border border-white/5 rounded-xl p-5 min-w-0 lg:col-span-2">
+          <h3 className="text-white font-bold flex items-center gap-2 mb-4"><FileWarning className="w-4 h-4 text-amber-400" /> Recent Punishments</h3>
+          {(data.recentPunishments || []).length === 0 ? (
+            <p className="text-zinc-500 text-sm italic py-4 text-center">No punishments logged yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {data.recentPunishments.map(p => {
+                const type = (p.type || p.action || "warning").toLowerCase();
+                const chip = type === "ban" ? "bg-rose-500/10 text-rose-400 border-rose-500/20" : type === "bolo" ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : type === "kick" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20";
+                return (
+                  <div key={p._id} className="flex items-center gap-3 bg-white/[0.02] border border-white/5 rounded-lg px-3 py-2.5 min-w-0">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase shrink-0 ${chip}`}>{type}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-white text-sm font-bold truncate">{p.robloxUsername || "Unknown"}</p>
+                      <p className="text-zinc-500 text-xs truncate">{p.reason}</p>
+                    </div>
+                    <span className="text-zinc-600 text-[11px] shrink-0">{p.timestamp ? new Date(p.timestamp).toLocaleDateString() : ""}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -142,7 +249,7 @@ function TicketsTab() {
     setLoading(true);
     apiFetch("/api/management/tickets")
       .then(r => r.json())
-      .then(setTickets)
+      .then(d => setTickets(Array.isArray(d) ? d : []))
       .catch(e => alert(e.message))
       .finally(() => setLoading(false));
   };
@@ -205,7 +312,7 @@ function DutyTab() {
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(null);
 
-  const load = () => { setLoading(true); apiFetch("/api/management/shifts/active").then(r => r.json()).then(setShifts).catch(e => alert(e.message)).finally(() => setLoading(false)); };
+  const load = () => { setLoading(true); apiFetch("/api/management/shifts/active").then(r => r.json()).then(d => setShifts(Array.isArray(d) ? d : [])).catch(e => alert(e.message)).finally(() => setLoading(false)); };
   useEffect(() => { load(); const i = setInterval(load, 15000); return () => clearInterval(i); }, []);
 
   const forceEnd = async (id) => {
@@ -240,8 +347,84 @@ function DutyTab() {
   );
 }
 
+// ─── STAFF TAB ───
+// BUG FIX: <StaffTab /> was rendered but never defined — clicking the Staff
+// tab threw a ReferenceError and took down the whole app ("Application
+// error: a client-side exception"). Roster comes from GET /api/management/staff.
+function StaffTab({ onViewInfractions }) {
+  const [staff, setStaff] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [teamFilter, setTeamFilter] = useState("");
+
+  useEffect(() => {
+    apiFetch("/api/management/staff")
+      .then(r => r.json())
+      .then(d => setStaff(Array.isArray(d) ? d : []))
+      .catch(e => alert(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const counts = useMemo(() => {
+    const c = {};
+    for (const s of staff) c[s.role] = (c[s.role] || 0) + 1;
+    return c;
+  }, [staff]);
+
+  const filtered = staff.filter(s =>
+    (!teamFilter || s.role === teamFilter) &&
+    (!q || (s.username || "").toLowerCase().includes(q.toLowerCase()) || (s.discordId || "").includes(q))
+  );
+
+  const badge = {
+    ownership: "bg-amber-500/10 text-amber-300 border-amber-500/25",
+    management: "bg-rose-500/10 text-rose-300 border-rose-500/25",
+    internal_affairs: "bg-purple-500/10 text-purple-300 border-purple-500/25",
+    administration: "bg-blue-500/10 text-blue-300 border-blue-500/25",
+    moderation: "bg-emerald-500/10 text-emerald-300 border-emerald-500/25",
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <h2 className="text-white font-bold text-lg flex items-center gap-2"><Users className="w-5 h-5 text-rose-400" /> Staff Roster ({filtered.length})</h2>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or Discord ID…" className={`${INPUT} w-64`} />
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => setTeamFilter("")} className={`text-xs px-3 py-1.5 rounded-lg font-bold transition-all ${!teamFilter ? "bg-rose-600 text-white shadow-md" : "bg-black/40 text-zinc-400 hover:text-white border border-white/5"}`}>All Teams ({staff.length})</button>
+        {ROLE_ORDER.map(r => (
+          <button key={r} onClick={() => setTeamFilter(r)} className={`text-xs px-3 py-1.5 rounded-lg font-bold transition-all ${teamFilter === r ? "bg-rose-600 text-white shadow-md" : "bg-black/40 text-zinc-400 hover:text-white border border-white/5"}`}>{ROLE_LABELS[r] || r} ({counts[r] || 0})</button>
+        ))}
+      </div>
+
+      {loading ? <p className="text-zinc-500 text-sm text-center py-16 animate-pulse">Loading staff roster…</p> : filtered.length === 0 ? (
+        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-white/10 rounded-xl bg-black/40">No staff members match.</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {filtered.map(s => (
+            <div key={s.discordId} className="bg-black/40 border border-white/5 rounded-xl p-4 flex items-center gap-3.5 hover:border-white/10 transition-colors min-w-0">
+              {s.avatar ? (
+                <img src={`https://cdn.discordapp.com/avatars/${s.discordId}/${s.avatar}.png`} className="w-11 h-11 rounded-full object-cover border border-white/10 shrink-0" alt="" />
+              ) : (
+                <div className="w-11 h-11 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-300 font-bold border border-white/10 shrink-0">{(s.username || "?")[0].toUpperCase()}</div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-white text-sm font-bold truncate">{s.username}</p>
+                <p className="text-zinc-500 text-[11px] font-mono truncate">{s.discordId}{s.joinedAt ? ` · joined ${new Date(s.joinedAt).toLocaleDateString()}` : ""}</p>
+              </div>
+              <span className={`chip shrink-0 ${badge[s.role] || "bg-zinc-500/10 text-zinc-300 border-zinc-500/20"}`}>{ROLE_LABELS[s.role] || s.role}</span>
+              <button onClick={() => onViewInfractions && onViewInfractions(s.discordId)} className={`${BTN_GHOST} text-xs px-3 py-1.5 rounded-lg shrink-0`}>Infractions</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── INFRACTIONS TAB (Grid Layout) ───
-function InfractionsTab() {
+function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -251,9 +434,10 @@ function InfractionsTab() {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (statusFilter) params.set("status", statusFilter);
-    apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(setRows).catch(e => alert(e.message));
+    if (staffFilter) params.set("staffId", staffFilter);
+    apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => alert(e.message));
   };
-  useEffect(load, [q, statusFilter]);
+  useEffect(load, [q, statusFilter, staffFilter]);
 
   const updateStatus = async (id, status) => {
     try { const r = await apiFetch(`/api/management/infractions/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); const d = await r.json(); if (d.success) load(); else alert(d.error); } catch (e) { alert(e.message); }
@@ -264,7 +448,7 @@ function InfractionsTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-        <h2 className="text-white font-bold text-lg flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({rows.length})</h2>
+        <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({rows.length}){staffFilter && (<button onClick={onClearStaffFilter} className="inline-flex items-center gap-1 text-[11px] bg-rose-500/10 text-rose-300 border border-rose-500/25 rounded-lg px-2 py-1 hover:bg-rose-500/20 transition-colors" title="Clear staff filter">Staff: <span className="font-mono">{staffFilter}</span> <X className="w-3 h-3" /></button>)}</h2>
         <div className="flex flex-wrap gap-2">
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search staff or reason…" className={`${INPUT} w-56`} />
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} w-32`}><option value="">All</option><option value="open">Open</option><option value="resolved">Resolved</option><option value="archived">Archived</option></select>
@@ -387,7 +571,7 @@ function QuotasTab() {
         <h2 className="text-white font-bold text-lg flex items-center gap-2"><Target className="w-5 h-5 text-emerald-400" /> Quotas</h2>
         <div className="flex gap-1 bg-[#09090b] p-1 rounded-xl border border-zinc-800">{[ "daily", "weekly", "monthly" ].map(p => (<button key={p} onClick={() => setPeriod(p)} className={`text-xs px-4 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all ${period === p ? "bg-rose-600 text-white shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-800"}`}>{p}</button>))}</div>
       </div>
-      {!data ? <p className="text-zinc-500 text-sm text-center py-10">Loading…</p> : (
+      {!data || !Array.isArray(data.quotas) ? <p className="text-zinc-500 text-sm text-center py-10">Loading…</p> : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {data.quotas.length === 0 && <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No completed shifts this period.</p>}
           {data.quotas.map(q => (
@@ -411,7 +595,7 @@ function QuotasTab() {
 // ─── AUDIT TAB ───
 function AuditTab() {
   const [logs, setLogs] = useState([]);
-  useEffect(() => { apiFetch("/api/management/audit?limit=200").then(r => r.json()).then(setLogs).catch(e => alert(e.message)); }, []);
+  useEffect(() => { apiFetch("/api/management/audit?limit=200").then(r => r.json()).then(d => setLogs(Array.isArray(d) ? d : [])).catch(e => alert(e.message)); }, []);
   return (
     <div>
       <h2 className="text-white font-bold text-lg flex items-center gap-2 mb-6"><FileText className="w-5 h-5 text-purple-400" /> Audit Log ({logs.length})</h2>

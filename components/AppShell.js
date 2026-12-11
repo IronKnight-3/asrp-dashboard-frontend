@@ -11,7 +11,9 @@ export default function AppShell({ children }) {
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((data) => { setUser(data.user); setLoading(false); })
+      // /api/auth/me now returns the staff tier too — carry it on the user
+      // object so Sidebar/page gating can use user.role everywhere.
+      .then((data) => { setUser(data.user ? { ...data.user, role: data.role } : null); setLoading(false); })
       .catch(() => setLoading(false));
   }, []);
 
@@ -57,7 +59,7 @@ export default function AppShell({ children }) {
       </div>
 
       {/* Desktop Sidebar */}
-      <div className="hidden lg:flex w-[260px] flex-col bg-[#09090b] border-r border-zinc-800 shrink-0 h-full z-20">
+      <div className="hidden lg:flex w-[264px] flex-col bg-zinc-950/80 backdrop-blur-xl border-r border-white/5 shrink-0 h-full z-20">
         <Sidebar user={user} />
       </div>
 

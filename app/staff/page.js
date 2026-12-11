@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Play, Square, Pause, CalendarOff, Zap, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { isHighRank } from "@/lib/roles";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
@@ -24,12 +25,14 @@ export default function StaffPage() {
   const [editReason, setEditReason] = useState("");
   const [viewingLog, setViewingLog] = useState(null);
 
-  const hasAdminAccess = role && ['administration', 'internal_affairs', 'management', 'ownership'].includes(role);
+  // High Rank+ (above Moderation): can edit/void punishments + approve BOLOs.
+  // This never fired before because /api/auth/me returned no role at all.
+  const hasAdminAccess = isHighRank(role);
 
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((data) => {
       setUser(data.user); setRole(data.role);
-      if (['administration', 'internal_affairs', 'management', 'ownership'].includes(data.role)) fetchBolos();
+      if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
     fetchShift(); fetchLogs(); fetchErlcStats();
     const i = setInterval(fetchShift, 15000);
@@ -37,7 +40,7 @@ export default function StaffPage() {
   }, []);
 
   const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
-  const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then(setLogs).catch(() => {});
+  const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then((d) => setLogs(Array.isArray(d) ? d : [])).catch(() => {});
   const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
   const fetchErlcStats = () => apiFetch('/api/admin/session/status').then((r) => r.json()).then(setErlcStats).catch(() => {});
 
@@ -98,7 +101,9 @@ export default function StaffPage() {
     setLoading(true);
     try {
       const res = await apiFetch(`/api/erlc/punishments/${editingLog._id}`, {
-        method: 'PATCH', body: JSON.stringify({ reason: editReason, status: 'active' })
+        // Reason only — never force status:'active' (that would silently
+        // activate a pending BOLO when its reason is edited).
+        method: 'PATCH', body: JSON.stringify({ reason: editReason })
       });
       const data = await res.json();
       if (data.success) { fetchLogs(); setEditingLog(null); } else alert(data.error);
@@ -117,7 +122,7 @@ export default function StaffPage() {
     setLoading(false);
   };
 
-  const filtered = logs.filter((l) => l.robloxUsername?.toLowerCase().includes(search.toLowerCase()));
+  const filtered = (Array.isArray(logs) ? logs : []).filter((l) => (l.robloxUsername || l.targetUsername || "").toLowerCase().includes(search.toLowerCase()));
   const onDuty = shift && shift.status === "active";
   const onBreak = shift && shift.status === "break";
 
@@ -297,8 +302,8 @@ export default function StaffPage() {
               ) : filtered.map((l) => (
                 <div key={l._id} className="bg-[#09090b] p-4 rounded-xl border border-zinc-800 group hover:border-zinc-700 transition-colors">
                   <div className="flex items-center gap-2 mb-1.5">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${l.type === "ban" ? "bg-rose-500/10 text-rose-400 border-rose-500/20" : l.type === "kick" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : l.type === "bolo" ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"}`}>
-                      {l.type.toUpperCase()}
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${(l.type || l.action) === "ban" ? "bg-rose-500/10 text-rose-400 border-rose-500/20" : (l.type || l.action) === "kick" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : (l.type || l.action) === "bolo" ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"}`}>
+                      {(l.type || l.action || "warning").toUpperCase()}
                     </span>
                     <span className={`text-sm font-bold truncate ${l.status === 'voided' ? 'text-zinc-500 line-through' : 'text-white'}`}>{l.robloxUsername}</span>
                     {l.status === 'voided' && <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded">VOIDED</span>}
@@ -307,19 +312,17 @@ export default function StaffPage() {
                   <p className="text-zinc-600 text-[10px] mt-1.5 font-medium">{new Date(l.timestamp).toLocaleString()}</p>
                   
                   {/* High Rank Action Buttons */}
-                  {hasAdminAccess && (
-                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-zinc-800/60 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button onClick={() => { setEditingLog(l); setEditReason(l.reason); }} className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                  <div className="flex items-center gap-2 mt-3 pt-3 border-t border-zinc-800/60">
+                      <button onClick={() => { setEditingLog(l); setEditReason(l.reason); }} disabled={l.status === 'voided'} className={`flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed ${hasAdminAccess ? "" : "hidden"}`}>
                         <Pencil className="w-3 h-3" /> Edit
                       </button>
-                      <button onClick={() => handleVoid(l._id)} disabled={l.status === 'voided'} className="flex-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white py-1.5 rounded-lg text-xs font-bold transition-colors border border-rose-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                      <button onClick={() => handleVoid(l._id)} disabled={l.status === 'voided'} className={`flex-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white py-1.5 rounded-lg text-xs font-bold transition-colors border border-rose-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${hasAdminAccess ? "" : "hidden"}`}>
                         <Trash2 className="w-3 h-3" /> Void
                       </button>
-                      <button onClick={() => setViewingLog(l)} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 p-1.5 rounded-lg transition-colors">
+                      <button onClick={() => setViewingLog(l)} title="Case details" className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 p-1.5 rounded-lg transition-colors ml-auto">
                         <Info className="w-3.5 h-3.5" />
                       </button>
-                    </div>
-                  )}
+                  </div>
                 </div>
               ))}
             </div>

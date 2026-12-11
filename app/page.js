@@ -1,14 +1,32 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Users, Shield, AlertTriangle, Activity, Server, ArrowRight, Zap, Play, FileWarning, Clock } from "lucide-react";
+import { Users, Shield, AlertTriangle, Activity, Server, ArrowRight, Zap, Play, FileWarning } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { isMgmt } from "@/lib/roles";
+
+function relTime(d) {
+  const t = new Date(d).getTime();
+  if (!Number.isFinite(t)) return "";
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 60) return "Just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+const TYPE_DOT = { ban: "bg-rose-500", bolo: "bg-orange-500", kick: "bg-amber-500", warning: "bg-blue-500", warn: "bg-blue-500" };
+const TYPE_LABEL = { ban: "Ban logged", bolo: "BOLO created", kick: "Kick logged", warning: "Warning issued", warn: "Warning issued" };
 
 export default function Home() {
   const router = useRouter();
   const [user, setUser] = useState(null);
+  const [role, setRole] = useState(null);
   const [stats, setStats] = useState(null);
   const [erlcStats, setErlcStats] = useState(null);
+  const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,10 +35,17 @@ export default function Home() {
       .then((data) => {
         if (data.user) {
           setUser(data.user);
+          setRole(data.role || null);
           Promise.all([
             apiFetch("/api/stats/dashboard").then((r) => r.json()).catch(() => null),
             apiFetch("/api/admin/session/status").then((r) => r.json()).catch(() => null),
-          ]).then(([s, e]) => { setStats(s); setErlcStats(e); setLoading(false); });
+            apiFetch("/api/erlc/punishments").then((r) => r.json()).catch(() => []),
+          ]).then(([s, e, p]) => {
+            setStats(s);
+            setErlcStats(e && !e.error ? e : null);
+            setRecent(Array.isArray(p) ? p.slice(0, 5) : []);
+            setLoading(false);
+          });
         } else setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -28,54 +53,64 @@ export default function Home() {
 
   if (loading) return null;
 
+  const players = erlcStats?.players ?? 0;
+  const maxPlayers = erlcStats?.maxPlayers || 40;
+  const mgmt = isMgmt(role);
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight">Dashboard</h1>
-          <p className="text-zinc-400 mt-1">Welcome back, <span className="text-white font-semibold">{user?.global_name || user?.username}</span>.</p>
-        </div>
-        <div className="flex gap-3">
-          <button onClick={() => router.push("/staff")} className="flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all border border-zinc-700">
-            <Play className="w-4 h-4 text-emerald-400" /> Start Shift
-          </button>
-          <button onClick={() => router.push("/management")} className="flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-lg shadow-rose-900/30">
-            <Zap className="w-4 h-4" /> Management
-          </button>
+      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-zinc-900 via-zinc-900/80 to-rose-950/30 p-6 md:p-7">
+        <div className="absolute -top-24 -right-16 w-72 h-72 bg-rose-600/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative flex items-center justify-between flex-wrap gap-4">
+          <div className="min-w-0">
+            <p className="text-rose-400 text-[11px] font-bold uppercase tracking-[0.2em] mb-1">Arkansas State Roleplay</p>
+            <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight">Dashboard</h1>
+            <p className="text-zinc-400 mt-1">Welcome back, <span className="text-white font-semibold">{user?.global_name || user?.username}</span>.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button onClick={() => router.push("/staff")} className="flex items-center gap-2 bg-white/5 hover:bg-white/10 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all border border-white/10 active:scale-[0.97]">
+              <Play className="w-4 h-4 text-emerald-400" /> Start Shift
+            </button>
+            {mgmt && (
+              <button onClick={() => router.push("/management")} className="flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-rose-900/30 active:scale-[0.97]">
+                <Zap className="w-4 h-4" /> Management
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Top Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
-          { label: "Discord Members", value: stats?.memberCount, icon: Users, color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
-          { label: "Active Shifts", value: stats?.activeShifts, icon: Shield, color: "text-emerald-400", bg: "bg-emerald-500/10 border-emerald-500/20" },
-          { label: "Today's Punishments", value: stats?.todayPunishments, icon: AlertTriangle, color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
-          { label: "Online Staff", value: stats?.onlineStaff, icon: Activity, color: "text-purple-400", bg: "bg-purple-500/10 border-purple-500/20" },
+          { label: "Discord Members", value: stats?.memberCount, sub: stats?.onlineCount != null ? `${stats.onlineCount} online` : null, icon: Users, color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
+          { label: "Active Shifts", value: stats?.activeShifts, sub: stats?.onlineStaff != null ? `${stats.onlineStaff} on duty now` : null, icon: Shield, color: "text-emerald-400", bg: "bg-emerald-500/10 border-emerald-500/20" },
+          { label: "Today's Punishments", value: stats?.todayPunishments, sub: null, icon: AlertTriangle, color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
+          { label: "Online Staff", value: stats?.onlineStaff, sub: null, icon: Activity, color: "text-purple-400", bg: "bg-purple-500/10 border-purple-500/20" },
         ].map((s) => (
-          <div key={s.label} className="bg-[#18181b] border border-zinc-800/80 p-5 rounded-2xl hover:border-zinc-700 transition-all hover:-translate-y-1 group relative overflow-hidden">
+          <div key={s.label} className="card card-hover p-5 relative overflow-hidden min-w-0">
             <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-white/5 to-transparent rounded-bl-full pointer-events-none" />
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 border ${s.bg} ${s.color}`}>
               <s.icon className="w-5 h-5" />
             </div>
-            <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest">{s.label}</p>
-            <p className="text-3xl font-extrabold text-white mt-1 tabular-nums">{s.value || 0}</p>
+            <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest truncate">{s.label}</p>
+            <p className="text-3xl font-extrabold text-white mt-1 tabular-nums">{s.value ?? 0}{s.sub && <span className="text-zinc-500 text-xs font-semibold ml-2">{s.sub}</span>}</p>
           </div>
         ))}
       </div>
 
       {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left Column (2/3 width) */}
-        <div className="lg:col-span-2 space-y-6">
-          
+        <div className="lg:col-span-2 space-y-6 min-w-0">
+
           {/* ER:LC Status Panel */}
           {erlcStats && (
-            <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-6 relative overflow-hidden group">
+            <div className="card p-6 relative overflow-hidden group">
               <div className="absolute top-0 right-0 w-64 h-64 bg-rose-500/5 rounded-full blur-3xl group-hover:bg-rose-500/10 transition-colors pointer-events-none" />
-              
-              <div className="flex items-center justify-between mb-6 relative z-10">
+
+              <div className="flex items-center justify-between mb-6 relative z-10 gap-3 flex-wrap">
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <Server className="w-5 h-5 text-rose-500" /> ER:LC Live Server
                 </h2>
@@ -84,37 +119,37 @@ export default function Home() {
                   {erlcStats.isOnline ? "Online" : "Offline"}
                 </span>
               </div>
-              
+
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
-                <div className="bg-[#09090b] border border-zinc-800/50 p-4 rounded-xl">
+                <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
                   <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Players</p>
-                  <p className="text-2xl font-extrabold text-white tabular-nums">{erlcStats.players}<span className="text-zinc-500 text-sm">/{erlcStats.maxPlayers}</span></p>
+                  <p className="text-2xl font-extrabold text-white tabular-nums truncate">{players}<span className="text-zinc-500 text-sm">/{maxPlayers}</span></p>
                   <div className="w-full bg-zinc-800 h-1.5 rounded-full mt-3 overflow-hidden">
-                    <div className="bg-rose-500 h-1.5 rounded-full" style={{ width: `${(erlcStats.players / (erlcStats.maxPlayers || 40)) * 100}%` }} />
+                    <div className="bg-rose-500 h-1.5 rounded-full transition-all" style={{ width: `${Math.min(100, Math.max(0, (players / maxPlayers) * 100))}%` }} />
                   </div>
                 </div>
-                <div className="bg-[#09090b] border border-zinc-800/50 p-4 rounded-xl">
+                <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
                   <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Queue</p>
-                  <p className="text-2xl font-extrabold text-white tabular-nums">{erlcStats.queue}</p>
+                  <p className="text-2xl font-extrabold text-white tabular-nums">{erlcStats.queue ?? 0}</p>
                   <div className="w-full bg-zinc-800 h-1.5 rounded-full mt-3 overflow-hidden">
-                    <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: `${Math.min((erlcStats.queue / 15) * 100, 100)}%` }} />
+                    <div className="bg-amber-500 h-1.5 rounded-full transition-all" style={{ width: `${Math.min(100, ((erlcStats.queue ?? 0) / 15) * 100)}%` }} />
                   </div>
                 </div>
-                <div className="bg-[#09090b] border border-zinc-800/50 p-4 rounded-xl">
+                <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
                   <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Staff In-Game</p>
-                  <p className="text-2xl font-extrabold text-white tabular-nums">{erlcStats.staff}</p>
+                  <p className="text-2xl font-extrabold text-white tabular-nums">{erlcStats.staff ?? 0}</p>
                 </div>
-                <div className="bg-[#09090b] border border-zinc-800/50 p-4 rounded-xl">
+                <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
                   <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Join Code</p>
-                  <p className="text-xl font-extrabold text-rose-400 font-mono tracking-wider mt-1">{erlcStats.joinCode}</p>
+                  <p className="text-xl font-extrabold text-rose-400 font-mono tracking-wider mt-1 truncate">{erlcStats.joinCode || "N/A"}</p>
                 </div>
               </div>
             </div>
           )}
 
           {/* Quick Access Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <button onClick={() => router.push("/staff")} className="group relative overflow-hidden bg-[#18181b] border border-zinc-800 p-6 rounded-2xl text-left hover:border-emerald-500/50 transition-all duration-300 hover:shadow-[0_0_30px_rgba(16,185,129,0.1)]">
+          <div className={`grid grid-cols-1 gap-4 ${mgmt ? "sm:grid-cols-2" : ""}`}>
+            <button onClick={() => router.push("/staff")} className="group relative overflow-hidden card card-hover p-6 text-left hover:border-emerald-500/40 hover:shadow-[0_0_30px_rgba(16,185,129,0.08)]">
               <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/0 to-emerald-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
               <Shield className="w-8 h-8 text-emerald-500 mb-4 group-hover:scale-110 transition-transform" />
               <h3 className="text-white font-bold text-lg">Staff Panel</h3>
@@ -122,61 +157,49 @@ export default function Home() {
               <ArrowRight className="w-5 h-5 text-emerald-500 absolute bottom-6 right-6 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
             </button>
 
-            <button onClick={() => router.push("/management")} className="group relative overflow-hidden bg-[#18181b] border border-zinc-800 p-6 rounded-2xl text-left hover:border-rose-500/50 transition-all duration-300 hover:shadow-[0_0_30px_rgba(225,29,72,0.1)]">
-              <div className="absolute inset-0 bg-gradient-to-r from-rose-500/0 to-rose-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <Activity className="w-8 h-8 text-rose-500 mb-4 group-hover:scale-110 transition-transform" />
-              <h3 className="text-white font-bold text-lg">Management</h3>
-              <p className="text-zinc-500 text-sm mt-1">Server sessions & LOA approvals</p>
-              <ArrowRight className="w-5 h-5 text-rose-500 absolute bottom-6 right-6 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
-            </button>
+            {mgmt && (
+              <button onClick={() => router.push("/management")} className="group relative overflow-hidden card card-hover p-6 text-left hover:border-rose-500/40 hover:shadow-[0_0_30px_rgba(225,29,72,0.08)]">
+                <div className="absolute inset-0 bg-gradient-to-r from-rose-500/0 to-rose-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <Activity className="w-8 h-8 text-rose-500 mb-4 group-hover:scale-110 transition-transform" />
+                <h3 className="text-white font-bold text-lg">Management</h3>
+                <p className="text-zinc-500 text-sm mt-1">Server sessions & LOA approvals</p>
+                <ArrowRight className="w-5 h-5 text-rose-500 absolute bottom-6 right-6 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Right Column (1/3 width) - Fills the empty space */}
-        <div className="space-y-6">
-          <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
+        {/* Right Column (1/3 width) */}
+        <div className="space-y-6 min-w-0">
+          <div className="card p-5">
             <h3 className="text-white font-bold mb-4 flex items-center gap-2">
               <FileWarning className="w-4 h-4 text-amber-500" /> Recent Activity
             </h3>
-            <div className="space-y-4 relative before:absolute before:inset-0 before:ml-[11px] before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-zinc-800 before:via-zinc-800 before:to-transparent">
-              
-              {/* Timeline Item 1 */}
-              <div className="relative flex items-start gap-4">
-                <div className="w-6 h-6 rounded-full bg-zinc-800 border-2 border-[#18181b] flex items-center justify-center shrink-0 z-10">
-                  <div className="w-2 h-2 rounded-full bg-rose-500" />
-                </div>
-                <div>
-                  <p className="text-white text-sm font-medium">Punishment logged</p>
-                  <p className="text-zinc-500 text-xs">Just now</p>
-                </div>
+            {recent.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic py-3">No punishments logged yet.</p>
+            ) : (
+              <div className="space-y-4 relative before:absolute before:inset-0 before:ml-[11px] before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-zinc-800 before:via-zinc-800 before:to-transparent">
+                {recent.map((r) => {
+                  const type = (r.type || r.action || "warning").toLowerCase();
+                  return (
+                    <div key={r._id} className="relative flex items-start gap-4">
+                      <div className="w-6 h-6 rounded-full bg-zinc-800 border-2 border-zinc-900 flex items-center justify-center shrink-0 z-10">
+                        <div className={`w-2 h-2 rounded-full ${TYPE_DOT[type] || "bg-zinc-400"}`} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-white text-sm font-medium truncate">{TYPE_LABEL[type] || "Punishment logged"} — <span className="text-zinc-300">{r.robloxUsername || r.targetUsername || "Unknown"}</span></p>
+                        <p className="text-zinc-500 text-xs">{relTime(r.timestamp || r.createdAt)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              
-              {/* Timeline Item 2 */}
-              <div className="relative flex items-start gap-4">
-                <div className="w-6 h-6 rounded-full bg-zinc-800 border-2 border-[#18181b] flex items-center justify-center shrink-0 z-10">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                </div>
-                <div>
-                  <p className="text-white text-sm font-medium">Shift started by Staff</p>
-                  <p className="text-zinc-500 text-xs">2 hours ago</p>
-                </div>
-              </div>
-
-              {/* Timeline Item 3 */}
-              <div className="relative flex items-start gap-4">
-                <div className="w-6 h-6 rounded-full bg-zinc-800 border-2 border-[#18181b] flex items-center justify-center shrink-0 z-10">
-                  <div className="w-2 h-2 rounded-full bg-blue-500" />
-                </div>
-                <div>
-                  <p className="text-white text-sm font-medium">LOA request submitted</p>
-                  <p className="text-zinc-500 text-xs">5 hours ago</p>
-                </div>
-              </div>
-
-            </div>
-            <button onClick={() => router.push("/management")} className="w-full mt-6 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-bold py-2 rounded-lg transition-colors">
-              View Audit Log
-            </button>
+            )}
+            {mgmt && (
+              <button onClick={() => router.push("/management")} className="w-full mt-6 bg-white/[0.03] hover:bg-white/10 border border-white/5 text-white text-xs font-bold py-2 rounded-lg transition-colors">
+                View Audit Log
+              </button>
+            )}
           </div>
 
           <div className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 rounded-2xl p-5 relative overflow-hidden">

@@ -47,3 +47,21 @@ textarea {
 .animate-fade-in {
   animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+::selection {
+  background: rgba(225, 29, 72, 0.35);
+  color: #fff;
+}
+
+@layer components {
+  /* Shared Melonly-style surface: soft dark card, hairline border, lift on hover */
+  .card {
+    @apply bg-zinc-900/60 border border-white/5 rounded-2xl shadow-lg shadow-black/20;
+  }
+  .card-hover {
+    @apply transition-all duration-200 hover:border-white/10 hover:-translate-y-0.5;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border;
+  }
+}

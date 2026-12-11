@@ -2,6 +2,11 @@
 module.exports = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    // BUG FIX: components/ was missing, so classes used only in
+    // Sidebar/AppShell (e.g. `hidden lg:flex`) were never generated —
+    // that's what made the desktop sidebar and mobile header overlap.
+    "./components/**/*.{js,ts,jsx,tsx,mdx}",
+    "./lib/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
