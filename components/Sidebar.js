@@ -60,7 +60,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
       { name: "High Ranks", href: "/high-ranks", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess },
-      { name: "Trainings", href: "/trainings", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings },
+      { name: "Trainings", href: "/trainings", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership" },
     ]},
     { id: "management", label: "Management", items: [
       { name: "Management", kind: "group", icon: BarChart3, roles: MGMT, children: [
@@ -71,7 +71,6 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Funnel", href: "/management#funnel", icon: BarChart3 },
         { name: "LOA", href: "/management#loa", icon: CalendarOff },
         { name: "Staff Feedback", href: "/management#feedback", icon: Star },
-        { name: "Trainings", href: "/management#trainings", icon: GraduationCap },
       ]},
       { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },
     ]},
