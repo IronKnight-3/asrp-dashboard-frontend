@@ -1479,6 +1479,24 @@ const APPLICATION_TYPE_OPTIONS = [
             ))}
           </div>
         </div>
+        {/* Disabled commands */}
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold mb-1">Disable individual commands <span className="text-zinc-500 text-xs font-normal">({control.disabledCommands.length} disabled)</span></h3>
+          <p className="text-zinc-500 text-xs mb-3">Tick a command to make the bot refuse it with a friendly message. Fine-grained alternative to whole systems.</p>
+          <div className="relative mb-3">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input className={`${INPUT} pl-9`} placeholder="Search commands…" value={cmdSearch} onChange={(e) => setCmdSearch(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-96 overflow-y-auto pr-1">
+            {commands.map((c) => (
+              <label key={c} className="flex items-center gap-2 bg-black/40 border border-white/5 rounded-lg px-2.5 py-2 cursor-pointer text-sm">
+                <input type="checkbox" checked={control.disabledCommands.includes(c)} onChange={() => toggleIn("disabledCommands", c)} className="accent-rose-500" />
+                <span className={`font-mono text-xs ${control.disabledCommands.includes(c) ? "text-rose-300" : "text-zinc-200"}`}>/{c}</span>
+              </label>
+            ))}
+            {commands.length === 0 && <p className="text-zinc-500 text-xs italic">No commands match.</p>}
+          </div>
+        </div>
         </div>
 
         <div className="space-y-4">
@@ -1502,24 +1520,6 @@ const APPLICATION_TYPE_OPTIONS = [
 
                   </div>
 
-        {/* Disabled commands */}
-        <div className="card p-5">
-          <h3 className="text-white font-extrabold mb-1">Disable individual commands <span className="text-zinc-500 text-xs font-normal">({control.disabledCommands.length} disabled)</span></h3>
-          <p className="text-zinc-500 text-xs mb-3">Tick a command to make the bot refuse it with a friendly message. Fine-grained alternative to whole systems.</p>
-          <div className="relative mb-3">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input className={`${INPUT} pl-9`} placeholder="Search commands…" value={cmdSearch} onChange={(e) => setCmdSearch(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-96 overflow-y-auto pr-1">
-            {commands.map((c) => (
-              <label key={c} className="flex items-center gap-2 bg-black/40 border border-white/5 rounded-lg px-2.5 py-2 cursor-pointer text-sm">
-                <input type="checkbox" checked={control.disabledCommands.includes(c)} onChange={() => toggleIn("disabledCommands", c)} className="accent-rose-500" />
-                <span className={`font-mono text-xs ${control.disabledCommands.includes(c) ? "text-rose-300" : "text-zinc-200"}`}>/{c}</span>
-              </label>
-            ))}
-            {commands.length === 0 && <p className="text-zinc-500 text-xs italic">No commands match.</p>}
-          </div>
-        </div>
         </div>
       </div>
 
