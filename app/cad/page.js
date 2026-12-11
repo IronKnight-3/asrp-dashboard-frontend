@@ -183,10 +183,55 @@ export default function CadPage() {
     const rec = new SR();
     rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
     let netErrors = 0;
-    const NUMWORDS = { ZERO: "0", ONE: "1", TWO: "2", THREE: "3", FOUR: "4", FIVE: "5", SIX: "6", SEVEN: "7", EIGHT: "8", NINE: "9", TEN: "10", ELEVEN: "11", TWELVE: "12", THIRTEEN: "13", FOURTEEN: "14", FIFTEEN: "15", SIXTEEN: "16", SEVENTEEN: "17", EIGHTEEN: "18", NINETEEN: "19", TWENTY: "20", THIRTY: "30", FORTY: "40" };
-    const norm = (t) => t.toUpperCase()
-      .replace(/\bTWENTY[-\s](ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)\b/g, (m, w) => `2${NUMWORDS[w]}`)
-      .replace(/\b(ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN|TWENTY|THIRTY|FORTY)\b/g, (m, w) => NUMWORDS[w]);
+    // Spoken ten-code parsing: STT glues words ("teneight") and mishears the
+    // wake word ("despatch"), so unglue + convert number words to digits,
+    // then pull canonical 10-x codes out however they were spoken.
+    const _ONES = { ZERO: "0", OH: "0", ONE: "1", TWO: "2", THREE: "3", FOUR: "4", FIVE: "5", SIX: "6", SEVEN: "7", EIGHT: "8", NINE: "9" };
+    const _TEENS = { TEN: "10", ELEVEN: "11", TWELVE: "12", THIRTEEN: "13", FOURTEEN: "14", FIFTEEN: "15", SIXTEEN: "16", SEVENTEEN: "17", EIGHTEEN: "18", NINETEEN: "19" };
+    const _TENS = { TWENTY: "2", THIRTY: "3", FORTY: "4", FIFTY: "5", SIXTY: "6", SEVENTY: "7", EIGHTY: "8", NINETY: "9" };
+    const unglueNumberWords = (s) => String(s)
+      .replace(/\bTEN(ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN)\b/g, "TEN $1")
+      .replace(/\b(TWENTY|THIRTY|FORTY|FIFTY|SIXTY|SEVENTY|EIGHTY|NINETY)(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)\b/g, "$1 $2");
+    const spokenToDigits = (t) => {
+      let s = unglueNumberWords(t).toUpperCase();
+      s = s.replace(/\b(TWENTY|THIRTY|FORTY|FIFTY|SIXTY|SEVENTY|EIGHTY|NINETY)[-\s]+(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)\b/g, (m, tn, on) => _TENS[tn] + _ONES[on]);
+      s = s.replace(/\b(TWENTY|THIRTY|FORTY|FIFTY|SIXTY|SEVENTY|EIGHTY|NINETY)\b/g, (m, tn) => _TENS[tn] + "0");
+      s = s.replace(/\b(ZERO|OH|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)\b/g, (m, w) => _ONES[w]);
+      s = s.replace(/\b(TEN|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN)\b/g, (m, w) => _TEENS[w]);
+      return s;
+    };
+    const extractTenCodes = (t) => {
+      const digits = spokenToDigits(t);
+      const wake = /\b(DISPATCH|DESPATCH|DISPACH|DIS\s+PATCH)\b/.test(digits);
+      let s = digits;
+      s = s.replace(/\b10\s+0\s+(\d)\b/g, "10-$1");
+      s = s.replace(/\b1\s+0\s+(\d)\s+(\d)\b/g, "10-$1$2");
+      s = s.replace(/\b1\s+0\s+(\d)\b/g, "10-$1");
+      const out = [];
+      for (const m of s.matchAll(/\b10[-\s]?(\d{1,2})\b/g)) {
+        const code = `10-${parseInt(m[1], 10)}`;
+        if (!out.some((f) => f.code === code)) out.push({ code, wake });
+      }
+      return out;
+    };
+    // "despatch show me teneight" -> "Dispatch, show me 10-8" for the Heard line.
+    const prettifyHeard = (t) => {
+      let s = String(t || "").trim().replace(/\s+/g, " ");
+      s = s.replace(/\bdespatch\b/gi, "Dispatch").replace(/\bdispach\b/gi, "Dispatch").replace(/\bdis\s+patch\b/gi, "Dispatch").replace(/\bdispatch\b/gi, "Dispatch");
+      s = s.replace(/\bten[\s-](?:oh|zero)[\s-](one|two|three|four|five|six|seven|eight|nine)\b/gi, (m, w) => `10-${parseInt(_ONES[String(w).toUpperCase()], 10)}`);
+      s = s.replace(/\bone[\s-]zero[\s-](one|two|three|four|five|six|seven|eight|nine)[\s-](one|two|three|four|five|six|seven|eight|nine)\b/gi, (m, a, b) => `10-${parseInt(_ONES[String(a).toUpperCase()] + _ONES[String(b).toUpperCase()], 10)}`);
+      s = s.replace(/\bone[\s-]zero[\s-](one|two|three|four|five|six|seven|eight|nine)\b/gi, (m, w) => `10-${parseInt(_ONES[String(w).toUpperCase()], 10)}`);
+      s = s.replace(/\bten[\s-]?(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-](one|two|three|four|five|six|seven|eight|nine))?\b/gi, (m, tn, on) => `10-${parseInt(_TENS[String(tn).toUpperCase()] + (on ? _ONES[String(on).toUpperCase()] : "0"), 10)}`);
+      s = s.replace(/\bten[\s-]?(zero|one|two|three|four|five|six|seven|eight|nine|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b/gi, (m, w) => `10-${parseInt(_ONES[String(w).toUpperCase()] ?? _TEENS[String(w).toUpperCase()], 10)}`);
+      s = s.replace(/\b10[\s-]0[\s-](\d)\b/g, "10-$1");
+      s = s.replace(/\b1[\s-]0[\s-](\d)[\s-](\d)\b/g, "10-$1$2");
+      s = s.replace(/\b1[\s-]0[\s-](\d)\b/g, "10-$1");
+      s = s.replace(/\b10[\s-](\d{1,2})\b/g, (m, n) => `10-${parseInt(n, 10)}`);
+      s = s.replace(/\b10(\d{1,2})\b/g, (m, n) => `10-${parseInt(n, 10)}`);
+      s = s.replace(/^Dispatch\s+(?=[A-Za-z])/, "Dispatch, ");
+      s = s.replace(/^[a-z]/, (c) => c.toUpperCase());
+      return s;
+    };
     rec.onresult = (ev) => {
       let interim = "";
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -194,13 +239,16 @@ export default function CadPage() {
         const txt = res[0].transcript;
         if (res.isFinal) {
           netErrors = 0;
-          setHeardText(txt.trim());
-          const codes = norm(txt).match(/10[-\s]?\d{1,2}/g) || [];
-          codes.forEach((x) => handleTenCode(x, "VC mic"));
-          if (!codes.length && /\b10\b|\bTEN\b/.test(norm(txt))) radioLogPush(`Heard: \u201c${txt.trim()}\u201d (no ten-code matched)`);
+          const pretty = prettifyHeard(txt);
+          setHeardText(pretty);
+          const found = extractTenCodes(txt);
+          found.forEach((f) => handleTenCode(f.code, "VC mic"));
+          const wakeHeard = /\b(despatch|dispach|dis\s+patch|dispatch)\b/i.test(txt);
+          if (!found.length && wakeHeard) radioLogPush(`Heard: “${pretty}” — addressed to Dispatch, but no ten-code matched. Try “Dispatch, show me ten-eight”.`);
+          else if (!found.length && /\b10\b|\bTEN/i.test(txt)) radioLogPush(`Heard: “${pretty}” (no ten-code matched)`);
         } else interim += txt;
       }
-      if (interim.trim()) setHeardText(interim.trim());
+      if (interim.trim()) setHeardText(prettifyHeard(interim.trim()));
     };
     rec.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") { notify("Microphone permission denied for voice ten-codes."); listeningRef.current = false; setListening(false); }
@@ -213,7 +261,7 @@ export default function CadPage() {
     rec.onend = () => { if (listeningRef.current && recRef.current === rec) { try { rec.start(); } catch {} } };
     recRef.current = rec; listeningRef.current = true; setListening(true);
     try { rec.start(); } catch {}
-    notify("Listening for ten-codes — speak a code like 10-19 and watch the Heard line under the button.");
+    notify("Listening for ten-codes — try “Dispatch, show me ten-eight” and watch the Heard line under the button.");
   }
 
   // ── Bodycam (screen-share recording; segments upload to the private channel) ──
@@ -1035,8 +1083,8 @@ export default function CadPage() {
             <button onClick={toggleListen} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${listening ? "bg-rose-600 border-rose-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />} {listening ? "Stop listening" : "Listen for ten-codes"}</button>
             <button onClick={togglePanicSound} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${panicSound ? "bg-red-600 border-red-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{panicSound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />} Panic alerts</button>
           </div>
-          {heardText && <p className="text-zinc-500 text-xs">Heard: <span className="text-zinc-200">\u201c{heardText}\u201d</span></p>}
-          <p className="text-zinc-500 text-xs">Heard a ten-code in VC? Click it (or say it with <span className="text-zinc-300 font-bold">Listen</span> on — Chrome/Edge) and dispatch acts: call-type codes create a call and AI-assign the least busy unit, <span className="font-mono text-rose-300">10-19</span> marks the dispatched call enroute, <span className="font-mono text-rose-300">10-8 / 10-7</span> set the picked unit in/out of service.</p>
+          {heardText && <p className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs"><Mic className="w-3.5 h-3.5 text-rose-400 shrink-0" /><span className="uppercase tracking-wide text-[10px] font-bold text-zinc-500">Heard</span><span className="text-zinc-100 font-medium">“{heardText}”</span></p>}
+          <p className="text-zinc-500 text-xs">Heard a ten-code in VC? Click it (or say it with <span className="text-zinc-300 font-bold">Listen</span> on — Chrome/Edge) and dispatch acts: call-type codes create a call and AI-assign the least busy unit, <span className="font-mono text-rose-300">10-19</span> marks the dispatched call enroute, <span className="font-mono text-rose-300">10-8 / 10-7</span> set the picked unit in/out of service. Saying <span className="font-mono text-rose-300">“Dispatch, show me ten-eight”</span> works too.</p>
           <div className="flex flex-wrap gap-2">
             <input value={radioLoc} onChange={(e) => setRadioLoc(e.target.value)} placeholder="Location heard on radio (optional)" className={`${INPUT} max-w-xs`} />
             <select value={radioUnitId} onChange={(e) => setRadioUnitId(e.target.value)} className={`${INPUT} max-w-xs`}>
