@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ShieldAlert, Activity, Power, Play, RefreshCw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { notify, confirmAction } from "@/lib/dialog";
 
 export default function Watchdog() {
   const [alerts, setAlerts] = useState([]);
@@ -35,7 +36,7 @@ export default function Watchdog() {
       });
       setAlerts(alerts.filter(a => a._id !== id));
     } catch (err) {
-      alert("Action failed");
+      notify("Action failed");
     }
     setActionLoading(null);
   };
@@ -47,9 +48,9 @@ export default function Watchdog() {
         method: 'POST', 
         body: JSON.stringify({ action })
       });
-      alert(`Session ${action} executed!`);
+      notify(`Session ${action} executed!`);
     } catch (err) {
-      alert("Failed to execute session command");
+      notify("Failed to execute session command");
     }
     setActionLoading(null);
   };

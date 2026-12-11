@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
 
 // Ownership-only server controls. The API enforces MGMT_ROLES on these
 // session endpoints server-side; this gate just avoids rendering controls
@@ -30,19 +31,19 @@ export default function AdministrationPage() {
   }, []);
 
   const sessionAction = async (action) => {
-    if (action === "shutdown" && !confirm("Shut down the ER:LC server? Active shifts will be auto-ended after 15 minutes.")) return;
+    if (action === "shutdown" && !(await confirmAction({ title: "Shut down the ER:LC server?", message: "Active shifts will be auto-ended after 15 minutes.", confirmText: "Shut down", danger: true }))) return;
     setBusy(action);
     try {
       const res = await apiFetch(`/api/admin/session/${action}`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (data.success || res.ok) {
-        alert(`Session ${action} executed!`);
+        notify(`Session ${action} executed!`);
         setTimeout(load, 1500);
       } else {
-        alert(`Error: ${data.error || "request failed"}`);
+        notify(`Error: ${data.error || "request failed"}`);
       }
     } catch (err) {
-      alert(err.message || "Failed to execute session command");
+      notify(err.message || "Failed to execute session command");
     }
     setBusy("");
   };

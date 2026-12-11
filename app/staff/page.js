@@ -1,8 +1,9 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Zap, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -47,7 +48,7 @@ export default function StaffPage() {
   const shiftAction = async (a) => {
     setLoading(true);
     try { await apiFetch(`/api/staff/shift/${a}`, { method: "POST" }); } 
-    catch (err) { alert(err.message); } 
+    catch (err) { notify(err.message, "error"); } 
     finally { await fetchShift(); setLoading(false); }
   };
 
@@ -56,9 +57,9 @@ export default function StaffPage() {
     try {
       const res = await apiFetch('/api/erlc/punish', { method: "POST", body: JSON.stringify({ targetUsername: form.user, action: form.action, reason: form.reason }) });
       const data = await res.json();
-      if (data.success) { setForm({ user: "", reason: "", action: "warn" }); fetchLogs(); alert("Punishment logged!"); } 
-      else alert(`Error: ${data.error}`);
-    } catch (err) { alert(err.message); }
+      if (data.success) { setForm({ user: "", reason: "", action: "warn" }); fetchLogs(); notify("Punishment logged!"); } 
+      else notify(`Error: ${data.error}`);
+    } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
 
@@ -67,9 +68,9 @@ export default function StaffPage() {
     try {
       const res = await apiFetch('/api/erlc/bolo', { method: "POST", body: JSON.stringify({ targetUsername: boloForm.user, reason: boloForm.reason }) });
       const data = await res.json();
-      if (data.success) { setBoloForm({ user: "", reason: "" }); fetchLogs(); if (hasAdminAccess) fetchBolos(); alert("BOLO created!"); } 
-      else alert(`Error: ${data.error}`);
-    } catch (err) { alert(err.message); }
+      if (data.success) { setBoloForm({ user: "", reason: "" }); fetchLogs(); if (hasAdminAccess) fetchBolos(); notify("BOLO created!"); } 
+      else notify(`Error: ${data.error}`);
+    } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
 
@@ -78,9 +79,9 @@ export default function StaffPage() {
     try {
       const res = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" });
       const data = await res.json();
-      if (data.success) { fetchBolos(); fetchLogs(); alert(`BOLO ${action}d!`); } 
-      else alert(`Error: ${data.error}`);
-    } catch (err) { alert(err.message); }
+      if (data.success) { fetchBolos(); fetchLogs(); notify(`BOLO ${action}d!`); } 
+      else notify(`Error: ${data.error}`);
+    } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
 
@@ -89,9 +90,9 @@ export default function StaffPage() {
     try {
       const res = await apiFetch('/api/staff/request', { method: 'POST' });
       const data = await res.json();
-      if (data.success) alert("Staff request sent!");
-      else alert(`Error: ${data.error}`);
-    } catch (err) { alert(err.message); }
+      if (data.success) notify("Staff request sent!");
+      else notify(`Error: ${data.error}`);
+    } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
 
@@ -106,19 +107,19 @@ export default function StaffPage() {
         method: 'PATCH', body: JSON.stringify({ reason: editReason })
       });
       const data = await res.json();
-      if (data.success) { fetchLogs(); setEditingLog(null); } else alert(data.error);
-    } catch (err) { alert(err.message); }
+      if (data.success) { fetchLogs(); setEditingLog(null); } else notify(data.error, "error");
+    } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
 
   const handleVoid = async (id) => {
-    if (!confirm("Are you sure you want to void this punishment? This cannot be undone.")) return;
+    if (!(await confirmAction({ title: "Void this punishment?", message: "This cannot be undone — the record will be permanently voided.", confirmText: "Void", danger: true }))) return;
     setLoading(true);
     try {
       const res = await apiFetch(`/api/erlc/punishments/${id}`, { method: 'DELETE' });
       const data = await res.json();
-      if (data.success) { fetchLogs(); alert("Punishment voided."); } else alert(data.error);
-    } catch (err) { alert(err.message); }
+      if (data.success) { fetchLogs(); notify("Punishment voided."); } else notify(data.error, "error");
+    } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
 
@@ -201,9 +202,6 @@ export default function StaffPage() {
               <button onClick={requestStaffHelp} disabled={loading} className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all w-full border border-zinc-800">
                 <Send className="w-4 h-4 text-blue-400" /> {loading ? "Sending..." : "Request Staff Help"}
               </button>
-              <Link href="/management" className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all border border-zinc-800">
-                <Zap className="w-4 h-4 text-amber-400" /> Manage Session
-              </Link>
             </div>
           </div>
         </div>

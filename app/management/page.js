@@ -3,9 +3,10 @@ import { useState, useEffect, useMemo } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -18,6 +19,7 @@ const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "tickets", label: "Tickets", icon: TicketIcon },
   { id: "duty", label: "Duty", icon: Clock },
+  { id: "sessions", label: "Sessions", icon: Server },
   { id: "staff", label: "Staff", icon: Users },
   { id: "infractions", label: "Infractions", icon: FileWarning },
   { id: "quotas", label: "Quotas", icon: Target },
@@ -69,6 +71,7 @@ export default function ManagementPage() {
           {tab === "overview" && <OverviewTab />}
           {tab === "tickets" && <TicketsTab />}
           {tab === "duty" && <DutyTab />}
+          {tab === "sessions" && <SessionsTab />}
           {tab === "staff" && <StaffTab onViewInfractions={(discordId) => { setStaffFilter(discordId); setTab("infractions"); }} />}
           {tab === "infractions" && <InfractionsTab staffFilter={staffFilter} onClearStaffFilter={() => setStaffFilter("")} />}
           {tab === "quotas" && <QuotasTab />}
@@ -84,13 +87,13 @@ function OverviewTab() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const load = () => { setLoading(true); apiFetch("/api/management/overview").then(r => r.json()).then(setData).catch(e => alert(e.message)).finally(() => setLoading(false)); };
+  const load = () => { setLoading(true); apiFetch("/api/management/overview").then(r => r.json()).then(setData).catch(e => notify(e.message, "error")).finally(() => setLoading(false)); };
 
   const loaAction = async (id, action) => {
-    try { const r = await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST", body: JSON.stringify({}) }); const d = await r.json(); if (d.success) load(); else alert(d.error); } catch (e) { alert(e.message); }
+    try { const r = await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST", body: JSON.stringify({}) }); const d = await r.json(); if (d.success) load(); else notify(d.error, "error"); } catch (e) { notify(e.message, "error"); }
   };
   const boloAction = async (punishmentId, action) => {
-    try { const r = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" }); const d = await r.json(); if (d.success) load(); else alert(d.error); } catch (e) { alert(e.message); }
+    try { const r = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" }); const d = await r.json(); if (d.success) load(); else notify(d.error, "error"); } catch (e) { notify(e.message, "error"); }
   };
   useEffect(load, []);
 
@@ -250,7 +253,7 @@ function TicketsTab() {
     apiFetch("/api/management/tickets")
       .then(r => r.json())
       .then(d => setTickets(Array.isArray(d) ? d : []))
-      .catch(e => alert(e.message))
+      .catch(e => notify(e.message, "error"))
       .finally(() => setLoading(false));
   };
 
@@ -312,15 +315,15 @@ function DutyTab() {
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(null);
 
-  const load = () => { setLoading(true); apiFetch("/api/management/shifts/active").then(r => r.json()).then(d => setShifts(Array.isArray(d) ? d : [])).catch(e => alert(e.message)).finally(() => setLoading(false)); };
+  const load = () => { setLoading(true); apiFetch("/api/management/shifts/active").then(r => r.json()).then(d => setShifts(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error")).finally(() => setLoading(false)); };
   useEffect(() => { load(); const i = setInterval(load, 15000); return () => clearInterval(i); }, []);
 
   const forceEnd = async (id) => {
     const reason = prompt("Reason for force-end?") || "Force ended by management";
     try {
       const r = await apiFetch(`/api/management/shifts/${id}/force-end`, { method: "POST", body: JSON.stringify({ reason }) });
-      const d = await r.json(); if (d.success) load(); else alert(d.error);
-    } catch (e) { alert(e.message); }
+      const d = await r.json(); if (d.success) load(); else notify(d.error, "error");
+    } catch (e) { notify(e.message, "error"); }
   };
 
   return (
@@ -361,7 +364,7 @@ function StaffTab({ onViewInfractions }) {
     apiFetch("/api/management/staff")
       .then(r => r.json())
       .then(d => setStaff(Array.isArray(d) ? d : []))
-      .catch(e => alert(e.message))
+      .catch(e => notify(e.message, "error"))
       .finally(() => setLoading(false));
   }, []);
 
@@ -435,12 +438,12 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
     if (q) params.set("q", q);
     if (statusFilter) params.set("status", statusFilter);
     if (staffFilter) params.set("staffId", staffFilter);
-    apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => alert(e.message));
+    apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error"));
   };
   useEffect(load, [q, statusFilter, staffFilter]);
 
   const updateStatus = async (id, status) => {
-    try { const r = await apiFetch(`/api/management/infractions/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); const d = await r.json(); if (d.success) load(); else alert(d.error); } catch (e) { alert(e.message); }
+    try { const r = await apiFetch(`/api/management/infractions/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); const d = await r.json(); if (d.success) load(); else notify(d.error, "error"); } catch (e) { notify(e.message, "error"); }
   };
 
   const severityColor = { high: "bg-rose-500/10 text-rose-400 border-rose-500/20", medium: "bg-amber-500/10 text-amber-400 border-amber-500/20", low: "bg-blue-500/10 text-blue-400 border-blue-500/20" };
@@ -489,8 +492,8 @@ function ShiftEditModal({ shift, onClose, onSaved }) {
       if (startedAt) body.startedAt = new Date(startedAt).toISOString();
       if (endedAt) body.endedAt = new Date(endedAt).toISOString();
       const r = await apiFetch(`/api/management/shifts/${shift._id}`, { method: "PATCH", body: JSON.stringify(body) });
-      const d = await r.json(); if (d.success) { onSaved(); onClose(); } else alert(d.error);
-    } catch (e) { alert(e.message); }
+      const d = await r.json(); if (d.success) { onSaved(); onClose(); } else notify(d.error, "error");
+    } catch (e) { notify(e.message, "error"); }
     setSaving(false);
   };
 
@@ -524,8 +527,8 @@ function InfractionModal({ onClose, onCreated }) {
     try {
       const body = { ...form, evidenceUrls: form.evidenceUrls.split(/[\s,]+/).filter(Boolean) };
       const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
-      const d = await r.json(); if (d.success) { onCreated(); onClose(); } else alert(d.error);
-    } catch (e) { alert(e.message); }
+      const d = await r.json(); if (d.success) { onCreated(); onClose(); } else notify(d.error, "error");
+    } catch (e) { notify(e.message, "error"); }
     setSaving(false);
   };
 
@@ -558,11 +561,11 @@ function QuotasTab() {
   const [editingId, setEditingId] = useState(null);
   const [editingTarget, setEditingTarget] = useState("");
 
-  const load = () => { apiFetch(`/api/management/quotas?period=${period}`).then(r => r.json()).then(setData).catch(e => alert(e.message)); };
+  const load = () => { apiFetch(`/api/management/quotas?period=${period}`).then(r => r.json()).then(setData).catch(e => notify(e.message, "error")); };
   useEffect(load, [period]);
 
   const saveTarget = async (discordId) => {
-    try { const r = await apiFetch(`/api/management/quotas/${discordId}`, { method: "PATCH", body: JSON.stringify({ targetMinutes: parseInt(editingTarget) }) }); const d = await r.json(); if (d.success) { setEditingId(null); load(); } else alert(d.error); } catch (e) { alert(e.message); }
+    try { const r = await apiFetch(`/api/management/quotas/${discordId}`, { method: "PATCH", body: JSON.stringify({ targetMinutes: parseInt(editingTarget) }) }); const d = await r.json(); if (d.success) { setEditingId(null); load(); } else notify(d.error, "error"); } catch (e) { notify(e.message, "error"); }
   };
 
   return (
@@ -595,7 +598,7 @@ function QuotasTab() {
 // ─── AUDIT TAB ───
 function AuditTab() {
   const [logs, setLogs] = useState([]);
-  useEffect(() => { apiFetch("/api/management/audit?limit=200").then(r => r.json()).then(d => setLogs(Array.isArray(d) ? d : [])).catch(e => alert(e.message)); }, []);
+  useEffect(() => { apiFetch("/api/management/audit?limit=200").then(r => r.json()).then(d => setLogs(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error")); }, []);
   return (
     <div>
       <h2 className="text-white font-bold text-lg flex items-center gap-2 mb-6"><FileText className="w-5 h-5 text-purple-400" /> Audit Log ({logs.length})</h2>
@@ -607,6 +610,148 @@ function AuditTab() {
           </div>
         ))}
         {logs.length === 0 && <p className="text-zinc-500 text-sm italic text-center py-10 col-span-full">No actions logged.</p>}
+      </div>
+    </div>
+  );
+}
+
+// ─── SESSIONS TAB ───
+// Live ER:LC status + Start/Boost/Shutdown (same endpoints as the
+// Administration page), bot session-vote/panel state, shift-based session
+// analytics, and best session times computed from staff timezones
+// (each staff member sets theirs in ⚙ Personal Settings).
+function SessionsTab() {
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = () => { setLoading(true); apiFetch("/api/management/session-insights").then(r => r.json()).then(d => { if (d.error) notify(d.error, "error"); else setData(d); }).catch(e => notify(e.message, "error")).finally(() => setLoading(false)); };
+  useEffect(() => { load(); }, []);
+
+  const action = async (name) => {
+    if (name === "shutdown" && !(await confirmAction({ title: "Shut down the session?", message: "This sends :shutdown to the ER:LC server. Active shifts auto-end after 15 minutes.", confirmText: "Shut down", danger: true }))) return;
+    setBusy(name);
+    try {
+      const r = await apiFetch(`/api/admin/session/${name}`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (d.success || r.ok) { notify(`Session ${name} executed!`); setTimeout(load, 1500); }
+      else notify(d.error || "Request failed", "error");
+    } catch (e) { notify(e.message || "Failed to execute session command", "error"); }
+    setBusy("");
+  };
+
+  if (loading && !data) return <p className="text-zinc-500 text-sm italic text-center py-10">Loading session data…</p>;
+  if (!data) return <p className="text-zinc-500 text-sm italic text-center py-10">No session data available.</p>;
+
+  const { erlc, panel, botPanel, activeVote, recentBotVotes, shiftActivity, timezone } = data;
+  const best = timezone?.bestWindow;
+  const maxHourly = Math.max(1, ...(timezone?.hourlyCounts || [0]));
+  const inBestWindow = (h) => best && [best.startUtcHour, (best.startUtcHour + 1) % 24, (best.startUtcHour + 2) % 24].includes(h);
+  const fmtHourLocal = (utcHour) => {
+    const now = new Date();
+    const ref = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), utcHour));
+    try { return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ref); } catch { return `${String(utcHour).padStart(2, "0")}:00`; }
+  };
+  const maxDayMinutes = Math.max(1, ...(shiftActivity?.byDay || []).map(d => d.minutes));
+  const withinWindow = (s) => s.localHour === null || s.localHour === undefined ? false : (s.activeEnd > s.activeStart ? (s.localHour >= s.activeStart && s.localHour < s.activeEnd) : (s.localHour >= s.activeStart || s.localHour < s.activeEnd));
+
+  const controlBtn = "flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+
+  return (
+    <div className="space-y-5">
+      {/* Live status + controls */}
+      <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-5">
+        <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+          <h3 className="text-white font-bold flex items-center gap-2"><Server className="w-5 h-5 text-rose-400" /> ER:LC Session</h3>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest border flex items-center gap-1.5 ${erlc?.isOnline ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${erlc?.isOnline ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
+              {erlc?.isOnline ? "Online" : "Offline"}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest border bg-white/5 text-zinc-300 border-white/10" title="Dashboard panel override">Dash: {panel?.statusOverride || "auto"}</span>
+            <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest border bg-white/5 text-zinc-300 border-white/10" title="Bot /session panel override">Bot: {botPanel ? (botPanel.statusOverride || "auto") : "no DB record"}</span>
+            <button onClick={load} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white p-1.5 rounded-lg transition-all active:scale-95" title="Refresh"><RefreshCw className="w-4 h-4" /></button>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm mb-5">
+          <span className="text-zinc-400">Players <span className="text-white font-bold">{erlc?.players ?? "—"}/{erlc?.maxPlayers ?? "—"}</span></span>
+          <span className="text-zinc-400">Queue <span className="text-white font-bold">{erlc?.queue ?? "—"}</span></span>
+          <span className="text-zinc-400">Staff in-game <span className="text-white font-bold">{erlc?.staff ?? "—"}</span></span>
+          <span className="text-zinc-400">Join code <span className="text-white font-mono font-bold">{erlc?.joinCode ?? "—"}</span></span>
+          <span className="text-zinc-400">On duty now <span className="text-white font-bold">{shiftActivity?.onDutyNow ?? 0}</span></span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => action("start")} disabled={!!busy} className={`${controlBtn} bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30`}><Play className="w-4 h-4" /> {busy === "start" ? "Starting…" : "Start Session"}</button>
+          <button onClick={() => action("boost")} disabled={!!busy} className={`${controlBtn} bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/30`}><Zap className="w-4 h-4" /> {busy === "boost" ? "Boosting…" : "Boost"}</button>
+          <button onClick={() => action("shutdown")} disabled={!!busy} className={`${controlBtn} bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40`}><Power className="w-4 h-4" /> {busy === "shutdown" ? "Shutting down…" : "Shutdown"}</button>
+        </div>
+        {activeVote && (
+          <div className="mt-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-sm">
+            <p className="text-zinc-300 font-bold mb-1">Active session vote (bot panel)</p>
+            <p className="text-zinc-500 text-xs mb-2">{activeVote.voters.length} / {activeVote.requiredVotes || "?"} votes</p>
+            <div className="h-2 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-rose-500 rounded-full transition-all" style={{ width: `${activeVote.requiredVotes ? Math.min(100, (activeVote.voters.length / activeVote.requiredVotes) * 100) : 0}%` }} /></div>
+          </div>
+        )}
+      </div>
+
+      {/* Best session times (from staff timezones) */}
+      <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-5">
+        <h3 className="text-white font-bold flex items-center gap-2 mb-1"><Globe className="w-5 h-5 text-rose-400" /> Best session times</h3>
+        <p className="text-zinc-500 text-xs mb-4">Based on the timezones + active hours {timezone?.total || 0} staff member(s) set in Personal Settings. Bars = staff available per UTC hour.</p>
+        {(timezone?.total || 0) === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-4">Nobody has set a timezone yet — staff can do it via the ⚙ gear in the sidebar → Personal Settings. Suggestions appear here once a few have.</p>
+        ) : (
+          <>
+            {best && (
+              <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl px-4 py-3 mb-4 text-sm">
+                <span className="text-rose-300 font-bold">Best 3-hour window: {String(best.startUtcHour).padStart(2, "0")}:00–{String(best.endUtcHour).padStart(2, "0")}:00 UTC</span>
+                <span className="text-zinc-400"> ({fmtHourLocal(best.startUtcHour)}–{fmtHourLocal(best.endUtcHour)} your time) — averaging {best.avgCount} staff available{best.maxCount ? `, peak ${best.maxCount}` : ""}.</span>
+              </div>
+            )}
+            <div className="flex items-end gap-[2px] h-24 mb-1">
+              {(timezone.hourlyCounts || []).map((c, h) => (
+                <div key={h} title={`${String(h).padStart(2, "0")}:00 UTC — ${c} staff available`} className={`flex-1 rounded-t-md transition-all ${inBestWindow(h) ? "bg-rose-500" : "bg-zinc-700 hover:bg-zinc-600"}`} style={{ height: `${Math.max(6, (c / maxHourly) * 100)}%` }} />
+              ))}
+            </div>
+            <div className="flex justify-between text-[10px] text-zinc-600 font-mono mb-4"><span>00 UTC</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+            <div className="flex flex-wrap gap-1.5 mb-4">
+              {(timezone.byTimezone || []).map(tz => (
+                <span key={tz.timezone} className="text-[11px] font-bold bg-white/5 border border-white/10 text-zinc-300 rounded-lg px-2 py-1">{tz.timezone.replace(/_/g, " ")} · {tz.count}</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {(timezone.staff || []).map(s => (
+                <div key={s.discordId} className="flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="text-zinc-100 font-bold truncate">{s.preferredName || s.username}{s.preferredName && <span className="text-zinc-500 font-semibold"> · @{s.username}</span>}</p>
+                    <p className="text-zinc-500">{s.timezone.replace(/_/g, " ")} · active {String(s.activeStart).padStart(2, "0")}:00–{String(s.activeEnd).padStart(2, "0")}:00</p>
+                  </div>
+                  <span className={`shrink-0 font-mono font-bold ${withinWindow(s) ? "text-emerald-400" : "text-zinc-500"}`}>{s.localNow} now</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Session analytics (shift activity proxy) */}
+      <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-5">
+        <h3 className="text-white font-bold flex items-center gap-2 mb-4"><Clock className="w-5 h-5 text-rose-400" /> Session analytics</h3>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm mb-4">
+          <span className="text-zinc-400">Shifts (7d) <span className="text-white font-bold">{shiftActivity?.last7DaysShifts ?? 0}</span></span>
+          <span className="text-zinc-400">Shift time (7d) <span className="text-white font-bold">{fmtDuration((shiftActivity?.last7DaysMinutes || 0) * 60000)}</span></span>
+          <span className="text-zinc-400">Bot session votes (30d) <span className="text-white font-bold">{recentBotVotes ?? 0}</span></span>
+        </div>
+        <div className="space-y-1.5">
+          {(shiftActivity?.byDay || []).map(d => (
+            <div key={d.date} className="flex items-center gap-3 text-xs">
+              <span className="text-zinc-500 font-mono w-24 shrink-0">{d.date}</span>
+              <div className="flex-1 h-4 bg-zinc-900 border border-zinc-800 rounded-md overflow-hidden"><div className="h-full bg-rose-500/70 rounded-md transition-all" style={{ width: `${(d.minutes / maxDayMinutes) * 100}%` }} /></div>
+              <span className="text-zinc-400 w-36 shrink-0 text-right">{d.shifts} shift{d.shifts === 1 ? "" : "s"} · {fmtDuration(d.minutes * 60000)}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-zinc-600 text-[11px] mt-3">Staff shift activity per day — busiest days are usually session days. Bot vote totals only count when the bot stores sessions in MongoDB.</p>
       </div>
     </div>
   );

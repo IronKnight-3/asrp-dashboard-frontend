@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { CalendarOff, ArrowLeft } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
 import Link from "next/link";
 
 export default function LOAPage() {
@@ -18,9 +19,9 @@ export default function LOAPage() {
     try {
       const res = await apiFetch('/api/staff/loa', { method: 'POST', body: JSON.stringify({ days: parseInt(days), reason }) });
       const data = await res.json();
-      if (res.ok) { alert("LOA Requested!"); setDays(""); setReason(""); fetchLoas(); } 
-      else alert(`Error: ${data.error}`);
-    } catch (err) { alert(err.message); }
+      if (res.ok) { notify("LOA Requested!"); setDays(""); setReason(""); fetchLoas(); } 
+      else notify(`Error: ${data.error}`);
+    } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
 

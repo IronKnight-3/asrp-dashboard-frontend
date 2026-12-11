@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Shield, Menu, X } from "lucide-react";
 import Sidebar from "./Sidebar";
+import DialogHost from "./DialogHost";
 
 export default function AppShell({ children }) {
   const [user, setUser] = useState(null);
@@ -75,6 +76,8 @@ export default function AppShell({ children }) {
           </div>
         </div>
       )}
+
+      <DialogHost />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto pt-16 lg:pt-0 relative">

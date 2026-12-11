@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { ShieldAlert, Ban, AlertTriangle, Gavel, RefreshCw, Search, Edit2, Check, X, FileWarning, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
 
 // BUG FIXES vs the old version of this page:
@@ -59,7 +60,7 @@ export default function ModerationPage() {
   }, []);
 
   const executeAction = async () => {
-    if (!actionTarget || !reason) return alert("Username and reason required");
+    if (!actionTarget || !reason) return notify("Username and reason required");
     try {
       const res = await apiFetch("/api/erlc/punish", {
         method: "POST",
@@ -67,20 +68,20 @@ export default function ModerationPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert(`${actionType.toUpperCase()} executed!`);
+        notify(`${actionType.toUpperCase()} executed!`);
         setActionTarget(null);
         setReason("");
         fetchLogs();
       } else {
-        alert(`Error: ${data.error}`);
+        notify(`Error: ${data.error}`);
       }
     } catch (err) {
-      alert(err.message || "Failed");
+      notify(err.message || "Failed");
     }
   };
 
   const createBOLO = async () => {
-    if (!boloUsername || !boloReason) return alert("Username and reason required");
+    if (!boloUsername || !boloReason) return notify("Username and reason required");
     try {
       const res = await apiFetch("/api/erlc/bolo", {
         method: "POST",
@@ -88,15 +89,15 @@ export default function ModerationPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert("BOLO created!");
+        notify("BOLO created!");
         setBoloUsername("");
         setBoloReason("");
         fetchLogs();
       } else {
-        alert(`Error: ${data.error}`);
+        notify(`Error: ${data.error}`);
       }
     } catch (err) {
-      alert(err.message || "Failed");
+      notify(err.message || "Failed");
     }
   };
 
@@ -111,10 +112,10 @@ export default function ModerationPage() {
         setEditingLog(null);
         fetchLogs();
       } else {
-        alert(`Error: ${data.error || "Failed to update"}`);
+        notify(`Error: ${data.error || "Failed to update"}`);
       }
     } catch (err) {
-      alert("Failed to update");
+      notify("Failed to update");
     }
   };
 

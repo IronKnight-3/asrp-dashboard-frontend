@@ -78,7 +78,14 @@ export default function Sidebar({ user }) {
               </span>
             )}
           </div>
-          <Settings className="w-4 h-4 text-zinc-600 shrink-0" />
+          <Link
+            href="/settings"
+            title="Personal settings"
+            aria-label="Personal settings"
+            className={`shrink-0 p-1.5 -m-1.5 rounded-lg transition-all duration-300 hover:bg-white/5 group/gear ${pathname === "/settings" ? "text-rose-400" : "text-zinc-500 hover:text-zinc-200"}`}
+          >
+            <Settings className="w-4 h-4 transition-transform duration-300 group-hover/gear:rotate-90" />
+          </Link>
         </div>
 
         <a href="/api/auth/logout" className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/25 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200">

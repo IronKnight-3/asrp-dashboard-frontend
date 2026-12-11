@@ -1,0 +1,112 @@
+"use client";
+import { useEffect, useState, useCallback } from "react";
+import { CheckCircle2, XCircle, Info, AlertTriangle, X } from "lucide-react";
+
+// Renders the toasts + modal dialogs triggered via lib/dialog.js.
+// Mounted once in AppShell so every page can use notify()/confirmAction().
+
+const TOAST_STYLES = {
+  success: { icon: CheckCircle2, classes: "border-emerald-500/30 text-emerald-300", iconClass: "text-emerald-400" },
+  error: { icon: XCircle, classes: "border-rose-500/40 text-rose-200", iconClass: "text-rose-400" },
+  info: { icon: Info, classes: "border-sky-500/30 text-sky-200", iconClass: "text-sky-400" },
+};
+
+export default function DialogHost() {
+  const [toasts, setToasts] = useState([]);
+  const [dialog, setDialog] = useState(null);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  useEffect(() => {
+    const onToast = (e) => {
+      const toast = e.detail;
+      setToasts((prev) => [...prev.slice(-4), toast]);
+      setTimeout(() => dismissToast(toast.id), 4000);
+    };
+    const onDialog = (e) => setDialog(e.detail);
+    window.addEventListener("aksrp:toast", onToast);
+    window.addEventListener("aksrp:dialog", onDialog);
+    return () => {
+      window.removeEventListener("aksrp:toast", onToast);
+      window.removeEventListener("aksrp:dialog", onDialog);
+    };
+  }, [dismissToast]);
+
+  const closeDialog = useCallback((result) => {
+    setDialog((current) => {
+      if (current?.resolve) current.resolve(result);
+      return null;
+    });
+  }, []);
+
+  // Escape closes the modal (counts as cancel, or OK for info dialogs).
+  useEffect(() => {
+    if (!dialog) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") closeDialog(dialog.cancelText === null ? true : false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialog, closeDialog]);
+
+  return (
+    <>
+      {/* Toasts — bottom right stack */}
+      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[min(360px,calc(100vw-2rem))] pointer-events-none">
+        {toasts.map((t) => {
+          const style = TOAST_STYLES[t.type] || TOAST_STYLES.info;
+          const Icon = style.icon;
+          return (
+            <div
+              key={t.id}
+              className={`pointer-events-auto flex items-start gap-2.5 bg-zinc-900/95 backdrop-blur-xl border rounded-2xl px-4 py-3 shadow-2xl shadow-black/50 animate-toast-in ${style.classes}`}
+            >
+              <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${style.iconClass}`} />
+              <p className="flex-1 text-sm font-semibold leading-snug text-zinc-100 break-words">{t.message}</p>
+              <button onClick={() => dismissToast(t.id)} className="text-zinc-500 hover:text-white transition-colors shrink-0" aria-label="Dismiss">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Modal dialog */}
+      {dialog && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-fade-in"
+            onClick={() => closeDialog(dialog.cancelText === null ? true : false)}
+          />
+          <div className="relative w-full max-w-md bg-zinc-900 border border-white/10 rounded-3xl shadow-2xl shadow-black/60 p-6 animate-modal-pop">
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4 border ${dialog.danger ? "bg-rose-500/10 border-rose-500/30" : "bg-rose-500/10 border-rose-500/25"}`}>
+              <AlertTriangle className={`w-6 h-6 ${dialog.danger ? "text-rose-400" : "text-rose-300"}`} />
+            </div>
+            <h2 className="text-lg font-extrabold text-white text-center tracking-tight">{dialog.title}</h2>
+            {dialog.message && (
+              <p className="text-sm text-zinc-400 text-center mt-2 leading-relaxed">{dialog.message}</p>
+            )}
+            <div className="flex gap-2 mt-6">
+              {dialog.cancelText !== null && (
+                <button
+                  onClick={() => closeDialog(false)}
+                  className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97]"
+                >
+                  {dialog.cancelText}
+                </button>
+              )}
+              <button
+                onClick={() => closeDialog(true)}
+                className={`flex-1 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] shadow-lg ${dialog.danger ? "bg-rose-600 hover:bg-rose-500 shadow-rose-900/40" : "bg-rose-600 hover:bg-rose-500 shadow-rose-900/40"}`}
+              >
+                {dialog.confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
