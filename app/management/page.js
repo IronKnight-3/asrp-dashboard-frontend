@@ -478,9 +478,14 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
 
   const endInfraction = async (r, status) => {
     const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";
-    const ok = await confirmAction(`${verb} infraction #${r.caseNumber}?`, status === "voided"
-      ? "This marks the case voided in the bot's infraction system (it stops counting toward strike thresholds) and restores any roles the bot stripped for it."
-      : "This ends the case in the bot's infraction system and restores any roles the bot stripped for it.");
+    const ok = await confirmAction({
+      title: `${verb} infraction #${r.caseNumber}?`,
+      message: status === "voided"
+        ? "This marks the case voided in the bot's infraction system (it stops counting toward strike thresholds) and restores any roles the bot stripped for it."
+        : "This ends the case in the bot's infraction system and restores any roles the bot stripped for it.",
+      confirmText: verb,
+      danger: status === "voided",
+    });
     if (!ok) return;
     try {
       const res = await apiFetch(`/api/management/infractions/${r._id}`, { method: "PATCH", body: JSON.stringify({ status }) });
