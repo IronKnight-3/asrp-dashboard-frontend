@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
@@ -25,6 +25,9 @@ export default function StaffPage() {
   const [playerMenu, setPlayerMenu] = useState(null);
   const [punishTarget, setPunishTarget] = useState(null);
   const [quickPunish, setQuickPunish] = useState({ action: "warn", reason: "" });
+  const [reports, setReports] = useState([]);
+  const [reportDialog, setReportDialog] = useState(null);
+  const [reportForm, setReportForm] = useState({ punishmentType: "warning", reason: "" });
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("punish");
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
@@ -45,9 +48,9 @@ export default function StaffPage() {
       setUser(data.user); setRole(data.role);
       if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
-    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota();
+    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports();
     const i = setInterval(() => { fetchShift(); fetchQuota(); }, 15000);
-    const pi = setInterval(fetchPlayers, 30000);
+    const pi = setInterval(() => { fetchPlayers(); fetchReports(); }, 30000);
     const di = setInterval(fetchDuty, 30000);
     return () => { clearInterval(i); clearInterval(pi); clearInterval(di); };
   }, []);
@@ -91,6 +94,23 @@ export default function StaffPage() {
     setLoading(false);
   };
   const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then((d) => setLogs(Array.isArray(d) ? d : [])).catch(() => {});
+  const fetchReports = () => apiFetch('/api/staff/player-reports').then((r) => r.json()).then((d) => { if (Array.isArray(d?.reports)) setReports(d.reports); }).catch(() => {});
+  const submitReportDecision = async (e) => {
+    e.preventDefault();
+    if (!reportDialog || !reportForm.reason.trim()) { notify("A reason is required.", "error"); return; }
+    setLoading(true);
+    try {
+      const mode = reportDialog.mode;
+      const body = mode === "approve" ? { punishmentType: reportForm.punishmentType, reason: reportForm.reason.trim() } : { reason: reportForm.reason.trim() };
+      const res = await apiFetch(`/api/staff/player-reports/${reportDialog.report._id}/${mode}`, { method: "POST", body: JSON.stringify(body) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.success) {
+        notify(mode === "approve" ? "Report approved — punishment applied and submitter notified." : "Report denied — submitter notified.");
+        setReportDialog(null); fetchReports(); fetchLogs();
+      } else notify(d.error || "Action failed", "error");
+    } catch (err) { notify(err.message, "error"); }
+    setLoading(false);
+  };
   const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
   const fetchErlcStats = () => apiFetch('/api/admin/session/status').then((r) => r.json()).then(setErlcStats).catch(() => {});
   const fetchPlayers = () => apiFetch('/api/erlc/players').then((r) => r.json()).then((d) => {
@@ -405,6 +425,45 @@ export default function StaffPage() {
             </div>
           )}
 
+          {/* Player Reports (same queue as the Discord report cards) */}
+          <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2"><Flag className="w-4 h-4 text-rose-400" /> Player Reports <span className="text-zinc-500 font-normal">({reports.length} pending)</span></h2>
+              <button onClick={fetchReports} title="Refresh reports" className="p-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"><RefreshCw className="w-3.5 h-3.5" /></button>
+            </div>
+            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+              {reports.length === 0 ? (
+                <p className="text-zinc-500 text-sm italic py-4 text-center">No pending player reports.</p>
+              ) : reports.map((r) => (
+                <div key={r._id} className="bg-[#09090b] p-4 rounded-xl border border-zinc-800">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    {r.reportedRobloxId && r.reportedRobloxId !== "Unknown" ? (
+                      <a href={`https://www.roblox.com/users/${r.reportedRobloxId}/profile`} target="_blank" rel="noopener noreferrer" className="text-white text-sm font-bold truncate hover:text-rose-300 transition-colors">{r.reportedRobloxName}</a>
+                    ) : (
+                      <span className="text-white text-sm font-bold truncate">{r.reportedRobloxName}</span>
+                    )}
+                    <span className="text-rose-400 text-[10px] font-bold uppercase tracking-widest bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded shrink-0">Pending</span>
+                  </div>
+                  <p className="text-zinc-300 text-xs line-clamp-3 mb-2">{r.reason}</p>
+                  <p className="text-zinc-500 text-[11px] mb-1">
+                    Proof: {r.evidence && /^https?:\/\//i.test(r.evidence) ? (
+                      <a href={r.evidence} target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:underline font-bold">View evidence</a>
+                    ) : (<span className="text-zinc-400">{r.evidence || "None provided"}</span>)}
+                  </p>
+                  <p className="text-zinc-600 text-[11px] mb-3">By {r.submitterName || r.submitterId}{r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}</p>
+                  <div className="flex gap-2">
+                    <button onClick={() => { setReportDialog({ report: r, mode: "approve" }); setReportForm({ punishmentType: "warning", reason: "" }); }} disabled={loading} className="flex-1 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all border border-emerald-600/30 flex items-center justify-center gap-1 cursor-pointer">
+                      <Check className="w-3 h-3" /> Approve
+                    </button>
+                    <button onClick={() => { setReportDialog({ report: r, mode: "deny" }); setReportForm({ punishmentType: "warning", reason: "" }); }} disabled={loading} className="flex-1 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all border border-rose-600/30 flex items-center justify-center gap-1 cursor-pointer">
+                      <X className="w-3 h-3" /> Deny
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold text-white flex items-center gap-2"><Gamepad2 className="w-4 h-4 text-emerald-400" /> Players In-Game <span className="text-zinc-500 font-normal">({players.length})</span></h2>
@@ -538,6 +597,42 @@ export default function StaffPage() {
               <button type="button" onClick={() => setPunishTarget(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
               <button type="submit" disabled={loading} className="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer">
                 <Gavel className="w-4 h-4" /> {loading ? "Punishing…" : "Punish"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ─── PLAYER REPORT DECISION DIALOG ─── */}
+      {reportDialog && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[80] animate-fade-in" onClick={() => setReportDialog(null)}>
+          <form onSubmit={submitReportDecision} className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold text-lg mb-1 flex items-center gap-2">
+              {reportDialog.mode === "approve" ? <><Check className="w-4 h-4 text-emerald-400" /> Approve report</> : <><X className="w-4 h-4 text-rose-400" /> Deny report</>}
+            </h3>
+            <p className="text-zinc-500 text-xs mb-4">Against <span className="text-zinc-300 font-bold">{reportDialog.report.reportedRobloxName}</span> · submitted by {reportDialog.report.submitterName || reportDialog.report.submitterId}. The submitter gets DM&rsquo;d and the Discord card updates, same as the bot buttons.</p>
+            <div className="space-y-4">
+              {reportDialog.mode === "approve" && (
+                <div>
+                  <label className="text-zinc-400 text-xs font-bold block mb-2">Punishment</label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {["warning", "kick", "ban", "bolo"].map((t) => (
+                      <button type="button" key={t} onClick={() => setReportForm({ ...reportForm, punishmentType: t })} className={`px-2 py-2 rounded-lg font-bold text-xs transition-all capitalize cursor-pointer ${reportForm.punishmentType === t ? "bg-rose-600 text-white shadow-lg shadow-rose-900/30" : "bg-white/5 text-zinc-400 hover:text-white border border-white/5"}`}>{t}</button>
+                    ))}
+                  </div>
+                  {reportForm.punishmentType === "ban" && <p className="text-amber-400 text-[11px] mt-2">Ban approvals need Administration+ — the server will reject it otherwise.</p>}
+                  {reportForm.punishmentType === "bolo" && <p className="text-zinc-500 text-[11px] mt-2">Creates a pending BOLO for management approval, like the bot.</p>}
+                </div>
+              )}
+              <div>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">{reportDialog.mode === "approve" ? "Reason for Punishment" : "Reason for Denial"}</label>
+                <textarea value={reportForm.reason} onChange={e => setReportForm({ ...reportForm, reason: e.target.value })} className={`${INPUT} h-24`} placeholder={reportDialog.mode === "approve" ? "Why is this punishment being applied?" : "Why is this report being denied?"} />
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button type="button" onClick={() => setReportDialog(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={loading} className={`flex-1 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer ${reportDialog.mode === "approve" ? "bg-emerald-600 hover:bg-emerald-500" : "bg-rose-600 hover:bg-rose-500"}`}>
+                {loading ? "Working…" : reportDialog.mode === "approve" ? "Approve report" : "Deny report"}
               </button>
             </div>
           </form>
