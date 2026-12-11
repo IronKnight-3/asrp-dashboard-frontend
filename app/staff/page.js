@@ -27,6 +27,7 @@ export default function StaffPage() {
   const [quickPunish, setQuickPunish] = useState({ action: "warn", reason: "" });
   const [reports, setReports] = useState([]);
   const [licenses, setLicenses] = useState([]);
+  const [jobApps, setJobApps] = useState([]);
   const [reportDialog, setReportDialog] = useState(null);
   const [reportForm, setReportForm] = useState({ punishmentType: "warning", reason: "" });
   const [search, setSearch] = useState("");
@@ -49,7 +50,7 @@ export default function StaffPage() {
       setUser(data.user); setRole(data.role);
       if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
-    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); fetchLicenses();
+    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); fetchLicenses(); fetchJobs();
     const i = setInterval(() => { fetchShift(); fetchQuota(); }, 15000);
     const pi = setInterval(() => { fetchPlayers(); fetchReports(); }, 30000);
     const di = setInterval(fetchDuty, 30000);
@@ -108,6 +109,19 @@ export default function StaffPage() {
     if (d.error) return notify(d.error, "error");
     notify(status === "approved" ? "License approved — applicant DM'd and CAD characters flagged." : "License application denied — applicant DM'd.");
     fetchLicenses();
+  };
+  const fetchJobs = () => apiFetch('/api/jobs?status=pending').then((r) => r.json()).then((d) => { if (Array.isArray(d?.applications)) setJobApps(d.applications); }).catch(() => {});
+  const decideJob = async (a, status) => {
+    let reason = "";
+    if (status === "denied") {
+      reason = await promptAction({ title: "Deny job application?", message: "The applicant gets this reason by DM.", placeholder: "Reason for denying…", confirmText: "Deny", danger: true, required: true });
+      if (!reason) return;
+    }
+    const res = await apiFetch(`/api/jobs/${a._id}`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.error) return notify(d.error, "error");
+    notify(status === "approved" ? "Job approved — applicant DM'd, job set on their civilian CAD character(s)." : "Job application denied — applicant DM'd.");
+    fetchJobs();
   };
   const submitReportDecision = async (e) => {
     e.preventDefault();
@@ -463,6 +477,25 @@ export default function StaffPage() {
                   <div className="flex gap-2">
                     <button onClick={() => decideLicense(a, "approved")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Approve</button>
                     <button onClick={() => decideLicense(a, "denied")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold"><X className="w-3.5 h-3.5" /> Deny</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-widest mt-5 mb-3">Civilian job applications <span className="text-zinc-500 font-normal">({jobApps.length} pending)</span></h3>
+            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+              {jobApps.length === 0 ? (
+                <p className="text-zinc-500 text-sm italic py-4 text-center">No pending job applications.</p>
+              ) : jobApps.map((a) => (
+                <div key={a._id} className="bg-[#09090b] p-4 rounded-xl border border-zinc-800">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <span className="text-white text-sm font-bold capitalize">{String(a.job || "").replace(/_/g, " ")}</span>
+                    <span className="text-zinc-500 text-xs">{a.robloxName || "—"}{a.characterName ? ` · ${a.characterName}` : ""} · {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : ""}</span>
+                    <span className="text-zinc-600 text-[11px] font-mono">{a.discordId}</span>
+                  </div>
+                  {a.reason && <p className="text-zinc-400 text-xs mb-2">{a.reason}</p>}
+                  <div className="flex gap-2">
+                    <button onClick={() => decideJob(a, "approved")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Approve</button>
+                    <button onClick={() => decideJob(a, "denied")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold"><X className="w-3.5 h-3.5" /> Deny</button>
                   </div>
                 </div>
               ))}

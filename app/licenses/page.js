@@ -11,6 +11,18 @@ const TYPES = [
   { key: "watercraft", label: "Watercraft License" },
   { key: "pilot", label: "Pilot's License" },
 ];
+const JOBS = [
+  { key: "judge", label: "Judge", blurb: "Signs or denies warrants requested by LEO (in Civilian CAD)" },
+  { key: "lawyer", label: "Lawyer", blurb: "Defends clients in court RP" },
+  { key: "mechanic", label: "Mechanic", blurb: "Repairs and services vehicles" },
+  { key: "tow_operator", label: "Tow Operator", blurb: "Impounds and tows vehicles" },
+  { key: "trucker", label: "Trucker", blurb: "Hauls freight around the county" },
+  { key: "taxi_driver", label: "Taxi Driver", blurb: "Ferrying passengers for fares" },
+  { key: "reporter", label: "Reporter", blurb: "Covers events and interviews" },
+  { key: "farmer", label: "Farmer", blurb: "Works the land" },
+  { key: "business_owner", label: "Business Owner", blurb: "Runs a local business" },
+  { key: "real_estate_agent", label: "Real Estate Agent", blurb: "Sells property in-game" },
+];
 const STATUS_STYLES = {
   pending: "bg-yellow-500/15 text-yellow-300 border-yellow-500/30",
   approved: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -22,6 +34,10 @@ export default function LicensesPage() {
   const [form, setForm] = useState({ type: "drivers", robloxName: "", characterName: "", reason: "" });
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [jobApps, setJobApps] = useState([]);
+  const [heldJobs, setHeldJobs] = useState([]);
+  const [jobForm, setJobForm] = useState({ job: "judge", robloxName: "", characterName: "", reason: "" });
+  const [jobBusy, setJobBusy] = useState(false);
 
   const load = () => {
     apiFetch("/api/licenses/mine")
@@ -29,7 +45,27 @@ export default function LicensesPage() {
       .then((d) => { if (d.error) setLoadError(d.error); else setMine(d.applications || []); })
       .catch(() => setLoadError("Could not load your applications — are you signed in?"));
   };
-  useEffect(load, []);
+  useEffect(() => { load(); loadJobs(); }, []);
+
+  function loadJobs() {
+    apiFetch("/api/jobs/mine")
+      .then((r) => r.json())
+      .then((d) => { if (!d.error) { setJobApps(d.applications || []); setHeldJobs(d.characters || []); } })
+      .catch(() => {});
+  }
+  async function submitJob(e) {
+    e.preventDefault();
+    setJobBusy(true);
+    try {
+      const res = await apiFetch("/api/jobs", { method: "POST", body: JSON.stringify(jobForm) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify("Job application sent — staff will review it and DM you the decision.");
+      setJobForm({ job: "judge", robloxName: "", characterName: "", reason: "" });
+      loadJobs();
+    } catch (err) { notify(err.message || "Failed to submit.", "error"); }
+    finally { setJobBusy(false); }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -84,6 +120,47 @@ export default function LicensesPage() {
             </span>
           </div>
         ))}
+      </div>
+
+      <div className="card p-5 space-y-4">
+        <h2 className="text-white font-extrabold">Civilian jobs</h2>
+        <p className="text-zinc-500 text-xs">Approved jobs show on your civilian CAD character(s). <span className="text-zinc-300 font-bold">Judges</span> sign or deny warrants requested by LEO from the Civilian CAD.</p>
+        {heldJobs.filter((c) => c.job).length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {heldJobs.filter((c) => c.job).map((c) => (
+              <span key={c._id || c.callsign} className="text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{c.callsign} · {(JOBS.find((j) => j.key === c.job) || {}).label || c.job}</span>
+            ))}
+          </div>
+        )}
+        <div className="grid sm:grid-cols-2 gap-2">
+          {JOBS.map((j) => (
+            <button type="button" key={j.key} onClick={() => setJobForm({ ...jobForm, job: j.key })} className={`text-left rounded-xl border px-3 py-2.5 transition-colors ${jobForm.job === j.key ? "border-rose-500/50 bg-rose-600/10" : "border-white/5 bg-black/40 hover:border-white/15"}`}>
+              <span className="text-white text-sm font-bold block">{j.label}</span>
+              <span className="text-zinc-500 text-[11px]">{j.blurb}</span>
+            </button>
+          ))}
+        </div>
+        <form onSubmit={submitJob} className="space-y-3">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <input value={jobForm.robloxName} onChange={(e) => setJobForm({ ...jobForm, robloxName: e.target.value })} placeholder="Roblox username" className={INPUT} />
+            <input value={jobForm.characterName} onChange={(e) => setJobForm({ ...jobForm, characterName: e.target.value })} placeholder="RP character name (optional)" className={INPUT} />
+          </div>
+          <textarea value={jobForm.reason} onChange={(e) => setJobForm({ ...jobForm, reason: e.target.value })} placeholder="Why this job? Any RP experience/background…" rows={3} className={INPUT} />
+          <button disabled={jobBusy} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {jobBusy ? "Submitting…" : `Apply for ${(JOBS.find((j) => j.key === jobForm.job) || {}).label || "job"}`}</button>
+        </form>
+        {jobApps.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-white/5">
+            <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest">My job applications</p>
+            {jobApps.map((a) => (
+              <div key={a._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+                <span className="text-white text-sm font-bold">{(JOBS.find((j) => j.key === a.job) || {}).label || a.job}</span>
+                <span className="text-zinc-500 text-xs">{a.robloxName || "—"} · {new Date(a.createdAt).toLocaleDateString()}</span>
+                {a.status === "denied" && a.denyReason && <span className="w-full text-red-300 text-xs">Denied: {a.denyReason}</span>}
+                <span className={`ml-auto inline-flex items-center gap-1 text-[11px] font-bold uppercase rounded-full border px-2 py-0.5 ${STATUS_STYLES[a.status] || STATUS_STYLES.pending}`}>{a.status === "approved" ? <Check className="w-3 h-3" /> : a.status === "denied" ? <X className="w-3 h-3" /> : <Clock className="w-3 h-3" />} {a.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
-import { notify, confirmAction } from "@/lib/dialog";
+import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
@@ -144,6 +144,7 @@ export default function CadPage() {
   const [flags, setFlags] = useState({ warrants: [], bolos: [] });
   const [checkQ, setCheckQ] = useState("");
   const [checkRes, setCheckRes] = useState(null);
+  const [judgeReqs, setJudgeReqs] = useState([]);
   const [warrantReason, setWarrantReason] = useState("");
   const [bcRecording, setBcRecording] = useState(false);
   const [bcElapsed, setBcElapsed] = useState(0);
@@ -251,13 +252,31 @@ export default function CadPage() {
     if (!checkQ.trim()) return notify("Search a name first — the warrant uses it as the subject.");
     const d = await j("/api/cad/warrants", { method: "POST", body: JSON.stringify({ division: div, subjectName: checkQ.trim(), reason: warrantReason.trim() }) });
     if (d.error) return notify(d.error);
-    notify(`Warrant issued for ${checkQ.trim()}. It flags matching calls and checks.`);
+    notify(d.warrant?.status === "requested" ? `Warrant requested for ${checkQ.trim()} — a judge must sign it (Civilian CAD) before it flags.` : `Warrant active for ${checkQ.trim()}.`);
     setWarrantReason(""); loadFlags(div); runCheck();
   }
   async function clearWarrant(id) {
     const d = await j(`/api/cad/warrants/${id}`, { method: "DELETE" });
     if (d.error) return notify(d.error);
     notify("Warrant cleared."); loadFlags(tabRef.current); runCheck();
+  }
+  async function loadJudgeRequests() {
+    const d = await j("/api/cad/warrants/pending?division=le").catch(() => ({}));
+    setJudgeReqs(d && !d.error && Array.isArray(d.warrants) ? d.warrants : []);
+  }
+  async function signWarrant(w, decision) {
+    let reason = "";
+    if (decision === "deny") {
+      reason = await promptAction({ title: `Deny warrant — ${w.subjectName}?`, message: "The requesting officer gets this reason by DM.", placeholder: "Reason for denying…", confirmText: "Deny warrant", danger: true, required: true });
+      if (!reason) return;
+    } else {
+      const ok = await confirmAction({ title: `Sign warrant — ${w.subjectName}?`, message: "It becomes active immediately: flagged on calls and record checks.", confirmText: "Sign warrant" });
+      if (!ok) return;
+    }
+    const d = await j(`/api/cad/warrants/${w._id}/sign`, { method: "PATCH", body: JSON.stringify({ decision, reason }) });
+    if (d.error) return notify(d.error);
+    notify(decision === "deny" ? "Warrant denied — officer DM'd." : "Warrant signed and active.");
+    loadJudgeRequests();
   }
   function callFlag(call) {
     if (!call?.subjectName) return null;
@@ -467,6 +486,7 @@ export default function CadPage() {
     loadBodycam(tab);
     loadFlags(tab);
     loadLive(tab);
+    if (tab === "civmine") loadJudgeRequests();
     const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); }, 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
@@ -882,6 +902,32 @@ export default function CadPage() {
         </div>
       )}
 
+      {/* Judge — warrant requests (civilian CAD) */}
+      {tab === "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Gavel className="w-4 h-4 text-rose-400" /> Judge — warrant requests</h2>
+          {session?.character?.job === "judge" ? (
+            <>
+              <p className="text-zinc-500 text-xs">Signed in as <span className="text-zinc-200 font-bold">{session.character.callsign} · {session.character.name}</span> (Judge). Warrants requested by LEO awaiting your signature:</p>
+              {judgeReqs.length === 0 ? (
+                <p className="text-zinc-600 text-xs italic">No warrant requests waiting.</p>
+              ) : judgeReqs.map((w) => (
+                <div key={w._id} className="flex flex-wrap items-center gap-2 bg-red-500/5 border border-red-500/20 rounded-xl px-3.5 py-2.5">
+                  <div className="flex-1 min-w-[200px]">
+                    <p className="text-white text-sm font-bold truncate">{w.subjectName}</p>
+                    <p className="text-zinc-500 text-[11px]">Requested by {w.issuedByName || "—"} · {w.createdAt ? new Date(w.createdAt).toLocaleString() : ""}{w.reason ? ` · ${w.reason}` : ""}</p>
+                  </div>
+                  <button onClick={() => signWarrant(w, "sign")} className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">Sign warrant</button>
+                  <button onClick={() => signWarrant(w, "deny")} className="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold">Deny</button>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p className="text-zinc-500 text-xs">Only characters with the <span className="text-zinc-200 font-bold">Judge</span> job can sign warrants. Apply from the Licenses page — staff approve judge applications. (If you were just approved, log your character out and back in.)</p>
+          )}
+        </div>
+      )}
+
       {/* Live map */}
       {tab && tab !== "civmine" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
@@ -949,8 +995,9 @@ export default function CadPage() {
               {!checkRes.warrants?.length && !checkRes.bolos?.length && !checkRes.characters?.length && !checkRes.calls?.length && <p className="text-zinc-500 text-xs italic">Nothing on file for “{checkQ}”.</p>}
             </div>
           )}
+          <p className="text-zinc-500 text-[11px]">Officer-issued warrants go to a <span className="text-zinc-300 font-bold">judge</span> (Civilian CAD job) for signature before they flag. Department heads and management sign instantly.</p>
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/5">
-            <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> Issue warrant for “{checkQ || "…"}”</span>
+            <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> Request warrant for “{checkQ || "…"}”</span>
             <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} max-w-xs`} />
             <button onClick={issueWarrant} className="px-3 py-2 rounded-lg bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 text-xs font-bold">Issue warrant</button>
           </div>
