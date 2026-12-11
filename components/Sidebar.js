@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -60,6 +60,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
       { name: "High Ranks", href: "/high-ranks", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess },
+      { name: "Trainings", href: "/trainings", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings },
     ]},
     { id: "management", label: "Management", items: [
       { name: "Management", kind: "group", icon: BarChart3, roles: MGMT, children: [

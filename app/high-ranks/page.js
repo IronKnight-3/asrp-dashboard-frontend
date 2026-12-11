@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban } from "lucide-react";
+import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
@@ -273,6 +273,50 @@ function TicketsPanel() {
 }
 
 // ─── HIGH RANKS PAGE ───
+function FeedbackPanel() {
+  const [staff, setStaff] = useState(null);
+  const [flaggedCount, setFlaggedCount] = useState(0);
+  useEffect(() => {
+    apiFetch("/api/management/feedback").then((r) => r.json()).then((d) => {
+      if (d.error) { setStaff([]); return; }
+      setStaff(d.staff || []); setFlaggedCount(d.flaggedCount || 0);
+    }).catch(() => setStaff([]));
+  }, []);
+  const flagged = (staff || []).filter((s) => s.flagged);
+  return (
+    <div className="card p-5 mt-6">
+      <h2 className="text-white font-extrabold flex items-center gap-2.5 text-lg"><Star className="w-5 h-5 text-amber-300" /> Staff Feedback</h2>
+      <p className="text-zinc-500 text-xs mt-1 mb-4">Anonymous ratings from the bot&apos;s /feedback command — submitters are never shown. Flagged staff have 3+ ratings in 30 days averaging 2.5 or lower. Full notes live in Management → Staff Feedback and Member 360.</p>
+      {staff === null ? <p className="text-zinc-500 text-sm italic">Loading feedback…</p> : staff.length === 0 ? <p className="text-zinc-600 text-sm italic">No staff feedback yet.</p> : (
+        <div className="space-y-4">
+          <div>
+            <p className="text-rose-300 text-xs font-extrabold uppercase tracking-wider mb-2 flex items-center gap-1.5"><Flag className="w-3.5 h-3.5" /> Flagged ({flaggedCount})</p>
+            {flagged.length ? flagged.map((s) => (
+              <div key={s.discordId} className="flex flex-wrap items-center gap-3 bg-rose-500/5 border border-rose-500/30 rounded-xl px-4 py-3 mb-2">
+                <span className="text-zinc-100 font-bold text-sm flex-1 min-w-[140px]">{s.name}</span>
+                <span className="text-rose-300 text-xs font-bold">{s.avg30d !== null && s.avg30d !== undefined ? Number(s.avg30d).toFixed(1) : "—"} / 5 · 30d</span>
+                <span className="text-zinc-500 text-xs">{s.count30d} ratings in 30d · {s.count} total</span>
+              </div>
+            )) : <p className="text-zinc-600 text-sm italic">Nobody is flagged right now.</p>}
+          </div>
+          <div>
+            <p className="text-zinc-400 text-xs font-extrabold uppercase tracking-wider mb-2">All staff with feedback</p>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {staff.map((s) => (
+                <div key={s.discordId} className={`flex items-center gap-2.5 bg-black/40 border rounded-xl px-3.5 py-2.5 ${s.flagged ? "border-rose-500/40" : "border-white/5"}`}>
+                  <span className="text-zinc-200 font-semibold text-sm flex-1 truncate">{s.name}</span>
+                  <span className="flex items-center gap-0.5 shrink-0">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`w-3.5 h-3.5 ${s.avg30d && n <= Math.round(s.avg30d) ? "text-amber-300 fill-amber-300" : "text-zinc-600"}`} />)}</span>
+                  <span className="text-zinc-500 text-xs shrink-0">{s.count30d} · 30d</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function HighRanksPage() {
   const [access, setAccess] = useState(null);
   const [section, setSection] = useState("applications");
@@ -351,6 +395,7 @@ export default function HighRanksPage() {
 
       {section === "infractions" && <InfractionsPanel />}
       {section === "tickets" && <TicketsPanel />}
+      <FeedbackPanel />
 
       {section === "applications" && (
         <>

@@ -1,0 +1,298 @@
+"use client";
+import { useState, useEffect, useCallback } from "react";
+import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
+
+const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+const BTN_PRIMARY = `${BASE_BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02]`;
+const BTN_GHOST = `${BASE_BTN} bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800`;
+const BTN_GREEN = `${BASE_BTN} bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40`;
+const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
+const SCORE_INPUT = "w-16 bg-black/50 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs text-center focus:outline-none focus:border-rose-500/50";
+
+const fmtDT = (d) => (d ? new Date(d).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
+const fmtD = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—");
+function toLocalInput(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const STATUS_CHIP = {
+  announced: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  completed: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  cancelled: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+  expired: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
+};
+
+function AttendeeRow({ training, attendee, canManage, onSaved }) {
+  const [result, setResult] = useState(attendee.result || "");
+  const [scores, setScores] = useState({
+    driving: attendee.scores?.driving ?? "", spag: attendee.scores?.spag ?? "",
+    modcallHandling: attendee.scores?.modcallHandling ?? "", professionalism: attendee.scores?.professionalism ?? "",
+  });
+  const [notes, setNotes] = useState(attendee.notes || "");
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  async function save() {
+    setBusy(true);
+    try {
+      const r = await apiFetch(`/api/trainings/${training._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "attendee", traineeId: attendee.discordId, result: result || null,
+          scores: { driving: scores.driving === "" ? null : Number(scores.driving), spag: scores.spag === "" ? null : Number(scores.spag), modcallHandling: scores.modcallHandling === "" ? null : Number(scores.modcallHandling), professionalism: scores.professionalism === "" ? null : Number(scores.professionalism) },
+          notes,
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not save the result.", "error"); return; }
+      setDirty(false);
+      notify("Result saved.");
+      onSaved?.();
+    } catch { notify("Could not save the result.", "error"); }
+    finally { setBusy(false); }
+  }
+
+  const resultChip = attendee.result === "pass"
+    ? <span className="text-emerald-300 font-bold text-xs">PASS</span>
+    : attendee.result === "fail"
+      ? <span className="text-rose-300 font-bold text-xs">FAIL</span>
+      : <span className="text-zinc-500 text-xs italic">No result yet</span>;
+
+  return (
+    <div className="bg-black/40 border border-white/5 rounded-xl px-3.5 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-zinc-100 font-bold text-sm flex-1 min-w-[120px]">{attendee.name || attendee.discordId}</span>
+        {!canManage && resultChip}
+        <span className="text-zinc-600 text-[11px]">signed up {fmtDT(attendee.signedUpAt)}</span>
+      </div>
+      {canManage ? (
+        <div className="flex flex-wrap items-end gap-2 mt-2.5">
+          <label className="text-left">
+            <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Result</span>
+            <select value={result} onChange={(e) => { setResult(e.target.value); setDirty(true); }} className={`${INPUT} !w-auto py-1.5 text-xs`}>
+              <option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option>
+            </select>
+          </label>
+          {[["driving", "Driving"], ["spag", "SPaG"], ["modcallHandling", "Modcall"], ["professionalism", "Professionalism"]].map(([k, label]) => (
+            <label key={k} className="text-left">
+              <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">{label}</span>
+              <input type="number" min="0" max="100" placeholder="–" value={scores[k]} onChange={(e) => { setScores((s) => ({ ...s, [k]: e.target.value })); setDirty(true); }} className={SCORE_INPUT} />
+            </label>
+          ))}
+          <input value={notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} placeholder="Trainer notes…" className="flex-1 min-w-[160px] bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-rose-500/50" />
+          <button onClick={save} disabled={busy || !dirty} className={`${BTN_PRIMARY} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> {busy ? "Saving…" : "Save result"}</button>
+        </div>
+      ) : (
+        <div className="mt-1.5 text-xs text-zinc-400 flex flex-wrap gap-x-3 gap-y-1">
+          {attendee.result && <>
+            <span>Driving: <b className="text-zinc-200">{attendee.scores?.driving ?? "–"}</b></span>
+            <span>SPaG: <b className="text-zinc-200">{attendee.scores?.spag ?? "–"}</b></span>
+            <span>Modcall handling: <b className="text-zinc-200">{attendee.scores?.modcallHandling ?? "–"}</b></span>
+            <span>Professionalism: <b className="text-zinc-200">{attendee.scores?.professionalism ?? "–"}</b></span>
+          </>}
+          {attendee.notes && <span className="text-zinc-500 italic">“{attendee.notes}”</span>}
+          {attendee.resultSubmittedAt && <span className="text-zinc-600">submitted {fmtDT(attendee.resultSubmittedAt)}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function TrainingsPage() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [form, setForm] = useState({ startAt: toLocalInput(new Date(Date.now() + 60 * 60 * 1000)), capacity: "" });
+  const [announceErr, setAnnounceErr] = useState("");
+  const [announcing, setAnnouncing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/trainings");
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 403 || d.error === "Training Team, trainees, or management only.") { setDenied(true); return; }
+      if (d.error) { notify(d.error, "error"); return; }
+      setDenied(false);
+      setData(d);
+    } catch { notify("Could not load trainings.", "error"); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function announce(e) {
+    e.preventDefault();
+    setAnnounceErr(""); setAnnouncing(true);
+    try {
+      const r = await apiFetch("/api/trainings", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ startAt: new Date(form.startAt).toISOString(), capacity: Number(form.capacity) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { setAnnounceErr(d.error || "Could not announce the training."); return; }
+      notify("Training announced — posted to the training notices channel.");
+      setForm((f) => ({ ...f, capacity: "" }));
+      await load();
+      if (d.training?._id) setSelectedId(d.training._id);
+    } catch { setAnnounceErr("Could not announce the training."); }
+    finally { setAnnouncing(false); }
+  }
+
+  async function patchTraining(t, action) {
+    const verb = action === "cancel" ? "cancel" : "complete";
+    if (action === "cancel" && !(await confirmAction(`Cancel this training announcement? Trainees who signed up will see it as cancelled.`, { confirmLabel: "Yes, cancel it" }))) return;
+    setBusyId(t._id);
+    try {
+      const r = await apiFetch(`/api/trainings/${t._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || `Could not ${verb} the training.`, "error"); return; }
+      notify(`Training ${action === "cancel" ? "cancelled" : "completed"}.`);
+      await load();
+    } catch { notify(`Could not ${verb} the training.`, "error"); }
+    finally { setBusyId(null); }
+  }
+
+  async function enroll(t) {
+    setBusyId(t._id);
+    try {
+      const r = await apiFetch(`/api/trainings/${t._id}/enroll`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not reserve your spot.", "error"); return; }
+      notify("Spot reserved. Be in-game 5 minutes before the start.");
+      await load();
+    } catch { notify("Could not reserve your spot.", "error"); }
+    finally { setBusyId(null); }
+  }
+
+  if (loading) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading trainings…</p></div>;
+  if (denied || !data) return (
+    <div className="card p-8 text-center">
+      <Lock className="w-8 h-8 text-rose-400 mx-auto mb-3" />
+      <h2 className="text-white font-extrabold text-lg">Trainings</h2>
+      <p className="text-zinc-500 text-sm mt-1">This page is for the Training Team, trainees, and management. If you are a trainee and can&apos;t see this, check you have the Trainee role in Discord.</p>
+    </div>
+  );
+
+  const viewer = data.viewer || {};
+  const trainings = data.trainings || [];
+  const upcoming = trainings.filter((t) => t.status === "announced").sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
+  const past = trainings.filter((t) => t.status !== "announced").sort((a, b) => new Date(b.startAt) - new Date(a.startAt));
+  const selected = trainings.find((t) => t._id === selectedId) || null;
+  const myResults = trainings.filter((t) => t.mine && (t.attendees || []).some((a) => a.result)).sort((a, b) => new Date(b.startAt) - new Date(a.startAt));
+
+  const TrainingCard = ({ t, compact }) => {
+    const signedUp = (t.attendees || []).length;
+    const full = signedUp >= (t.capacity || 0);
+    const started = new Date(t.startAt).getTime() <= Date.now();
+    return (
+      <div className="bg-black/40 border border-white/5 rounded-xl px-4 py-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <GraduationCap className="w-4 h-4 text-rose-400 shrink-0" />
+          <span className="text-zinc-100 font-bold text-sm">Staff Training</span>
+          <span className={`text-[10px] font-bold rounded-full border px-2 py-0.5 uppercase ${STATUS_CHIP[t.status] || STATUS_CHIP.expired}`}>{t.status}</span>
+          {t.mine && <span className="text-[10px] font-bold rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 uppercase">You&apos;re in</span>}
+          <span className="flex-1" />
+          <span className="text-zinc-500 text-xs flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> {fmtDT(t.startAt)}{started && t.status === "announced" ? " · started" : ""}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-zinc-400">
+          <span>Trainer: <b className="text-zinc-200">{t.trainerName || t.trainerId}</b></span>
+          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {signedUp}/{t.capacity} trainees{full ? " · full" : ` · ${t.capacity - signedUp} spots left`}</span>
+          <span className="text-zinc-600 font-mono">ID {t.trainingId}</span>
+        </div>
+        {!compact && (
+          <div className="flex flex-wrap gap-2 mt-3">
+            <button onClick={() => setSelectedId(selectedId === t._id ? null : t._id)} className={`${BTN_GHOST} px-3.5 py-1.5 text-xs`}>
+              {selectedId === t._id ? <X className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />} {selectedId === t._id ? "Hide details" : "Details & results"}
+            </button>
+            {viewer.isTrainee && t.status === "announced" && !t.mine && !full && (
+              <button onClick={() => enroll(t)} disabled={busyId === t._id} className={`${BTN_GREEN} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> Reserve my spot</button>
+            )}
+            {t.canManage && t.status === "announced" && <>
+              <button onClick={() => patchTraining(t, "complete")} disabled={busyId === t._id} className={`${BTN_GREEN} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> Complete training</button>
+              <button onClick={() => patchTraining(t, "cancel")} disabled={busyId === t._id} className={`${BTN_GHOST} px-3.5 py-1.5 text-xs !text-rose-300 !border-rose-500/40`}><X className="w-3.5 h-3.5" /> Cancel</button>
+            </>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-white font-extrabold flex items-center gap-2 flex-1"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h2>
+          <button onClick={load} className={`${BTN_GHOST} px-3 py-1.5 text-xs`}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        </div>
+        <p className="text-zinc-500 text-xs mt-1.5">Hosted through the same training module as the bot&apos;s <span className="font-mono text-zinc-300">/training</span> command — announcements post to the training notices channel with the bot&apos;s Attend button, and sign-ups sync both ways. Announcements need at least 30 players in ER:LC, and a trainer can only have one open announcement at a time.</p>
+        {viewer.isTrainer && (
+          <form onSubmit={announce} className="flex flex-wrap items-end gap-3 mt-4">
+            <label className="text-left">
+              <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Starts at</span>
+              <input type="datetime-local" required value={form.startAt} onChange={(e) => setForm((f) => ({ ...f, startAt: e.target.value }))} className={`${INPUT} !w-auto`} />
+            </label>
+            <label className="text-left">
+              <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Trainee capacity</span>
+              <input type="number" min="1" max="50" required placeholder="e.g. 10" value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} className={`${INPUT} !w-28`} />
+            </label>
+            <button type="submit" disabled={announcing} className={`${BTN_PRIMARY} px-5 py-2.5 text-sm`}><Plus className="w-4 h-4" /> {announcing ? "Announcing…" : "Announce training"}</button>
+          </form>
+        )}
+        {announceErr && <p className="text-rose-300 text-xs font-semibold mt-3 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3.5 py-2.5">{announceErr}</p>}
+      </div>
+
+      <div className="card p-5">
+        <h3 className="text-white font-extrabold text-sm mb-3">Upcoming trainings</h3>
+        {upcoming.length ? <div className="space-y-2.5">{upcoming.map((t) => <TrainingCard key={t._id} t={t} />)}</div>
+          : <p className="text-zinc-600 text-sm italic">No trainings are announced right now. Trainers announce here or with the bot&apos;s <span className="font-mono">/training announce</span> command.</p>}
+      </div>
+
+      {selected && (
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold text-sm mb-1">Training details</h3>
+          <p className="text-zinc-500 text-xs mb-3">Hosted by <b className="text-zinc-300">{selected.trainerName || selected.trainerId}</b> · {fmtDT(selected.startAt)} · {selected.status} · {(selected.attendees || []).length}/{selected.capacity} trainees</p>
+          {(selected.attendees || []).length ? (
+            <div className="space-y-2.5">
+              {(selected.attendees || []).map((a) => (
+                <AttendeeRow key={`${selected._id}-${a.discordId}`} training={selected} attendee={a} canManage={!!selected.canManage && selected.status !== "cancelled"} onSaved={load} />
+              ))}
+            </div>
+          ) : <p className="text-zinc-600 text-sm italic">No trainees have signed up yet. The Discord Attend button and this page feed the same list.</p>}
+        </div>
+      )}
+
+      {myResults.length > 0 && (
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold text-sm mb-3">My training results</h3>
+          <div className="space-y-2">
+            {myResults.map((t) => {
+              const mine = (t.attendees || []).find((a) => a.isMe && a.result) || (t.attendees || []).find((a) => a.result);
+              return (
+                <div key={t._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 text-sm">
+                  <span className="text-zinc-200 font-semibold">{fmtD(t.startAt)}</span>
+                  <span className="text-zinc-500 text-xs">with {t.trainerName || t.trainerId}</span>
+                  <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 uppercase ${mine.result === "pass" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>{mine.result}</span>
+                  <span className="text-zinc-500 text-xs">Driving {mine.scores?.driving ?? "–"} · SPaG {mine.scores?.spag ?? "–"} · Modcall {mine.scores?.modcallHandling ?? "–"} · Professionalism {mine.scores?.professionalism ?? "–"}</span>
+                  {mine.notes && <span className="text-zinc-500 text-xs italic">“{mine.notes}”</span>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {past.length > 0 && (
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold text-sm mb-3">{viewer.isTrainer ? "Training history" : "Past trainings"}</h3>
+          <div className="space-y-2.5">{past.slice(0, 20).map((t) => <TrainingCard key={t._id} t={t} compact />)}</div>
+          {past.length > 20 && <p className="text-zinc-600 text-xs mt-2">Showing the 20 most recent. Full history lives in the Management → Trainings mirror.</p>}
+        </div>
+      )}
+    </div>
+  );
+}

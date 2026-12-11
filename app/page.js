@@ -30,6 +30,7 @@ export default function Home() {
   const [hist, setHist] = useState(null);
   const [recent, setRecent] = useState([]);
   const [boards, setBoards] = useState(null);
+  const [onDuty, setOnDuty] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -58,6 +59,7 @@ export default function Home() {
     apiFetch("/api/status").then((r) => r.json()).then((d) => { if (d && !d.error) setStatusData(d); }).catch(() => {});
     apiFetch("/api/status/history?hours=24").then((r) => r.json()).then((d) => { if (d && !d.error && Array.isArray(d.samples) && d.samples.length >= 2) setHist(d); }).catch(() => {});
     apiFetch("/api/leaderboards").then((r) => r.json()).then((d) => { if (d && !d.error) setBoards(d); }).catch(() => {});
+    apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {});
   }, []);
 
   if (loading) return null;
@@ -133,6 +135,25 @@ export default function Home() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {onDuty !== null && (
+        <div className="card p-5">
+          <h2 className="text-white font-extrabold mb-1 flex items-center gap-2"><Users className="w-5 h-5 text-rose-400" /> On Duty Now <span className="text-zinc-500 text-sm font-bold">({onDuty.length})</span></h2>
+          <p className="text-zinc-500 text-xs mb-4">Staff currently 10-8 in the CAD, plus anyone on an active bot shift.</p>
+          {onDuty.length ? (
+            <div className="flex flex-wrap gap-2">
+              {onDuty.map((p) => (
+                <span key={p.discordId + (p.callsign || "")} className="inline-flex items-center gap-2 bg-black/40 border border-white/5 rounded-full pl-3 pr-2.5 py-1.5 text-xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  <span className="text-white font-bold">{p.callsign ? `${p.callsign} · ` : ""}{p.name}</span>
+                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.5 uppercase ${p.division === "le" ? "bg-sky-500/15 text-sky-300" : p.division === "fd" ? "bg-rose-500/15 text-rose-300" : p.division === "dot" ? "bg-amber-500/15 text-amber-300" : "bg-zinc-500/15 text-zinc-400"}`}>{p.division === "le" ? "LEO" : p.division === "fd" ? "FD" : p.division === "dot" ? "DOT" : p.source === "shift" ? "Bot shift" : "Staff"}</span>
+                  {p.since && <span className="text-zinc-500">since {new Date(p.since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
+                </span>
+              ))}
+            </div>
+          ) : <p className="text-zinc-600 text-sm italic">Nobody is on duty right now.</p>}
         </div>
       )}
 

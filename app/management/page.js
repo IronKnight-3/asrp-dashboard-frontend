@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -32,6 +32,7 @@ const TABS = [
   { id: "calls", label: "Call Analytics", icon: MapIcon },
   { id: "applications", label: "Applications", icon: ClipboardList },
   { id: "trainings", label: "Trainings", icon: GraduationCap },
+  { id: "feedback", label: "Staff Feedback", icon: Star },
   { id: "auditcad", label: "CAD Audit", icon: History },
 ];
 
@@ -130,6 +131,7 @@ export default function ManagementPage() {
           {tab === "calls" && <CallsTab />}
           {tab === "applications" && <ApplicationsTab />}
           {tab === "trainings" && <TrainingsTab />}
+          {tab === "feedback" && <FeedbackTab />}
           {tab === "auditcad" && <CadAuditTab />}
           </TabErrorBoundary>
         </div>
@@ -1172,6 +1174,77 @@ function ApplicationsTab() {
       <p className="text-zinc-400 text-sm">Pending civilian license and job applications. Approving DMs the applicant and flags the license/job on their CAD character(s); denying asks for a reason that's sent to them too.</p>
       {card("License Applications", licenses.length, fetchLicenses, "No pending license applications.", licenses.map((a) => ({ ...a, label: `${a.type} license` })), decideLicense)}
       {card("Civilian Job Applications", jobApps.length, fetchJobs, "No pending job applications.", jobApps.map((a) => ({ ...a, label: String(a.job || "").replace(/_/g, " ") })), decideJob)}
+    </div>
+  );
+}
+
+function FeedbackStars({ avg }) {
+  return (
+    <span className="flex items-center gap-0.5 shrink-0">
+      {[1, 2, 3, 4, 5].map((s) => <Star key={s} className={`w-3.5 h-3.5 ${avg && s <= Math.round(avg) ? "text-amber-300 fill-amber-300" : "text-zinc-600"}`} />)}
+    </span>
+  );
+}
+
+function FeedbackTab() {
+  const [staff, setStaff] = useState(null);
+  const [flaggedCount, setFlaggedCount] = useState(0);
+  const [openId, setOpenId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  useEffect(() => {
+    apiFetch("/api/management/feedback").then((r) => r.json()).then((d) => {
+      if (d.error) { setStaff([]); notify(d.error, "error"); return; }
+      setStaff(d.staff || []); setFlaggedCount(d.flaggedCount || 0);
+    }).catch(() => setStaff([]));
+  }, []);
+  async function toggle(row) {
+    if (openId === row.discordId) { setOpenId(null); setDetail(null); return; }
+    setOpenId(row.discordId); setDetail(null);
+    try {
+      const r = await apiFetch(`/api/management/feedback/${row.discordId}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not load feedback.", "error"); return; }
+      setDetail(d);
+    } catch { notify("Could not load feedback.", "error"); }
+  }
+  if (staff === null) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading feedback…</p></div>;
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold flex items-center gap-2"><Star className="w-5 h-5 text-amber-300" /> Staff Feedback</h2>
+        <p className="text-zinc-500 text-xs mt-1">Anonymous ratings from the bot&apos;s <span className="font-mono text-zinc-300">/feedback</span> command. Submitters are never shown. Staff flagged in red have 3+ ratings in the last 30 days averaging 2.5 or lower — worth a check-in.</p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <span className="text-[11px] font-bold rounded-full bg-white/5 border border-white/10 px-2.5 py-1 text-zinc-200">Staff with feedback: {staff.length}</span>
+          <span className="text-[11px] font-bold rounded-full bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-rose-300 inline-flex items-center gap-1"><Flag className="w-3 h-3" /> Flagged: {flaggedCount}</span>
+        </div>
+      </div>
+      <div className="card p-5">
+        {staff.length ? staff.map((s) => (
+          <div key={s.discordId} className="mb-2 last:mb-0">
+            <button onClick={() => toggle(s)} className={`w-full text-left flex flex-wrap items-center gap-3 bg-black/40 hover:bg-white/5 border rounded-xl px-4 py-3 transition-all ${s.flagged ? "border-rose-500/40" : "border-white/5"}`}>
+              <span className="text-zinc-100 font-bold text-sm flex-1 min-w-[140px]">{s.name}</span>
+              {s.flagged && <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/50 px-2.5 py-1"><Flag className="w-3.5 h-3.5" /> Flagged</span>}
+              <FeedbackStars avg={s.avg30d} />
+              <span className="text-zinc-400 text-xs font-bold shrink-0">{s.avg30d !== null && s.avg30d !== undefined ? Number(s.avg30d).toFixed(1) : "—"} · 30d</span>
+              <span className="text-zinc-500 text-xs shrink-0">{s.count30d} in 30d · {s.count} total</span>
+            </button>
+            {openId === s.discordId && (
+              <div className="mt-2 ml-2 mr-1 space-y-2">
+                {!detail ? <p className="text-zinc-500 text-sm italic px-2 py-1">Loading feedback…</p>
+                  : (detail.recent || []).length ? (detail.recent || []).map((f, i) => (
+                    <div key={i} className="flex items-start gap-2.5 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 shrink-0 mt-0.5 ${Number(f.rating) <= 2 ? "bg-rose-500/15 text-rose-300" : Number(f.rating) === 3 ? "bg-amber-500/15 text-amber-300" : "bg-emerald-500/15 text-emerald-300"}`}><Star className="w-3 h-3" />{f.rating}/5</span>
+                      <div className="min-w-0">
+                        <p className="text-sm text-zinc-200">{f.note}</p>
+                        <p className="text-zinc-500 text-[11px]">{new Date(f.timestamp).toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+                      </div>
+                    </div>
+                  )) : <p className="text-zinc-600 text-sm italic px-2 py-1">No written feedback.</p>}
+              </div>
+            )}
+          </div>
+        )) : <p className="text-zinc-600 text-sm italic">No staff feedback yet. It collects automatically when members use /feedback in Discord.</p>}
+      </div>
     </div>
   );
 }

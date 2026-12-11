@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -143,6 +143,8 @@ function MemberProfilesTab() {
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [noteText, setNoteText] = useState("");
   const [loadingP, setLoadingP] = useState(false);
   async function search() {
     if (q.trim().length < 2) return notify("Type at least 2 characters — a Discord username, Roblox name/ID, character name or Discord ID.", "error");
@@ -156,6 +158,30 @@ function MemberProfilesTab() {
     setLoadingP(false);
     if (d.error) return notify(d.error, "error");
     setProfile(d.profile || null);
+    setNotes(d.profile?.staffNotes || []);
+    setNoteText("");
+  }
+  async function addNote(e) {
+    e.preventDefault();
+    if (!profile?.discordId || !noteText.trim()) return;
+    try {
+      const r = await apiFetch(`/api/admin/member/${profile.discordId}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: noteText.trim() }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not add the note.", "error"); return; }
+      setNotes((prev) => [d.note, ...prev]);
+      setNoteText("");
+      notify("Note added.");
+    } catch { notify("Could not add the note.", "error"); }
+  }
+  async function deleteNote(noteId) {
+    if (!profile?.discordId) return;
+    try {
+      const r = await apiFetch(`/api/admin/member/${profile.discordId}/notes/${noteId}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not delete the note.", "error"); return; }
+      setNotes((prev) => prev.filter((n) => n._id !== noteId));
+      notify("Note deleted.");
+    } catch { notify("Could not delete the note.", "error"); }
   }
   const p = profile;
   return (
@@ -228,6 +254,45 @@ function MemberProfilesTab() {
             <ProfileCard title="Leave of Absence">
               {(p.loa || []).map((l, i) => <p key={i} className="text-sm text-zinc-300 capitalize">{l.status} <span className="text-zinc-500 text-xs normal-case">· from {l.requestedAt ? fmtDateTime(l.requestedAt) : ""}{l.endsAt ? ` · ends ${fmtDateTime(l.endsAt)}` : ""}</span></p>)}
               {!p.loa?.length && <p className="text-zinc-600 text-sm italic">No LOA history.</p>}
+            </ProfileCard>
+            <ProfileCard title="Staff Notes">
+              <form onSubmit={addNote} className="flex flex-wrap gap-2 mb-3">
+                <input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Add a staff note about this member…" maxLength={1000} className={`${INPUT} flex-1 min-w-[200px]`} />
+                <button type="submit" disabled={!noteText.trim()} className={`${BTN_RED} px-4 py-2`}>Add note</button>
+              </form>
+              {notes.length ? notes.map((n) => (
+                <div key={n._id} className="flex items-start gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 mb-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-zinc-200">{n.text}</p>
+                    <p className="text-zinc-500 text-[11px] mt-0.5">By {n.authorName || n.authorId} · {fmtDateTime(n.createdAt)}</p>
+                  </div>
+                  <button onClick={() => deleteNote(n._id)} className="text-zinc-500 hover:text-rose-300 transition-colors shrink-0" title="Delete note"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              )) : <p className="text-zinc-600 text-sm italic">No staff notes yet.</p>}
+            </ProfileCard>
+            <ProfileCard title="Staff Feedback">
+              {p.feedback ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-2">
+                    <span className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((s) => <Star key={s} className={`w-4 h-4 ${p.feedback.avg && s <= Math.round(p.feedback.avg) ? "text-amber-300 fill-amber-300" : "text-zinc-600"}`} />)}
+                    </span>
+                    <span className="text-white font-bold text-sm">{p.feedback.avg !== null && p.feedback.avg !== undefined ? Number(p.feedback.avg).toFixed(1) : "—"} / 5</span>
+                    <span className="text-zinc-500 text-xs">{p.feedback.count} total · {p.feedback.count30d} in the last 30 days{p.feedback.avg30d !== null && p.feedback.avg30d !== undefined ? ` · 30d average ${Number(p.feedback.avg30d).toFixed(1)}` : ""}</span>
+                    {p.feedback.flagged && <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/40 px-2.5 py-1"><Flag className="w-3.5 h-3.5" /> Flagged — repeated low ratings</span>}
+                  </div>
+                  <p className="text-zinc-600 text-[11px] mb-2">Anonymous feedback from the bot&apos;s /feedback command. Submitters are never shown. Flagged = 3+ ratings in 30 days averaging 2.5 or lower.</p>
+                  {(p.feedback.recent || []).length ? (p.feedback.recent || []).map((f, i) => (
+                    <div key={i} className="flex items-start gap-2.5 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 mb-2">
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 shrink-0 mt-0.5 ${Number(f.rating) <= 2 ? "bg-rose-500/15 text-rose-300" : Number(f.rating) === 3 ? "bg-amber-500/15 text-amber-300" : "bg-emerald-500/15 text-emerald-300"}`}><Star className="w-3 h-3" />{f.rating}/5</span>
+                      <div className="min-w-0">
+                        <p className="text-sm text-zinc-200">{f.note}</p>
+                        <p className="text-zinc-500 text-[11px]">{fmtDateTime(f.timestamp)}</p>
+                      </div>
+                    </div>
+                  )) : <p className="text-zinc-600 text-sm italic">No feedback submitted for this member yet.</p>}
+                </>
+              ) : <p className="text-zinc-600 text-sm italic">No feedback data available.</p>}
             </ProfileCard>
           </div>
         </div>
