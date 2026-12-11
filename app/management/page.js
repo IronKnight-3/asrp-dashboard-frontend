@@ -788,7 +788,7 @@ function LoaTab() {
     try {
       const r = await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST", body: JSON.stringify(action === "deny" ? { denyReason: denyReason.trim() || undefined } : {}) });
       const d = await r.json();
-      if (d.success) { setLoas(prev => prev.map(x => x._id === id ? { ...x, status: action === "approve" ? "approved" : "denied" } : x)); notify(action === "approve" ? "LOA approved." : "LOA denied."); if (d.requestMessageUpdated === false) notify("Note: the Discord request message could not be updated.", "error"); setDenyFor(null); setDenyReason(""); load(); }
+      if (d.success) { setLoas(prev => prev.map(x => x._id === id ? { ...x, status: action === "approve" ? "approved" : "denied" } : x)); notify(action === "approve" ? "LOA approved." : "LOA denied."); if (d.clearedDuplicates > 0) notify(`Also cleared ${d.clearedDuplicates} duplicate pending request${d.clearedDuplicates === 1 ? "" : "s"} for this staff member.`); if (d.requestMessageUpdated === false) notify("Note: the Discord request message could not be updated.", "error"); setDenyFor(null); setDenyReason(""); load(); }
       else { notify(d.error || "Action failed.", "error"); load(); }
     } catch (e) { notify(e.message, "error"); load(); } finally { setBusyId(null); }
   };
