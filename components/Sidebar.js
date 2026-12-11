@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -69,9 +69,23 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Infractions", href: "/management#infractions", icon: FileWarning },
         { name: "Call Analytics", href: "/management#calls", icon: MapIcon },
         { name: "Funnel", href: "/management#funnel", icon: BarChart3 },
+        { name: "LOA", href: "/management#loa", icon: CalendarOff },
+        { name: "Staff Feedback", href: "/management#feedback", icon: Star },
+        { name: "Trainings", href: "/management#trainings", icon: GraduationCap },
       ]},
-      { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
       { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },
+    ]},
+    { id: "administration", label: "Administration", items: [
+      { name: "Administration", kind: "group", icon: Crown, roles: ["administration", "ownership"], children: [
+        { name: "Overview", href: "/administration#overview", icon: Gauge },
+        { name: "Member Profiles", href: "/administration#members360", icon: Users },
+        { name: "Role Audit", href: "/administration#roleaudit", icon: ShieldAlert },
+        { name: "Staff Activity", href: "/administration#activity", icon: Activity },
+        { name: "Verified Members", href: "/administration#verified", icon: BadgeCheck },
+        { name: "Tickets", href: "/administration#tickets", icon: TicketCheck },
+        { name: "Discord", href: "/administration#discord", icon: Server },
+        { name: "Analytics", href: "/administration#analytics", icon: BarChart3 },
+      ]},
     ]},
   ];
 

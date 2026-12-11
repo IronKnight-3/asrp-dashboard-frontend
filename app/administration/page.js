@@ -83,6 +83,23 @@ export default function AdministrationPage() {
   const [roleChecked, setRoleChecked] = useState(false);
   const [tab, setTab] = useState("overview");
 
+  // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
+  // #hash via pushState (no hashchange event), so also poll.
+  useEffect(() => {
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "botcontrol"];
+    let last = null;
+    const applyHash = () => {
+      const h = (window.location.hash || "").replace("#", "");
+      if (h === last) return;
+      last = h;
+      if (h && VALID.includes(h)) setTab(h);
+    };
+    applyHash();
+    const iv = setInterval(applyHash, 300);
+    window.addEventListener("hashchange", applyHash);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+  }, []);
+
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
