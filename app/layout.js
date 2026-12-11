@@ -7,6 +7,15 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 export const metadata = {
   title: "AKSRP Web dash",
   description: "Arkansas State Roleplay — staff dashboard",
+  icons: {
+    icon: "/logo.svg",
+    apple: "/logo.svg",
+  },
+  openGraph: {
+    title: "AKSRP Web dash",
+    description: "Arkansas State Roleplay — staff dashboard",
+    images: ["/logo.svg"],
+  },
 };
 
 export default function RootLayout({ children }) {
