@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -85,7 +85,7 @@ export default function ManagementPage() {
 
       {pendingCounts && pendingCounts.total > 0 && pendingCounts.total > dismissedTotal && (
         <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="text-rose-200 font-extrabold text-sm">⏳ {pendingCounts.total} pending review{pendingCounts.total === 1 ? "" : "s"}:</p>
+          <p className="text-rose-200 font-extrabold text-sm flex items-center gap-1.5"><Hourglass className="w-4 h-4" /> {pendingCounts.total} pending review{pendingCounts.total === 1 ? "" : "s"}:</p>
           {pendingCounts.jobs > 0 && <button onClick={() => setTab("applications")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.jobs} job application{pendingCounts.jobs === 1 ? "" : "s"}</button>}
           {pendingCounts.licenses > 0 && <button onClick={() => setTab("applications")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.licenses} license application{pendingCounts.licenses === 1 ? "" : "s"}</button>}
           {pendingCounts.loa > 0 && <button onClick={() => setTab("loa")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.loa} LOA request{pendingCounts.loa === 1 ? "" : "s"}</button>}
@@ -1649,7 +1649,7 @@ function SessionsTab() {
         <h3 className="text-white font-bold flex items-center gap-2 mb-1"><Globe className="w-5 h-5 text-rose-400" /> Best session times</h3>
         <p className="text-zinc-500 text-xs mb-4">Based on the timezones + active hours {timezone?.total || 0} people set ({staffCount} staff{memberCount > 0 ? ` + ${memberCount} members` : ""}). Bars = people available per UTC hour.</p>
         {(timezone?.total || 0) === 0 ? (
-          <p className="text-zinc-500 text-sm italic py-4">Nobody has set a timezone yet — staff can do it via the ⚙ gear in the sidebar → Personal Settings, members via the Play page. Suggestions appear here once a few have.</p>
+          <p className="text-zinc-500 text-sm italic py-4">Nobody has set a timezone yet — staff can do it via the gear icon in the sidebar → Personal Settings, members via the Play page. Suggestions appear here once a few have.</p>
         ) : (
           <>
             {best && (

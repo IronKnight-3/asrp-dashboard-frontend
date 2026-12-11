@@ -264,7 +264,7 @@ function RoleAuditTab() {
         </div>
       </div>
       <ProfileCard title={`Unverified staff (${data.unverified?.length || 0})`}>
-        {data.unverified?.length ? data.unverified.map((s) => <Row key={s.discordId} name={s.username || s.discordId} sub={s.discordId} />) : <p className="text-zinc-600 text-sm italic">Everyone tracked is verified. 🎉</p>}
+        {data.unverified?.length ? data.unverified.map((s) => <Row key={s.discordId} name={s.username || s.discordId} sub={s.discordId} />) : <p className="text-zinc-600 text-sm italic">Everyone tracked is verified.</p>}
       </ProfileCard>
       <ProfileCard title={`Duplicate Roblox links (${data.duplicates?.length || 0})`}>
         {data.duplicates?.length ? data.duplicates.map((d) => (
@@ -1282,7 +1282,7 @@ function TicketsAdminTab() {
         <div className="card p-5">
           <h3 className="text-white font-extrabold mb-3">Oldest Unclaimed Tickets</h3>
           {!data ? <p className="text-zinc-500 text-sm italic">Loading…</p> : data.unclaimed.length === 0 ? (
-            <p className="text-emerald-300/90 text-sm">Nothing waiting — every open ticket is claimed. 🎉</p>
+            <p className="text-emerald-300/90 text-sm">Nothing waiting — every open ticket is claimed.</p>
           ) : (
             <div className="space-y-2">
               {data.unclaimed.map((t) => (

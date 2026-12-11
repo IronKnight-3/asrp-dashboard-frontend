@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gavel, Check, X, RefreshCw } from "lucide-react";
+import { Gavel, Check, X, RefreshCw, Scale } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
@@ -101,7 +101,7 @@ export default function CourtPage() {
             <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${w.status === "denied" ? "bg-red-500/15 text-red-300 border-red-500/30" : w.status === "expired" ? "bg-amber-500/15 text-amber-300 border-amber-500/30" : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"}`}>{w.status === "denied" ? "Denied" : w.status === "expired" ? "Expired" : "Signed"}</span>
             <span className="text-white text-sm font-bold">{w.subjectName}</span>
             <span className="text-zinc-500 text-xs">{w.status === "denied" ? w.denyReason || "No reason given" : w.reason || "Signed"}</span>
-            {w.hearingAt && <span className="text-[11px] font-bold text-violet-300">⚖️ Hearing {new Date(w.hearingAt).toLocaleString()}</span>}
+            {w.hearingAt && <span className="text-[11px] font-bold text-violet-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> Hearing {new Date(w.hearingAt).toLocaleString()}</span>}
             {w.status === "active" && w.expiresAt && <span className="text-[11px] text-zinc-500">expires {new Date(w.expiresAt).toLocaleDateString()}</span>}
             {w.status === "active" && (
               <span className="flex items-center gap-1.5 ml-auto">

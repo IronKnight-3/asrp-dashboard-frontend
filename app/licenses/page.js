@@ -10,7 +10,6 @@ const TYPES = [
   { key: "firearms", label: "Firearm License", fee: 500 },
   { key: "business", label: "Business License", fee: 500 },
   { key: "watercraft", label: "Watercraft License", fee: 300 },
-  { key: "pilot", label: "Pilot's License", fee: 750 },
 ];
 const JOBS = [
   { key: "judge", label: "Judge", blurb: "Signs or denies warrants requested by LEO (in Civilian CAD)" },

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Users, Shield, AlertTriangle, Activity, Server, ArrowRight, Zap, Play, FileWarning } from "lucide-react";
+import { Users, Shield, AlertTriangle, Activity, Server, ArrowRight, Zap, Play, FileWarning, Trophy, Siren, DollarSign, ShieldCheck, Landmark } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { isMgmt } from "@/lib/roles";
 
@@ -111,17 +111,17 @@ export default function Home() {
 
       {boards && (boards.units?.length || boards.earners?.length || boards.compliant?.length || boards.richest?.length) && (
         <div className="card p-5">
-          <h2 className="text-white font-extrabold mb-1">🏆 Leaderboards</h2>
+          <h2 className="text-white font-extrabold mb-1 flex items-center gap-2"><Trophy className="w-5 h-5 text-amber-300" /> Leaderboards</h2>
           <p className="text-zinc-500 text-xs mb-4">Busiest units (7 days) · top earners, most compliant and richest (30 days).</p>
           <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {[
-              { title: "🚨 Busiest units", sub: "calls handled · 7d", rows: boards.units, fmt: (r) => `${r.count} calls` },
-              { title: "💰 Top earners", sub: "income · 30d", rows: boards.earners, fmt: (r) => `$${Number(r.total).toLocaleString()}` },
-              { title: "😇 Most compliant", sub: "fines paid · 30d", rows: boards.compliant, fmt: (r) => `${r.count} paid` },
-              { title: "🏦 Richest players", sub: "current balance", rows: boards.richest, fmt: (r) => `$${Number(r.balance).toLocaleString()}` },
+              { title: "Busiest units", icon: Siren, sub: "calls handled · 7d", rows: boards.units, fmt: (r) => `${r.count} calls` },
+              { title: "Top earners", icon: DollarSign, sub: "income · 30d", rows: boards.earners, fmt: (r) => `$${Number(r.total).toLocaleString()}` },
+              { title: "Most compliant", icon: ShieldCheck, sub: "fines paid · 30d", rows: boards.compliant, fmt: (r) => `${r.count} paid` },
+              { title: "Richest players", icon: Landmark, sub: "current balance", rows: boards.richest, fmt: (r) => `$${Number(r.balance).toLocaleString()}` },
             ].map((col) => (
               <div key={col.title} className="bg-black/40 border border-white/5 rounded-xl p-3.5">
-                <p className="text-white text-xs font-extrabold">{col.title}</p>
+                <p className="text-white text-xs font-extrabold flex items-center gap-1.5"><col.icon className="w-4 h-4 text-rose-400" /> {col.title}</p>
                 <p className="text-zinc-600 text-[10px] mb-2 uppercase tracking-wider font-bold">{col.sub}</p>
                 {col.rows?.length ? col.rows.map((r, i) => (
                   <div key={i} className="flex items-center gap-2 text-sm py-1">

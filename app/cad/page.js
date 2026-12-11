@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
-import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet } from "lucide-react";
+import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale } from "lucide-react";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
 
@@ -601,7 +601,7 @@ export default function CadPage() {
               const Ctx = window.AudioContext || window.webkitAudioContext;
               if (Ctx) { const ctx = new Ctx(); [0, 0.25].forEach((off) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = 880; g.gain.value = 0.1; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + off); o.stop(ctx.currentTime + off + 0.16); }); }
             } catch {}
-            try { if ("Notification" in window && Notification.permission === "granted") new Notification(`🚨 PANIC — ${fresh[0].callsign} · ${fresh[0].name}`, { body: `${DIV_LABELS[fresh[0].division] || fresh[0].division}${fresh[0].location ? ` · ${fresh[0].location}` : ""}` }); } catch {}
+            try { if ("Notification" in window && Notification.permission === "granted") new Notification(`PANIC — ${fresh[0].callsign} · ${fresh[0].name}`, { body: `${DIV_LABELS[fresh[0].division] || fresh[0].division}${fresh[0].location ? ` · ${fresh[0].location}` : ""}` }); } catch {}
           }
         }
         setPanics(d.panics);
@@ -995,7 +995,7 @@ export default function CadPage() {
               <span key={u._id} className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/60 px-2.5 py-1 text-xs text-zinc-300">
                 <span className={`w-2 h-2 rounded-full ${u.available ? "bg-emerald-400" : "bg-zinc-600"}`} />
                 {u.callsign} · {u.name}
-                {liveSessions.some((s) => String(s.characterId) === String(u._id)) && <span className="text-[10px] font-bold text-white bg-red-600 rounded-full px-1.5 py-0.5 animate-pulse" title="Broadcasting live bodycam">● LIVE</span>}
+                {liveSessions.some((s) => String(s.characterId) === String(u._id)) && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-red-600 rounded-full px-1.5 py-0.5 animate-pulse" title="Broadcasting live bodycam"><Video className="w-3 h-3" /> LIVE</span>}
                 <span className="text-zinc-500">({u.activeCalls || 0} active)</span>
               </span>
             ))}
@@ -1009,7 +1009,7 @@ export default function CadPage() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-white font-extrabold flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Radio — VC ten-codes</h2>
             <button onClick={toggleListen} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${listening ? "bg-rose-600 border-rose-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />} {listening ? "Stop listening" : "Listen for ten-codes"}</button>
-            <button onClick={togglePanicSound} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${panicSound ? "bg-red-600 border-red-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{panicSound ? "🔊" : "🔇"} Panic alerts</button>
+            <button onClick={togglePanicSound} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${panicSound ? "bg-red-600 border-red-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{panicSound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />} Panic alerts</button>
           </div>
           <p className="text-zinc-500 text-xs">Heard a ten-code in VC? Click it (or say it with <span className="text-zinc-300 font-bold">Listen</span> on — Chrome/Edge) and dispatch acts: call-type codes create a call and AI-assign the least busy unit, <span className="font-mono text-rose-300">10-19</span> marks the dispatched call enroute, <span className="font-mono text-rose-300">10-8 / 10-7</span> set the picked unit in/out of service.</p>
           <div className="flex flex-wrap gap-2">
@@ -1132,7 +1132,7 @@ export default function CadPage() {
                 <span className="text-zinc-500 text-xs">Wages land every 30 min while you&apos;re in-game with a job. Business sales income counts too.</span>
               </div>
               {(civLedger.entries || []).filter((e) => e.kind === "fine" && e.status !== "paid").length === 0 ? (
-                <p className="text-zinc-500 text-xs italic">No unpaid fines. 🎉</p>
+                <p className="text-zinc-500 text-xs italic">No unpaid fines.</p>
               ) : (civLedger.entries || []).filter((e) => e.kind === "fine" && e.status !== "paid").slice(0, 10).map((f) => (
                 <div key={f._id} className="flex flex-wrap items-center gap-2 bg-red-500/5 border border-red-500/20 rounded-xl px-3.5 py-2.5">
                   <div className="flex-1 min-w-[180px]">
@@ -1200,7 +1200,7 @@ export default function CadPage() {
 
       {tab && tab !== "civmine" && fatigueShow && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center gap-3">
-          <p className="text-amber-200 text-sm font-bold">🕐 You&apos;ve been on duty for {Math.floor(fatigueMins / 60)}h {fatigueMins % 60}m — consider a 10-7 break.</p>
+          <p className="text-amber-200 text-sm font-bold flex items-center gap-2"><Clock className="w-4 h-4 shrink-0" /> You&apos;ve been on duty for {Math.floor(fatigueMins / 60)}h {fatigueMins % 60}m — consider a 10-7 break.</p>
           <button onClick={() => setFatigueHidden(Date.now())} className="ml-auto px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-bold">Snooze 30 min</button>
         </div>
       )}
@@ -1255,7 +1255,7 @@ export default function CadPage() {
               <p className="text-zinc-300">{[hoverP.p.street, hoverP.p.postal ? `Postal ${hoverP.p.postal}` : "", hoverP.p.building ? `#${hoverP.p.building}` : ""].filter(Boolean).join(" · ") || "Location not reported"}</p>
               {hoverP.p.team ? <p className="text-zinc-500">ER:LC team: {hoverP.p.team}</p> : null}
               {hoverP.ch ? <p className="text-emerald-300 font-semibold">CAD: {hoverP.ch.firstName} {hoverP.ch.lastName}{hoverP.ch.callsign ? ` · ${hoverP.ch.callsign}` : ""}</p> : <p className="text-zinc-500">Not on this board&apos;s roster</p>}
-              {hoverP.p.wantedStars > 0 ? <p className="text-red-400 font-bold">⭐ {hoverP.p.wantedStars} wanted star{hoverP.p.wantedStars > 1 ? "s" : ""}</p> : null}
+              {hoverP.p.wantedStars > 0 ? <p className="text-red-400 font-bold flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-red-400" /> {hoverP.p.wantedStars} wanted star{hoverP.p.wantedStars > 1 ? "s" : ""}</p> : null}
             </div>
           )}
           </div>
@@ -1299,7 +1299,7 @@ export default function CadPage() {
                 </p>
               ))}
               {(checkRes.sentences || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Jail history:</p>}
-              {(checkRes.sentences || []).map((s, i) => <p key={`s${i}`} className="text-zinc-400 text-xs">⛓️ {s.status === "serving" ? "Serving" : "Released"} — {s.charge || "No charge listed"} ({s.durationMin}m{s.releasedAt ? ` · out ${new Date(s.releasedAt).toLocaleDateString()}` : ""})</p>)}
+              {(checkRes.sentences || []).map((s, i) => <p key={`s${i}`} className="text-zinc-400 text-xs">{s.status === "serving" ? "Serving" : "Released"} — {s.charge || "No charge listed"} ({s.durationMin}m{s.releasedAt ? ` · out ${new Date(s.releasedAt).toLocaleDateString()}` : ""})</p>)}
               {(checkRes.calls || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Call history ({checkRes.calls.length}):</p>}
               {(checkRes.calls || []).map((c) => <p key={c._id} className="text-zinc-400 text-xs">Related call: <span className="text-zinc-200 font-bold">{c.type}</span> ({c.status}) at {c.location}{c.subjectName ? ` · subject ${c.subjectName}` : ""} <span className="text-zinc-600">· {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ""}</span></p>)}
               {!checkRes.warrants?.length && !checkRes.bolos?.length && !checkRes.characters?.length && !checkRes.calls?.length && !checkRes.sentences?.length && <p className="text-zinc-500 text-xs italic">Nothing on file for “{checkQ}”.</p>}
@@ -1319,12 +1319,12 @@ export default function CadPage() {
           </div>
           {(flags.warrants || []).length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-xs font-bold text-amber-300">🏆 Most Wanted — longest outstanding:</p>
+              <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5"><Trophy className="w-4 h-4" /> Most Wanted — longest outstanding:</p>
               {[...flags.warrants].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)).slice(0, 5).map((w, i) => (
                 <div key={`mw-${w._id}`} className="flex items-center gap-2 text-sm bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-1.5">
                   <span className="font-extrabold text-amber-300">#{i + 1}</span>
                   <span className="flex-1 text-amber-100 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}</span>
-                  <span className="text-[11px] text-zinc-500">out {Math.max(0, Math.floor((Date.now() - new Date(w.createdAt || Date.now()).getTime()) / 86400000))}d{w.hearingAt ? ` · ⚖️ ${new Date(w.hearingAt).toLocaleDateString()}` : ""}</span>
+                  <span className="text-[11px] text-zinc-500">out {Math.max(0, Math.floor((Date.now() - new Date(w.createdAt || Date.now()).getTime()) / 86400000))}d{w.hearingAt ? ` · Hearing ${new Date(w.hearingAt).toLocaleDateString()}` : ""}</span>
                 </div>
               ))}
             </div>
@@ -1334,7 +1334,7 @@ export default function CadPage() {
               <p className="text-xs font-bold text-zinc-400">Active warrants on this board:</p>
               {flags.warrants.map((w) => (
                 <div key={w._id} className="flex items-center gap-2 text-sm bg-red-500/5 border border-red-500/20 rounded-lg px-3 py-1.5">
-                  <span className="flex-1 text-red-200 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}{w.hearingAt ? <span className="text-violet-300 font-semibold"> · ⚖️ Hearing {new Date(w.hearingAt).toLocaleDateString()}</span> : null}</span>
+                  <span className="flex-1 text-red-200 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}{w.hearingAt ? <span className="inline-flex items-center gap-1 text-violet-300 font-semibold"> · <Scale className="w-3.5 h-3.5" /> Hearing {new Date(w.hearingAt).toLocaleDateString()}</span> : null}</span>
                   {w.expiresAt && <span className={`text-[11px] font-bold shrink-0 ${new Date(w.expiresAt) < new Date() ? "text-red-400" : "text-zinc-500"}`}>{new Date(w.expiresAt) < new Date() ? "EXPIRED" : `expires ${new Date(w.expiresAt).toLocaleDateString()}`}</span>}
                   <button onClick={() => clearWarrant(w._id)} className="text-[11px] font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-red-600/40 border border-white/10 rounded-lg px-2 py-1 rounded">Clear</button>
                 </div>
