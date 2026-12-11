@@ -12,6 +12,7 @@ export default function StaffPage() {
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(null);
   const [shift, setShift] = useState(null);
+  const [dutyList, setDutyList] = useState([]);
   const [logs, setLogs] = useState([]);
   const [bolos, setBolos] = useState([]);
   const [erlcStats, setErlcStats] = useState(null);
@@ -39,13 +40,15 @@ export default function StaffPage() {
       setUser(data.user); setRole(data.role);
       if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
-    fetchShift(); fetchLogs(); fetchErlcStats(); fetchPlayers();
+    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers();
     const i = setInterval(fetchShift, 15000);
     const pi = setInterval(fetchPlayers, 30000);
-    return () => { clearInterval(i); clearInterval(pi); };
+    const di = setInterval(fetchDuty, 30000);
+    return () => { clearInterval(i); clearInterval(pi); clearInterval(di); };
   }, []);
 
   const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
+  const fetchDuty = () => apiFetch('/api/shifts/on-duty').then((r) => r.json()).then((d) => setDutyList(Array.isArray(d) ? d : [])).catch(() => {});
   const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then((d) => setLogs(Array.isArray(d) ? d : [])).catch(() => {});
   const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
   const fetchErlcStats = () => apiFetch('/api/admin/session/status').then((r) => r.json()).then(setErlcStats).catch(() => {});
@@ -70,7 +73,7 @@ export default function StaffPage() {
     setLoading(true);
     try { await apiFetch(`/api/staff/shift/${a}`, { method: "POST" }); } 
     catch (err) { notify(err.message, "error"); } 
-    finally { await fetchShift(); setLoading(false); }
+    finally { await fetchShift(); fetchDuty(); setLoading(false); }
   };
 
   const submitPunish = async (e) => {
@@ -210,6 +213,32 @@ export default function StaffPage() {
               <button onClick={() => shiftAction("resume")} disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/20">
                 <Play className="w-4 h-4" /> Resume
               </button>
+            )}
+          </div>
+
+          {/* On Duty Now */}
+          <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
+            <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-4">On Duty Now ({dutyList.length})</p>
+            {dutyList.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic">Nobody is on duty right now.</p>
+            ) : (
+              <div className="space-y-2">
+                {dutyList.map((s) => {
+                  const mine = user && s.userId === user.id;
+                  const mins = s.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(s.startedAt).getTime()) / 60000)) : 0;
+                  return (
+                    <div key={s._id} className={`flex items-center gap-3 bg-zinc-900 border rounded-xl px-3 py-2 ${mine ? "border-emerald-500/40" : "border-zinc-800"}`}>
+                      {s.avatarUrl ? <img src={s.avatarUrl} alt="" className="w-8 h-8 rounded-full shrink-0" /> : <div className="w-8 h-8 rounded-full bg-zinc-800 shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-white truncate">{s.username || s.userId}{mine && <span className="text-emerald-400 text-xs font-bold"> (You)</span>}</p>
+                        <p className="text-[11px] text-zinc-500">{mins}m on duty{s.type ? ` · ${s.type}` : ""}</p>
+                      </div>
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.status === "active" ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+                      <span className={`text-[10px] font-extrabold uppercase tracking-wider shrink-0 ${s.status === "active" ? "text-emerald-300" : "text-amber-300"}`}>{s.status === "active" ? "On Duty" : "On Break"}</span>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
 
