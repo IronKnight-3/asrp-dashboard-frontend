@@ -149,7 +149,7 @@ export default function DiscordStaffPage() {
                     <span className="text-zinc-500 font-normal"> · @{a.discordUsername}</span>
                     {a.caseNumber ? <span className="text-zinc-500 font-mono font-normal"> · case #{a.caseNumber}</span> : null}
                   </p>
-                  <p className="text-zinc-500 text-[11px] truncate">{a.statement}</p>
+                  <p className="text-zinc-500 text-[11px] truncate">{a.whyBanned || a.statement}</p>
                 </div>
                 <StatusBadge status={a.status} />
                 <Eye className="w-4 h-4 text-zinc-500 shrink-0" />
@@ -197,10 +197,48 @@ export default function DiscordStaffPage() {
               {selected.caseNumber && <p className="text-zinc-400">Case: <span className="font-mono text-zinc-100">#{selected.caseNumber}</span></p>}
               <p className="text-zinc-500 text-xs">Submitted {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : ""}</p>
             </div>
-            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Statement</p>
-            <div className="bg-black/40 border border-white/5 rounded-xl p-4 mb-4">
-              <p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.statement}</p>
-            </div>
+            <p className="text-zinc-500 text-xs mb-3">Discord account created: <span className="text-zinc-200 font-bold">{selected.discordAccountCreatedAt ? new Date(selected.discordAccountCreatedAt).toLocaleDateString() : "—"}</span></p>
+            {selected.latestModCase ? (
+              <div className="bg-amber-500/[0.06] border border-amber-500/20 rounded-xl p-4 mb-4">
+                <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest mb-1">Mod case on record</p>
+                <p className="text-zinc-200 text-sm">Case <span className="font-mono font-bold">{selected.latestModCase.caseId}</span> ({selected.latestModCase.action}){selected.latestModCase.moderatorId ? <> by <span className="font-mono">&lt;@{selected.latestModCase.moderatorId}&gt;</span></> : ""}{selected.latestModCase.timestamp ? <> · {new Date(selected.latestModCase.timestamp).toLocaleString()}</> : ""}</p>
+                <p className="text-zinc-300 text-sm mt-1 whitespace-pre-wrap break-words">“{selected.latestModCase.reason}”</p>
+              </div>
+            ) : (
+              <p className="text-zinc-500 text-xs mb-4 italic">No matching mod case found for this user in the bot records.</p>
+            )}
+            {selected.blacklistSnapshot && (
+              <p className="text-zinc-400 text-xs mb-4">Ticket blacklist: {selected.blacklistSnapshot.reason || "no reason recorded"}{selected.blacklistSnapshot.blacklistedBy ? <> by <span className="font-mono">&lt;@{selected.blacklistSnapshot.blacklistedBy}&gt;</span></> : ""}</p>
+            )}
+            {selected.whyBanned ? (
+              <div className="space-y-3 mb-4">
+                <div>
+                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Why were you banned?</p>
+                  <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.whyBanned}</p></div>
+                </div>
+                <div>
+                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">When were you banned?</p>
+                  <p className="text-zinc-200 text-sm">{selected.bannedWhen || "Not specified"}</p>
+                </div>
+                <div>
+                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">What would you do if somebody else does it?</p>
+                  <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.whatWouldYouDo}</p></div>
+                </div>
+                {selected.statement && (
+                  <div>
+                    <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Anything else</p>
+                    <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.statement}</p></div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Statement</p>
+                <div className="bg-black/40 border border-white/5 rounded-xl p-4 mb-4">
+                  <p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.statement}</p>
+                </div>
+              </>
+            )}
             {selected.status !== "pending" ? (
               <p className="text-zinc-500 text-xs">
                 Reviewed by <span className="font-mono text-zinc-300">&lt;@{selected.reviewedBy}&gt;</span>{selected.reviewedAt ? ` · ${new Date(selected.reviewedAt).toLocaleString()}` : ""}

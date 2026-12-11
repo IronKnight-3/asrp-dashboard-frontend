@@ -1,14 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Scale, Send, RefreshCw, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Scale, Send, RefreshCw, Clock, CheckCircle2, XCircle, FolderOpen } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
 // Public appeals page — open to ANYONE signed in with Discord (including
-// banned users, who obviously can't pass the member/staff checks). Your
-// appeal is posted to the Discord Staff team's appeal log and reviewed on
-// the staff-only Discord Staff page; approving a ban appeal unbans you,
-// approving a ticket-blacklist appeal removes the blacklist.
+// banned users who are no longer in the guild — that's the point). The
+// form asks why you were banned, when, and what you'd do if somebody else
+// did it; the appeal automatically includes your basic Discord info and
+// the mod case on record for you. Submissions post to the Discord Staff
+// appeal log and are reviewed on the staff-only Discord Staff page;
+// approving a ban appeal unbans you, approving a ticket-blacklist appeal
+// removes the blacklist.
 const APPEAL_TYPES = [
   { value: "ban", label: "Ban appeal" },
   { value: "kick", label: "Kick appeal" },
@@ -28,9 +31,10 @@ function StatusBadge({ status }) {
 
 export default function AppealsPage() {
   const [user, setUser] = useState(null);
+  const [context, setContext] = useState(null);
   const [mine, setMine] = useState([]);
   const [loadingMine, setLoadingMine] = useState(true);
-  const [form, setForm] = useState({ type: "ban", robloxUsername: "", caseNumber: "", statement: "" });
+  const [form, setForm] = useState({ type: "ban", robloxUsername: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
   const [submitting, setSubmitting] = useState(false);
 
   const loadMine = () => {
@@ -44,22 +48,21 @@ export default function AppealsPage() {
 
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setUser(d.user || null)).catch(() => {});
+    apiFetch("/api/appeals/context").then((r) => r.json()).then((d) => { if (d && !d.error) setContext(d); }).catch(() => {});
     loadMine();
   }, []);
 
   const submit = async (e) => {
     e.preventDefault();
-    if (form.statement.trim().length < 20) {
-      notify("Please write a fuller statement (at least 20 characters) so staff can review it properly.", "error");
-      return;
-    }
+    if (form.whyBanned.trim().length < 10) { notify("Please tell us why you were banned (at least 10 characters).", "error"); return; }
+    if (form.whatWouldYouDo.trim().length < 10) { notify("Please tell us what you would do if somebody else did the same (at least 10 characters).", "error"); return; }
     setSubmitting(true);
     try {
       const res = await apiFetch("/api/appeals", { method: "POST", body: JSON.stringify(form) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
         notify("Appeal submitted! Discord Staff will review it and DM you the outcome.", "success");
-        setForm({ type: "ban", robloxUsername: "", caseNumber: "", statement: "" });
+        setForm({ type: "ban", robloxUsername: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
         loadMine();
       } else {
         notify(d.error || "Failed to submit appeal", "error");
@@ -71,15 +74,40 @@ export default function AppealsPage() {
     }
   };
 
+  const mc = context?.latestCase;
+
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
       <div>
         <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Scale className="w-6 h-6 text-rose-400" /> Appeals</h1>
         <p className="text-zinc-500 text-sm mt-1">
-          Banned, kicked, or blacklisted from tickets? File an appeal below — it goes straight to the Discord Staff
-          team&apos;s appeal log. You&apos;ll be DM&apos;d when it&apos;s reviewed. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
+          Banned, kicked, or blacklisted from tickets? File an appeal below — you don&apos;t need to be in the Discord
+          anymore, signing in here is enough. It goes straight to the Discord Staff team&apos;s appeal log, and
+          you&apos;ll be DM&apos;d when it&apos;s reviewed. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
         </p>
       </div>
+
+      {context && (
+        <div className="card p-4 flex gap-3 items-start">
+          <FolderOpen className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          <div className="text-sm min-w-0">
+            <p className="text-zinc-300">
+              <span className="font-bold text-white">@{context.username || user?.username || "you"}</span>
+              {context.accountCreatedAt && <span className="text-zinc-500"> · Discord account created {new Date(context.accountCreatedAt).toLocaleDateString()}</span>}
+            </p>
+            {mc ? (
+              <p className="text-zinc-400 mt-1">
+                Latest mod case on record for you: <span className="font-mono text-zinc-200">{mc.caseId}</span> ({mc.action})
+                {mc.timestamp && <span className="text-zinc-500"> · {new Date(mc.timestamp).toLocaleDateString()}</span>}
+                <span className="block text-zinc-400 mt-0.5">“{mc.reason}”</span>
+                <span className="text-zinc-600 text-xs">This case gets attached to your appeal automatically so staff see exactly what happened.</span>
+              </p>
+            ) : (
+              <p className="text-zinc-500 mt-1">No mod case found for your account — if you were banned a long time ago it may have aged out of the records. Staff will still see your answers below.</p>
+            )}
+          </div>
+        </div>
+      )}
 
       <form onSubmit={submit} className="card p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -98,21 +126,38 @@ export default function AppealsPage() {
             <input value={form.caseNumber} onChange={(e) => setForm({ ...form, caseNumber: e.target.value.replace(/[^\d]/g, "") })} placeholder="e.g. 128" inputMode="numeric" className={INPUT} />
           </div>
         </div>
+
         <div>
-          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Your statement</label>
-          <textarea
-            value={form.statement}
-            onChange={(e) => setForm({ ...form, statement: e.target.value })}
-            rows={7}
-            maxLength={4000}
-            placeholder="Explain what happened, why you think the punishment was unfair or mistaken, and what you'd do differently. Be honest — staff can see the full case history."
-            className={`${INPUT} resize-y`}
-          />
-          <p className="text-zinc-600 text-[11px] mt-1">{form.statement.trim().length} characters{form.statement.trim().length > 0 && form.statement.trim().length < 20 ? " — at least 20 needed" : ""}</p>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Why were you banned?</label>
+          <textarea value={form.whyBanned} onChange={(e) => setForm({ ...form, whyBanned: e.target.value })} rows={4} maxLength={2000}
+            placeholder="In your own words: what happened, and why do you believe you were banned (or why it was a mistake)?"
+            className={`${INPUT} resize-y`} />
         </div>
+
+        <div>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">When were you banned?</label>
+          <input type="date" value={form.bannedWhen} onChange={(e) => setForm({ ...form, bannedWhen: e.target.value })} className={INPUT} />
+          <p className="text-zinc-600 text-[11px] mt-1">Roughly is fine if you don&apos;t remember the exact day.</p>
+        </div>
+
+        <div>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">What would you do if somebody else does it?</label>
+          <textarea value={form.whatWouldYouDo} onChange={(e) => setForm({ ...form, whatWouldYouDo: e.target.value })} rows={4} maxLength={2000}
+            placeholder="If another user did the same thing you're appealing, how would you handle it? What would you tell them or do differently in their place?"
+            className={`${INPUT} resize-y`} />
+        </div>
+
+        <div>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Anything else? <span className="text-zinc-600 font-normal">(optional)</span></label>
+          <textarea value={form.statement} onChange={(e) => setForm({ ...form, statement: e.target.value })} rows={3} maxLength={4000}
+            placeholder="Anything else staff should know — links, context, apologies, proof, etc."
+            className={`${INPUT} resize-y`} />
+        </div>
+
         <button type="submit" disabled={submitting} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02] px-5 py-2.5 rounded-xl text-sm w-full sm:w-auto`}>
           <Send className="w-4 h-4" /> {submitting ? "Submitting…" : "Submit appeal"}
         </button>
+        <p className="text-zinc-600 text-[11px]">One pending appeal at a time. After a denial there&apos;s a 7-day wait before you can appeal again.</p>
       </form>
 
       <div className="card p-5">
@@ -132,7 +177,16 @@ export default function AppealsPage() {
                   <p className="text-white text-sm font-bold">{TYPE_LABELS[a.type] || a.type}{a.caseNumber ? <span className="text-zinc-500 font-mono font-normal"> · case #{a.caseNumber}</span> : null}</p>
                   <StatusBadge status={a.status} />
                 </div>
-                <p className="text-zinc-400 text-sm whitespace-pre-wrap break-words line-clamp-4">{a.statement}</p>
+                {a.whyBanned ? (
+                  <div className="text-sm space-y-1.5">
+                    <p className="text-zinc-300"><span className="text-zinc-500 font-bold">Why banned:</span> <span className="whitespace-pre-wrap break-words">{a.whyBanned}</span></p>
+                    {a.bannedWhen && <p className="text-zinc-400 text-xs"><span className="text-zinc-500 font-bold">When:</span> {a.bannedWhen}</p>}
+                    <p className="text-zinc-300"><span className="text-zinc-500 font-bold">If somebody else does it:</span> <span className="whitespace-pre-wrap break-words">{a.whatWouldYouDo}</span></p>
+                    {a.statement && <p className="text-zinc-400 whitespace-pre-wrap break-words line-clamp-3">{a.statement}</p>}
+                  </div>
+                ) : (
+                  <p className="text-zinc-400 text-sm whitespace-pre-wrap break-words line-clamp-4">{a.statement}</p>
+                )}
                 <p className="text-zinc-600 text-[11px] mt-2">Submitted {a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}{a.reviewedAt ? ` · reviewed ${new Date(a.reviewedAt).toLocaleString()}` : ""}</p>
                 {a.reviewNote && (
                   <p className="text-zinc-300 text-xs mt-2 bg-white/[0.03] border border-white/5 rounded-lg px-3 py-2">Staff note: {a.reviewNote}</p>
