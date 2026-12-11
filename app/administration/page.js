@@ -16,7 +16,7 @@ import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 //  Staff Activity — who has/hasn't been active (shifts + Discord) lately.
 //  Marketplace    — ad queue order, approvals, grant/revoke items.
 //  Quotas         — bot weekly quota requirement, progress, exemptions.
-//  Discord        — lockdown, raid mode, lock joins, message + audit logs.
+//  Discord        — lockdown, announcement sender, lock joins, message + audit logs.
 //  Tickets        — response/claim analytics + ticket blacklist.
 //  Analytics      — 14-day server messages / joins / voice.
 //  Bot Control    — SERVER OWNER ONLY: maintenance mode, disabling
@@ -817,6 +817,9 @@ function DiscordTab({ isServerOwner }) {
   const [channels, setChannels] = useState([]);
   const [busy, setBusy] = useState("");
   const [msgChannel, setMsgChannel] = useState("");
+  const [annChannel, setAnnChannel] = useState("");
+  const [annMessage, setAnnMessage] = useState("");
+  const [annPing, setAnnPing] = useState("none");
   const [msgQuery, setMsgQuery] = useState("");
   const [logs, setLogs] = useState([]);
   const [auditEntries, setAuditEntries] = useState([]);
@@ -850,7 +853,6 @@ function DiscordTab({ isServerOwner }) {
     loadStatus();
   };
 
-  const raid = status?.raidMode || {};
   const maintenanceOn = !!status?.maintenance?.enabled;
 
   return (
@@ -866,23 +868,31 @@ function DiscordTab({ isServerOwner }) {
           </div>
         </div>
 
-        <div className="card p-5">
-          <h3 className="text-white font-extrabold flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-amber-400" /> Raid Mode</h3>
-          <p className="text-zinc-500 text-xs mt-1 mb-3">Same lockdown, flagged to the bot so anti-raid holds new joiners in quarantine. The bot also auto-detects raids (8 joins / 20s).</p>
-          <p className="text-xs mb-3">{raid.active
-            ? <span className="text-rose-300 font-bold">ACTIVE since {raid.since ? fmtDateTime(raid.since) : "—"} by <span className="font-mono">{raid.by}</span></span>
-            : <span className="text-zinc-400">Not active</span>}</p>
-          {isServerOwner ? (
-            <div className="flex gap-1.5 flex-wrap">
-              <button disabled={!!busy || raid.active} onClick={async () => { if (await confirmAction({ title: "Enable raid mode?", message: "The server will be locked down and the bot will treat this as an active raid.", confirmText: "Enable raid mode", danger: true })) actuator("raid-on", "/api/admin/discord/raid", { active: true }, () => "Raid mode enabled."); }} className={BTN_RED}>Enable raid mode</button>
-              <button disabled={!!busy || !raid.active} onClick={async () => { if (await confirmAction({ title: "Disable raid mode?", message: "Channels will be unlocked and restored.", confirmText: "Disable raid mode", danger: true })) actuator("raid-off", "/api/admin/discord/raid", { active: false }, () => "Raid mode disabled — server unlocked."); }} className={BTN_GREEN}>Disable</button>
+                <div className="card p-5">
+          <h3 className="text-white font-extrabold flex items-center gap-2"><Megaphone className="w-5 h-5 text-amber-400" /> Announcement</h3>
+          <p className="text-zinc-500 text-xs mt-1 mb-3">Post a message to any text channel from here. (Raid Mode moved into the bot&apos;s <span className="font-mono text-zinc-400">/lockdown raid_enable</span> command.)</p>
+          <div className="space-y-2">
+            <select value={annChannel} onChange={(e) => setAnnChannel(e.target.value)} className={`${INPUT}`}>
+              <option value="">Pick a channel…</option>
+              {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
+            </select>
+            <textarea value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} rows={3} maxLength={2000} placeholder="Announcement text…" className={`${INPUT} resize-y`} />
+            <div className="flex gap-2 items-center flex-wrap">
+              <select value={annPing} onChange={(e) => setAnnPing(e.target.value)} className={`${INPUT} w-40`}>
+                <option value="none">No ping</option>
+                <option value="here">@here</option>
+                <option value="everyone">@everyone</option>
+              </select>
+              <button disabled={!!busy || !annChannel || !annMessage.trim()} onClick={async () => {
+                if (annPing !== "none" && !(await confirmAction({ title: `Send with ${annPing === "here" ? "@here" : "@everyone"} ping?`, message: "This will ping everyone in that channel. Continue?", confirmText: "Send announcement", danger: true }))) return;
+                actuator("announce", "/api/admin/discord/announce", { channelId: annChannel, message: annMessage.trim(), ping: annPing }, () => "Announcement posted.");
+                setAnnMessage("");
+              }} className={BTN_RED}>Send announcement</button>
             </div>
-          ) : (
-            <p className="text-zinc-500 text-xs italic">Raid mode toggling is server-owner only — use the Bot Control tab protections or ask the owner. (The bot's auto anti-raid still works either way.)</p>
-          )}
+          </div>
         </div>
 
-        <div className="card p-5">
+<div className="card p-5">
           <h3 className="text-white font-extrabold flex items-center gap-2"><Users className="w-5 h-5 text-indigo-400" /> Lock Joins</h3>
           <p className="text-zinc-500 text-xs mt-1 mb-3">Sets the server verification level to the highest tier and deletes all invite links, so nobody new can join until you unlock.</p>
           <p className="text-xs mb-3">{status?.joinsLocked
@@ -1337,8 +1347,13 @@ function AnalyticsTab() {
 
 // ───────────────────────── BOT CONTROL (server owner only) ─────────────────────────
 function BotControlTab() {
+const APPLICATION_TYPE_OPTIONS = [
+  { key: "erlc_staff", label: "Staff (ER:LC)" },
+  { key: "discord_staff", label: "Discord Staff" },
+  { key: "partnership_manager", label: "Partnership Manager" },
+];
   const [meta, setMeta] = useState(null);
-  const [control, setControl] = useState({ disabledCommands: [], disabledSystems: [], disabledTicketTypes: [], maintenance: { enabled: false, eta: "", message: "" } });
+  const [control, setControl] = useState({ disabledCommands: [], disabledSystems: [], disabledTicketTypes: [], maintenance: { enabled: false, eta: "", message: "" }, applications: { enabled: true, disabledTypes: [] } });
   const [cmdSearch, setCmdSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -1354,6 +1369,7 @@ function BotControlTab() {
           disabledSystems: d.control.disabledSystems || [],
           disabledTicketTypes: d.control.disabledTicketTypes || [],
           maintenance: { enabled: !!d.control.maintenance?.enabled, eta: d.control.maintenance?.eta || "", message: d.control.maintenance?.message || "" },
+          applications: { enabled: d.control.applications?.enabled !== false, disabledTypes: Array.isArray(d.control.applications?.disabledTypes) ? d.control.applications.disabledTypes : [] },
         });
         setLoading(false);
       })
@@ -1416,6 +1432,39 @@ function BotControlTab() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+      {/* Applications open/closed */}
+      <div className="card p-5">
+        <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><Users className="w-5 h-5 text-rose-400" /> Applications</h3>
+        <p className="text-zinc-500 text-xs mb-3">Close applications globally or per team. The bot re-renders the Discord application panel within ~60 seconds: closed teams get greyed-out <b className="text-zinc-300">Closed</b> buttons (and a “currently closed” note when everything is off), and the bot refuses to start new applications for closed teams.</p>
+        <label className="flex items-center gap-2.5 text-sm text-zinc-200 font-bold mb-3 cursor-pointer">
+          <input type="checkbox" checked={control.applications.enabled} onChange={(e) => setControl({ ...control, applications: { ...control.applications, enabled: e.target.checked } })} className="accent-rose-500 w-4 h-4" />
+          Applications master switch {!control.applications.enabled && <span className="text-rose-300">— ALL CLOSED</span>}
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {APPLICATION_TYPE_OPTIONS.map((t) => {
+            const isClosed = !control.applications.enabled || control.applications.disabledTypes.includes(t.key);
+            return (
+              <label key={t.key} className={`flex items-center gap-2.5 bg-black/40 border rounded-xl px-3 py-2.5 text-sm font-bold cursor-pointer ${isClosed ? "border-rose-500/30 text-rose-200" : "border-white/5 text-zinc-200"}`}>
+                <input
+                  type="checkbox"
+                  checked={!isClosed}
+                  disabled={control.applications.enabled === false}
+                  onChange={(e) => {
+                    const disabledTypes = e.target.checked
+                      ? control.applications.disabledTypes.filter((x) => x !== t.key)
+                      : [...control.applications.disabledTypes, t.key];
+                    setControl({ ...control, applications: { ...control.applications, disabledTypes } });
+                  }}
+                  className="accent-rose-500 w-4 h-4 shrink-0"
+                />
+                <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                <span className={`text-[10px] font-bold uppercase shrink-0 ${isClosed ? "text-rose-300" : "text-emerald-300"}`}>{isClosed ? "Closed" : "Open"}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
         {/* Disabled systems */}
         <div className="card p-5">
           <h3 className="text-white font-extrabold mb-1">Disable whole systems</h3>

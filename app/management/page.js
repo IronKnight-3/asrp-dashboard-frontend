@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
@@ -24,6 +24,7 @@ const TABS = [
   { id: "infractions", label: "Infractions", icon: FileWarning },
   { id: "promotions", label: "Promotions", icon: TrendingUp },
   { id: "quotas", label: "Quotas", icon: Target },
+  { id: "loa", label: "LOA", icon: CalendarOff },
   { id: "audit", label: "Audit", icon: FileText },
 ];
 
@@ -78,6 +79,7 @@ export default function ManagementPage() {
           {tab === "infractions" && <InfractionsTab staffFilter={staffFilter} onClearStaffFilter={() => setStaffFilter("")} />}
           {tab === "promotions" && <PromotionsTab />}
           {tab === "quotas" && <QuotasTab />}
+          {tab === "loa" && <LoaTab />}
           {tab === "audit" && <AuditTab />}
           </TabErrorBoundary>
         </div>
@@ -741,6 +743,122 @@ function PromotionModal({ onClose, onCreated }) {
 }
 
 // ─── QUOTAS TAB ───
+// ─── LOA TAB ───
+// Approve/deny staff Leave of Absence requests from the dashboard. The API
+// mirrors the bot exactly: DB status, the Discord request message edits to
+// Approved/Denied, the requester gets the LOA role (on approve) and a DM.
+function LoaTab() {
+  const [loas, setLoas] = useState([]);
+  const [names, setNames] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+  const [denyFor, setDenyFor] = useState(null);
+  const [denyReason, setDenyReason] = useState("");
+
+  const load = () => {
+    setLoading(true);
+    Promise.all([
+      apiFetch("/api/management/loa").then(r => r.json()),
+      apiFetch("/api/management/staff").then(r => r.json()).catch(() => []),
+    ]).then(([d, staff]) => {
+      setLoas(Array.isArray(d) ? d : []);
+      const m = {};
+      for (const s of (Array.isArray(staff) ? staff : [])) if (s.discordId) m[s.discordId] = s.username || s.discordId;
+      setNames(m);
+    }).catch(e => notify(e.message, "error")).finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+  useEffect(() => { const i = setInterval(load, 30000); return () => clearInterval(i); }, []);
+
+  const nameOf = (id) => names[id] || id;
+  const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
+  const pending = loas.filter(l => l.status === "pending");
+  const history = loas.filter(l => l.status !== "pending");
+
+  const act = async (id, action) => {
+    const loa = loas.find(l => l._id === id);
+    if (!loa) return;
+    if (action === "approve" && !(await confirmAction({ title: "Approve this LOA?", message: `Approve the ${loa.days}-day LOA for ${nameOf(loa.discordId)}? They'll receive the LOA role and a DM, and the Discord request message will update to Approved.`, confirmText: "Approve LOA" }))) return;
+    setBusyId(id);
+    try {
+      const r = await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST", body: JSON.stringify(action === "deny" ? { denyReason: denyReason.trim() || undefined } : {}) });
+      const d = await r.json();
+      if (d.success) { notify(action === "approve" ? "LOA approved." : "LOA denied."); setDenyFor(null); setDenyReason(""); load(); }
+      else notify(d.error || "Action failed.", "error");
+    } catch (e) { notify(e.message, "error"); } finally { setBusyId(null); }
+  };
+
+  const STATUS_BADGE = {
+    approved: "bg-emerald-500/10 text-emerald-300 border-emerald-500/25",
+    denied: "bg-rose-500/10 text-rose-300 border-rose-500/25",
+    cancelled: "bg-zinc-500/10 text-zinc-400 border-zinc-500/25",
+    pending: "bg-amber-500/10 text-amber-300 border-amber-500/25",
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-white font-extrabold flex items-center gap-2"><CalendarOff className="w-5 h-5 text-blue-400" /> Leave of Absence</h3>
+          <p className="text-zinc-500 text-xs mt-1">Approve or deny LOA requests. Decisions update the Discord request message, assign the LOA role, and DM the staff member — same as the bot&apos;s buttons.</p>
+        </div>
+        <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
+      </div>
+
+      <div>
+        <h4 className="text-white font-bold text-sm mb-3">Pending Review ({pending.length})</h4>
+        {loading && pending.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading LOA requests…</p>
+          : pending.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">No LOA requests waiting for review.</p>
+          : (
+            <div className="space-y-3">
+              {pending.map(l => (
+                <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="min-w-0">
+                      <p className="text-sm"><span className="text-white font-extrabold">{nameOf(l.discordId)}</span> <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
+                      <p className="text-xs text-zinc-400 mt-1">{l.days} day{l.days === 1 ? "" : "s"} · {fmtD(l.startsAt)} → {fmtD(l.endsAt)} · requested {fmtD(l.requestedAt)}</p>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                      <button disabled={busyId === l._id} onClick={() => act(l._id, "approve")} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600/25 transition-all disabled:opacity-50 cursor-pointer">Approve</button>
+                      <button disabled={busyId === l._id} onClick={() => { setDenyFor(denyFor === l._id ? null : l._id); setDenyReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer">Deny</button>
+                    </div>
+                  </div>
+                  <p className="text-sm text-zinc-300 mt-2 whitespace-pre-wrap break-words">{l.reason}</p>
+                  {denyFor === l._id && (
+                    <div className="flex gap-2 mt-3">
+                      <input value={denyReason} onChange={(e) => setDenyReason(e.target.value)} placeholder="Reason for denial (optional — shown to the staff member)" className={INPUT} />
+                      <button disabled={busyId === l._id} onClick={() => act(l._id, "deny")} className="text-xs font-bold px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shrink-0 disabled:opacity-50 cursor-pointer">Confirm deny</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+      </div>
+
+      <div>
+        <h4 className="text-white font-bold text-sm mb-3">History</h4>
+        {history.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">No reviewed LOA requests yet.</p> : (
+          <div className="space-y-2">
+            {history.map(l => (
+              <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <p className="text-sm truncate"><span className="text-white font-bold">{nameOf(l.discordId)}</span> <span className="text-zinc-500">· {l.days}d · {fmtD(l.startsAt)} → {fmtD(l.endsAt)}</span></p>
+                  <p className="text-xs text-zinc-500 truncate mt-0.5">{l.reason}{l.denyReason ? <span className="text-rose-300"> — Denied: {l.denyReason}</span> : null}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-zinc-500 text-xs">by {nameOf(l.reviewerId)} · {fmtD(l.reviewedAt)}</span>
+                  <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md border ${STATUS_BADGE[l.status] || STATUS_BADGE.pending}`}>{l.status}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function QuotasTab() {
   const [period, setPeriod] = useState("weekly");
   const [data, setData] = useState(null);
