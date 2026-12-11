@@ -143,6 +143,7 @@ export default function CadPage() {
   const [radioLoc, setRadioLoc] = useState("");
   const [radioUnitId, setRadioUnitId] = useState("");
   const [listening, setListening] = useState(false);
+  const [heardText, setHeardText] = useState("");
   const recRef = useRef(null);
   function radioLogPush(text) { setRadioLog((prev) => [{ at: new Date(), text }, ...prev].slice(0, 30)); }
   async function handleTenCode(codeRaw, via) {
@@ -173,23 +174,46 @@ export default function CadPage() {
       loadBoard(div);
     }
   }
-  function toggleListen() {
+  async function toggleListen() {
     if (listeningRef.current) { listeningRef.current = false; setListening(false); try { recRef.current?.stop(); } catch {} return; }
     const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
     if (!SR) { notify("Voice recognition needs Chrome or Edge — the ten-code buttons below work in every browser."); return; }
+    try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.getTracks().forEach((t) => t.stop()); }
+    catch { notify("Microphone permission denied — allow mic access for this site, then click Listen again."); return; }
     const rec = new SR();
-    rec.continuous = true; rec.interimResults = false; rec.lang = "en-US";
+    rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
+    let netErrors = 0;
+    const NUMWORDS = { ZERO: "0", ONE: "1", TWO: "2", THREE: "3", FOUR: "4", FIVE: "5", SIX: "6", SEVEN: "7", EIGHT: "8", NINE: "9", TEN: "10", ELEVEN: "11", TWELVE: "12", THIRTEEN: "13", FOURTEEN: "14", FIFTEEN: "15", SIXTEEN: "16", SEVENTEEN: "17", EIGHTEEN: "18", NINETEEN: "19", TWENTY: "20", THIRTY: "30", FORTY: "40" };
+    const norm = (t) => t.toUpperCase()
+      .replace(/\bTWENTY[-\s](ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)\b/g, (m, w) => `2${NUMWORDS[w]}`)
+      .replace(/\b(ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN|TWENTY|THIRTY|FORTY)\b/g, (m, w) => NUMWORDS[w]);
     rec.onresult = (ev) => {
+      let interim = "";
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const txt = ev.results[i][0].transcript.toUpperCase();
-        (txt.match(/10[-\s]?\d{1,2}/g) || []).forEach((x) => handleTenCode(x, "VC mic"));
+        const res = ev.results[i];
+        const txt = res[0].transcript;
+        if (res.isFinal) {
+          netErrors = 0;
+          setHeardText(txt.trim());
+          const codes = norm(txt).match(/10[-\s]?\d{1,2}/g) || [];
+          codes.forEach((x) => handleTenCode(x, "VC mic"));
+          if (!codes.length && /\b10\b|\bTEN\b/.test(norm(txt))) radioLogPush(`Heard: \u201c${txt.trim()}\u201d (no ten-code matched)`);
+        } else interim += txt;
+      }
+      if (interim.trim()) setHeardText(interim.trim());
+    };
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { notify("Microphone permission denied for voice ten-codes."); listeningRef.current = false; setListening(false); }
+      else if (e.error === "audio-capture") { notify("No microphone found — connect a mic, then click Listen again."); listeningRef.current = false; setListening(false); }
+      else if (e.error === "network") {
+        netErrors += 1;
+        if (netErrors >= 2) { notify("Chrome's speech service can't reach its server (network error) — browser listening stopped. The ten-code buttons below always work; /vcdispatch in Discord is the other path."); listeningRef.current = false; setListening(false); try { rec.stop(); } catch {} }
       }
     };
-    rec.onerror = (e) => { if (e.error === "not-allowed") { notify("Microphone permission denied for voice ten-codes."); listeningRef.current = false; setListening(false); } };
     rec.onend = () => { if (listeningRef.current && recRef.current === rec) { try { rec.start(); } catch {} } };
     recRef.current = rec; listeningRef.current = true; setListening(true);
     try { rec.start(); } catch {}
-    notify("Listening for ten-codes in VC audio… click again to stop.");
+    notify("Listening for ten-codes — speak a code like 10-19 and watch the Heard line under the button.");
   }
 
   // ── Bodycam (screen-share recording; segments upload to the private channel) ──
@@ -1011,6 +1035,7 @@ export default function CadPage() {
             <button onClick={toggleListen} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${listening ? "bg-rose-600 border-rose-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />} {listening ? "Stop listening" : "Listen for ten-codes"}</button>
             <button onClick={togglePanicSound} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${panicSound ? "bg-red-600 border-red-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{panicSound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />} Panic alerts</button>
           </div>
+          {heardText && <p className="text-zinc-500 text-xs">Heard: <span className="text-zinc-200">\u201c{heardText}\u201d</span></p>}
           <p className="text-zinc-500 text-xs">Heard a ten-code in VC? Click it (or say it with <span className="text-zinc-300 font-bold">Listen</span> on — Chrome/Edge) and dispatch acts: call-type codes create a call and AI-assign the least busy unit, <span className="font-mono text-rose-300">10-19</span> marks the dispatched call enroute, <span className="font-mono text-rose-300">10-8 / 10-7</span> set the picked unit in/out of service.</p>
           <div className="flex flex-wrap gap-2">
             <input value={radioLoc} onChange={(e) => setRadioLoc(e.target.value)} placeholder="Location heard on radio (optional)" className={`${INPUT} max-w-xs`} />

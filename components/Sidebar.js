@@ -4,10 +4,13 @@ import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gave
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
+import { apiFetch } from "@/lib/api";
 
 export default function Sidebar({ user, collapsed = false, onToggleCollapse = null }) {
   const pathname = usePathname();
   const role = user?.role || null;
+  const isMgmtSidebar = role === "management" || role === "ownership";
+  const [pendingCounts, setPendingCounts] = useState(null);
   const [openGroups, setOpenGroups] = useState({});
   const [hash, setHash] = useState("");
   useEffect(() => {
@@ -17,6 +20,15 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     window.addEventListener("hashchange", read);
     return () => { clearInterval(iv); window.removeEventListener("hashchange", read); };
   }, []);
+  // Pending-review badge on Management (licenses/jobs/LOA/appeals/businesses/expungements)
+  useEffect(() => {
+    if (!isMgmtSidebar) return;
+    let alive = true;
+    const load = () => apiFetch("/api/management/pending-counts").then((r) => r.json()).then((d) => { if (alive && !d.error) setPendingCounts(d); }).catch(() => {});
+    load();
+    const iv = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(iv); };
+  }, [isMgmtSidebar, pathname]);
 
   const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
   const EVERYONE = [...STAFF, "member"];
@@ -84,8 +96,9 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       if (collapsed) {
         return (
           <div key={t.name} className="space-y-1">
-            <Link href={t.children[0].href} title={t.name} className={linkCls(active)}>
+            <Link href={t.children[0].href} title={t.name} className={`${linkCls(active)} relative`}>
               <t.icon className={`w-4 h-4 shrink-0 ${active ? "text-rose-400" : "text-zinc-500"}`} />
+              {t.name === "Management" && pendingCounts?.total > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
             </Link>
             {t.children.map((c) => (
               <Link key={c.name} href={c.href} title={c.name} onClick={() => setHash(c.href.includes("#") ? c.href.slice(c.href.indexOf("#")) : "")} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
@@ -105,7 +118,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
           >
             <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
             <span className="truncate">{t.name}</span>
-            <ChevronDown className={`w-4 h-4 ml-auto shrink-0 text-zinc-500 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+            {t.name === "Management" && pendingCounts?.total > 0 && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-extrabold flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.55)] shrink-0" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
+            <ChevronDown className={`w-4 h-4 shrink-0 text-zinc-500 transition-transform duration-200 ${open ? "" : "-rotate-90"} ${t.name === "Management" && pendingCounts?.total > 0 ? "" : "ml-auto"}`} />
           </button>
           {open && (
             <div className="ml-4 mt-1 space-y-0.5 border-l border-white/10 pl-2">
@@ -123,6 +137,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
                   >
                     <c.icon className={`w-3.5 h-3.5 shrink-0 ${ca ? "text-rose-400" : "text-zinc-500"}`} />
                     <span className="truncate">{c.name}</span>
+                    {c.name === "Applications" && ((pendingCounts?.jobs || 0) + (pendingCounts?.licenses || 0)) > 0 && <span className="ml-auto min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0" title="Pending applications">{(pendingCounts.jobs || 0) + (pendingCounts.licenses || 0)}</span>}
                   </Link>
                 );
               })}
