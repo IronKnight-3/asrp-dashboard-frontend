@@ -49,10 +49,18 @@ export default function ManagementPage() {
 
   useEffect(() => {
     fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.role)).catch(() => {});
-    const applyHash = () => { const h = (window.location.hash || "").replace("#", ""); if (h) setTab(h); };
+    // Next.js swaps #hash via pushState (no hashchange event), so also poll.
+    let last = null;
+    const applyHash = () => {
+      const h = (window.location.hash || "").replace("#", "");
+      if (h === last) return;
+      last = h;
+      setTab(h || "overview");
+    };
     applyHash();
+    const iv = setInterval(applyHash, 250);
     window.addEventListener("hashchange", applyHash);
-    return () => window.removeEventListener("hashchange", applyHash);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
   }, []);
 
   return (
