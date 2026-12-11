@@ -7,7 +7,7 @@ export async function POST(req) {
   const accessToken = req.cookies.get('discord_token')?.value;
   if (!accessToken) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
-  const { path, method, body } = await req.json().catch(() => ({}));
+  const { path, method, body, cadToken } = await req.json().catch(() => ({}));
   // Only ever proxy to our own API surface — never an arbitrary URL/path.
   if (!path || typeof path !== 'string' || !path.startsWith('/api/')) {
     return NextResponse.json({ error: 'Invalid API path' }, { status: 400 });
@@ -32,6 +32,7 @@ export async function POST(req) {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
+        ...(cadToken ? { 'x-cad-token': String(cadToken) } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     });

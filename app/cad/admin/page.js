@@ -1,0 +1,324 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
+import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap } from "lucide-react";
+
+const DIVS = ["le", "fd", "dot", "civ"];
+const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
+const ROSTER_STATUSES = ["active", "leave", "suspended", "terminated"];
+const STATUS_LABELS = { active: "Active", leave: "On Leave", suspended: "Suspended", terminated: "Terminated" };
+
+async function j(path, opts = {}) {
+  const r = await apiFetch(path, opts);
+  return r.json().catch(() => ({}));
+}
+
+export default function CadAdminPage() {
+  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState(null); // { isMgmt, headOf[], heads[] }
+  const [tab, setTab] = useState(null);
+  const [ranks, setRanks] = useState([]);
+  const [roster, setRoster] = useState([]);
+  const [headInputs, setHeadInputs] = useState({});
+  const [rankForm, setRankForm] = useState({ name: "", level: "" });
+  const [rankEdits, setRankEdits] = useState({});
+  const [rosterForm, setRosterForm] = useState({ discordId: "", rankId: "", status: "active", notes: "" });
+  const [busy, setBusy] = useState("");
+
+  const manageable = useMemo(() => {
+    if (!state) return [];
+    if (state.isMgmt) return DIVS;
+    return DIVS.filter((d) => (state.headOf || []).includes(d));
+  }, [state]);
+
+  const loadState = useCallback(async () => {
+    const d = await j("/api/cad/admin/state").catch(() => ({}));
+    if (d && !d.error) setState(d);
+    return d;
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      await loadState();
+      setLoading(false);
+    })();
+  }, [loadState]);
+
+  useEffect(() => {
+    if (!tab && manageable.length) setTab(manageable[0]);
+  }, [tab, manageable]);
+
+  const loadTab = useCallback(async (div) => {
+    if (!div) return;
+    const [rd, od] = await Promise.all([
+      j(`/api/cad/ranks?division=${div}`).catch(() => ({})),
+      j(`/api/cad/roster?division=${div}`).catch(() => ({})),
+    ]);
+    if (Array.isArray(rd.ranks)) setRanks(rd.ranks);
+    if (Array.isArray(od.entries)) setRoster(od.entries);
+  }, []);
+
+  useEffect(() => { loadTab(tab); }, [tab, loadTab]);
+
+  async function assignHead(div) {
+    const id = String(headInputs[div] || "").trim();
+    if (!/^\d{17,20}$/.test(id)) return notify("Enter a valid Discord user ID (right-click user in Discord → Copy User ID).");
+    setBusy(`head-${div}`);
+    try {
+      const d = await j("/api/cad/admin/heads", { method: "POST", body: JSON.stringify({ division: div, discordId: id }) });
+      if (d.error) return notify(d.error);
+      notify(`${DIV_LABELS[div]} head set to ${d.head?.username || id}.`);
+      setHeadInputs({ ...headInputs, [div]: "" });
+      loadState();
+    } catch (e) { notify(e.message || "Could not assign head."); }
+    finally { setBusy(""); }
+  }
+
+  async function removeHead(div, current) {
+    const ok = await confirmAction({
+      title: "Remove department head?",
+      message: `${current} will no longer be ${DIV_LABELS[div]} head in CAD. Management keeps full access regardless.`,
+      confirmText: "Remove head",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(`head-${div}`);
+    try {
+      const d = await j(`/api/cad/admin/heads/${div}`, { method: "DELETE" });
+      if (d.error) return notify(d.error);
+      notify(`${DIV_LABELS[div]} head removed.`);
+      loadState();
+    } catch (e) { notify(e.message || "Could not remove head."); }
+    finally { setBusy(""); }
+  }
+
+  async function createRank() {
+    if (!rankForm.name.trim()) return notify("Rank name is required.");
+    setBusy("rank-add");
+    try {
+      const body = { division: tab, name: rankForm.name.trim() };
+      if (rankForm.level !== "") body.level = Number(rankForm.level);
+      const d = await j("/api/cad/ranks", { method: "POST", body: JSON.stringify(body) });
+      if (d.error) return notify(d.error);
+      notify("Rank created.");
+      setRankForm({ name: "", level: "" });
+      loadTab(tab);
+    } catch (e) { notify(e.message || "Could not create rank."); }
+    finally { setBusy(""); }
+  }
+
+  async function saveRank(rank) {
+    const edit = rankEdits[rank._id] || {};
+    const name = String(edit.name ?? rank.name).trim();
+    if (!name) return notify("Rank name is required.");
+    setBusy(`rank-${rank._id}`);
+    try {
+      const body = { name };
+      const lvl = edit.level ?? rank.level;
+      if (lvl !== "" && lvl != null) body.level = Number(lvl);
+      const d = await j(`/api/cad/ranks/${rank._id}`, { method: "PATCH", body: JSON.stringify(body) });
+      if (d.error) return notify(d.error);
+      notify("Rank updated.");
+      loadTab(tab);
+    } catch (e) { notify(e.message || "Could not update rank."); }
+    finally { setBusy(""); }
+  }
+
+  async function deleteRank(rank) {
+    const ok = await confirmAction({
+      title: "Delete rank?",
+      message: `“${rank.name}” will be removed. Roster members holding it lose their rank (they stay on the roster).`,
+      confirmText: "Delete rank",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(`rank-${rank._id}`);
+    try {
+      const d = await j(`/api/cad/ranks/${rank._id}`, { method: "DELETE" });
+      if (d.error) return notify(d.error);
+      notify("Rank deleted.");
+      loadTab(tab);
+    } catch (e) { notify(e.message || "Could not delete rank."); }
+    finally { setBusy(""); }
+  }
+
+  async function addRosterEntry() {
+    const id = String(rosterForm.discordId || "").trim();
+    if (!/^\d{17,20}$/.test(id)) return notify("Enter a valid Discord user ID (right-click user in Discord → Copy User ID).");
+    setBusy("roster-add");
+    try {
+      const d = await j("/api/cad/roster", { method: "POST", body: JSON.stringify({ discordId: id, division: tab, rankId: rosterForm.rankId || null, status: rosterForm.status, notes: rosterForm.notes.trim() || null }) });
+      if (d.error) return notify(d.error);
+      notify("Added to roster.");
+      setRosterForm({ discordId: "", rankId: "", status: "active", notes: "" });
+      loadTab(tab);
+    } catch (e) { notify(e.message || "Could not add to roster."); }
+    finally { setBusy(""); }
+  }
+
+  async function patchEntry(entry, patch, msg) {
+    setBusy(`entry-${entry._id}`);
+    try {
+      const d = await j(`/api/cad/roster/${entry._id}`, { method: "PATCH", body: JSON.stringify(patch) });
+      if (d.error) return notify(d.error);
+      if (msg) notify(msg);
+      loadTab(tab);
+    } catch (e) { notify(e.message || "Update failed."); }
+    finally { setBusy(""); }
+  }
+
+  async function removeEntry(entry) {
+    const ok = await confirmAction({
+      title: "Remove from roster?",
+      message: `${entry.username || entry.discordId} will be removed from the ${DIV_LABELS[entry.division]} roster. Their Discord CAD role and characters are not changed.`,
+      confirmText: "Remove",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(`entry-${entry._id}`);
+    try {
+      const d = await j(`/api/cad/roster/${entry._id}`, { method: "DELETE" });
+      if (d.error) return notify(d.error);
+      notify("Removed from roster.");
+      loadTab(tab);
+    } catch (e) { notify(e.message || "Could not remove."); }
+    finally { setBusy(""); }
+  }
+
+  if (loading) {
+    return <div className="min-h-[50vh] flex items-center justify-center text-zinc-400"><Settings2 className="w-6 h-6 animate-pulse mr-2" /> Loading CAD Admin…</div>;
+  }
+
+  if (!state?.isMgmt && !(state?.headOf || []).length) {
+    return (
+      <div className="max-w-3xl mx-auto px-3 sm:px-6 py-8">
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-amber-200">
+          CAD Admin is for management and appointed department heads only. If you should be a department head, ask a manager to assign you in the CAD admin panel.
+        </div>
+        <Link href="/cad" className="inline-flex items-center gap-1.5 mt-4 text-sm text-rose-300 hover:text-rose-200"><ArrowLeft className="w-4 h-4" /> Back to CAD</Link>
+      </div>
+    );
+  }
+
+  const selCls = "rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1.5 text-sm text-zinc-100 disabled:opacity-50";
+  const inpCls = "rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100";
+
+  return (
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <span className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center"><Settings2 className="w-5 h-5 text-rose-400" /></span>
+          <div>
+            <h1 className="text-xl font-bold text-white leading-tight">CAD Admin</h1>
+            <p className="text-xs text-zinc-400">Department heads, ranks &amp; rosters{state.isMgmt ? " · you oversee all divisions" : ` · you manage: ${(state.headOf || []).map((d) => DIV_LABELS[d]).join(", ")}`}</p>
+          </div>
+        </div>
+        <Link href="/cad" className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800"><ArrowLeft className="w-4 h-4" /> Back to CAD</Link>
+      </div>
+
+      {/* Department heads (management assigns) */}
+      {state.isMgmt && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <h2 className="font-semibold text-white flex items-center gap-2"><Crown className="w-4 h-4 text-rose-400" /> Department Heads</h2>
+          <p className="text-xs text-zinc-500 mt-1">One head per department. Heads manage their ranks &amp; roster and dispatch their board. Assigning a new head replaces the previous one.</p>
+          <div className="mt-3 space-y-2">
+            {(state.heads || []).map((h) => (
+              <div key={h.division} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
+                <span className="text-sm font-medium text-white w-40">{DIV_LABELS[h.division]}</span>
+                <span className="text-sm text-zinc-300 flex-1 min-w-[140px]">
+                  {h.discordId ? <>{h.username || h.discordId} <span className="text-zinc-500 text-xs">({h.discordId})</span></> : <span className="text-zinc-500">Vacant</span>}
+                </span>
+                <input value={headInputs[h.division] || ""} onChange={(e) => setHeadInputs({ ...headInputs, [h.division]: e.target.value.replace(/[^\d]/g, "").slice(0, 20) })} placeholder="Discord user ID" className={`${inpCls} w-44`} />
+                <button disabled={busy === `head-${h.division}`} onClick={() => assignHead(h.division)} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">{h.discordId ? "Replace" : "Assign"}</button>
+                {h.discordId && (
+                  <button disabled={busy === `head-${h.division}`} onClick={() => removeHead(h.division, h.username || h.discordId)} className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300 hover:bg-red-500/20 disabled:opacity-50">Remove</button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Division tabs */}
+      <div className="flex flex-wrap gap-2">
+        {manageable.map((d) => (
+          <button key={d} onClick={() => setTab(d)} className={`rounded-lg px-3 py-2 text-sm font-medium border ${tab === d ? "bg-rose-600 border-rose-500 text-white" : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800"}`}>
+            {DIV_LABELS[d]}
+          </button>
+        ))}
+      </div>
+
+      {tab && (
+        <>
+          {/* Ranks */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+            <h2 className="font-semibold text-white flex items-center gap-2"><GraduationCap className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Ranks</h2>
+            <div className="mt-3 space-y-2">
+              {ranks.length === 0 && <p className="text-sm text-zinc-400">No ranks yet — add the first one below (lowest level first).</p>}
+              {ranks.map((r) => {
+                const edit = rankEdits[r._id] || {};
+                return (
+                  <div key={r._id} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
+                    <span className="text-[11px] font-semibold rounded-full border border-zinc-700 bg-zinc-800/70 text-zinc-300 px-2 py-0.5 w-16 text-center shrink-0">LVL {r.level}</span>
+                    <input value={edit.name ?? r.name} onChange={(e) => setRankEdits({ ...rankEdits, [r._id]: { ...edit, name: e.target.value } })} className={`${inpCls} flex-1 min-w-[140px]`} />
+                    <input value={edit.level ?? r.level} onChange={(e) => setRankEdits({ ...rankEdits, [r._id]: { ...edit, level: e.target.value.replace(/[^\d]/g, "").slice(0, 3) } })} inputMode="numeric" className={`${inpCls} w-20`} title="Level (order)" />
+                    <button disabled={busy === `rank-${r._id}`} onClick={() => saveRank(r)} className="rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50">Save</button>
+                    <button disabled={busy === `rank-${r._id}`} onClick={() => deleteRank(r)} className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 disabled:opacity-50" title="Delete rank"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                );
+              })}
+            </div>
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); createRank(); }}>
+              <input value={rankForm.name} onChange={(e) => setRankForm({ ...rankForm, name: e.target.value })} placeholder="New rank name (e.g. Sergeant)" className={`${inpCls} flex-1 min-w-[160px]`} />
+              <input value={rankForm.level} onChange={(e) => setRankForm({ ...rankForm, level: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} inputMode="numeric" placeholder="Level (optional)" className={`${inpCls} w-36`} />
+              <button disabled={busy === "rank-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add rank</button>
+            </form>
+          </div>
+
+          {/* Roster */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+            <h2 className="font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Roster</h2>
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); addRosterEntry(); }}>
+              <input value={rosterForm.discordId} onChange={(e) => setRosterForm({ ...rosterForm, discordId: e.target.value.replace(/[^\d]/g, "").slice(0, 20) })} placeholder="Discord user ID" className={`${inpCls} w-44`} />
+              <select value={rosterForm.rankId} onChange={(e) => setRosterForm({ ...rosterForm, rankId: e.target.value })} className={selCls}>
+                <option value="">No rank</option>
+                {ranks.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
+              </select>
+              <select value={rosterForm.status} onChange={(e) => setRosterForm({ ...rosterForm, status: e.target.value })} className={selCls}>
+                {ROSTER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+              </select>
+              <input value={rosterForm.notes} onChange={(e) => setRosterForm({ ...rosterForm, notes: e.target.value })} placeholder="Notes (optional)" className={`${inpCls} flex-1 min-w-[140px]`} />
+              <button disabled={busy === "roster-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add to roster</button>
+            </form>
+            <p className="text-[11px] text-zinc-500 mt-1.5">If the person has a CAD character on this division it links automatically. Changing division moves them (rank clears — set the new rank after).</p>
+
+            <div className="mt-3 space-y-2">
+              {roster.length === 0 && <p className="text-sm text-zinc-400">Nobody on this roster yet.</p>}
+              {roster.map((en) => (
+                <div key={en._id} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
+                  <div className="min-w-[150px]">
+                    <div className="text-sm text-white font-medium">{en.username || en.discordId}</div>
+                    <div className="text-[11px] text-zinc-500">{en.characterName ? `${en.characterCallsign || ""} · ${en.characterName}` : "No CAD character yet"}{en.notes ? ` · ${en.notes}` : ""}</div>
+                  </div>
+                  <select value={en.rankId || ""} disabled={busy === `entry-${en._id}`} onChange={(e) => patchEntry(en, { rankId: e.target.value || null }, "Rank updated.")} className={selCls}>
+                    <option value="">No rank</option>
+                    {ranks.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
+                  </select>
+                  <select value={en.status || "active"} disabled={busy === `entry-${en._id}`} onChange={(e) => patchEntry(en, { status: e.target.value }, "Status updated.")} className={selCls}>
+                    {ROSTER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                  </select>
+                  <select value={en.division} disabled={busy === `entry-${en._id}`} onChange={(e) => patchEntry(en, { division: e.target.value }, `Moved to ${DIV_LABELS[e.target.value]}.`)} className={selCls} title="Assign to a different division">
+                    {DIVS.map((d) => <option key={d} value={d}>{DIV_LABELS[d]}</option>)}
+                  </select>
+                  <button disabled={busy === `entry-${en._id}`} onClick={() => removeEntry(en)} className="ml-auto rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 disabled:opacity-50" title="Remove from roster"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

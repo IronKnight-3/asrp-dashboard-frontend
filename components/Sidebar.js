@@ -1,5 +1,5 @@
 "use client";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -12,6 +12,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   const tabs = [
     { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
     { name: "Play", href: "/play", icon: Gamepad2, roles: [...STAFF, "member"] },
+    { name: "CAD", href: "/cad", icon: Siren, roles: [...STAFF, "member"] },
     { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
     { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
     { name: "High Ranks", href: "/high-ranks", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess },
