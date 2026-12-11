@@ -7,6 +7,7 @@ import { notify } from "@/lib/dialog";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 const TYPES = [
   { key: "drivers", label: "Driver's License" },
+  { key: "firearms", label: "Firearm License" },
   { key: "business", label: "Business License" },
   { key: "watercraft", label: "Watercraft License" },
   { key: "pilot", label: "Pilot's License" },

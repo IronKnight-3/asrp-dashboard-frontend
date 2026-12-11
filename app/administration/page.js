@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -47,6 +47,8 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "discord", label: "Discord", icon: Server },
     { id: "tickets", label: "Tickets", icon: TicketCheck },
     { id: "verified", label: "Verified Members", icon: BadgeCheck },
+    { id: "members360", label: "Member Profiles", icon: Users },
+    { id: "roleaudit", label: "Role Audit", icon: ShieldAlert },
     { id: "partnerships", label: "Partnerships", icon: Handshake },
     { id: "hints", label: "ER:LC Hints", icon: Megaphone },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
@@ -118,10 +120,163 @@ export default function AdministrationPage() {
       {tab === "discord" && <DiscordTab isServerOwner={isServerOwner} />}
       {tab === "tickets" && <TicketsAdminTab />}
       {tab === "verified" && <VerifiedTab />}
+      {tab === "members360" && <MemberProfilesTab />}
+      {tab === "roleaudit" && <RoleAuditTab />}
       {tab === "partnerships" && <PartnershipsTab />}
       {tab === "hints" && <HintsTab />}
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
+    </div>
+  );
+}
+
+// ───────────────────── MEMBER 360 PROFILES ─────────────────────
+function ProfileCard({ title, children }) {
+  return (
+    <div className="bg-black/30 border border-white/5 rounded-2xl p-4 space-y-2 min-w-0">
+      <h3 className="text-zinc-300 font-extrabold text-sm">{title}</h3>
+      {children}
+    </div>
+  );
+}
+function MemberProfilesTab() {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [loadingP, setLoadingP] = useState(false);
+  async function search() {
+    if (q.trim().length < 2) return notify("Type at least 2 characters — a Discord username, Roblox name/ID, character name or Discord ID.", "error");
+    setProfile(null);
+    const d = await apiFetch(`/api/admin/members/search?q=${encodeURIComponent(q.trim())}`).then((r) => r.json()).catch(() => ({ results: [] }));
+    setResults(d.results || []);
+  }
+  async function openProfile(discordId) {
+    setLoadingP(true);
+    const d = await apiFetch(`/api/admin/member/${discordId}`).then((r) => r.json()).catch(() => ({}));
+    setLoadingP(false);
+    if (d.error) return notify(d.error, "error");
+    setProfile(d.profile || null);
+  }
+  const p = profile;
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold flex items-center gap-2"><Users className="w-4 h-4 text-rose-400" /> Member Profiles (360°)</h2>
+        <p className="text-zinc-500 text-xs mt-1 mb-4">One complete record per member: Discord identity + roles, linked Roblox, CAD characters &amp; licenses, staff record, tickets, appeals, applications, ledger, LOA and shifts.</p>
+        <form onSubmit={(e) => { e.preventDefault(); search(); }} className="flex flex-wrap gap-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Discord username/ID, Roblox name/ID, or character name…" className={`${INPUT} flex-1 min-w-[240px]`} />
+          <button className={`${BTN_RED} px-4 py-2`}><Search className="w-3.5 h-3.5" /> Search</button>
+        </form>
+        {results !== null && (
+          <div className="mt-4 space-y-2">
+            {results.length === 0 ? <p className="text-zinc-500 text-sm italic">No members match “{q}”.</p> : results.map((r) => (
+              <button key={r.discordId} onClick={() => openProfile(r.discordId)} className="w-full text-left flex flex-wrap items-center gap-2 bg-black/40 hover:bg-white/5 border border-white/5 rounded-xl px-3.5 py-2.5 transition-all">
+                <span className="text-zinc-100 font-bold text-sm">{r.discordUsername || r.discordId}</span>
+                {r.robloxUsername && <span className="text-rose-300 text-xs font-semibold">{r.robloxUsername}</span>}
+                {r.characterNames?.length > 0 && <span className="text-zinc-500 text-xs">CAD: {r.characterNames.join(", ")}</span>}
+                <span className="ml-auto text-zinc-600 text-[11px]">{r.discordId}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {loadingP && <p className="text-zinc-500 text-sm italic">Loading profile…</p>}
+      {p && (
+        <div className="space-y-4">
+          <div className="card p-5">
+            <h2 className="text-white font-extrabold text-lg">{p.discordUsername || p.discordId}</h2>
+            <p className="text-zinc-500 text-xs mt-0.5">Discord ID {p.discordId} · {p.shifts30d?.count || 0} shifts / {Math.round((p.shifts30d?.minutes || 0) / 60 * 10) / 10}h in last 30d</p>
+            {p.verification ? (
+              <p className="text-sm mt-2">Roblox: <a href={`https://www.roblox.com/users/${p.verification.robloxId}/profile`} target="_blank" rel="noreferrer" className="text-rose-300 font-bold hover:underline inline-flex items-center gap-1">{p.verification.robloxUsername || p.verification.robloxId} <ExternalLink className="w-3 h-3" /></a> <span className="text-zinc-500 text-xs">verified {p.verification.verifiedAt ? fmtDateTime(p.verification.verifiedAt) : ""}</span></p>
+            ) : <p className="text-amber-300 text-sm mt-2 font-semibold">Not Discord-verified (no linked Roblox account).</p>}
+            {p.roles?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-3">{p.roles.map((r) => <span key={r.id} className="text-[11px] font-bold rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-zinc-200">{r.name}</span>)}</div>
+            )}
+          </div>
+          <div className="grid lg:grid-cols-2 gap-4">
+            <ProfileCard title="CAD Characters & Licenses">
+              {p.characters?.length ? p.characters.map((c, i) => (
+                <div key={i} className="text-sm text-zinc-300">
+                  <span className="text-white font-bold">{c.callsign} · {c.name}</span> <span className="text-zinc-500 text-xs uppercase">{c.division}</span>{c.job && <span className="text-zinc-500 text-xs"> · {c.job}</span>}
+                  <span className="block">{Object.entries(c.licenses || {}).filter(([, v]) => v).map(([k]) => <span key={k} className="inline-block mr-1.5 mt-1 text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 uppercase">{k}</span>)}</span>
+                </div>
+              )) : <p className="text-zinc-600 text-sm italic">No CAD characters.</p>}
+            </ProfileCard>
+            <ProfileCard title="Staff Record">
+              <p className="text-sm text-zinc-400">Infractions issued to them: <span className="text-white font-bold">{p.infractions?.length || 0}</span> · Issued by them: <span className="text-white font-bold">{p.issuedCount || 0}</span></p>
+              {Object.entries(p.infractionCounts || {}).map(([k, n]) => <span key={k} className="inline-block mr-1.5 text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{k}: {n}</span>)}
+              {(p.infractions || []).slice(0, 5).map((i, ix) => <p key={ix} className="text-xs text-zinc-400">#{i.caseNumber} {i.type} · {i.status} · {i.reason ? String(i.reason).slice(0, 90) : ""}</p>)}
+            </ProfileCard>
+            <ProfileCard title="Tickets & Appeals">
+              {(p.tickets || []).map((t, i) => <p key={i} className="text-sm text-zinc-300">Ticket #{t.ticketNumber} <span className="text-zinc-500 text-xs">{t.typeKey} · {t.status} · {t.createdAt ? fmtDateTime(t.createdAt) : ""}</span></p>)}
+              {(p.appeals || []).map((a, i) => <p key={`a${i}`} className="text-sm text-zinc-300">Appeal <span className="text-zinc-500 text-xs">{a.type} · {a.status} · {a.createdAt ? fmtDateTime(a.createdAt) : ""}</span></p>)}
+              {!p.tickets?.length && !p.appeals?.length && <p className="text-zinc-600 text-sm italic">None on file.</p>}
+            </ProfileCard>
+            <ProfileCard title="Applications">
+              {(p.licenseApplications || []).map((l, i) => <p key={i} className="text-sm text-zinc-300">License: <span className="uppercase font-semibold">{l.type}</span> <span className="text-zinc-500 text-xs">· {l.status}</span></p>)}
+              {(p.jobApplications || []).map((j, i) => <p key={`j${i}`} className="text-sm text-zinc-300">Job: <span className="font-semibold">{j.job}</span> <span className="text-zinc-500 text-xs">· {j.status}</span></p>)}
+              {!p.licenseApplications?.length && !p.jobApplications?.length && <p className="text-zinc-600 text-sm italic">None on file.</p>}
+            </ProfileCard>
+            <ProfileCard title="Civilian Ledger (recent)">
+              {(p.ledger || []).slice(0, 8).map((e, i) => (
+                <p key={i} className="text-sm text-zinc-300">
+                  <span className={`font-bold ${e.kind === "expense" || e.kind === "fine" ? "text-rose-300" : "text-emerald-300"}`}>{e.kind === "expense" ? "−" : "+"}${Number(e.amount || 0).toLocaleString()}</span> <span className="text-zinc-500 text-xs">{e.kind} · {e.reason ? String(e.reason).slice(0, 80) : ""} · {e.createdAt ? fmtDateTime(e.createdAt) : ""}</span>
+                </p>
+              ))}
+              {!p.ledger?.length && <p className="text-zinc-600 text-sm italic">No ledger entries.</p>}
+            </ProfileCard>
+            <ProfileCard title="Leave of Absence">
+              {(p.loa || []).map((l, i) => <p key={i} className="text-sm text-zinc-300 capitalize">{l.status} <span className="text-zinc-500 text-xs normal-case">· from {l.requestedAt ? fmtDateTime(l.requestedAt) : ""}{l.endsAt ? ` · ends ${fmtDateTime(l.endsAt)}` : ""}</span></p>)}
+              {!p.loa?.length && <p className="text-zinc-600 text-sm italic">No LOA history.</p>}
+            </ProfileCard>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ───────────────────── ROLE AUDIT REPORT ─────────────────────
+function RoleAuditTab() {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    apiFetch("/api/admin/role-audit").then((r) => r.json()).then((d) => { if (!d.error) setData(d); else setData({ counts: {}, unverified: [], duplicates: [], inactive14d: [] }); }).catch(() => setData({ counts: {}, unverified: [], duplicates: [] , inactive14d: [] }));
+  }, []);
+  if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Running audit…</p></div>;
+  const c = data.counts || {};
+  const Row = ({ name, sub }) => (
+    <div className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+      <span className="text-zinc-100 font-bold text-sm">{name}</span>
+      {sub && <span className="text-zinc-500 text-xs">{sub}</span>}
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-rose-400" /> Role &amp; Account Audit</h2>
+        <p className="text-zinc-500 text-xs mt-1">The bot&apos;s rankSync keeps ER:LC <span className="font-mono text-zinc-300">:admin/:mod</span> perms matched to Discord roles automatically. This report shows what rankSync can&apos;t: staff who never verified, one Roblox account linked to multiple Discords, and staff with no shifts in 14 days.</p>
+        <div className="flex flex-wrap gap-2 mt-4">
+          <span className="text-[11px] font-bold rounded-full bg-white/5 border border-white/10 px-2.5 py-1 text-zinc-200">Staff tracked: {c.staff ?? "—"}</span>
+          <span className="text-[11px] font-bold rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-emerald-300">Verified: {c.verified ?? "—"}</span>
+          <span className="text-[11px] font-bold rounded-full bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-rose-300">Unverified staff: {c.unverified ?? data.unverified?.length ?? 0}</span>
+          <span className="text-[11px] font-bold rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 text-amber-300">Duplicate Roblox links: {c.duplicateRoblox ?? data.duplicates?.length ?? 0}</span>
+          <span className="text-[11px] font-bold rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 text-amber-300">Inactive 14d: {c.inactive14d ?? data.inactive14d?.length ?? 0}</span>
+        </div>
+      </div>
+      <ProfileCard title={`Unverified staff (${data.unverified?.length || 0})`}>
+        {data.unverified?.length ? data.unverified.map((s) => <Row key={s.discordId} name={s.username || s.discordId} sub={s.discordId} />) : <p className="text-zinc-600 text-sm italic">Everyone tracked is verified. 🎉</p>}
+      </ProfileCard>
+      <ProfileCard title={`Duplicate Roblox links (${data.duplicates?.length || 0})`}>
+        {data.duplicates?.length ? data.duplicates.map((d) => (
+          <div key={d.robloxId} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+            <a href={`https://www.roblox.com/users/${d.robloxId}/profile`} target="_blank" rel="noreferrer" className="text-rose-300 font-bold hover:underline inline-flex items-center gap-1">{d.robloxUsername || d.robloxId} <ExternalLink className="w-3 h-3" /></a>
+            <span className="text-zinc-500 text-xs">{d.discordIds.join(" · ")}</span>
+          </div>
+        )) : <p className="text-zinc-600 text-sm italic">No Roblox account is linked to more than one Discord.</p>}
+      </ProfileCard>
+      <ProfileCard title={`No shifts in 14 days (${data.inactive14d?.length || 0})`}>
+        {data.inactive14d?.length ? data.inactive14d.map((s) => <Row key={s.discordId} name={s.username || s.discordId} sub={s.discordId} />) : <p className="text-zinc-600 text-sm italic">Every tracked staffer shifted within 14 days.</p>}
+      </ProfileCard>
     </div>
   );
 }

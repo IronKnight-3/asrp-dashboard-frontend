@@ -1,5 +1,5 @@
 "use client";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -20,6 +20,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     { name: "Suggestions", href: "/suggestions", icon: Lightbulb, roles: [...STAFF, "member"] },
     { name: "Appeals", href: "/appeals", icon: Scale, roles: [...STAFF, "member"] },
     { name: "Licenses", href: "/licenses", icon: CreditCard, roles: [...STAFF, "member"] },
+    { name: "Businesses", href: "/businesses", icon: Store, roles: [...STAFF, "member"] },
     { name: "Court", href: "/court", icon: Gavel, roles: [...STAFF, "member"] },
     { name: "Management", href: "/management", icon: BarChart3, roles: ["management", "ownership"] },
     { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },

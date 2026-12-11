@@ -29,6 +29,9 @@ const CAD_PLACES = [
   { name: "Clinton", x: 615, y: 160 }, { name: "Mountain View", x: 705, y: 150 }, { name: "Batesville", x: 745, y: 240 },
   { name: "Little Rock", x: 680, y: 325 },
 ];
+// Official ER:LC map image (api.erlc.gg) as the live-map backdrop.
+// Override with NEXT_PUBLIC_CAD_MAP_URL (e.g. a self-hosted copy).
+const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "https://api.erlc.gg/maps/summer_blank.png";
 function matchPlace(text) {
   const t = String(text || "").toLowerCase();
   return CAD_PLACES.find((p) => t.includes(p.name.toLowerCase()) || t.includes(p.name.toLowerCase().split(" ")[0])) || null;
@@ -66,6 +69,10 @@ export default function CadPage() {
   const [codes, setCodes] = useState(null);
   const [tab, setTab] = useState(null);
   const [calls, setCalls] = useState([]);
+  const [panics, setPanics] = useState([]);
+  const [canPanicAck, setCanPanicAck] = useState([]);
+  const [mapImgOk, setMapImgOk] = useState(true);
+  const seenPanicIdsRef = useRef(new Set());
   const [units, setUnits] = useState([]);
   const [showClosed, setShowClosed] = useState(false);
 
@@ -505,6 +512,34 @@ export default function CadPage() {
     else if (hasCiv) setTab("civmine");
   }, [tab, boardDivs, hasCiv]);
 
+  const loadPanics = useCallback(async () => {
+    try {
+      const d = await j("/api/cad/panics").catch(() => ({}));
+      if (Array.isArray(d.panics)) {
+        const fresh = d.panics.filter((p) => !seenPanicIdsRef.current.has(p._id));
+        if (fresh.length) {
+          fresh.forEach((p) => seenPanicIdsRef.current.add(p._id));
+          if (voiceRef.current) speakText(`Panic button activated by ${fresh[0].callsign}, ${DIV_LABELS[fresh[0].division] || fresh[0].division}.`);
+        }
+        setPanics(d.panics);
+      }
+      if (Array.isArray(d.canAckDivisions)) setCanPanicAck(d.canAckDivisions);
+    } catch {}
+  }, []);
+
+  async function sendPanic() {
+    const ok = await confirmAction({ title: "Send panic button?", message: "This alerts dispatchers in CAD and posts to the panic channel with your callsign. Use only in a real emergency (your character is hurt / in danger).", confirmText: "Send panic", danger: true });
+    if (!ok) return;
+    const d = await j("/api/cad/panic", { method: "POST", body: JSON.stringify({ location: session?.character?.location || "" }), cadToken: sessionRef.current?.token }).catch((e) => ({ error: e.message }));
+    if (d.error) notify(d.error, "error");
+    else { notify("Panic sent — help is coming. Stay safe."); loadPanics(); }
+  }
+
+  async function ackPanic(p) {
+    await j(`/api/cad/panics/${p._id}/ack`, { method: "PATCH", body: "{}" }).catch(() => ({}));
+    loadPanics();
+  }
+
   const loadBoard = useCallback(async (t) => {
     if (!t) return;
     try {
@@ -529,9 +564,10 @@ export default function CadPage() {
     loadBodycam(tab);
     loadFlags(tab);
     loadLive(tab);
+    loadPanics();
     if (tab === "civmine") loadJudgeRequests();
     if (tab === "le") loadJail();
-    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); }, 15000);
+    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); }, 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
   useEffect(() => () => { try { stopBodycam(); } catch {} }, []);
@@ -698,11 +734,32 @@ export default function CadPage() {
           <button onClick={() => loadBoard(tab)} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">
             <Radio className="w-4 h-4" /> Refresh
           </button>
+          {session?.character && session.character.division !== "civ" && (
+            <button onClick={sendPanic} title="Send an emergency panic alert to dispatchers" className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/60 bg-red-600 px-3 py-2 text-sm font-extrabold text-white hover:bg-red-500 active:scale-[0.97] transition-all">
+              <Siren className="w-4 h-4" /> PANIC
+            </button>
+          )}
           <button onClick={toggleVoice} title={voiceOn ? "Mute voice dispatch" : "Read new calls out loud"} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${voiceOn ? "border-rose-500/50 bg-rose-500/15 text-rose-200" : "border-zinc-700 bg-zinc-800/70 text-zinc-200 hover:bg-zinc-800"}`}>
             {voiceOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />} {voiceOn ? "Voice On" : "Voice"}
           </button>
         </div>
       </div>
+
+      {panics.length > 0 && (
+        <div className="rounded-2xl border-2 border-red-500 bg-red-950/70 p-4 space-y-1 shadow-lg shadow-red-900/40">
+          {panics.map((p) => (
+            <div key={p._id} className="flex flex-wrap items-center gap-3 py-1">
+              <Siren className="w-5 h-5 text-red-400 shrink-0" />
+              <span className="text-red-100 font-extrabold">PANIC — {p.callsign} · {p.name} <span className="text-red-300 font-semibold">({DIV_LABELS[p.division] || p.division})</span></span>
+              <span className="text-red-200 text-sm">{p.location}</span>
+              <span className="text-red-400/70 text-xs">{new Date(p.createdAt).toLocaleTimeString()}</span>
+              {canPanicAck.includes(p.division) && (
+                <button onClick={() => ackPanic(p)} className="ml-auto rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 active:scale-[0.95] transition-all">Acknowledge</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {!access?.hasAccess && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
@@ -1003,11 +1060,20 @@ export default function CadPage() {
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
           <h2 className="text-white font-extrabold flex items-center gap-2"><MapPin className="w-4 h-4 text-rose-400" /> Live map — {DIV_LABELS[tab]}</h2>
           <svg viewBox="0 0 800 500" className="w-full rounded-xl border border-white/10 bg-[#0a0f14]">
-            {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
-            {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
-            <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
-            <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
-            <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+            {mapImgOk ? (
+              <>
+                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={() => setMapImgOk(false)} />
+                <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
+              </>
+            ) : (
+              <>
+                {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
+                {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
+                <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
+                <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+              </>
+            )}
             {CAD_PLACES.map((p) => (
               <g key={p.name}><circle cx={p.x} cy={p.y} r="3" fill="#71717a" /><text x={p.x + 7} y={p.y + 4} fontSize="11" fill="#a1a1aa">{p.name}</text></g>
             ))}

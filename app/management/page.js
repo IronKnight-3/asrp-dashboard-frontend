@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -29,6 +29,7 @@ const TABS = [
   { id: "heatmap", label: "Activity Heatmap", icon: TrendingUp },
   { id: "timeline", label: "Member Timeline", icon: FileText },
   { id: "funnel", label: "Application Funnel", icon: BarChart3 },
+  { id: "calls", label: "Call Analytics", icon: MapIcon },
 ];
 
 const GUILD_ID = "1459609014475166024"; 
@@ -87,6 +88,7 @@ export default function ManagementPage() {
           {tab === "heatmap" && <HeatmapTab />}
           {tab === "timeline" && <TimelineTab />}
       {tab === "funnel" && <FunnelTab />}
+          {tab === "calls" && <CallsTab />}
           </TabErrorBoundary>
         </div>
       )}
@@ -1022,6 +1024,78 @@ function HeatmapTab() {
             ))}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function CallsTab() {
+  const [data, setData] = useState(null);
+  const [days, setDays] = useState(90);
+  useEffect(() => {
+    setData(null);
+    apiFetch(`/api/management/call-heatmap?days=${days}`).then((r) => r.json()).then((d) => { if (!d.error) setData(d); }).catch(() => {});
+  }, [days]);
+  if (!data) return <div className="text-zinc-500 text-sm italic p-6">Loading call analytics…</div>;
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const max = Math.max(1, ...data.matrix.flat());
+  const placeMax = Math.max(1, ...(data.places || []).map((p) => p.count));
+  const typeMax = Math.max(1, ...(data.types || []).map((t) => t.count));
+  const RangeBtn = ({ d, label }) => (
+    <button onClick={() => setDays(d)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all active:scale-[0.95] ${days === d ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10"}`}>{label}</button>
+  );
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-white font-extrabold text-lg">CAD Call Analytics</h2>
+          <p className="text-zinc-500 text-xs mt-1">{data.total} calls in the last {data.days} days — when and where calls happen, so staffing matches demand.</p>
+        </div>
+        <div className="flex gap-1.5">
+          <RangeBtn d={30} label="30d" /><RangeBtn d={90} label="90d" /><RangeBtn d={180} label="180d" /><RangeBtn d={365} label="1y" />
+        </div>
+      </div>
+      <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 overflow-x-auto">
+        <p className="text-zinc-400 text-xs font-bold mb-3">Calls by day × hour (darker = busier)</p>
+        <div className="min-w-[720px]">
+          <div className="grid gap-[3px]" style={{ gridTemplateColumns: "42px repeat(24, 1fr)" }}>
+            <div />
+            {Array.from({ length: 24 }, (_, h) => <div key={h} className="text-center text-[10px] text-zinc-600 tabular-nums">{h % 3 === 0 ? h : ""}</div>)}
+            {DOW.map((dow, d) => (
+              <>
+                <div key={`l${d}`} className="text-[11px] font-bold text-zinc-400 flex items-center">{dow}</div>
+                {data.matrix[d].map((n, h) => (
+                  <div key={`${d}-${h}`} title={`${dow} ${String(h).padStart(2, "0")}:00 — ${n} call${n === 1 ? "" : "s"}`} className="h-6 rounded-[4px] border border-white/5" style={{ backgroundColor: n ? `rgba(225,29,72,${0.12 + 0.85 * (n / max)})` : "rgba(255,255,255,0.03)" }} />
+                ))}
+              </>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-4">
+          {Object.entries(data.divisions || {}).map(([div, n]) => (
+            <span key={div} className="text-[11px] font-bold rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-zinc-300 uppercase">{div}: {n}</span>
+          ))}
+        </div>
+      </div>
+      <div className="grid lg:grid-cols-2 gap-5">
+        <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">
+          <p className="text-zinc-300 font-bold text-sm mb-3">Busiest locations</p>
+          {data.places?.length ? data.places.map((p) => (
+            <div key={p.location} className="mb-2.5">
+              <div className="flex justify-between text-xs mb-1"><span className="text-zinc-200 font-semibold truncate mr-2">{p.location}</span><span className="text-zinc-500 tabular-nums">{p.count}</span></div>
+              <div className="h-1.5 rounded-full bg-white/5 overflow-hidden"><div className="h-full rounded-full bg-rose-500" style={{ width: `${Math.round((p.count / placeMax) * 100)}%` }} /></div>
+            </div>
+          )) : <p className="text-zinc-600 text-sm italic">No calls yet.</p>}
+        </div>
+        <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">
+          <p className="text-zinc-300 font-bold text-sm mb-3">Most common call types</p>
+          {data.types?.length ? data.types.map((t) => (
+            <div key={t.type} className="mb-2.5">
+              <div className="flex justify-between text-xs mb-1"><span className="text-zinc-200 font-semibold truncate mr-2">{t.type}</span><span className="text-zinc-500 tabular-nums">{t.count}</span></div>
+              <div className="h-1.5 rounded-full bg-white/5 overflow-hidden"><div className="h-full rounded-full bg-rose-500" style={{ width: `${Math.round((t.count / typeMax) * 100)}%` }} /></div>
+            </div>
+          )) : <p className="text-zinc-600 text-sm italic">No calls yet.</p>}
+        </div>
       </div>
     </div>
   );
