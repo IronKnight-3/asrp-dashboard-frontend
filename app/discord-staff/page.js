@@ -1,0 +1,232 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
+
+// Discord Staff page — visible to the Administration tier + holders of the
+// Discord Staff role (1459609014865236030). Only Ownership and the appeal
+// reviewer roles (1482018691439923374 / 1482018254158565416 /
+// 1482018777347395766) can approve/deny appeals; everyone else with access
+// is read-only here. The API enforces both gates server-side.
+const TYPE_LABELS = { ban: "Ban appeal", kick: "Kick appeal", ticket_blacklist: "Ticket blacklist appeal", other: "Other appeal" };
+const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
+const BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+
+function StatusBadge({ status }) {
+  if (status === "approved") return <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-emerald-500/10 text-emerald-400 border-emerald-500/20"><CheckCircle2 className="w-3 h-3" /> Approved</span>;
+  if (status === "denied") return <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-rose-500/10 text-rose-400 border-rose-500/20"><XCircle className="w-3 h-3" /> Denied</span>;
+  return <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-amber-500/10 text-amber-400 border-amber-500/20"><Clock className="w-3 h-3" /> Pending</span>;
+}
+
+const ACTION_META = {
+  ban: { label: "BAN", icon: Ban, cls: "bg-rose-500/10 text-rose-400 border-rose-500/20" },
+  unban: { label: "UNBAN", icon: CheckCircle2, cls: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
+  kick: { label: "KICK", icon: UserMinus, cls: "bg-amber-500/10 text-amber-400 border-amber-500/20" },
+  timeout: { label: "TIMEOUT", icon: Hammer, cls: "bg-purple-500/10 text-purple-400 border-purple-500/20" },
+  timeout_removed: { label: "TIMEOUT REMOVED", icon: Clock, cls: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20" },
+};
+
+export default function DiscordStaffPage() {
+  const [checked, setChecked] = useState(false);
+  const [canView, setCanView] = useState(false);
+  const [canReview, setCanReview] = useState(false);
+  const [appeals, setAppeals] = useState([]);
+  const [statusFilter, setStatusFilter] = useState("pending");
+  const [loading, setLoading] = useState(true);
+  const [moderations, setModerations] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [reviewing, setReviewing] = useState(false);
+
+  const loadAppeals = () => {
+    setLoading(true);
+    apiFetch(`/api/discord-staff/appeals?status=${statusFilter}`)
+      .then((r) => r.json())
+      .then((d) => {
+        setAppeals(Array.isArray(d.appeals) ? d.appeals : []);
+        if (typeof d.canReviewAppeals === "boolean") setCanReview(d.canReviewAppeals);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  };
+  const loadModerations = () => {
+    apiFetch("/api/discord-staff/moderations")
+      .then((r) => r.json())
+      .then((d) => setModerations(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => {
+        const view = !!d.canViewDiscordStaff || d.role === "administration" || d.role === "ownership";
+        setCanView(view);
+        setCanReview(!!d.canReviewAppeals || d.role === "ownership");
+      })
+      .catch(() => {})
+      .finally(() => setChecked(true));
+  }, []);
+
+  useEffect(() => {
+    if (canView) { loadAppeals(); loadModerations(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canView, statusFilter]);
+
+  const review = async (status) => {
+    if (!selected) return;
+    const verb = status === "approved" ? "Approve" : "Deny";
+    const effectNote = status === "approved" && selected.type === "ban"
+      ? " Approving will unban this user from the Discord server."
+      : status === "approved" && selected.type === "ticket_blacklist"
+        ? " Approving will remove them from the ticket blacklist."
+        : "";
+    if (!(await confirmAction({ title: `${verb} this appeal?`, message: `The appellant will be DM'd the outcome.${effectNote}`, confirmText: verb, danger: status === "denied" }))) return;
+    setReviewing(true);
+    try {
+      const res = await apiFetch(`/api/discord-staff/appeals/${selected._id}`, { method: "PATCH", body: JSON.stringify({ status, note: reviewNote }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.success) {
+        notify(`Appeal ${status}${d.effects && d.effects.length ? ` — ${d.effects.join(", ")}` : ""}.`, "success");
+        setSelected(null);
+        setReviewNote("");
+        loadAppeals();
+      } else {
+        notify(d.error || "Failed to review appeal", "error");
+      }
+    } catch (e) {
+      notify(e.message, "error");
+    } finally {
+      setReviewing(false);
+    }
+  };
+
+  if (!checked) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking access…</p>;
+  if (!canView) {
+    return (
+      <div className="card p-8 max-w-lg mx-auto text-center mt-10">
+        <ShieldAlert className="w-10 h-10 text-rose-400 mx-auto mb-3" />
+        <h1 className="text-white font-extrabold text-lg mb-1">Discord Staff only</h1>
+        <p className="text-zinc-500 text-sm">This page is locked to Administration and holders of the Discord Staff role. If you think you should have access, let Ownership know.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Gavel className="w-6 h-6 text-rose-400" /> Discord Staff</h1>
+        <p className="text-zinc-500 text-sm mt-1">
+          Ban/kick/blacklist appeals submitted on the public <span className="text-zinc-300 font-bold">/appeals</span> page, plus recent Discord moderations.
+          {!canReview && <span className="text-amber-300/90"> You have view-only access — only Ownership and the appeal reviewer roles can approve or deny.</span>}
+        </p>
+      </div>
+
+      <div className="card p-5">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Scale2 /> Appeals</h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex gap-1 bg-black/40 border border-white/5 rounded-xl p-1">
+              {["pending", "approved", "denied", "all"].map((s) => (
+                <button key={s} onClick={() => setStatusFilter(s)} className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all ${statusFilter === s ? "bg-rose-600 text-white" : "text-zinc-400 hover:text-white"}`}>{s}</button>
+              ))}
+            </div>
+            <button onClick={() => { loadAppeals(); loadModerations(); }} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300" title="Refresh"><RefreshCw className="w-4 h-4" /></button>
+          </div>
+        </div>
+        {loading ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">Loading appeals…</p>
+        ) : appeals.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">No {statusFilter === "all" ? "" : `${statusFilter} `}appeals right now.</p>
+        ) : (
+          <div className="space-y-2">
+            {appeals.map((a) => (
+              <button key={a._id} onClick={() => { setSelected(a); setReviewNote(""); }} className="w-full flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3 hover:border-white/15 transition-colors text-left">
+                <div className="min-w-0 flex-1">
+                  <p className="text-white text-sm font-bold truncate">
+                    {TYPE_LABELS[a.type] || a.type}
+                    <span className="text-zinc-500 font-normal"> · @{a.discordUsername}</span>
+                    {a.caseNumber ? <span className="text-zinc-500 font-mono font-normal"> · case #{a.caseNumber}</span> : null}
+                  </p>
+                  <p className="text-zinc-500 text-[11px] truncate">{a.statement}</p>
+                </div>
+                <StatusBadge status={a.status} />
+                <Eye className="w-4 h-4 text-zinc-500 shrink-0" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold mb-1 flex items-center gap-2"><Hammer className="w-5 h-5 text-rose-400" /> Recent Discord Moderations</h2>
+        <p className="text-zinc-500 text-xs mb-4">Bans, unbans, kicks and timeouts from the Discord audit log.</p>
+        {moderations.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">No recent moderations found.</p>
+        ) : (
+          <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
+            {moderations.map((m) => {
+              const meta = ACTION_META[m.action] || ACTION_META.timeout;
+              const Icon = meta.icon;
+              return (
+                <div key={m.id} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+                  <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${meta.cls}`}><Icon className="w-3 h-3" /> {meta.label}</span>
+                  <p className="text-zinc-300 text-xs min-w-0 flex-1 truncate">
+                    <span className="font-bold text-zinc-100">{m.executorName}</span> → <span className="font-bold text-zinc-100">{m.targetName}</span>
+                    {m.reason ? <span className="text-zinc-500"> · {m.reason}</span> : null}
+                  </p>
+                  <span className="text-zinc-600 text-[11px] shrink-0">{m.at ? new Date(m.at).toLocaleString() : ""}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {selected && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50" onClick={() => setSelected(null)}>
+          <div className="card p-6 w-full max-w-2xl shadow-2xl max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <h3 className="text-white font-extrabold">{TYPE_LABELS[selected.type] || selected.type}</h3>
+              <StatusBadge status={selected.status} />
+            </div>
+            <div className="space-y-1.5 text-sm mb-4">
+              <p className="text-zinc-400">Appellant: <span className="text-zinc-100 font-bold">&lt;@{selected.discordId}&gt;</span> <span className="font-mono text-zinc-500">@{selected.discordUsername} · {selected.discordId}</span></p>
+              {selected.robloxUsername && <p className="text-zinc-400">Roblox: <span className="text-zinc-100 font-bold">{selected.robloxUsername}</span></p>}
+              {selected.caseNumber && <p className="text-zinc-400">Case: <span className="font-mono text-zinc-100">#{selected.caseNumber}</span></p>}
+              <p className="text-zinc-500 text-xs">Submitted {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : ""}</p>
+            </div>
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Statement</p>
+            <div className="bg-black/40 border border-white/5 rounded-xl p-4 mb-4">
+              <p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.statement}</p>
+            </div>
+            {selected.status !== "pending" ? (
+              <p className="text-zinc-500 text-xs">
+                Reviewed by <span className="font-mono text-zinc-300">&lt;@{selected.reviewedBy}&gt;</span>{selected.reviewedAt ? ` · ${new Date(selected.reviewedAt).toLocaleString()}` : ""}
+                {selected.reviewNote ? <><br />Note: <span className="text-zinc-300">{selected.reviewNote}</span></> : null}
+              </p>
+            ) : canReview ? (
+              <div className="space-y-3">
+                <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
+                <div className="flex gap-2">
+                  <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : "Approve"}</button>
+                  <button onClick={() => review("denied")} disabled={reviewing} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><XCircle className="w-4 h-4" /> Deny</button>
+                </div>
+                {selected.type === "ban" && <p className="text-zinc-600 text-[11px]">Approving unbans this user from the Discord server.</p>}
+                {selected.type === "ticket_blacklist" && <p className="text-zinc-600 text-[11px]">Approving removes them from the ticket blacklist.</p>}
+              </div>
+            ) : (
+              <p className="text-amber-300/90 text-xs bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">View-only: only Ownership and the appeal reviewer roles can approve or deny this appeal.</p>
+            )}
+            <button onClick={() => setSelected(null)} className="w-full mt-4 bg-white/5 hover:bg-white/10 text-zinc-200 py-2.5 rounded-xl text-sm font-bold">Close</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Scale2() {
+  return <span className="text-rose-400 font-black text-lg leading-none">§</span>;
+}

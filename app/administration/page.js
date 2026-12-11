@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
@@ -46,6 +46,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "quotas", label: "Quotas", icon: TimerReset },
     { id: "discord", label: "Discord", icon: Server },
     { id: "tickets", label: "Tickets", icon: TicketCheck },
+    { id: "partnerships", label: "Partnerships", icon: Handshake },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
     ...(isServerOwner ? [{ id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
@@ -114,6 +115,7 @@ export default function AdministrationPage() {
       {tab === "quotas" && <QuotasAdminTab />}
       {tab === "discord" && <DiscordTab isServerOwner={isServerOwner} />}
       {tab === "tickets" && <TicketsAdminTab />}
+      {tab === "partnerships" && <PartnershipsTab />}
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
     </div>
@@ -1068,6 +1070,204 @@ function TicketsAdminTab() {
           </div>
         </div>
       </div>
+      <AllTicketsBrowser />
+    </div>
+  );
+}
+
+// ─────────────────────── ALL TICKETS BROWSER ───────────────────────
+// Every ticket in the system (Administration sees all of them, unlike the
+// Management tab's recent open/claimed list). Supports close-from-here.
+const ADMIN_GUILD_ID = "1459609014475166024";
+function AllTicketsBrowser() {
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [status, setStatus] = useState("");
+  const [type, setType] = useState("");
+  const [q, setQ] = useState("");
+  const [appliedQ, setAppliedQ] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = (append = false) => {
+    setLoading(true);
+    const params = new URLSearchParams({ limit: "50", offset: String(append ? rows.length : 0) });
+    if (status) params.set("status", status);
+    if (type) params.set("type", type);
+    if (appliedQ) params.set("q", appliedQ);
+    apiFetch(`/api/admin/tickets/all?${params}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const list = Array.isArray(d.tickets) ? d.tickets : [];
+        setRows((prev) => (append ? [...prev, ...list] : list));
+        setTotal(d.total || 0);
+      })
+      .catch(() => notify("Failed to load tickets", "error"))
+      .finally(() => setLoading(false));
+  };
+  useEffect(() => { load(false); }, [status, type, appliedQ]);
+
+  const closeTicket = async (t) => {
+    if (!(await confirmAction({ title: `Close ticket #${t.ticketNumber || ""}?`, message: "This closes the ticket, posts a closing note in the channel and deletes the channel after 10 seconds.", confirmText: "Close ticket", danger: true }))) return;
+    try {
+      const res = await apiFetch(`/api/management/tickets/${t._id}/close`, { method: "POST", body: JSON.stringify({ reason: "Closed via Administration." }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.success) { notify("Ticket closed.", "success"); load(false); }
+      else notify(d.error || "Failed to close ticket", "error");
+    } catch (e) { notify(e.message, "error"); }
+  };
+
+  const statusBadge = (s) =>
+    s === "closed" ? "bg-zinc-500/10 text-zinc-400 border-zinc-500/20" :
+    s === "claimed" ? "bg-purple-500/10 text-purple-400 border-purple-500/20" :
+    "bg-blue-500/10 text-blue-400 border-blue-500/20";
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+        <h3 className="text-white font-extrabold flex items-center gap-2"><TicketCheck className="w-5 h-5 text-rose-400" /> All Tickets <span className="text-zinc-500 font-normal text-sm">({total})</span></h3>
+        <button onClick={() => load(false)} className={BTN_GHOST}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+      </div>
+      <p className="text-zinc-500 text-xs mb-4">Every ticket ever opened — Ownership can browse, search and close any of them.</p>
+      <div className="flex flex-wrap gap-2 mb-4">
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT} w-36`}>
+          <option value="">All statuses</option>
+          <option value="open">Open</option>
+          <option value="claimed">Claimed</option>
+          <option value="closed">Closed</option>
+        </select>
+        <select value={type} onChange={(e) => setType(e.target.value)} className={`${INPUT} w-44`}>
+          <option value="">All types</option>
+          {Object.entries(TICKET_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setAppliedQ(q.trim()); }} placeholder="Ticket #, username or user ID…" className={`${INPUT} flex-1 min-w-48 w-auto`} />
+        <button onClick={() => setAppliedQ(q.trim())} className={BTN_GHOST}><Search className="w-3.5 h-3.5" /> Search</button>
+      </div>
+      {loading && rows.length === 0 ? (
+        <p className="text-zinc-500 text-sm italic py-6 text-center">Loading tickets…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-zinc-500 text-sm italic py-6 text-center">No tickets match.</p>
+      ) : (
+        <div className="space-y-2">
+          {rows.map((t) => (
+            <div key={t._id} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 hover:border-white/15 transition-colors">
+              <div className="min-w-0 flex-1">
+                <p className="text-white text-sm font-bold truncate">
+                  #{t.ticketNumber} · {TICKET_TYPE_LABELS[t.typeKey] || t.typeKey || "Ticket"}
+                  <span className={`ml-2 text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${statusBadge(t.status)}`}>{t.status || "open"}</span>
+                </p>
+                <p className="text-zinc-500 text-[11px] truncate">
+                  by {t.openerUsername || t.openerId || "unknown"}
+                  {t.claimedBy ? ` · claimed by ${String(t.claimedBy).slice(0, 18)}` : ""}
+                  {" · "}{t.createdAt ? fmtDate(t.createdAt) : ""}
+                  {t.closedAt ? ` · closed ${fmtDate(t.closedAt)}` : ""}
+                </p>
+              </div>
+              {t.channelId && t.status !== "closed" && (
+                <a href={`https://discord.com/channels/${ADMIN_GUILD_ID}/${t.channelId}`} target="_blank" rel="noopener noreferrer" title="Jump to ticket channel" className={`${BTN_GHOST} px-2.5 py-1.5`}><ExternalLink className="w-3.5 h-3.5" /></a>
+              )}
+              {t.status !== "closed" && (
+                <button onClick={() => closeTicket(t)} title="Close this ticket" className={`${BTN_RED} px-2.5 py-1.5`}><Lock className="w-3.5 h-3.5" /> Close</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {rows.length > 0 && rows.length < total && (
+        <button onClick={() => load(true)} disabled={loading} className={`${BTN_GHOST} w-full mt-4`}>{loading ? "Loading…" : `Load more (${rows.length}/${total})`}</button>
+      )}
+    </div>
+  );
+}
+
+// ───────────────────────── PARTNERSHIPS ─────────────────────────
+// Tracker of /partner ad postings (bot Partnership collection): who we are
+// partnered with, who posted the ad, jump straight to the message, and view
+// the full advertisement text without digging through Discord.
+function PartnershipsTab() {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState(null);
+
+  const load = () => {
+    setLoading(true);
+    apiFetch("/api/admin/partnerships")
+      .then((r) => r.json())
+      .then((d) => setRows(Array.isArray(d) ? d : []))
+      .catch(() => notify("Failed to load partnerships", "error"))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const filtered = rows.filter((r) => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return true;
+    return [r.serverName, r.representativeName, r.representativeId, r.managerName, r.managerId]
+      .some((v) => String(v || "").toLowerCase().includes(needle));
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Handshake className="w-5 h-5 text-rose-400" /> Partnerships <span className="text-zinc-500 font-normal text-sm">({rows.length})</span></h2>
+          <button onClick={load} className={BTN_GHOST}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        </div>
+        <p className="text-zinc-500 text-xs mb-4">Every partnership ad posted through the bot&apos;s <span className="font-mono text-zinc-400">/partner</span> command. Jump to the live ad message or open it here to read the full advertisement.</p>
+        <div className="relative mb-4 max-w-md">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search server, representative or manager…" className={`${INPUT} pl-9`} />
+        </div>
+        {loading ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">Loading partnerships…</p>
+        ) : filtered.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">{rows.length === 0 ? "No partnerships recorded yet." : "No partnerships match your search."}</p>
+        ) : (
+          <div className="space-y-2">
+            {filtered.map((r) => (
+              <div key={r._id || r.messageId} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-3 hover:border-white/15 transition-colors">
+                <div className="min-w-0 flex-1">
+                  <p className="text-white text-sm font-bold truncate">{r.serverName || "Partner server"}</p>
+                  <p className="text-zinc-500 text-[11px] truncate">
+                    Rep: {r.representativeName || "—"}{r.representativeId ? ` (${r.representativeId})` : ""}
+                    {" · "}Manager: {r.managerName || "—"}{r.managerId ? ` (${r.managerId})` : ""}
+                    {r.createdAt ? ` · ${fmtDate(r.createdAt)}` : ""}
+                  </p>
+                </div>
+                <button onClick={() => setSelected(r)} className={`${BTN_GHOST} px-3 py-1.5 shrink-0`}><Eye className="w-3.5 h-3.5" /> View ad</button>
+                {r.messageUrl && (
+                  <a href={r.messageUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-1.5 shrink-0`}><ExternalLink className="w-3.5 h-3.5" /> Jump</a>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {selected && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50" onClick={() => setSelected(null)}>
+          <div className="card p-6 w-full max-w-2xl shadow-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <h3 className="text-white font-extrabold flex items-center gap-2"><Handshake className="w-5 h-5 text-rose-400" /> {selected.serverName || "Partner server"}</h3>
+              <button onClick={() => setSelected(null)} className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 shrink-0"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-zinc-500 text-xs mb-3">
+              Representative: <span className="text-zinc-300 font-bold">{selected.representativeName || "—"}</span>{selected.representativeId && <span className="font-mono"> ({selected.representativeId})</span>}
+              {" · "}Manager: <span className="text-zinc-300 font-bold">{selected.managerName || "—"}</span>{selected.managerId && <span className="font-mono"> ({selected.managerId})</span>}
+              {selected.createdAt && <>{" · "}{fmtDate(selected.createdAt)}</>}
+            </p>
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Advertisement</p>
+            <div className="bg-black/40 border border-white/5 rounded-xl p-4 overflow-y-auto flex-1">
+              <p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.advertisementText || "No advertisement text stored for this partnership."}</p>
+            </div>
+            <div className="flex gap-2 mt-4 flex-wrap">
+              {selected.messageUrl && <a href={selected.messageUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-2`}><ExternalLink className="w-3.5 h-3.5" /> Jump to ad message</a>}
+              {selected.logUrl && <a href={selected.logUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-2`}><ExternalLink className="w-3.5 h-3.5" /> Jump to log message</a>}
+              <button onClick={() => setSelected(null)} className={`${BTN_RED} px-3 py-2 ml-auto`}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

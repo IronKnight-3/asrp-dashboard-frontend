@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
@@ -15,6 +15,10 @@ export default function StaffPage() {
   const [logs, setLogs] = useState([]);
   const [bolos, setBolos] = useState([]);
   const [erlcStats, setErlcStats] = useState(null);
+  const [players, setPlayers] = useState([]);
+  const [playersOnline, setPlayersOnline] = useState(null);
+  const [playerAvatars, setPlayerAvatars] = useState({});
+  const [playerSearch, setPlayerSearch] = useState("");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("punish");
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
@@ -35,15 +39,32 @@ export default function StaffPage() {
       setUser(data.user); setRole(data.role);
       if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
-    fetchShift(); fetchLogs(); fetchErlcStats();
+    fetchShift(); fetchLogs(); fetchErlcStats(); fetchPlayers();
     const i = setInterval(fetchShift, 15000);
-    return () => clearInterval(i);
+    const pi = setInterval(fetchPlayers, 30000);
+    return () => { clearInterval(i); clearInterval(pi); };
   }, []);
 
   const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
   const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then((d) => setLogs(Array.isArray(d) ? d : [])).catch(() => {});
   const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
   const fetchErlcStats = () => apiFetch('/api/admin/session/status').then((r) => r.json()).then(setErlcStats).catch(() => {});
+  const fetchPlayers = () => apiFetch('/api/erlc/players').then((r) => r.json()).then((d) => {
+    const list = Array.isArray(d.players) ? d.players : [];
+    setPlayers(list);
+    setPlayersOnline(d.isOnline !== false);
+    const ids = list.map(p => p.robloxId || p.roblox_id || p.id).filter(Boolean);
+    if (ids.length) {
+      fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids.join(",")}&size=48x48&format=Png&isCircular=false`)
+        .then((r) => r.json())
+        .then((t) => {
+          const map = {};
+          for (const item of t.data || []) map[item.targetId] = item.imageUrl;
+          setPlayerAvatars(prev => ({ ...prev, ...map }));
+        })
+        .catch(() => {});
+    }
+  }).catch(() => {});
 
   const shiftAction = async (a) => {
     setLoading(true);
@@ -287,6 +308,49 @@ export default function StaffPage() {
               </div>
             </div>
           )}
+
+          <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2"><Gamepad2 className="w-4 h-4 text-emerald-400" /> Players In-Game <span className="text-zinc-500 font-normal">({players.length})</span></h2>
+              <button onClick={fetchPlayers} title="Refresh players" className="p-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"><RefreshCw className="w-3.5 h-3.5" /></button>
+            </div>
+            {playersOnline === false ? (
+              <p className="text-zinc-500 text-sm italic py-4 text-center">The in-game server appears to be offline.</p>
+            ) : players.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic py-4 text-center">No players in-game right now.</p>
+            ) : (
+              <>
+                <div className="relative mb-3">
+                  <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+                  <input value={playerSearch} onChange={(e) => setPlayerSearch(e.target.value)} placeholder="Filter players…" className="w-full bg-[#09090b] border border-zinc-800 rounded-xl pl-9 pr-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 transition-colors placeholder:text-zinc-600" />
+                </div>
+                <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
+                  {players.filter((p) => !(playerSearch.trim()) || String(p.username || p.player || p.name || "").toLowerCase().includes(playerSearch.trim().toLowerCase())).map((p, idx) => {
+                    const name = p.username || p.player || p.name || "Unknown";
+                    const rid = p.robloxId || p.roblox_id || p.id;
+                    return (
+                      <div key={`${rid || name}-${idx}`} className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors">
+                        {rid && playerAvatars[rid] ? (
+                          <img src={playerAvatars[rid]} alt="" className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-800" />
+                        ) : (
+                          <div className="w-9 h-9 rounded-lg bg-zinc-800 border border-white/10 shrink-0 flex items-center justify-center text-zinc-300 font-bold text-sm">{name[0]?.toUpperCase() || "?"}</div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-white text-sm font-bold truncate">{name}</p>
+                          {rid && <p className="text-zinc-500 text-[11px] font-mono truncate">Roblox ID: {rid}</p>}
+                        </div>
+                        {rid && (
+                          <a href={`https://www.roblox.com/users/${rid}/profile`} target="_blank" rel="noopener noreferrer" title="View Roblox profile" className="shrink-0 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors">
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
 
           <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
             <h2 className="text-sm font-bold text-white mb-4">Recent Logs</h2>

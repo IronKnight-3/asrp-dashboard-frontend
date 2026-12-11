@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
@@ -263,6 +263,17 @@ function TicketsTab() {
 
   useEffect(() => { load(); const i = setInterval(load, 30000); return () => clearInterval(i); }, []);
 
+  const closeTicket = async (t) => {
+    const ok = await confirmAction({ title: `Close ticket #${t.ticketNumber || ""}?`, message: "This closes the ticket in the bot's ticket system, posts a closing note and deletes the channel after 10 seconds.", confirmText: "Close ticket", danger: true });
+    if (!ok) return;
+    try {
+      const res = await apiFetch(`/api/management/tickets/${t._id}/close`, { method: "POST", body: JSON.stringify({ reason: "Closed via the dashboard." }) });
+      const d = await res.json();
+      if (d.success) { notify("Ticket closed.", "success"); setTickets(prev => prev.filter(x => x._id !== t._id)); }
+      else notify(d.error || "Failed to close ticket", "error");
+    } catch (e) { notify(e.message, "error"); }
+  };
+
   const statusColor = { open: "bg-blue-500/10 text-blue-400 border-blue-500/20", claimed: "bg-purple-500/10 text-purple-400 border-purple-500/20", pending: "bg-amber-500/10 text-amber-400 border-amber-500/20" };
 
   return (
@@ -289,16 +300,23 @@ function TicketsTab() {
                   </div>
                   <p className="text-white font-bold text-sm truncate">{t.topic || t.reason || `Ticket Channel`}</p>
                 </div>
-                {t.channelId && (
-                  <a href={`https://discord.com/channels/${GUILD_ID}/${t.channelId}`} target="_blank" rel="noopener noreferrer" className={`${BTN_DISCORD} text-xs px-3 py-1.5 rounded-lg shrink-0`}>
-                    <ExternalLink className="w-3.5 h-3.5" /> Jump
-                  </a>
-                )}
+                <div className="flex gap-1.5 shrink-0">
+                  {t.channelId && (
+                    <a href={`https://discord.com/channels/${GUILD_ID}/${t.channelId}`} target="_blank" rel="noopener noreferrer" className={`${BTN_DISCORD} text-xs px-3 py-1.5 rounded-lg`}>
+                      <ExternalLink className="w-3.5 h-3.5" /> Jump
+                    </a>
+                  )}
+                  {t.status !== "closed" && (
+                    <button onClick={() => closeTicket(t)} title="Close this ticket" className={`${BASE_BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-xs px-3 py-1.5 rounded-lg`}>
+                      <Lock className="w-3.5 h-3.5" /> Close
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3 mt-auto pt-3 border-t border-zinc-800/50 text-xs">
                 <div>
                   <p className="text-zinc-500 font-bold uppercase tracking-wider mb-0.5">Opened By</p>
-                  <p className="text-zinc-300 truncate font-mono">{t.userId || t.creatorId || 'Unknown'}</p>
+                  <p className="text-zinc-300 truncate font-mono">{t.openerUsername || t.userId || t.creatorId || t.openerId || 'Unknown'}</p>
                 </div>
                 <div>
                   <p className="text-zinc-500 font-bold uppercase tracking-wider mb-0.5">Claimed By</p>
@@ -498,11 +516,14 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
   };
 
   const nameOf = (id, enriched) => enriched || nameById[id] || id;
+  // Voided cases are hidden everywhere except an explicit Voided filter —
+  // once voided, a case is gone from the working lists (bot parity).
+  const visibleRows = statusFilter === "voided" ? rows : rows.filter(r => r.status !== "voided");
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-        <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({rows.length}){staffFilter && (<button onClick={onClearStaffFilter} className="inline-flex items-center gap-1 text-[11px] bg-rose-500/10 text-rose-300 border border-rose-500/25 rounded-lg px-2 py-1 hover:bg-rose-500/20 transition-colors" title="Clear staff filter">Staff: <span className="font-mono">{staffFilter}</span> <X className="w-3 h-3" /></button>)}</h2>
+        <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({visibleRows.length}){staffFilter && (<button onClick={onClearStaffFilter} className="inline-flex items-center gap-1 text-[11px] bg-rose-500/10 text-rose-300 border border-rose-500/25 rounded-lg px-2 py-1 hover:bg-rose-500/20 transition-colors" title="Clear staff filter">Staff: <span className="font-mono">{staffFilter}</span> <X className="w-3 h-3" /></button>)}</h2>
         <div className="flex flex-wrap gap-2">
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} w-52`} />
           <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -512,7 +533,7 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
       </div>
       <p className="text-zinc-500 text-xs">Same records the Discord bot uses (<code className="text-zinc-400">/infractions</code>) — issuing here posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord because the bot gates them behind rank changes / management approval.</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {rows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No infractions found.</p> : rows.map(r => (
+        {visibleRows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No infractions found.</p> : visibleRows.map(r => (
           <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-2">
               <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,5 @@
 "use client";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2 } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -15,12 +15,13 @@ export default function Sidebar({ user }) {
     { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
     { name: "Management", href: "/management", icon: BarChart3, roles: ["management", "ownership"] },
     { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
+    { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },
   ];
 
   // Fail closed: while the role is loading (or unresolved) show nothing
   // rather than flashing every link. Community members (role 'member')
   // only ever see Play. The API enforces access server-side regardless.
-  const visibleTabs = tabs.filter((t) => role && t.roles.includes(role));
+  const visibleTabs = tabs.filter((t) => (role && t.roles.includes(role)) || (t.flag && t.flag(user)));
 
   return (
     <div className="flex flex-col h-full min-h-0">
