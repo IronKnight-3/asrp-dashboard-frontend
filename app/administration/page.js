@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
@@ -128,6 +128,7 @@ function OverviewTab() {
   const [stats, setStats] = useState(null);
   const [overview, setOverview] = useState(null);
   const [audit, setAudit] = useState([]);
+  const [reviewQueue, setReviewQueue] = useState(null);
   const [auditQuery, setAuditQuery] = useState("");
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(true);
@@ -138,11 +139,13 @@ function OverviewTab() {
       apiFetch("/api/stats/dashboard").then((r) => r.json()).catch(() => null),
       apiFetch("/api/admin/overview").then((r) => r.json()).catch(() => null),
       apiFetch("/api/management/audit?limit=100").then((r) => r.json()).catch(() => null),
-    ]).then(([s, d, o, a]) => {
+      apiFetch("/api/management/review-queue").then((r) => r.json()).catch(() => null),
+    ]).then(([s, d, o, a, rq]) => {
       setStatus(s && !s.error ? s : null);
       setStats(d && !d.error ? d : null);
       setOverview(o && !o.error ? o : null);
       setAudit(Array.isArray(a) ? a : []);
+      setReviewQueue(rq && !rq.error ? rq : null);
       setLoading(false);
     });
   };
@@ -211,6 +214,15 @@ function OverviewTab() {
     return `${m}m`;
   };
 
+  const fmtAge = (ms) => {
+    if (ms == null) return null;
+    const m = Math.floor(ms / 60000);
+    if (m < 60) return `${m}m`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ${m % 60}m`;
+    return `${Math.floor(h / 24)}d ${h % 24}h`;
+  };
+
   const system = overview?.system;
   const tierCounts = overview?.staffTiers || {};
   const tierEntries = ROLE_ORDER.filter((r) => tierCounts[r] != null).map((r) => [r, tierCounts[r]]);
@@ -232,6 +244,28 @@ function OverviewTab() {
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>
+
+      {/* Review queue — oldest pending item per human-review queue */}
+      {reviewQueue && (
+        <div className="card p-6">
+          <h2 className="text-lg font-bold text-white flex items-center gap-2"><Inbox className="w-5 h-5 text-rose-500" /> Review Queue</h2>
+          <p className="text-xs text-zinc-500 mt-1">Pending appeals, LOAs, BOLOs, applications and player reports. Anything waiting over 48h is flagged <span className="text-rose-400 font-semibold">OVERDUE</span>.</p>
+          <div className="mt-4 grid sm:grid-cols-2 xl:grid-cols-5 gap-3">
+            {(reviewQueue.queues || []).map((q) => (
+              <a key={q.key} href={q.href} className={`block rounded-xl border p-4 transition-all hover:bg-white/[0.04] ${q.overdue ? "border-rose-500/50 bg-rose-500/[0.06]" : "border-white/10 bg-white/[0.02]"}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">{q.label}</span>
+                  {q.overdue && <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-widest bg-rose-500 text-white">Overdue</span>}
+                </div>
+                <div className="mt-1 text-3xl font-extrabold text-white">{q.count == null ? "—" : q.count}</div>
+                <div className={`mt-1 text-xs ${q.overdue ? "text-rose-300 font-semibold" : "text-zinc-500"}`}>
+                  {q.count === 0 ? "Nothing pending" : q.oldestAt ? `Oldest waiting ${fmtAge(q.ageMs)}` : "—"}
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ER:LC session status + controls */}
       <div className="card p-6 relative overflow-hidden">
