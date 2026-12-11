@@ -133,8 +133,12 @@ export default function StaffPage() {
 
   const shiftAction = async (a) => {
     setLoading(true);
-    try { await apiFetch(`/api/staff/shift/${a}`, { method: "POST" }); } 
-    catch (err) { notify(err.message, "error"); } 
+    try {
+      const res = await apiFetch(`/api/staff/shift/${a}`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (a === "end" && d.remainingOpen > 0) notify("Shift still shows open after ending — give it a moment and refresh; if it persists, use Administration → force-end.", "error");
+    }
+    catch (err) { notify(err.message, "error"); }
     finally { await fetchShift(); fetchDuty(); fetchQuota(); setLoading(false); }
   };
 
