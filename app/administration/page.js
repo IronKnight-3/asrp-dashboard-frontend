@@ -7,7 +7,7 @@ import {
   MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { notify, confirmAction } from "@/lib/dialog";
+import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 // Ownership-only Administration panel, tabbed:
@@ -250,18 +250,20 @@ function OverviewTab() {
         <div className="card p-6">
           <h2 className="text-lg font-bold text-white flex items-center gap-2"><Inbox className="w-5 h-5 text-rose-500" /> Review Queue</h2>
           <p className="text-xs text-zinc-500 mt-1">Pending appeals, LOAs, BOLOs, applications and player reports. Anything waiting over 48h is flagged <span className="text-rose-400 font-semibold">OVERDUE</span>.</p>
-          <div className="mt-4 grid sm:grid-cols-2 xl:grid-cols-5 gap-3">
+          <div className="mt-2 divide-y divide-white/5">
             {(reviewQueue.queues || []).map((q) => (
-              <a key={q.key} href={q.href} className={`block rounded-xl border p-4 transition-all hover:bg-white/[0.04] ${q.overdue ? "border-rose-500/50 bg-rose-500/[0.06]" : "border-white/10 bg-white/[0.02]"}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">{q.label}</span>
-                  {q.overdue && <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-widest bg-rose-500 text-white">Overdue</span>}
+              <div key={q.key} className="py-3 flex flex-wrap items-center gap-3">
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${q.count ? (q.overdue ? "bg-rose-500 animate-pulse" : "bg-amber-400") : "bg-emerald-400"}`} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-white">{q.label} <span className="text-zinc-500 font-semibold">· {q.count == null ? "—" : q.count} pending</span></p>
+                  <p className="text-xs text-zinc-500 truncate mt-0.5">
+                    {q.count === 0 ? "Nothing waiting — all clear." : q.oldestLabel ? <>Longest unreviewed: <span className="text-zinc-300">{q.oldestLabel}</span>{q.oldestByName ? <> by <span className="text-zinc-300">{q.oldestByName}</span></> : null}</> : "—"}
+                  </p>
                 </div>
-                <div className="mt-1 text-3xl font-extrabold text-white">{q.count == null ? "—" : q.count}</div>
-                <div className={`mt-1 text-xs ${q.overdue ? "text-rose-300 font-semibold" : "text-zinc-500"}`}>
-                  {q.count === 0 ? "Nothing pending" : q.oldestAt ? `Oldest waiting ${fmtAge(q.ageMs)}` : "—"}
-                </div>
-              </a>
+                {q.count > 0 && <span className={`text-xs font-bold tabular-nums ${q.overdue ? "text-rose-300" : "text-zinc-400"}`}>waiting {fmtAge(q.ageMs)}</span>}
+                {q.overdue && <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-widest bg-rose-500 text-white">Overdue</span>}
+                <a href={q.href} className={BTN_GHOST}><ExternalLink className="w-3.5 h-3.5" /> Review</a>
+              </div>
             ))}
           </div>
         </div>
@@ -601,7 +603,7 @@ function MarketplaceTab() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 items-start">
         <div className="xl:col-span-3 space-y-4">
-          {pending.length > 0 && (
+          {pending.length >= 0 && (
             <div className="card p-5 border-amber-500/20">
               <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><ShieldAlert className="w-5 h-5 text-amber-400" /> Pending Review ({pending.length})</h3>
               <p className="text-zinc-500 text-xs mb-3">Submitted by members through the bot. Approve to add them to the queue, or deny.</p>
@@ -615,7 +617,7 @@ function MarketplaceTab() {
                     <div className="flex gap-1.5">
                       <button onClick={() => setViewAd(ad)} className={BTN_GHOST}><Eye className="w-3.5 h-3.5" /> View</button>
                       <button disabled={!!busyId} onClick={() => patchAd(ad._id, { status: "queued" }, "Approved and queued.")} className={BTN_GREEN}><Check className="w-3.5 h-3.5" /> Approve</button>
-                      <button disabled={!!busyId} onClick={async () => { if (await confirmAction({ title: "Deny this advertisement?", confirmText: "Deny", danger: true })) patchAd(ad._id, { status: "denied" }, "Advertisement denied."); }} className={BTN_RED}><X className="w-3.5 h-3.5" /> Deny</button>
+                      <button disabled={!!busyId} onClick={async () => { const reason = await promptAction({ title: "Deny this advertisement?", message: "The member gets this reason by DM and the Discord review card flips to Denied.", placeholder: "Reason for denying…", confirmText: "Deny", danger: true, required: true }); if (reason) patchAd(ad._id, { status: "denied", denyReason: reason }, "Advertisement denied."); }} className={BTN_RED}><X className="w-3.5 h-3.5" /> Deny</button>
                     </div>
                   </div>
                 ))}

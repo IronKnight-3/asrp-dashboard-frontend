@@ -3,10 +3,10 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { notify, confirmAction } from "@/lib/dialog";
+import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -343,9 +343,10 @@ function DutyTab() {
   useEffect(() => { load(); const i = setInterval(load, 15000); return () => clearInterval(i); }, []);
 
   const forceEnd = async (id) => {
-    const reason = prompt("Reason for force-end?") || "Force ended by management";
+    const reason = await promptAction({ title: "Force end shift?", message: "Ends this shift now, removes duty roles and posts the shift log.", placeholder: "Reason for force-end…", confirmText: "Force end", danger: true });
+    if (reason === null) return;
     try {
-      const r = await apiFetch(`/api/management/shifts/${id}/force-end`, { method: "POST", body: JSON.stringify({ reason }) });
+      const r = await apiFetch(`/api/management/shifts/${id}/force-end`, { method: "POST", body: JSON.stringify({ reason: reason.trim() || "Force ended by management" }) });
       const d = await r.json(); if (d.success) load(); else notify(d.error, "error");
     } catch (e) { notify(e.message, "error"); }
   };
@@ -481,12 +482,19 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [creating, setCreating] = useState(false);
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsDays, setAnalyticsDays] = useState("30");
 
   useEffect(() => {
     apiFetch("/api/management/staff").then(r => r.json()).then(d => {
       if (Array.isArray(d)) setNameById(Object.fromEntries(d.map(s => [s.discordId, s.username])));
     }).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setAnalytics(null);
+    apiFetch(`/api/management/infraction-analytics?days=${analyticsDays}`).then(r => r.json()).then(d => { if (d && !d.error) setAnalytics(d); }).catch(() => {});
+  }, [analyticsDays]);
 
   const load = () => {
     const params = new URLSearchParams();
@@ -534,6 +542,50 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
         </div>
       </div>
       <p className="text-zinc-500 text-xs">Same records the Discord bot uses (<code className="text-zinc-400">/infractions</code>) — issuing here posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord because the bot gates them behind rank changes / management approval.</p>
+      <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 className="text-white font-bold text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-orange-400" /> Infraction Analytics{analytics && <span className="text-zinc-500 font-semibold">· {analytics.total} in the last {analytics.days} days</span>}</h3>
+          <select value={analyticsDays} onChange={e => setAnalyticsDays(e.target.value)} className={`${INPUT} w-36 text-xs`}>
+            <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+          </select>
+        </div>
+        {!analytics ? <p className="text-zinc-500 text-xs italic">Loading analytics…</p> : analytics.total === 0 ? <p className="text-zinc-500 text-xs italic">No infractions in this window.</p> : (
+          <>
+            <div className="grid md:grid-cols-3 gap-5">
+              <div>
+                <p className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 mb-2">By type</p>
+                {analytics.byType.map(t => (
+                  <div key={t.key} className="mb-2">
+                    <div className="flex justify-between text-xs"><span className="text-zinc-300">{INFRACTION_TYPE_LABELS[t.key] || t.key}</span><span className="text-zinc-500 tabular-nums">{t.count}</span></div>
+                    <div className="h-1.5 rounded bg-white/5 mt-1"><div className="h-full rounded bg-orange-500/80" style={{ width: `${Math.max(4, (t.count / analytics.total) * 100)}%` }} /></div>
+                  </div>
+                ))}
+                {Object.entries(analytics.byStatus || {}).map(([k, v]) => <p key={k} className="text-[11px] text-zinc-500 mt-1 capitalize">{k}: <span className="text-zinc-300 font-semibold">{v}</span></p>)}
+              </div>
+              <div>
+                <p className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 mb-2">Most issued by</p>
+                {analytics.byStaff.length === 0 ? <p className="text-zinc-600 text-xs italic">—</p> : analytics.byStaff.map(s => (
+                  <div key={s.key} className="flex justify-between text-xs py-1 border-b border-white/5"><span className="text-zinc-300 truncate">{nameOf(s.key)}</span><span className="text-zinc-500 tabular-nums">{s.count}</span></div>
+                ))}
+              </div>
+              <div>
+                <p className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 mb-2">Repeat offenders (2+)</p>
+                {analytics.repeatOffenders.length === 0 ? <p className="text-zinc-600 text-xs italic">None in this window.</p> : analytics.repeatOffenders.map(s => (
+                  <div key={s.key} className="flex justify-between text-xs py-1 border-b border-white/5"><span className="text-zinc-300 truncate">{nameOf(s.key)}</span><span className="text-rose-300 tabular-nums font-semibold">{s.count}</span></div>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4">
+              <p className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 mb-2">Per day</p>
+              <div className="flex items-end gap-[2px] h-16">
+                {analytics.byDay.map(d => (
+                  <div key={d.date} title={`${d.date} — ${d.count}`} className={`flex-1 rounded-t ${d.count ? "bg-orange-500/80" : "bg-white/10"}`} style={{ height: `${Math.max(4, (d.count / Math.max(1, ...analytics.byDay.map(x => x.count))) * 100)}%` }} />
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {visibleRows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No infractions found.</p> : visibleRows.map(r => (
           <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-col">

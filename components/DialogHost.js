@@ -15,6 +15,7 @@ const TOAST_STYLES = {
 export default function DialogHost() {
   const [toasts, setToasts] = useState([]);
   const [dialog, setDialog] = useState(null);
+  const [promptValue, setPromptValue] = useState("");
   // Rendered in a portal on document.body so no ancestor's transform/layout
   // can ever clip the fixed modal backdrop (the old half-page blur bug).
   const [mounted, setMounted] = useState(false);
@@ -30,7 +31,7 @@ export default function DialogHost() {
       setToasts((prev) => [...prev.slice(-4), toast]);
       setTimeout(() => dismissToast(toast.id), 4000);
     };
-    const onDialog = (e) => setDialog(e.detail);
+    const onDialog = (e) => { setDialog(e.detail); setPromptValue(e.detail?.prompt?.initial || ""); };
     window.addEventListener("aksrp:toast", onToast);
     window.addEventListener("aksrp:dialog", onDialog);
     return () => {
@@ -50,7 +51,7 @@ export default function DialogHost() {
   useEffect(() => {
     if (!dialog) return;
     const onKey = (e) => {
-      if (e.key === "Escape") closeDialog(dialog.cancelText === null ? true : false);
+      if (e.key === "Escape") closeDialog(dialog.prompt ? null : dialog.cancelText === null ? true : false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -83,7 +84,7 @@ export default function DialogHost() {
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-backdrop-in"
-            onClick={() => closeDialog(dialog.cancelText === null ? true : false)}
+            onClick={() => closeDialog(dialog.prompt ? null : dialog.cancelText === null ? true : false)}
           />
           <div className="relative w-full max-w-md bg-zinc-900/95 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl shadow-black/60 p-6 animate-modal-pop overflow-hidden">
             <div className={`absolute inset-x-0 top-0 h-px ${dialog.danger ? "bg-gradient-to-r from-transparent via-rose-500/70 to-transparent" : "bg-gradient-to-r from-transparent via-rose-500/40 to-transparent"}`} />
@@ -94,17 +95,28 @@ export default function DialogHost() {
             {dialog.message && (
               <p className="text-sm text-zinc-400 text-center mt-2 leading-relaxed">{dialog.message}</p>
             )}
+            {dialog.prompt && (
+              <input
+                autoFocus
+                value={promptValue}
+                onChange={(e) => setPromptValue(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { const v = promptValue.trim(); if (!dialog.required || v) closeDialog(v); } }}
+                placeholder={dialog.prompt.placeholder || ""}
+                className="mt-4 w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-rose-500/50"
+              />
+            )}
             <div className="flex gap-2 mt-6">
               {dialog.cancelText !== null && (
                 <button
-                  onClick={() => closeDialog(false)}
+                  onClick={() => closeDialog(dialog.prompt ? null : false)}
                   className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97]"
                 >
                   {dialog.cancelText}
                 </button>
               )}
               <button
-                onClick={() => closeDialog(true)}
+                disabled={!!(dialog.prompt && dialog.required && !promptValue.trim())}
+                onClick={() => { if (dialog.prompt) { const v = promptValue.trim(); if (!dialog.required || v) closeDialog(v); } else closeDialog(true); }}
                 className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] shadow-lg ${dialog.danger ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/40" : "bg-white hover:bg-zinc-200 text-zinc-900 shadow-black/30"}`}
               >
                 {dialog.confirmText}
