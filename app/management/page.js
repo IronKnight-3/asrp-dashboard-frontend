@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
@@ -69,6 +69,7 @@ export default function ManagementPage() {
         <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-8 text-rose-400 font-bold text-center">Management access required.</div>
       ) : (
         <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-6 min-h-[500px] shadow-xl shadow-black/20">
+          <TabErrorBoundary key={tab}>
           {tab === "overview" && <OverviewTab />}
           {tab === "tickets" && <TicketsTab />}
           {tab === "duty" && <DutyTab />}
@@ -78,6 +79,7 @@ export default function ManagementPage() {
           {tab === "promotions" && <PromotionsTab />}
           {tab === "quotas" && <QuotasTab />}
           {tab === "audit" && <AuditTab />}
+          </TabErrorBoundary>
         </div>
       )}
     </div>
@@ -783,6 +785,26 @@ function AuditTab() {
 // Administration page), bot session-vote/panel state, shift-based session
 // analytics, and best session times computed from staff timezones
 // (each staff member sets theirs in ⚙ Personal Settings).
+// Never let one tab's bad data white-screen the whole page: show the error
+// inline with a retry instead (keyed by tab, so switching away resets it).
+class TabErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error) { console.error("[Management tab error]", error); }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="bg-[#09090b] border border-rose-500/25 rounded-2xl p-6 text-center">
+          <p className="text-rose-300 font-bold mb-1">This section hit an error</p>
+          <p className="text-zinc-500 text-sm mb-4 break-words">{String(this.state.error?.message || this.state.error)}</p>
+          <button onClick={() => this.setState({ error: null })} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}>Retry</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function SessionsTab() {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState("");
@@ -808,14 +830,23 @@ function SessionsTab() {
 
   const { erlc, panel, botPanel, activeVote, recentBotVotes, shiftActivity, timezone } = data;
   const best = timezone?.bestWindow;
-  const maxHourly = Math.max(1, ...(timezone?.hourlyCounts || [0]));
+  // Defensive: a shape mismatch from the API must degrade to empty lists,
+  // never throw during render.
+  const hourlyCounts = Array.isArray(timezone?.hourlyCounts) ? timezone.hourlyCounts : [];
+  const byTimezone = Array.isArray(timezone?.byTimezone) ? timezone.byTimezone : [];
+  const staffRows = Array.isArray(timezone?.staff) ? timezone.staff : [];
+  const byDay = Array.isArray(shiftActivity?.byDay) ? shiftActivity.byDay : [];
+  const voterCount = Array.isArray(activeVote?.voters) ? activeVote.voters.length : 0;
+  const staffCount = typeof timezone?.staffCount === "number" ? timezone.staffCount : staffRows.filter((s) => s?.kind !== "member").length;
+  const memberCount = typeof timezone?.memberCount === "number" ? timezone.memberCount : staffRows.filter((s) => s?.kind === "member").length;
+  const maxHourly = Math.max(1, ...hourlyCounts, 0);
   const inBestWindow = (h) => best && [best.startUtcHour, (best.startUtcHour + 1) % 24, (best.startUtcHour + 2) % 24].includes(h);
   const fmtHourLocal = (utcHour) => {
     const now = new Date();
     const ref = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), utcHour));
     try { return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ref); } catch { return `${String(utcHour).padStart(2, "0")}:00`; }
   };
-  const maxDayMinutes = Math.max(1, ...(shiftActivity?.byDay || []).map(d => d.minutes));
+  const maxDayMinutes = Math.max(1, ...byDay.map(d => d?.minutes || 0), 0);
   const withinWindow = (s) => s.localHour === null || s.localHour === undefined ? false : (s.activeEnd > s.activeStart ? (s.localHour >= s.activeStart && s.localHour < s.activeEnd) : (s.localHour >= s.activeStart || s.localHour < s.activeEnd));
 
   const controlBtn = "flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -851,8 +882,8 @@ function SessionsTab() {
         {activeVote && (
           <div className="mt-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-sm">
             <p className="text-zinc-300 font-bold mb-1">Active session vote (bot panel)</p>
-            <p className="text-zinc-500 text-xs mb-2">{activeVote.voters.length} / {activeVote.requiredVotes || "?"} votes</p>
-            <div className="h-2 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-rose-500 rounded-full transition-all" style={{ width: `${activeVote.requiredVotes ? Math.min(100, (activeVote.voters.length / activeVote.requiredVotes) * 100) : 0}%` }} /></div>
+            <p className="text-zinc-500 text-xs mb-2">{voterCount} / {activeVote.requiredVotes || "?"} votes</p>
+            <div className="h-2 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-rose-500 rounded-full transition-all" style={{ width: `${activeVote.requiredVotes ? Math.min(100, (voterCount / activeVote.requiredVotes) * 100) : 0}%` }} /></div>
           </div>
         )}
       </div>
@@ -860,34 +891,34 @@ function SessionsTab() {
       {/* Best session times (from staff timezones) */}
       <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-5">
         <h3 className="text-white font-bold flex items-center gap-2 mb-1"><Globe className="w-5 h-5 text-rose-400" /> Best session times</h3>
-        <p className="text-zinc-500 text-xs mb-4">Based on the timezones + active hours {timezone?.total || 0} staff member(s) set in Personal Settings. Bars = staff available per UTC hour.</p>
+        <p className="text-zinc-500 text-xs mb-4">Based on the timezones + active hours {timezone?.total || 0} people set ({staffCount} staff{memberCount > 0 ? ` + ${memberCount} members` : ""}). Bars = people available per UTC hour.</p>
         {(timezone?.total || 0) === 0 ? (
-          <p className="text-zinc-500 text-sm italic py-4">Nobody has set a timezone yet — staff can do it via the ⚙ gear in the sidebar → Personal Settings. Suggestions appear here once a few have.</p>
+          <p className="text-zinc-500 text-sm italic py-4">Nobody has set a timezone yet — staff can do it via the ⚙ gear in the sidebar → Personal Settings, members via the Play page. Suggestions appear here once a few have.</p>
         ) : (
           <>
             {best && (
               <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl px-4 py-3 mb-4 text-sm">
                 <span className="text-rose-300 font-bold">Best 3-hour window: {String(best.startUtcHour).padStart(2, "0")}:00–{String(best.endUtcHour).padStart(2, "0")}:00 UTC</span>
-                <span className="text-zinc-400"> ({fmtHourLocal(best.startUtcHour)}–{fmtHourLocal(best.endUtcHour)} your time) — averaging {best.avgCount} staff available{best.maxCount ? `, peak ${best.maxCount}` : ""}.</span>
+                <span className="text-zinc-400"> ({fmtHourLocal(best.startUtcHour)}–{fmtHourLocal(best.endUtcHour)} your time) — averaging {best.avgCount} people available{best.maxCount ? `, peak ${best.maxCount}` : ""}.</span>
               </div>
             )}
             <div className="flex items-end gap-[2px] h-24 mb-1">
-              {(timezone.hourlyCounts || []).map((c, h) => (
-                <div key={h} title={`${String(h).padStart(2, "0")}:00 UTC — ${c} staff available`} className={`flex-1 rounded-t-md transition-all ${inBestWindow(h) ? "bg-rose-500" : "bg-zinc-700 hover:bg-zinc-600"}`} style={{ height: `${Math.max(6, (c / maxHourly) * 100)}%` }} />
+              {hourlyCounts.map((c, h) => (
+                <div key={h} title={`${String(h).padStart(2, "0")}:00 UTC — ${c} people available`} className={`flex-1 rounded-t-md transition-all ${inBestWindow(h) ? "bg-rose-500" : "bg-zinc-700 hover:bg-zinc-600"}`} style={{ height: `${Math.max(6, (c / maxHourly) * 100)}%` }} />
               ))}
             </div>
             <div className="flex justify-between text-[10px] text-zinc-600 font-mono mb-4"><span>00 UTC</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
             <div className="flex flex-wrap gap-1.5 mb-4">
-              {(timezone.byTimezone || []).map(tz => (
-                <span key={tz.timezone} className="text-[11px] font-bold bg-white/5 border border-white/10 text-zinc-300 rounded-lg px-2 py-1">{tz.timezone.replace(/_/g, " ")} · {tz.count}</span>
+              {byTimezone.map(tz => (
+                <span key={String(tz?.timezone ?? "")} className="text-[11px] font-bold bg-white/5 border border-white/10 text-zinc-300 rounded-lg px-2 py-1">{String(tz?.timezone ?? "").replace(/_/g, " ")} · {tz?.count}</span>
               ))}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {(timezone.staff || []).map(s => (
+              {staffRows.map(s => (
                 <div key={s.discordId} className="flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs">
                   <div className="min-w-0">
-                    <p className="text-zinc-100 font-bold truncate">{s.preferredName || s.username}{s.preferredName && <span className="text-zinc-500 font-semibold"> · @{s.username}</span>}</p>
-                    <p className="text-zinc-500">{s.timezone.replace(/_/g, " ")} · active {String(s.activeStart).padStart(2, "0")}:00–{String(s.activeEnd).padStart(2, "0")}:00</p>
+                    <p className="text-zinc-100 font-bold truncate">{s.preferredName || s.username}{s.preferredName && <span className="text-zinc-500 font-semibold"> · @{s.username}</span>}{s.kind === "member" && <span className="ml-2 text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/25 align-middle">Member</span>}</p>
+                    <p className="text-zinc-500">{String(s.timezone ?? "").replace(/_/g, " ")} · active {String(s.activeStart).padStart(2, "0")}:00–{String(s.activeEnd).padStart(2, "0")}:00</p>
                   </div>
                   <span className={`shrink-0 font-mono font-bold ${withinWindow(s) ? "text-emerald-400" : "text-zinc-500"}`}>{s.localNow} now</span>
                 </div>
@@ -906,7 +937,7 @@ function SessionsTab() {
           <span className="text-zinc-400">Bot session votes (30d) <span className="text-white font-bold">{recentBotVotes ?? 0}</span></span>
         </div>
         <div className="space-y-1.5">
-          {(shiftActivity?.byDay || []).map(d => (
+          {byDay.map(d => (
             <div key={d.date} className="flex items-center gap-3 text-xs">
               <span className="text-zinc-500 font-mono w-24 shrink-0">{d.date}</span>
               <div className="flex-1 h-4 bg-zinc-900 border border-zinc-800 rounded-md overflow-hidden"><div className="h-full bg-rose-500/70 rounded-md transition-all" style={{ width: `${(d.minutes / maxDayMinutes) * 100}%` }} /></div>

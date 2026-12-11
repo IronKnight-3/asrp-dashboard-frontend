@@ -1,0 +1,241 @@
+"use client";
+import { useEffect, useState } from "react";
+import {
+  Gamepad2, Users, Clock, Shield, RefreshCw, Lock, Globe,
+  TriangleAlert, KeyRound, UserCheck, Coffee,
+} from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/dialog";
+import { isMemberRole } from "@/lib/roles";
+
+// Community-facing page (Discord Member role — staff can view it too):
+// live ER:LC session status, quick-join link, a bit about the server, and
+// a timezone submission used to evaluate the best session times.
+export default function PlayPage() {
+  const [role, setRole] = useState(null);
+  const [roleChecked, setRoleChecked] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [tzOptions, setTzOptions] = useState([]);
+  const [form, setForm] = useState({ timezone: "", activeStart: 10, activeEnd: 22 });
+  const [savedTz, setSavedTz] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = () => {
+    apiFetch("/api/member/server-status")
+      .then((r) => r.json())
+      .then((d) => { if (d && !d.error) setStatus(d); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetch("/api/auth/me").then((r) => r.json()).then((d) => setRole(d.role || null)).catch(() => {}).finally(() => setRoleChecked(true));
+    load();
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    try { setTzOptions(Intl.supportedValuesOf("timeZone")); } catch { setTzOptions([]); }
+    let detected = "UTC";
+    try { detected = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch {}
+    apiFetch("/api/me/preferences")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d && !d.error) {
+          setForm({
+            timezone: d.timezone || detected,
+            activeStart: Number.isFinite(d.activeStart) ? d.activeStart : 10,
+            activeEnd: Number.isFinite(d.activeEnd) ? d.activeEnd : 22,
+          });
+          setSavedTz(d.timezone || null);
+        } else {
+          setForm((f) => ({ ...f, timezone: detected }));
+        }
+      })
+      .catch(() => setForm((f) => ({ ...f, timezone: detected })));
+  }, []);
+
+  const saveTimezone = async () => {
+    if (!form.timezone) { notify("Pick a timezone first.", "error"); return; }
+    setSaving(true);
+    try {
+      const r = await apiFetch("/api/me/preferences", {
+        method: "PUT",
+        body: JSON.stringify({ timezone: form.timezone, activeStart: Number(form.activeStart), activeEnd: Number(form.activeEnd) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d && !d.error) {
+        setSavedTz(form.timezone);
+        notify("Timezone saved — thanks! You're helping us pick the best session times.", "success");
+      } else {
+        notify(d?.error || "Failed to save timezone", "error");
+      }
+    } catch (e) { notify(e.message, "error"); }
+    setSaving(false);
+  };
+
+  const nowInTz = (() => {
+    if (!form.timezone) return "";
+    try {
+      return new Intl.DateTimeFormat("en-GB", { timeZone: form.timezone, hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).format(new Date());
+    } catch { return ""; }
+  })();
+
+  const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
+  const online = !!status?.isOnline;
+  const playerPct = status ? Math.min(100, Math.round(((status.players || 0) / (status.maxPlayers || 40)) * 100)) : 0;
+
+  if (roleChecked && !isMemberRole(role)) {
+    return (
+      <div className="card p-10 text-center">
+        <Lock className="w-8 h-8 text-rose-400 mx-auto mb-3" />
+        <h1 className="text-xl font-extrabold text-white">Members only</h1>
+        <p className="text-zinc-400 text-sm mt-2 max-w-md mx-auto">
+          This page is for AKSRP community members. Sign in with the Discord account that has the Member role in the AKSRP server.
+        </p>
+      </div>
+    );
+  }
+
+  const stats = [
+    { icon: Users, label: "Players", value: status ? `${status.players}/${status.maxPlayers}` : "—" },
+    { icon: Clock, label: "In Queue", value: status ? `${status.queue}` : "—" },
+    { icon: Shield, label: "Staff In-Game", value: status ? `${status.staffInGame}` : "—" },
+    { icon: UserCheck, label: "Staff On Duty", value: status ? `${status.staffOnDuty}${status.staffOnBreak ? ` (+${status.staffOnBreak} on break)` : ""}` : "—" },
+  ];
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Hero / session status */}
+      <div className="card p-6 md:p-8 relative overflow-hidden">
+        <div className="absolute -top-24 -right-24 w-72 h-72 bg-rose-600/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative flex items-start justify-between gap-3 flex-wrap mb-2">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-rose-700 flex items-center justify-center border border-rose-400/40 shadow-lg shadow-rose-900/40 shrink-0">
+                <Gamepad2 className="w-5 h-5 text-white" />
+              </span>
+              Arkansas State Roleplay
+            </h1>
+            <p className="text-zinc-400 mt-2 text-sm">Our private ER:LC server — check if a session is running and jump in.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest border flex items-center gap-2 ${online ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>
+              <span className={`w-2 h-2 rounded-full ${online ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
+              {loading && !status ? "Checking…" : online ? "Session Online" : "No Session"}
+            </span>
+            <button onClick={() => { setLoading(true); load(); }} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white p-2 rounded-lg transition-all active:scale-[0.95]" title="Refresh status">
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative grid grid-cols-2 md:grid-cols-4 gap-3 mt-6 mb-6">
+          {stats.map((c) => (
+            <div key={c.label} className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
+              <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><c.icon className="w-3.5 h-3.5" /> {c.label}</p>
+              <p className="text-xl font-extrabold text-white truncate tabular-nums mt-1">{c.value}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="relative h-2.5 bg-white/5 rounded-full overflow-hidden mb-6">
+          <div className={`h-full rounded-full transition-all duration-500 ${online ? "bg-gradient-to-r from-rose-500 to-rose-400" : "bg-zinc-700"}`} style={{ width: `${online ? Math.max(3, playerPct) : 0}%` }} />
+        </div>
+
+        <div className="relative flex flex-wrap items-center gap-3">
+          {status?.joinUrl ? (
+            <a
+              href={status.joinUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={`inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all active:scale-[0.97] ${online ? "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30" : "bg-white/5 text-zinc-500 border border-white/10 pointer-events-none"}`}
+            >
+              <Gamepad2 className="w-4 h-4" /> {online ? "Quick Join Session" : "No Session Running"}
+            </a>
+          ) : (
+            <span className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-white/5 text-zinc-500 border border-white/10">
+              <Gamepad2 className="w-4 h-4" /> Checking status…
+            </span>
+          )}
+          {online && status?.joinCode && (
+            <span className="inline-flex items-center gap-2 text-sm text-zinc-400">
+              <KeyRound className="w-4 h-4 text-zinc-500" /> Join code <span className="font-mono font-bold text-rose-300 tracking-wider">{status.joinCode}</span>
+            </span>
+          )}
+          {!online && status && <span className="text-zinc-500 text-sm">Sessions are announced in Discord — when one starts, this page shows it live.</span>}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {/* About */}
+        <div className="card p-6">
+          <h2 className="text-white font-bold flex items-center gap-2 mb-3"><Shield className="w-5 h-5 text-rose-400" /> About the server</h2>
+          <div className="text-zinc-400 text-sm leading-relaxed space-y-3">
+            <p>
+              AKSRP hosts regular roleplay sessions on a private ER:LC server — emergency services, law enforcement and civilian scenes run by our staff team.
+            </p>
+            <p>
+              When a session is online you can quick-join straight from here. The queue and player count update live, and staff are usually in-game during sessions to help with scenes and keep everything fair.
+            </p>
+            <p className="flex items-start gap-2">
+              <Coffee className="w-4 h-4 mt-0.5 shrink-0 text-zinc-500" />
+              <span>New here? Read the rules in Discord before joining, and pick a realistic character — good RP makes the session for everyone.</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Timezone submission */}
+        <div className="card p-6">
+          <h2 className="text-white font-bold flex items-center gap-2 mb-3"><Globe className="w-5 h-5 text-rose-400" /> Your timezone</h2>
+          <div className="flex gap-2.5 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3.5 py-3 mb-4 text-[12px] leading-relaxed text-amber-200/90">
+            <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+            <p>
+              <span className="font-bold">Where does this go?</span> Your timezone and usual active hours are saved and used to evaluate the best session times for AKSRP, so sessions are scheduled when the most people can attend. They&apos;re only visible to AKSRP management in the dashboard — never posted publicly with your name attached.
+            </p>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="text-zinc-400 text-xs font-bold block mb-2">Timezone</label>
+              <input
+                value={form.timezone}
+                onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+                list="aksrp-play-timezones"
+                placeholder="e.g. America/Chicago"
+                className={INPUT}
+              />
+              <datalist id="aksrp-play-timezones">
+                {tzOptions.map((tz) => <option key={tz} value={tz} />)}
+              </datalist>
+              {nowInTz && <p className="text-zinc-500 text-[11px] mt-1.5">That&apos;s <span className="text-zinc-300 font-bold">{nowInTz}</span> for you right now.</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">Usually active from</label>
+                <select value={form.activeStart} onChange={(e) => setForm({ ...form, activeStart: Number(e.target.value) })} className={INPUT}>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">…until</label>
+                <select value={form.activeEnd} onChange={(e) => setForm({ ...form, activeEnd: Number(e.target.value) })} className={INPUT}>
+                  {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-zinc-600 text-[11px]">
+                {savedTz ? <>Saved timezone: <span className="text-zinc-400 font-bold">{String(savedTz).replace(/_/g, " ")}</span></> : "No timezone saved yet."}
+              </p>
+              <button onClick={saveTimezone} disabled={saving || !form.timezone} className="inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-rose-900/30 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                <Globe className="w-4 h-4" /> {saving ? "Saving…" : "Save timezone"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

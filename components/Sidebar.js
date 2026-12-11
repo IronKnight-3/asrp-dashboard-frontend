@@ -1,5 +1,5 @@
 "use client";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -8,18 +8,19 @@ export default function Sidebar({ user }) {
   const pathname = usePathname();
   const role = user?.role || null;
 
+  const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
   const tabs = [
-    { name: "Dashboard", href: "/", icon: Home, roles: ["moderation", "administration", "internal_affairs", "management", "ownership"] },
-    { name: "Staff Panel", href: "/staff", icon: Users, roles: ["moderation", "administration", "internal_affairs", "management", "ownership"] },
+    { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
+    { name: "Play", href: "/play", icon: Gamepad2, roles: [...STAFF, "member"] },
+    { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
     { name: "Management", href: "/management", icon: BarChart3, roles: ["management", "ownership"] },
     { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
   ];
 
-  // BUG FIX: role filters were declared but never applied — every staff
-  // member saw Management/Administration links. If the role couldn't be
-  // resolved (API hiccup) fall back to showing all; the API still enforces
-  // access server-side on every request.
-  const visibleTabs = tabs.filter((t) => !role || t.roles.includes(role));
+  // Fail closed: while the role is loading (or unresolved) show nothing
+  // rather than flashing every link. Community members (role 'member')
+  // only ever see Play. The API enforces access server-side regardless.
+  const visibleTabs = tabs.filter((t) => role && t.roles.includes(role));
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -78,6 +79,7 @@ export default function Sidebar({ user }) {
               </span>
             )}
           </div>
+          {role !== "member" && (
           <Link
             href="/settings"
             title="Personal settings"
@@ -86,6 +88,7 @@ export default function Sidebar({ user }) {
           >
             <Settings className="w-4 h-4 transition-transform duration-300 group-hover/gear:rotate-90" />
           </Link>
+          )}
         </div>
 
         <a href="/api/auth/logout" className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/25 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200">
