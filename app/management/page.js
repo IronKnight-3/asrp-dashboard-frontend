@@ -756,6 +756,8 @@ function LoaTab() {
   const [busyId, setBusyId] = useState(null);
   const [denyFor, setDenyFor] = useState(null);
   const [denyReason, setDenyReason] = useState("");
+  const [forceFor, setForceFor] = useState(null);
+  const [forceReason, setForceReason] = useState("");
 
   const load = () => {
     setLoading(true);
@@ -775,7 +777,8 @@ function LoaTab() {
   const nameOf = (id) => names[id] || id;
   const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
   const pending = loas.filter(l => l.status === "pending");
-  const history = loas.filter(l => l.status !== "pending");
+  const active = loas.filter(l => l.status === "approved" && new Date(l.endsAt) > new Date());
+  const history = loas.filter(l => l.status !== "pending" && !(l.status === "approved" && new Date(l.endsAt) > new Date()));
 
   const act = async (id, action) => {
     const loa = loas.find(l => l._id === id);
@@ -785,8 +788,27 @@ function LoaTab() {
     try {
       const r = await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST", body: JSON.stringify(action === "deny" ? { denyReason: denyReason.trim() || undefined } : {}) });
       const d = await r.json();
-      if (d.success) { notify(action === "approve" ? "LOA approved." : "LOA denied."); setDenyFor(null); setDenyReason(""); load(); }
+      if (d.success) { setLoas(prev => prev.map(x => x._id === id ? { ...x, status: action === "approve" ? "approved" : "denied" } : x)); notify(action === "approve" ? "LOA approved." : "LOA denied."); if (d.requestMessageUpdated === false) notify("Note: the Discord request message could not be updated.", "error"); setDenyFor(null); setDenyReason(""); load(); }
       else notify(d.error || "Action failed.", "error");
+    } catch (e) { notify(e.message, "error"); } finally { setBusyId(null); }
+  };
+
+  const actForceEnd = async (id) => {
+    const loa = loas.find(l => l._id === id);
+    if (!loa) return;
+    const reason = forceReason.trim();
+    if (reason.length < 3) { notify("A reason (at least 3 characters) is required.", "error"); return; }
+    if (!(await confirmAction({ title: "Force end this LOA?", message: `End ${nameOf(loa.discordId)}'s LOA now? Their LOA role will be removed, quota tracking resumes, and they will be DMed the reason.`, confirmText: "Force end LOA", danger: true }))) return;
+    setBusyId(id);
+    try {
+      const r = await apiFetch(`/api/management/loa/${id}/force-end`, { method: "POST", body: JSON.stringify({ reason }) });
+      const d = await r.json();
+      if (d.success) {
+        setLoas(prev => prev.map(x => x._id === id ? { ...x, endsAt: new Date().toISOString(), forceEndReason: reason } : x));
+        notify("LOA force ended — the staff member has been DMed.");
+        if (d.requestMessageUpdated === false) notify("Note: the Discord request message could not be updated.", "error");
+        setForceFor(null); setForceReason(""); load();
+      } else notify(d.error || "Force end failed.", "error");
     } catch (e) { notify(e.message, "error"); } finally { setBusyId(null); }
   };
 
@@ -839,6 +861,32 @@ function LoaTab() {
       </div>
 
       <div>
+        <h4 className="text-white font-bold text-sm mb-3">Active LOAs ({active.length})</h4>
+        {active.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">No staff are on LOA right now.</p> : (
+          <div className="space-y-3">
+            {active.map(l => (
+              <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl p-4">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="min-w-0">
+                    <p className="text-sm"><span className="text-white font-extrabold">{nameOf(l.discordId)}</span> <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
+                    <p className="text-xs text-zinc-400 mt-1">{l.days} day{l.days === 1 ? "" : "s"} · {fmtD(l.startsAt)} → {fmtD(l.endsAt)}</p>
+                  </div>
+                  <button disabled={busyId === l._id} onClick={() => { setForceFor(forceFor === l._id ? null : l._id); setForceReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer shrink-0">Force end…</button>
+                </div>
+                <p className="text-sm text-zinc-300 mt-2 whitespace-pre-wrap break-words">{l.reason}</p>
+                {forceFor === l._id && (
+                  <div className="flex gap-2 mt-3">
+                    <input value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder="Reason for force-ending (required — sent to the staff member)" className={INPUT} />
+                    <button disabled={busyId === l._id || forceReason.trim().length < 3} onClick={() => actForceEnd(l._id)} className="text-xs font-bold px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shrink-0 disabled:opacity-50 cursor-pointer">Confirm force end</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
         <h4 className="text-white font-bold text-sm mb-3">History</h4>
         {history.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">No reviewed LOA requests yet.</p> : (
           <div className="space-y-2">
@@ -846,11 +894,11 @@ function LoaTab() {
               <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
                   <p className="text-sm truncate"><span className="text-white font-bold">{nameOf(l.discordId)}</span> <span className="text-zinc-500">· {l.days}d · {fmtD(l.startsAt)} → {fmtD(l.endsAt)}</span></p>
-                  <p className="text-xs text-zinc-500 truncate mt-0.5">{l.reason}{l.denyReason ? <span className="text-rose-300"> — Denied: {l.denyReason}</span> : null}</p>
+                  <p className="text-xs text-zinc-500 truncate mt-0.5">{l.reason}{l.denyReason ? <span className="text-rose-300"> — Denied: {l.denyReason}</span> : null}{l.forceEndReason ? <span className="text-rose-300"> — Force ended: {l.forceEndReason}</span> : null}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-zinc-500 text-xs">by {nameOf(l.reviewerId)} · {fmtD(l.reviewedAt)}</span>
-                  <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md border ${STATUS_BADGE[l.status] || STATUS_BADGE.pending}`}>{l.status}</span>
+                  <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md border ${l.forceEndReason ? STATUS_BADGE.denied : (STATUS_BADGE[l.status] || STATUS_BADGE.pending)}`}>{l.forceEndReason ? "force ended" : l.status}</span>
                 </div>
               </div>
             ))}

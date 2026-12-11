@@ -23,6 +23,7 @@ export async function GET(request) {
   let isServerOwner = false;
   let canViewDiscordStaff = false;
   let canReviewAppeals = false;
+  let highRankAccess = false;
   const accessToken = request.cookies.get('discord_token')?.value;
   if (accessToken) {
     try {
@@ -38,11 +39,12 @@ export async function GET(request) {
         isServerOwner = !!data.isServerOwner;
         canViewDiscordStaff = !!data.canViewDiscordStaff;
         canReviewAppeals = !!data.canReviewAppeals;
+        highRankAccess = !!data.highRankAccess;
       }
     } catch {
       role = null; // API unreachable — pages still gate server-side via the API
     }
   }
 
-  return NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals });
+  return NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, highRankAccess });
 }

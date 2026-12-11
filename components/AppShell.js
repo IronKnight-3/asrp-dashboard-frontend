@@ -15,7 +15,7 @@ export default function AppShell({ children }) {
       .then((r) => r.json())
       // /api/auth/me now returns the staff tier too — carry it on the user
       // object so Sidebar/page gating can use user.role everywhere.
-      .then((data) => { setUser(data.user ? { ...data.user, role: data.role, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals } : null); setLoading(false); })
+      .then((data) => { setUser(data.user ? { ...data.user, role: data.role, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess } : null); setLoading(false); })
       .catch(() => setLoading(false));
   }, []);
 

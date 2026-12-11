@@ -1,5 +1,5 @@
 "use client";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -13,6 +13,10 @@ export default function Sidebar({ user }) {
     { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
     { name: "Play", href: "/play", icon: Gamepad2, roles: [...STAFF, "member"] },
     { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
+    { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
+    { name: "High Ranks", href: "/high-ranks", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess },
+    { name: "Report Player", href: "/report", icon: Flag, roles: [...STAFF, "member"] },
+    { name: "Suggestions", href: "/suggestions", icon: Lightbulb, roles: [...STAFF, "member"] },
     { name: "Management", href: "/management", icon: BarChart3, roles: ["management", "ownership"] },
     { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
     { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },

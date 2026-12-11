@@ -35,6 +35,7 @@ export default function DiscordStaffPage() {
   const [statusFilter, setStatusFilter] = useState("pending");
   const [loading, setLoading] = useState(true);
   const [moderations, setModerations] = useState([]);
+  const [modsError, setModsError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -52,9 +53,9 @@ export default function DiscordStaffPage() {
   };
   const loadModerations = () => {
     apiFetch("/api/discord-staff/moderations")
-      .then((r) => r.json())
-      .then((d) => setModerations(Array.isArray(d) ? d : []))
-      .catch(() => {});
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.error || `Request failed (${r.status})`); return d; })
+      .then((d) => { setModerations(Array.isArray(d) ? d : []); setModsError(null); })
+      .catch((e) => setModsError(e.message || "Could not load moderations."));
   };
 
   useEffect(() => {
@@ -161,9 +162,13 @@ export default function DiscordStaffPage() {
 
       <div className="card p-5">
         <h2 className="text-white font-extrabold mb-1 flex items-center gap-2"><Hammer className="w-5 h-5 text-rose-400" /> Recent Discord Moderations</h2>
-        <p className="text-zinc-500 text-xs mb-4">Bans, unbans, kicks and timeouts from the Discord audit log.</p>
+        <p className="text-zinc-500 text-xs mb-4">Bans, unbans, kicks and timeouts from the Discord audit log and bot case records.</p>
         {moderations.length === 0 ? (
-          <p className="text-zinc-500 text-sm italic py-6 text-center">No recent moderations found.</p>
+          modsError ? (
+            <p className="text-rose-400 text-sm py-6 text-center">Couldn’t load moderations: {modsError}</p>
+          ) : (
+            <p className="text-zinc-500 text-sm italic py-6 text-center">No recent moderations found.</p>
+          )
         ) : (
           <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
             {moderations.map((m) => {

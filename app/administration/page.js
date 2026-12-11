@@ -128,6 +128,7 @@ function OverviewTab() {
   const [stats, setStats] = useState(null);
   const [overview, setOverview] = useState(null);
   const [audit, setAudit] = useState([]);
+  const [auditQuery, setAuditQuery] = useState("");
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -136,7 +137,7 @@ function OverviewTab() {
       apiFetch("/api/admin/session/status").then((r) => r.json()).catch(() => null),
       apiFetch("/api/stats/dashboard").then((r) => r.json()).catch(() => null),
       apiFetch("/api/admin/overview").then((r) => r.json()).catch(() => null),
-      apiFetch("/api/management/audit?limit=15").then((r) => r.json()).catch(() => null),
+      apiFetch("/api/management/audit?limit=100").then((r) => r.json()).catch(() => null),
     ]).then(([s, d, o, a]) => {
       setStatus(s && !s.error ? s : null);
       setStats(d && !d.error ? d : null);
@@ -336,12 +337,16 @@ function OverviewTab() {
 
         {/* Recent audit activity */}
         <div className="card p-6">
-          <h3 className="text-white font-bold flex items-center gap-2 mb-4"><History className="w-5 h-5 text-amber-400" /> Recent Audit Activity</h3>
+          <h3 className="text-white font-bold flex items-center gap-2 mb-3"><History className="w-5 h-5 text-amber-400" /> Recent Audit Activity</h3>
+          <div className="mb-3">
+            <input value={auditQuery} onChange={(e) => setAuditQuery(e.target.value)} placeholder="Search actions, targets, actors…" className={INPUT} />
+            <p className="text-zinc-600 text-[11px] mt-2">{audit.length} entries loaded (newest first)</p>
+          </div>
           {audit.length === 0 ? (
             <p className="text-zinc-500 text-sm italic">No audit entries yet.</p>
           ) : (
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-              {audit.map((a) => (
+              {audit.filter((a) => !auditQuery || [a.action, a.targetType, a.targetId, a.actorId].join(" ").toLowerCase().includes(auditQuery.trim().toLowerCase())).map((a) => (
                 <div key={a._id} className="flex items-start justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <p className="text-zinc-200 font-bold truncate">{a.action}</p>
@@ -460,8 +465,8 @@ function MarketplaceTab() {
   const [viewAd, setViewAd] = useState(null);
   const [busyId, setBusyId] = useState("");
   const [mode, setMode] = useState("role"); // role | ad
-  const [form, setForm] = useState({ discordId: "", gamepassId: "", robloxId: "", adContent: "", giveawayPrize: "", priority: false });
-  const [revokeForm, setRevokeForm] = useState({ discordId: "", gamepassId: "" });
+  const [form, setForm] = useState({ discordId: "", gamepassId: "", robloxId: "", adContent: "", giveawayPrize: "", priority: false, reason: "" });
+  const [revokeForm, setRevokeForm] = useState({ discordId: "", gamepassId: "", reason: "" });
 
   const load = () => {
     apiFetch("/api/admin/marketplace/ads?status=queued,pending_review")
@@ -512,9 +517,9 @@ function MarketplaceTab() {
   const submitGrant = async () => {
     try {
       if (mode === "role") {
-        const res = await apiFetch("/api/admin/marketplace/grant-role", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: form.discordId.trim(), gamepassId: form.gamepassId }) });
+        const res = await apiFetch("/api/admin/marketplace/grant-role", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: form.discordId.trim(), gamepassId: form.gamepassId, reason: form.reason || "" }) });
         const d = await res.json().catch(() => ({}));
-        if (res.ok) notify("Marketplace role granted.", "success");
+        if (res.ok) notify("Gift DM sent — they'll get the role when they claim it.", "success");
         else notify(d.error || "Grant failed", "error");
       } else {
         const res = await apiFetch("/api/admin/marketplace/ads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: form.discordId.trim(), robloxId: form.robloxId.trim(), gamepassId: form.gamepassId, adContent: form.adContent, giveawayPrize: form.giveawayPrize, priority: form.priority }) });
@@ -527,7 +532,7 @@ function MarketplaceTab() {
   const submitRevokeRole = async () => {
     if (!(await confirmAction({ title: "Revoke this marketplace role?", message: "The member will immediately lose the AKSRP Plus/Premium role in Discord.", confirmText: "Revoke role", danger: true }))) return;
     try {
-      const res = await apiFetch("/api/admin/marketplace/revoke-role", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: revokeForm.discordId.trim(), gamepassId: revokeForm.gamepassId }) });
+      const res = await apiFetch("/api/admin/marketplace/revoke-role", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: revokeForm.discordId.trim(), gamepassId: revokeForm.gamepassId, reason: revokeForm.reason || "" }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok) notify("Marketplace role revoked.", "success");
       else notify(d.error || "Revoke failed", "error");
@@ -614,7 +619,7 @@ function MarketplaceTab() {
         <div className="xl:col-span-2 space-y-4">
           <div className="card p-5">
             <h3 className="text-white font-extrabold mb-1">Grant Marketplace Item</h3>
-            <p className="text-zinc-500 text-xs mb-3">Grant a purchased role instantly, or queue an advertisement on someone&apos;s behalf.</p>
+            <p className="text-zinc-500 text-xs mb-3">Gift a role — the member gets a Claim DM, exactly like the bot&apos;s /marketplace give, and receives the role when they claim it. Or queue an advertisement on someone&apos;s behalf.</p>
             <div className="flex gap-1.5 mb-3">
               <button onClick={() => setMode("role")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === "role" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Role (Plus/Premium)</button>
               <button onClick={() => setMode("ad")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === "ad" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Queue advertisement</button>
@@ -633,7 +638,8 @@ function MarketplaceTab() {
                   <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold"><input type="checkbox" checked={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.checked })} className="accent-rose-500" /> Priority (posts first)</label>
                 </>
               )}
-              <button onClick={submitGrant} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98]">{mode === "role" ? "Grant role" : "Queue advertisement"}</button>
+              {mode === "role" && <input className={INPUT} placeholder="Reason shown in their DM (optional)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />}
+              <button onClick={submitGrant} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98]">{mode === "role" ? "Send gift DM" : "Queue advertisement"}</button>
             </div>
           </div>
 
@@ -645,6 +651,7 @@ function MarketplaceTab() {
                 <option value="">Select role…</option>
                 {roleTiers.map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
               </select>
+              <input className={INPUT} placeholder="Reason sent to the member by DM (optional)" value={revokeForm.reason} onChange={(e) => setRevokeForm({ ...revokeForm, reason: e.target.value })} />
               <button onClick={submitRevokeRole} className={`${BTN_RED} w-full justify-center py-2.5 text-sm`}>Revoke role in Discord</button>
             </div>
           </div>
