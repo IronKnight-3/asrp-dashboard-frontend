@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -31,6 +31,8 @@ const TABS = [
   { id: "funnel", label: "Application Funnel", icon: BarChart3 },
   { id: "calls", label: "Call Analytics", icon: MapIcon },
   { id: "applications", label: "Applications", icon: ClipboardList },
+  { id: "trainings", label: "Trainings", icon: GraduationCap },
+  { id: "auditcad", label: "CAD Audit", icon: History },
 ];
 
 const GUILD_ID = "1459609014475166024"; 
@@ -46,6 +48,8 @@ export default function ManagementPage() {
   const [tab, setTab] = useState("overview");
   const [role, setRole] = useState(null);
   const [staffFilter, setStaffFilter] = useState(""); // set from Staff tab -> Infractions tab
+  const [pendingCounts, setPendingCounts] = useState(null);
+  const [dismissedTotal, setDismissedTotal] = useState(-1);
 
   useEffect(() => {
     fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.role)).catch(() => {});
@@ -62,6 +66,13 @@ export default function ManagementPage() {
     window.addEventListener("hashchange", applyHash);
     return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
   }, []);
+  useEffect(() => {
+    let alive = true;
+    const load = () => apiFetch("/api/management/pending-counts").then((r) => r.json()).then((d) => { if (alive && !d.error) setPendingCounts(d); }).catch(() => {});
+    load();
+    const iv = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(iv); };
+  }, []);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -71,6 +82,19 @@ export default function ManagementPage() {
           <p className="text-zinc-400 mt-1">Oversee staff, tickets, and server operations.</p>
         </div>
       </div>
+
+      {pendingCounts && pendingCounts.total > 0 && pendingCounts.total > dismissedTotal && (
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-rose-200 font-extrabold text-sm">⏳ {pendingCounts.total} pending review{pendingCounts.total === 1 ? "" : "s"}:</p>
+          {pendingCounts.jobs > 0 && <button onClick={() => setTab("applications")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.jobs} job application{pendingCounts.jobs === 1 ? "" : "s"}</button>}
+          {pendingCounts.licenses > 0 && <button onClick={() => setTab("applications")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.licenses} license application{pendingCounts.licenses === 1 ? "" : "s"}</button>}
+          {pendingCounts.loa > 0 && <button onClick={() => setTab("loa")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.loa} LOA request{pendingCounts.loa === 1 ? "" : "s"}</button>}
+          {pendingCounts.appeals > 0 && <a href="/appeals" className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.appeals} appeal{pendingCounts.appeals === 1 ? "" : "s"}</a>}
+          {pendingCounts.businesses > 0 && <a href="/businesses" className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.businesses} business application{pendingCounts.businesses === 1 ? "" : "s"}</a>}
+          {pendingCounts.expungements > 0 && <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-100">{pendingCounts.expungements} expungement{pendingCounts.expungements === 1 ? "" : "s"} (Judge panel in Civilian CAD)</span>}
+          <button onClick={() => setDismissedTotal(pendingCounts.total)} title="Dismiss until the count changes" aria-label="Dismiss" className="ml-auto p-1.5 rounded-lg text-rose-300/70 hover:text-rose-200 hover:bg-white/5 cursor-pointer"><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-2 overflow-x-auto lg:flex-wrap bg-[#18181b] border border-zinc-800/80 rounded-2xl p-2 shadow-xl shadow-black/20 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] -mx-1 px-3 lg:mx-0 lg:px-2">
@@ -105,6 +129,8 @@ export default function ManagementPage() {
       {tab === "funnel" && <FunnelTab />}
           {tab === "calls" && <CallsTab />}
           {tab === "applications" && <ApplicationsTab />}
+          {tab === "trainings" && <TrainingsTab />}
+          {tab === "auditcad" && <CadAuditTab />}
           </TabErrorBoundary>
         </div>
       )}
@@ -829,6 +855,8 @@ function LoaTab() {
   const [loas, setLoas] = useState([]);
   const [names, setNames] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loaView, setLoaView] = useState("list");
+  const [loaMonth, setLoaMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [busyId, setBusyId] = useState(null);
   const [denyFor, setDenyFor] = useState(null);
   const [denyReason, setDenyReason] = useState("");
@@ -902,8 +930,46 @@ function LoaTab() {
           <h3 className="text-white font-extrabold flex items-center gap-2"><CalendarOff className="w-5 h-5 text-blue-400" /> Leave of Absence</h3>
           <p className="text-zinc-500 text-xs mt-1">Approve or deny LOA requests. Decisions update the Discord request message, assign the LOA role, and DM the staff member — same as the bot&apos;s buttons.</p>
         </div>
+        <div className="flex gap-1.5 shrink-0">
+          <button onClick={() => setLoaView("list")} className={`px-3 py-2 rounded-xl text-xs font-bold ${loaView === "list" ? "bg-rose-600 text-white" : BTN_GHOST}`}>List</button>
+          <button onClick={() => setLoaView("calendar")} className={`px-3 py-2 rounded-xl text-xs font-bold ${loaView === "calendar" ? "bg-rose-600 text-white" : BTN_GHOST}`}>Calendar</button>
+        </div>
         <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
       </div>
+
+      {loaView === "calendar" && (() => {
+        const y = loaMonth.getFullYear(), m = loaMonth.getMonth();
+        const first = new Date(y, m, 1);
+        const startPad = first.getDay();
+        const daysIn = new Date(y, m + 1, 0).getDate();
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const cells = Array.from({ length: startPad }, () => null);
+        for (let d = 1; d <= daysIn; d++) {
+          const day = new Date(y, m, d);
+          const onLoa = loas.filter((l) => (l.status === "approved" || l.status === "pending") && new Date(l.startsAt) <= day && new Date(l.endsAt) >= day);
+          cells.push({ d: day, onLoa, today: day.getTime() === today.getTime() });
+        }
+        return (
+          <div className="bg-black/40 border border-white/5 rounded-xl p-4">
+            <div className="flex items-center justify-between mb-3">
+              <button onClick={() => setLoaMonth(new Date(y, m - 1, 1))} className={`${BTN_GHOST} px-3 py-1.5 rounded-lg text-xs`}>← Prev</button>
+              <h4 className="text-white font-bold text-sm">{loaMonth.toLocaleString(undefined, { month: "long", year: "numeric" })}</h4>
+              <button onClick={() => setLoaMonth(new Date(y, m + 1, 1))} className={`${BTN_GHOST} px-3 py-1.5 rounded-lg text-xs`}>Next →</button>
+            </div>
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="text-[11px] font-bold text-zinc-500 py-1">{d}</div>)}
+              {cells.map((day, i) => day ? (
+                <div key={i} className={`min-h-[76px] rounded-lg border p-1.5 text-left ${day.today ? "border-rose-500/40 bg-rose-500/5" : "border-white/5 bg-zinc-900/60"}`}>
+                  <p className="text-[11px] font-bold text-zinc-400">{day.d.getDate()}</p>
+                  {day.onLoa.slice(0, 3).map((l, j) => <p key={`${l._id}-${j}`} className={`truncate rounded px-1 py-0.5 text-[10px] font-bold mt-0.5 ${l.status === "pending" ? "bg-amber-500/15 text-amber-300" : "bg-blue-500/15 text-blue-300"}`} title={`${nameOf(l.discordId)} — ${l.reason || ""}`}>{nameOf(l.discordId)}</p>)}
+                  {day.onLoa.length > 3 && <p className="text-[10px] text-zinc-500 mt-0.5">+{day.onLoa.length - 3} more</p>}
+                </div>
+              ) : <div key={i} />)}
+            </div>
+            <p className="text-zinc-500 text-[11px] mt-2">Blue = approved LOA · Amber = pending request. Hover a name for the reason.</p>
+          </div>
+        );
+      })()}
 
       <div>
         <h4 className="text-white font-bold text-sm mb-3">Pending Review ({pending.length})</h4>
@@ -1106,6 +1172,148 @@ function ApplicationsTab() {
       <p className="text-zinc-400 text-sm">Pending civilian license and job applications. Approving DMs the applicant and flags the license/job on their CAD character(s); denying asks for a reason that's sent to them too.</p>
       {card("License Applications", licenses.length, fetchLicenses, "No pending license applications.", licenses.map((a) => ({ ...a, label: `${a.type} license` })), decideLicense)}
       {card("Civilian Job Applications", jobApps.length, fetchJobs, "No pending job applications.", jobApps.map((a) => ({ ...a, label: String(a.job || "").replace(/_/g, " ") })), decideJob)}
+    </div>
+  );
+}
+
+function TrainingsTab() {
+  const [trainees, setTrainees] = useState([]);
+  const [trainings, setTrainings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState(false);
+  const [sel, setSel] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const load = () => {
+    setLoading(true);
+    Promise.all([
+      apiFetch("/api/management/trainings/trainees").then((r) => r.json()).catch(() => ({})),
+      apiFetch("/api/management/trainings").then((r) => r.json()).catch(() => ({})),
+    ]).then(([a, b]) => {
+      if (a.error || b.error) { setDenied(true); return; }
+      setTrainees(Array.isArray(a.trainees) ? a.trainees : []);
+      setTrainings(Array.isArray(b.trainings) ? b.trainings : []);
+    }).finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+  const openTrainee = (id) => {
+    if (sel === id) { setSel(null); setDetail(null); return; }
+    setSel(id); setDetail(null);
+    apiFetch(`/api/management/trainings/user/${id}`).then((r) => r.json()).then((d) => { if (!d.error) setDetail(d); }).catch(() => {});
+  };
+  const fd = (v) => v ? new Date(v).toLocaleDateString() : "—";
+  if (denied) return <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-8 text-rose-400 font-bold text-center">Training Team or management access required to view trainings.</div>;
+  const trainedCount = trainees.filter((t) => t.trained).length;
+  const shiftCount = trainees.filter((t) => t.firstShiftDone).length;
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h3 className="text-white font-extrabold flex items-center gap-2"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h3>
+          <p className="text-zinc-500 text-xs mt-1">Mirror of the bot&apos;s /training hosting system. Onboarding = pass training → first shift. Click a trainee for their full history.</p>
+        </div>
+        <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Trainees tracked</p><p className="text-white text-2xl font-extrabold mt-1">{trainees.length}</p></div>
+        <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Training passed</p><p className="text-emerald-300 text-2xl font-extrabold mt-1">{trainedCount}</p></div>
+        <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">First shift done</p><p className="text-blue-300 text-2xl font-extrabold mt-1">{shiftCount}</p></div>
+      </div>
+      {loading && trainees.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading trainings…</p> : (
+      <>
+      <div>
+        <h4 className="text-white font-bold text-sm mb-3">Trainees ({trainees.length})</h4>
+        {trainees.length === 0 ? <p className="text-zinc-500 text-sm italic py-6 text-center">No members currently hold the Trainee role.</p> : (
+          <div className="space-y-2">
+            {trainees.map((t) => (
+              <div key={t.discordId} className={`rounded-xl border p-3.5 cursor-pointer transition-all ${sel === t.discordId ? "bg-rose-500/5 border-rose-500/30" : "bg-black/40 border-white/5 hover:border-white/15"}`} onClick={() => openTrainee(t.discordId)}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-white font-extrabold text-sm">{t.username || t.robloxName || t.discordId}</span>
+                  {t.robloxName && t.username ? <span className="text-zinc-500 text-xs">· {t.robloxName}</span> : null}
+                  <span className="text-zinc-600 text-[11px] font-mono">{t.discordId}</span>
+                  <span className={`ml-auto text-[10px] font-bold rounded-full border px-2 py-0.5 ${t.trained ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-white/5 text-zinc-400 border-white/10"}`}>Training {t.trained ? "✓ passed" : "— pending"}</span>
+                  <span className={`text-[10px] font-bold rounded-full border px-2 py-0.5 ${t.firstShiftDone ? "bg-blue-500/15 text-blue-300 border-blue-500/30" : "bg-white/5 text-zinc-400 border-white/10"}`}>First shift {t.firstShiftDone ? `✓ ${fd(t.firstShiftAt)}` : "— none yet"}</span>
+                </div>
+                <p className="text-zinc-500 text-xs mt-1">Trainings attended: {t.trainings} · Passed: {t.passes} · Last training: {fd(t.lastTrainingAt)}</p>
+                {sel === t.discordId && (
+                  <div className="mt-3 border-t border-white/5 pt-3 space-y-2" onClick={(e) => e.stopPropagation()}>
+                    {!detail ? <p className="text-zinc-500 text-xs italic">Loading history…</p> : (
+                      <>
+                        {(detail.asTrainee || []).length === 0 ? <p className="text-zinc-500 text-xs italic">No training sessions on record.</p> : (detail.asTrainee || []).map((s) => (
+                          <div key={s._id} className="text-xs text-zinc-400">
+                            <span className="text-zinc-200 font-bold">{fd(s.startAt)}</span> with trainer {s.trainerName || s.trainerId} — <span className={s.result === "pass" ? "text-emerald-300 font-bold" : s.result === "fail" ? "text-red-300 font-bold" : "text-zinc-500"}>{s.result || "no result yet"}</span>
+                            {s.scores && Object.keys(s.scores).length > 0 ? <span className="text-zinc-500"> · Driving {s.scores.driving ?? "—"} · SPaG {s.scores.spag ?? "—"} · Modcalls {s.scores.modcallHandling ?? "—"} · Professionalism {s.scores.professionalism ?? "—"}</span> : null}
+                            {s.notes ? <span className="block text-zinc-500 italic mt-0.5">“{s.notes}”</span> : null}
+                          </div>
+                        ))}
+                        {(detail.asTrainer || []).length > 0 && <p className="text-zinc-400 text-xs pt-1">Has hosted {detail.asTrainer.length} training(s).</p>}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div>
+        <h4 className="text-white font-bold text-sm mb-3">Recent sessions ({trainings.length})</h4>
+        {trainings.length === 0 ? <p className="text-zinc-500 text-sm italic py-6 text-center">No training sessions recorded yet.</p> : (
+          <div className="space-y-2">
+            {trainings.slice(0, 25).map((t) => {
+              const passes = t.attendees.filter((a) => a.result === "pass").length;
+              const fails = t.attendees.filter((a) => a.result === "fail").length;
+              return (
+                <div key={t._id} className="bg-black/40 border border-white/5 rounded-xl px-4 py-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-white font-bold">{fd(t.startAt)}</span>
+                  <span className="text-zinc-400">Trainer: <span className="text-zinc-200 font-semibold">{t.trainerName || t.trainerId}</span></span>
+                  <span className="text-zinc-500 text-xs">{t.attendees.length}/{t.capacity} trainees · <span className="text-emerald-300">{passes} passed</span> · <span className="text-red-300">{fails} failed</span></span>
+                  <span className={`ml-auto text-[10px] font-bold uppercase rounded-full border px-2 py-0.5 ${t.status === "completed" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/25" : t.status === "cancelled" ? "bg-red-500/15 text-red-300 border-red-500/25" : "bg-amber-500/15 text-amber-300 border-amber-500/25"}`}>{t.status}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      </>
+      )}
+    </div>
+  );
+}
+
+function CadAuditTab() {
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const load = () => {
+    setLoading(true);
+    apiFetch("/api/management/cad-audit?limit=150").then((r) => r.json()).then((d) => { if (!d.error && Array.isArray(d.entries)) setEntries(d.entries); }).catch(() => {}).finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+  const metaText = (m) => {
+    if (!m || typeof m !== "object") return "";
+    return Object.entries(m).filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" · ");
+  };
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h3 className="text-white font-extrabold flex items-center gap-2"><History className="w-5 h-5 text-rose-400" /> CAD Audit Log</h3>
+          <p className="text-zinc-500 text-xs mt-1">Who did what in CAD — warrant signings, jailings/releases, fine payments, panics, expungements.</p>
+        </div>
+        <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
+      </div>
+      {loading && entries.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading audit log…</p>
+        : entries.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">No CAD audit entries yet.</p> : (
+          <div className="space-y-1.5">
+            {entries.map((e) => (
+              <div key={e._id} className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-black/40 border border-white/5 rounded-lg px-3.5 py-2 text-xs">
+                <span className="text-zinc-500 tabular-nums">{e.timestamp ? new Date(e.timestamp).toLocaleString() : "—"}</span>
+                <span className="font-mono font-bold text-rose-300">{e.action}</span>
+                <span className="text-zinc-500 font-mono">{String(e.actorId || "").slice(-6)}</span>
+                <span className="text-zinc-400 break-words">{metaText(e.meta)}</span>
+              </div>
+            ))}
+          </div>
+        )}
     </div>
   );
 }

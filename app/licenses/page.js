@@ -50,8 +50,15 @@ export default function LicensesPage() {
 
   const [ledger, setLedger] = useState([]);
   const [ledgerForm, setLedgerForm] = useState({ kind: "income", amount: "", reason: "" });
+  const [wallet, setWallet] = useState({ balance: 0, unpaidTotal: 0 });
   function loadLedger() {
-    apiFetch("/api/civ-ledger/mine").then((r) => r.json()).then((d) => { if (!d.error && Array.isArray(d.entries)) setLedger(d.entries); }).catch(() => {});
+    apiFetch("/api/civ-ledger/mine").then((r) => r.json()).then((d) => { if (!d.error && Array.isArray(d.entries)) { setLedger(d.entries); setWallet({ balance: Number(d.balance || 0), unpaidTotal: Number(d.unpaidTotal || 0) }); } }).catch(() => {});
+  }
+  async function payFine(id) {
+    const d = await apiFetch(`/api/civ-ledger/${id}/pay`, { method: "PATCH", body: JSON.stringify({}) }).then((r) => r.json()).catch((e) => ({ error: e.message }));
+    if (d.error) return notify(d.error, "error");
+    notify("Fine paid from your balance.");
+    loadLedger();
   }
   async function submitLedger(e) {
     e.preventDefault();
@@ -143,9 +150,9 @@ export default function LicensesPage() {
       <div className="card p-5 space-y-3">
         <div className="flex items-baseline justify-between flex-wrap gap-2">
           <h2 className="text-white font-extrabold">My ledger</h2>
-          <span className="text-sm font-extrabold">Balance <span className={ledger.reduce((a, e) => a + (e.kind === "income" ? e.amount : -e.amount), 0) >= 0 ? "text-emerald-300" : "text-red-300"}>${ledger.reduce((a, e) => a + (e.kind === "income" ? e.amount : -e.amount), 0).toLocaleString()}</span></span>
+          <span className="flex items-center gap-3 text-sm font-extrabold flex-wrap"><span>Balance <span className={wallet.balance >= 0 ? "text-emerald-300" : "text-red-300"}>${Number(wallet.balance).toLocaleString()}</span></span>{wallet.unpaidTotal > 0 && <span className="text-red-300">Unpaid fines ${Number(wallet.unpaidTotal).toLocaleString()}</span>}</span>
         </div>
-        <p className="text-zinc-500 text-xs">Fines issued by staff land here (and in your DMs). Business owners can record income/expenses below to keep books.</p>
+        <p className="text-zinc-500 text-xs">Fines issued by staff land here (and in your DMs) — pay them from your balance below. Wages land every 30 min while you&apos;re in-game: job wage for civilians, duty wage for on-duty LEO/FD/DOT. Business owners can also record income/expenses to keep books.</p>
         {ledger.length === 0 ? <p className="text-zinc-500 text-sm italic">No ledger entries yet.</p> : (
           <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
             {ledger.map((e) => (
@@ -153,6 +160,7 @@ export default function LicensesPage() {
                 <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${e.kind === "income" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : e.kind === "fine" ? "bg-red-500/15 text-red-300 border-red-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}`}>{e.kind}</span>
                 <span className={`text-sm font-extrabold tabular-nums ${e.kind === "income" ? "text-emerald-300" : "text-zinc-200"}`}>{e.kind === "income" ? "+" : "-"}${Number(e.amount).toLocaleString()}</span>
                 <span className="text-zinc-400 text-xs flex-1 truncate">{e.reason || "—"}</span>
+                {e.kind === "fine" ? (e.status === "paid" ? <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-1.5 py-0.5">PAID</span> : <button onClick={() => payFine(e._id)} className="text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white">Pay</button>) : null}
                 <span className="text-zinc-600 text-[11px]">{e.createdAt ? new Date(e.createdAt).toLocaleDateString() : ""}</span>
               </div>
             ))}

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
-import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock } from "lucide-react";
+import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet } from "lucide-react";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
 
@@ -92,6 +92,18 @@ export default function CadPage() {
   const [loginCharId, setLoginCharId] = useState("");
   const [loginPin, setLoginPin] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+  const [fatigueHidden, setFatigueHidden] = useState(0);
+  const myUnit = session?.character?._id ? units.find((u) => u._id === session.character._id) : null;
+  const fatigueMins = myUnit?.available && myUnit.availableSince ? Math.floor((Date.now() - new Date(myUnit.availableSince).getTime()) / 60000) : 0;
+  const fatigueShow = fatigueMins >= 180 && Date.now() - fatigueHidden > 1800000;
+  const printCallReport = (c) => {
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    const rows = (c.timeline || []).map((t) => `<tr><td>${esc(t.at ? new Date(t.at).toLocaleString() : "")}</td><td>${esc(t.by || "")}</td><td>${esc(t.text || "")}</td></tr>`).join("");
+    const w = window.open("", "_blank");
+    if (!w) { notify("Popup blocked — allow popups for this site to print the report.", "error"); return; }
+    w.document.write(`<!doctype html><html><head><title>Call Report — ${esc(c.type || "Call")}</title><style>body{font-family:Inter,system-ui,sans-serif;background:#0b0b0f;color:#e4e4e7;padding:32px}h1{color:#fff;font-size:22px;margin:0 0 6px}.sub{color:#a1a1aa;margin-bottom:20px;font-size:14px;line-height:1.5}table{width:100%;border-collapse:collapse}td,th{border:1px solid #27272a;padding:8px 10px;text-align:left;font-size:13px;vertical-align:top}th{background:#18181b;color:#fda4af}.foot{margin-top:16px;color:#71717a;font-size:11px}</style></head><body><h1>${esc(c.type || "Call")} <small style="color:#fb7185">${esc(c.priority || "")} · ${esc(statusLabel(c.status))}</small></h1><div class="sub">${esc(c.location || "—")}${c.assignedCallsign ? " · Assigned: " + esc(c.assignedCallsign) : ""}${c.subjectName ? " · Subject: " + esc(c.subjectName) : ""}${c.description ? "<br>" + esc(c.description) : ""}</div><table><tr><th>Time</th><th>By</th><th>Event</th></tr>${rows || '<tr><td colspan="3">No timeline events recorded.</td></tr>'}</table><div class="foot">Created ${esc(c.createdAt ? new Date(c.createdAt).toLocaleString() : "—")}${c.closedAt ? " · Closed " + esc(new Date(c.closedAt).toLocaleString()) : ""} · Call ID ${esc(c._id)} · AKSRP CAD</div><script>window.onload=function(){window.print()}<\/script></body></html>`);
+    w.document.close();
+  };
 
   // Live player dots poll (declared after `session` — deps array evaluates during render)
   useEffect(() => {
@@ -176,6 +188,16 @@ export default function CadPage() {
   const [checkQ, setCheckQ] = useState("");
   const [checkRes, setCheckRes] = useState(null);
   const [judgeReqs, setJudgeReqs] = useState([]);
+  const [timelineCall, setTimelineCall] = useState(null);
+  const [civLedger, setCivLedger] = useState(null);
+  const [expungeReason, setExpungeReason] = useState("");
+  const [myExpungements, setMyExpungements] = useState([]);
+  const [judgeExpungements, setJudgeExpungements] = useState([]);
+  const loadCivMoney = () => apiFetch("/api/civ-ledger/mine").then((r) => r.json()).then((d) => setCivLedger(d)).catch(() => {});
+  const loadExpungements = () => {
+    apiFetch("/api/cad/expungements/mine").then((r) => r.json()).then((d) => setMyExpungements(d.requests || [])).catch(() => {});
+    j("/api/cad/expungements").then((d) => setJudgeExpungements(d && !d.error ? (d.requests || []) : [])).catch(() => {});
+  };
   const [jailList, setJailList] = useState({ serving: [], recent: [] });
   const [jailForm, setJailForm] = useState({ subject: "", charge: "", minutes: "30" });
   const [fineAmt, setFineAmt] = useState("");
@@ -294,6 +316,28 @@ export default function CadPage() {
     const d = await j(`/api/cad/warrants/${id}`, { method: "DELETE" });
     if (d.error) return notify(d.error);
     notify("Warrant cleared."); loadFlags(tabRef.current); runCheck();
+  }
+  async function payFine(id) {
+    const d = await apiFetch(`/api/civ-ledger/${id}/pay`, { method: "PATCH", body: JSON.stringify({}) }).then((r) => r.json()).catch((e) => ({ error: e.message }));
+    if (d.error) return notify(d.error, "error");
+    notify("Fine paid from your balance.");
+    loadCivMoney();
+  }
+  async function submitExpungement() {
+    if (expungeReason.trim().length < 5) return notify("Write a short paragraph explaining why your record should be expunged.", "error");
+    const d = await j("/api/cad/expungements", { method: "POST", body: JSON.stringify({ reason: expungeReason.trim() }), cadToken: sessionRef.current?.token }).catch((e) => ({ error: e.message }));
+    if (d.error) return notify(d.error, "error");
+    notify("Expungement request sent to the Judge.");
+    setExpungeReason("");
+    loadExpungements();
+  }
+  async function decideExpungement(r, status) {
+    let reason = null;
+    if (status === "denied") { reason = await promptAction({ title: "Deny expungement?", message: `${r.characterName} gets this reason by DM.`, placeholder: "Reason for denying…", confirmText: "Deny", danger: true, required: true }); if (!reason) return; }
+    const d = await j(`/api/cad/expungements/${r._id}`, { method: "PATCH", body: JSON.stringify({ status, reason: reason || "" }) }).catch((e) => ({ error: e.message }));
+    if (d.error) return notify(d.error, "error");
+    notify(status === "approved" ? "Expungement approved — warrants/jail records removed." : "Expungement denied.");
+    loadExpungements();
   }
   async function loadJudgeRequests() {
     const d = await j("/api/cad/warrants/pending?division=le").catch(() => ({}));
@@ -552,7 +596,8 @@ export default function CadPage() {
   async function sendPanic() {
     const ok = await confirmAction({ title: "Send panic button?", message: "This alerts dispatchers in CAD and posts to the panic channel with your callsign. Use only in a real emergency (your character is hurt / in danger).", confirmText: "Send panic", danger: true });
     if (!ok) return;
-    const d = await j("/api/cad/panic", { method: "POST", body: JSON.stringify({ location: session?.character?.location || "" }), cadToken: sessionRef.current?.token }).catch((e) => ({ error: e.message }));
+    const me = livePlayers.find((p) => (p.username || "").toLowerCase() === (session?.character?.robloxUsername || "").toLowerCase());
+    const d = await j("/api/cad/panic", { method: "POST", body: JSON.stringify({ location: session?.character?.location || "", x: me?.x, z: me?.z }), cadToken: sessionRef.current?.token }).catch((e) => ({ error: e.message }));
     if (d.error) notify(d.error, "error");
     else { notify("Panic sent — help is coming. Stay safe."); loadPanics(); }
   }
@@ -587,7 +632,7 @@ export default function CadPage() {
     loadFlags(tab);
     loadLive(tab);
     loadPanics();
-    if (tab === "civmine") loadJudgeRequests();
+    if (tab === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); }
     if (tab === "le") loadJail();
     const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); }, 15000);
     return () => clearInterval(iv);
@@ -775,6 +820,7 @@ export default function CadPage() {
               <span className="text-red-100 font-extrabold">PANIC — {p.callsign} · {p.name} <span className="text-red-300 font-semibold">({DIV_LABELS[p.division] || p.division})</span></span>
               <span className="text-red-200 text-sm">{p.location}</span>
               <span className="text-red-400/70 text-xs">{new Date(p.createdAt).toLocaleTimeString()}</span>
+              {Array.isArray(p.nearestUnits) && p.nearestUnits.length > 0 && <span className="text-rose-200 text-xs font-bold basis-full">Nearest units: {p.nearestUnits.map((n) => `${n.callsign} ${n.name} (${Number(n.dist).toLocaleString()}m)`).join(" · ")}</span>}
               {canPanicAck.includes(p.division) && (
                 <button onClick={() => ackPanic(p)} className="ml-auto rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 active:scale-[0.95] transition-all">Acknowledge</button>
               )}
@@ -902,7 +948,11 @@ export default function CadPage() {
                 <option value="">Call type…</option>
                 {callTypeOptions.map((t) => <option key={t.type} value={t.type}>{t.code10 ? `${t.code10} · ` : ""}{t.type}{sessionDiv === "civ" ? ` (${DIV_LABELS[t.division]})` : ""}</option>)}
               </select>
-              <input value={newCall.location} onChange={(e) => setNewCall({ ...newCall, location: e.target.value })} placeholder="Location" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
+              <input value={newCall.location} onChange={(e) => setNewCall({ ...newCall, location: e.target.value })} placeholder="Location (street / postal / town)" list="cad-place-suggest" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
+              <datalist id="cad-place-suggest">
+                {CAD_PLACES.map((p) => <option key={p.name} value={p.name} />)}
+                {[...new Set(livePlayers.flatMap((p) => [p.street, p.postal ? `Postal ${p.postal}` : null].filter(Boolean)))].map((s) => <option key={s} value={s} />)}
+              </datalist>
               <input value={newCall.description} onChange={(e) => setNewCall({ ...newCall, description: e.target.value })} placeholder="Description / details" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <input value={newCall.subjectName} onChange={(e) => setNewCall({ ...newCall, subjectName: e.target.value })} placeholder="Subject name (optional — flags warrants/BOLOs)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <select value={newCall.priority} onChange={(e) => setNewCall({ ...newCall, priority: e.target.value })} className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
@@ -1051,6 +1101,58 @@ export default function CadPage() {
         </div>
       )}
 
+      {/* Civilian wallet, fines & expungement */}
+      {tab === "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Wallet className="w-4 h-4 text-emerald-400" /> Wallet &amp; fines</h2>
+          {civLedger ? (
+            <>
+              <div className="flex flex-wrap gap-2 items-center">
+                <span className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-emerald-200 text-sm font-extrabold">Balance ${Number(civLedger.balance || 0).toLocaleString()}</span>
+                <span className="rounded-xl bg-red-500/10 border border-red-500/25 px-3 py-2 text-red-200 text-sm font-extrabold">Unpaid fines ${Number(civLedger.unpaidTotal || 0).toLocaleString()}</span>
+                <span className="text-zinc-500 text-xs">Wages land every 30 min while you&apos;re in-game with a job. Business sales income counts too.</span>
+              </div>
+              {(civLedger.entries || []).filter((e) => e.kind === "fine" && e.status !== "paid").length === 0 ? (
+                <p className="text-zinc-500 text-xs italic">No unpaid fines. 🎉</p>
+              ) : (civLedger.entries || []).filter((e) => e.kind === "fine" && e.status !== "paid").slice(0, 10).map((f) => (
+                <div key={f._id} className="flex flex-wrap items-center gap-2 bg-red-500/5 border border-red-500/20 rounded-xl px-3.5 py-2.5">
+                  <div className="flex-1 min-w-[180px]">
+                    <p className="text-white text-sm font-bold">Fine — ${Number(f.amount).toLocaleString()}{f.robloxName ? <span className="text-zinc-400 font-semibold"> · {f.robloxName}</span> : null}</p>
+                    <p className="text-zinc-500 text-[11px]">{f.createdAt ? new Date(f.createdAt).toLocaleString() : ""}{f.reason ? ` · ${f.reason}` : ""}</p>
+                  </div>
+                  <button onClick={() => payFine(f._id)} className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">Pay from balance</button>
+                </div>
+              ))}
+            </>
+          ) : <p className="text-zinc-500 text-xs italic">Loading wallet…</p>}
+          <div className="border-t border-white/5 pt-3 space-y-2">
+            <p className="text-sm font-bold text-zinc-200">Request expungement <span className="text-zinc-500 font-semibold text-xs">(clears warrants + jail records for your current character)</span></p>
+            <div className="flex flex-wrap gap-2">
+              <input value={expungeReason} onChange={(e) => setExpungeReason(e.target.value)} placeholder="Why should your record be cleared? (min. a sentence)" className={`${INPUT} flex-1 min-w-[240px]`} />
+              <button onClick={submitExpungement} className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Send to Judge</button>
+            </div>
+            {myExpungements.map((r) => (
+              <p key={r._id} className="text-xs text-zinc-400">{r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ""} — <span className={r.status === "approved" ? "text-emerald-300 font-bold" : r.status === "denied" ? "text-red-300 font-bold" : "text-amber-300 font-bold"}>{r.status}</span>{r.denyReason ? ` · ${r.denyReason}` : ""}</p>
+            ))}
+          </div>
+          {judgeExpungements.length > 0 && (
+            <div className="border-t border-white/5 pt-3 space-y-2">
+              <p className="text-sm font-bold text-zinc-200 flex items-center gap-1.5"><Gavel className="w-4 h-4 text-rose-400" /> Judge — expungement requests</p>
+              {judgeExpungements.map((r) => (
+                <div key={r._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+                  <div className="flex-1 min-w-[200px]">
+                    <p className="text-white text-sm font-bold">{r.characterName}{r.robloxUsername ? <span className="text-zinc-500 font-semibold"> · {r.robloxUsername}</span> : null}</p>
+                    <p className="text-zinc-400 text-xs">“{r.reason}”</p>
+                  </div>
+                  <button onClick={() => decideExpungement(r, "approved")} className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">Approve &amp; clear</button>
+                  <button onClick={() => decideExpungement(r, "denied")} className="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold">Deny</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Jail (LEO board) */}
       {tab === "le" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
@@ -1074,6 +1176,13 @@ export default function CadPage() {
           {jailList.recent.length > 0 && (
             <p className="text-zinc-600 text-[11px]">Recently released: {jailList.recent.slice(0, 5).map((s) => `${s.subjectName} (${s.releaseReason || "completed"})`).join(" · ")}</p>
           )}
+        </div>
+      )}
+
+      {tab && tab !== "civmine" && fatigueShow && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center gap-3">
+          <p className="text-amber-200 text-sm font-bold">🕐 You&apos;ve been on duty for {Math.floor(fatigueMins / 60)}h {fatigueMins % 60}m — consider a 10-7 break.</p>
+          <button onClick={() => setFatigueHidden(Date.now())} className="ml-auto px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-bold">Snooze 30 min</button>
         </div>
       )}
 
@@ -1170,8 +1279,11 @@ export default function CadPage() {
                   {Object.entries(ch.licenses || {}).filter(([, v]) => v).map(([k]) => <span key={k} className="ml-1.5 text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 uppercase">{k}</span>)}
                 </p>
               ))}
-              {(checkRes.calls || []).map((c) => <p key={c._id} className="text-zinc-400 text-xs">Related call: <span className="text-zinc-200 font-bold">{c.type}</span> ({c.status}) at {c.location}</p>)}
-              {!checkRes.warrants?.length && !checkRes.bolos?.length && !checkRes.characters?.length && !checkRes.calls?.length && <p className="text-zinc-500 text-xs italic">Nothing on file for “{checkQ}”.</p>}
+              {(checkRes.sentences || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Jail history:</p>}
+              {(checkRes.sentences || []).map((s, i) => <p key={`s${i}`} className="text-zinc-400 text-xs">⛓️ {s.status === "serving" ? "Serving" : "Released"} — {s.charge || "No charge listed"} ({s.durationMin}m{s.releasedAt ? ` · out ${new Date(s.releasedAt).toLocaleDateString()}` : ""})</p>)}
+              {(checkRes.calls || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Call history ({checkRes.calls.length}):</p>}
+              {(checkRes.calls || []).map((c) => <p key={c._id} className="text-zinc-400 text-xs">Related call: <span className="text-zinc-200 font-bold">{c.type}</span> ({c.status}) at {c.location}{c.subjectName ? ` · subject ${c.subjectName}` : ""} <span className="text-zinc-600">· {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ""}</span></p>)}
+              {!checkRes.warrants?.length && !checkRes.bolos?.length && !checkRes.characters?.length && !checkRes.calls?.length && !checkRes.sentences?.length && <p className="text-zinc-500 text-xs italic">Nothing on file for “{checkQ}”.</p>}
             </div>
           )}
           <p className="text-zinc-500 text-[11px]">Officer-issued warrants go to a <span className="text-zinc-300 font-bold">judge</span> (Civilian CAD job) for signature before they flag. Department heads and management sign instantly.</p>
@@ -1256,6 +1368,12 @@ export default function CadPage() {
                   >
                     Add note
                   </button>
+                  <button
+                    onClick={() => setTimelineCall(call)}
+                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-sm text-rose-200 font-bold hover:bg-rose-500/20"
+                  >
+                    Timeline / Print
+                  </button>
                 </div>
               )}
 
@@ -1270,6 +1388,35 @@ export default function CadPage() {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {timelineCall && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setTimelineCall(null)}>
+          <div className="bg-zinc-950 border border-white/10 rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-white font-extrabold text-lg">{timelineCall.type} <span className="text-zinc-500 text-sm font-bold">· {timelineCall.priority || ""} · {statusLabel(timelineCall.status)}</span></h3>
+                <p className="text-zinc-400 text-sm mt-0.5">{timelineCall.location || "—"}{timelineCall.assignedCallsign ? ` · Assigned: ${timelineCall.assignedCallsign}` : ""}{timelineCall.subjectName ? ` · Subject: ${timelineCall.subjectName}` : ""}</p>
+                {timelineCall.description && <p className="text-zinc-300 text-sm mt-1">{timelineCall.description}</p>}
+              </div>
+              <div className="flex gap-2 shrink-0">
+                <button onClick={() => printCallReport(timelineCall)} className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Print report</button>
+                <button onClick={() => setTimelineCall(null)} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-bold">Close</button>
+              </div>
+            </div>
+            <div className="mt-4 space-y-3 border-l-2 border-white/10 pl-4 ml-1">
+              {(timelineCall.timeline || []).map((t, i) => (
+                <div key={i} className="relative text-sm">
+                  <span className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-rose-400" />
+                  <span className="text-zinc-400 text-xs">{t.at ? new Date(t.at).toLocaleString() : ""}</span>
+                  <p className="text-zinc-200"><span className="font-bold">{t.by}</span> — {t.text}</p>
+                </div>
+              ))}
+              {(!timelineCall.timeline || timelineCall.timeline.length === 0) && <p className="text-zinc-500 text-xs italic">No timeline events recorded.</p>}
+            </div>
+            <p className="text-zinc-600 text-[11px] mt-4">Created {timelineCall.createdAt ? new Date(timelineCall.createdAt).toLocaleString() : "—"}{timelineCall.closedAt ? ` · Closed ${new Date(timelineCall.closedAt).toLocaleString()}` : ""} · Call ID {timelineCall._id}</p>
+          </div>
         </div>
       )}
 
