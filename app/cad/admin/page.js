@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap } from "lucide-react";
+import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -25,7 +25,14 @@ export default function CadAdminPage() {
   const [rankForm, setRankForm] = useState({ name: "", level: "" });
   const [rankEdits, setRankEdits] = useState({});
   const [rosterForm, setRosterForm] = useState({ discordId: "", rankId: "", status: "active", notes: "" });
+  const [dispId, setDispId] = useState("");
+  const [bcLevelInput, setBcLevelInput] = useState("");
   const [busy, setBusy] = useState("");
+
+  useEffect(() => {
+    const v = state?.bodycamMinLevels?.[tab];
+    setBcLevelInput(v == null ? "" : String(v));
+  }, [state, tab]);
 
   const manageable = useMemo(() => {
     if (!state) return [];
@@ -107,6 +114,42 @@ export default function CadAdminPage() {
       loadTab(tab);
     } catch (e) { notify(e.message || "Could not create rank."); }
     finally { setBusy(""); }
+  }
+
+  async function addDispatcher() {
+    const id = dispId.trim();
+    if (!/^\d{17,20}$/.test(id)) return notify("Enter a valid Discord user ID.", "error");
+    setBusy("disp-add");
+    try {
+      const d = await j("/api/cad/admin/dispatchers", { method: "POST", body: JSON.stringify({ division: tab, discordId: id }) });
+      if (d.error) return notify(d.error, "error");
+      setDispId("");
+      notify(`${d.dispatcher?.username || id} is now a ${DIV_LABELS[tab]} dispatcher.`);
+      loadState();
+    } finally { setBusy(""); }
+  }
+  async function removeDispatcher(row) {
+    const ok = await confirmAction({ title: "Remove dispatcher?", message: `${row.username || row.discordId} will lose ${DIV_LABELS[tab]} dispatch powers in CAD.`, confirmText: "Remove", danger: true });
+    if (!ok) return;
+    setBusy(`disp-${row._id}`);
+    try {
+      const d = await j(`/api/cad/admin/dispatchers/${row._id}`, { method: "DELETE" });
+      if (d.error) return notify(d.error, "error");
+      notify("Dispatcher removed.");
+      loadState();
+    } finally { setBusy(""); }
+  }
+  async function saveBodycamAccess() {
+    const raw = bcLevelInput.trim();
+    const minLevel = raw === "" ? null : Number(raw);
+    if (minLevel != null && (!Number.isInteger(minLevel) || minLevel < 0 || minLevel > 999)) return notify("Enter a rank level (0–999) or leave blank for heads/management only.", "error");
+    setBusy("bc-save");
+    try {
+      const d = await j("/api/cad/admin/bodycam-access", { method: "PATCH", body: JSON.stringify({ division: tab, minLevel }) });
+      if (d.error) return notify(d.error, "error");
+      notify(minLevel == null ? "Bodycam restricted to heads & management." : `Bodycam visible to roster ranks level ${minLevel}+.`);
+      loadState();
+    } finally { setBusy(""); }
   }
 
   async function saveRank(rank) {
@@ -275,6 +318,39 @@ export default function CadAdminPage() {
               <input value={rankForm.level} onChange={(e) => setRankForm({ ...rankForm, level: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} inputMode="numeric" placeholder="Level (optional)" className={`${inpCls} w-36`} />
               <button disabled={busy === "rank-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add rank</button>
             </form>
+          </div>
+
+          {/* Human dispatchers */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+            <h2 className="font-semibold text-white flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Dispatchers</h2>
+            <p className="text-xs text-zinc-400 mt-1">Human dispatchers get full dispatch powers on this board (create &amp; assign calls, see every unit, run the radio panel) without being the department head. Assign more than one so dispatch is covered around the clock.</p>
+            <div className="mt-3 space-y-2">
+              {(state.dispatchers?.[tab] || []).length === 0 && <p className="text-sm text-zinc-400">No human dispatchers yet — AI dispatch only.</p>}
+              {(state.dispatchers?.[tab] || []).map((r) => (
+                <div key={r._id} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
+                  <span className="text-sm text-white flex-1 truncate">{r.username || "Unknown user"} <span className="text-zinc-500 text-xs font-mono">({r.discordId})</span></span>
+                  <span className="text-[11px] font-semibold rounded-full border border-rose-500/40 bg-rose-500/10 text-rose-300 px-2 py-0.5 shrink-0">DISPATCHER</span>
+                  <button disabled={busy === `disp-${r._id}`} onClick={() => removeDispatcher(r)} className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 disabled:opacity-50" title="Remove dispatcher"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              ))}
+            </div>
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); addDispatcher(); }}>
+              <input value={dispId} onChange={(e) => setDispId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} inputMode="numeric" placeholder="Discord user ID" className={`${inpCls} w-44`} />
+              <button disabled={busy === "disp-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add dispatcher</button>
+            </form>
+          </div>
+
+          {/* Bodycam access */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+            <h2 className="font-semibold text-white flex items-center gap-2"><Video className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Bodycam access</h2>
+            <p className="text-xs text-zinc-400 mt-1">Minimum roster rank <b>level</b> that can watch this division&apos;s bodycam footage in CAD. Leave blank = department head &amp; management only. Recording is open to any logged-in unit of the division.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-zinc-300">Min. rank level:</span>
+              <input value={bcLevelInput} onChange={(e) => setBcLevelInput(e.target.value.replace(/[^\d]/g, "").slice(0, 3))} inputMode="numeric" placeholder="Heads only" className={`${inpCls} w-28`} />
+              <button disabled={busy === "bc-save"} onClick={saveBodycamAccess} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">Save bodycam access</button>
+              <span className="text-xs text-zinc-500">Current: {state.bodycamMinLevels?.[tab] == null ? "heads & management only" : `level ${state.bodycamMinLevels[tab]}+`}</span>
+            </div>
+            {state.bodycamConfigured === false && <p className="text-amber-400 text-xs mt-2">Storage channel not configured — create a private footage channel, set <span className="font-mono">CAD_BODYCAM_CHANNEL_ID</span> on the API env, and recordings will save there.</p>}
           </div>
 
           {/* Roster */}

@@ -1241,6 +1241,7 @@ function PartnershipsTab() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState(null);
+  const [terminatingId, setTerminatingId] = useState("");
 
   const load = () => {
     setLoading(true);
@@ -1251,6 +1252,28 @@ function PartnershipsTab() {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+
+  async function terminate(r) {
+    const reason = await promptAction({
+      title: `Terminate partnership — ${r.serverName || "partner server"}?`,
+      message: "This deletes the public ad, flips the Discord log card to Terminated, takes the representative role if they have no partnerships left, and DMs the representative your reason. This cannot be undone.",
+      placeholder: "Reason for termination (required)…",
+      confirmText: "Terminate",
+      danger: true,
+      required: true,
+    });
+    if (!reason) return;
+    setTerminatingId(r._id);
+    try {
+      const res = await apiFetch(`/api/admin/partnerships/${r._id}/terminate`, { method: "POST", body: JSON.stringify({ reason }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify(d.listingRemoved ? "Partnership terminated and the public ad was removed." : "Partnership terminated (the public ad could not be removed).");
+      setSelected(null);
+      load();
+    } catch (e) { notify(e.message || "Termination failed.", "error"); }
+    finally { setTerminatingId(""); }
+  }
 
   const filtered = rows.filter((r) => {
     const needle = q.trim().toLowerCase();
@@ -1291,6 +1314,7 @@ function PartnershipsTab() {
                 {r.messageUrl && (
                   <a href={r.messageUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-1.5 shrink-0`}><ExternalLink className="w-3.5 h-3.5" /> Jump</a>
                 )}
+                <button disabled={terminatingId === r._id} onClick={() => terminate(r)} className={`${BTN_RED} px-3 py-1.5 shrink-0`} title="Run the bot termination flow: deletes the ad, flips the log card, DMs the representative"><Ban className="w-3.5 h-3.5" /> {terminatingId === r._id ? "Terminating…" : "Terminate"}</button>
               </div>
             ))}
           </div>
@@ -1316,7 +1340,8 @@ function PartnershipsTab() {
             <div className="flex gap-2 mt-4 flex-wrap">
               {selected.messageUrl && <a href={selected.messageUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-2`}><ExternalLink className="w-3.5 h-3.5" /> Jump to ad message</a>}
               {selected.logUrl && <a href={selected.logUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-2`}><ExternalLink className="w-3.5 h-3.5" /> Jump to log message</a>}
-              <button onClick={() => setSelected(null)} className={`${BTN_RED} px-3 py-2 ml-auto`}>Close</button>
+              <button disabled={terminatingId === selected._id} onClick={() => terminate(selected)} className={`${BTN_RED} px-3 py-2 ml-auto`}><Ban className="w-3.5 h-3.5" /> Terminate partnership</button>
+              <button onClick={() => setSelected(null)} className={`${BTN_RED} px-3 py-2`}>Close</button>
             </div>
           </div>
         </div>

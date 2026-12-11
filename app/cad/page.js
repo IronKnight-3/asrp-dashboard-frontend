@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX } from "lucide-react";
+import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -70,10 +70,136 @@ export default function CadPage() {
   const [noteDrafts, setNoteDrafts] = useState({});
   const [busyCall, setBusyCall] = useState("");
 
+  // ── Radio / VC ten-codes ──
+  const [radioLog, setRadioLog] = useState([]);
+  const [radioLoc, setRadioLoc] = useState("");
+  const [radioUnitId, setRadioUnitId] = useState("");
+  const [listening, setListening] = useState(false);
+  const recRef = useRef(null);
+  function radioLogPush(text) { setRadioLog((prev) => [{ at: new Date(), text }, ...prev].slice(0, 30)); }
+  async function handleTenCode(codeRaw, via) {
+    const code = String(codeRaw).replace(/\s+/g, "-").toUpperCase();
+    const div = tabRef.current;
+    if (!div || div === "civmine") return;
+    const entry = (codes?.codes || []).find((c) => c.code === code);
+    radioLogPush(`${code} — ${entry?.meaning || "unknown code"} (${via})`);
+    const typeMatch = (codes?.callTypes || []).find((t) => t.code10 === code && t.division === div) || (codes?.callTypes || []).find((t) => t.code10 === code);
+    if (typeMatch) {
+      const d = await j("/api/cad/radio/call", { method: "POST", body: JSON.stringify({ division: div, type: typeMatch.type, code10: code, location: radioLoc.trim() || undefined }) });
+      if (d.error) { notify(d.error); return; }
+      notify(`Radio call: ${typeMatch.type}${d.aiAssigned ? ` — auto-assigned ${d.aiAssigned}` : ""}`);
+      loadBoard(div);
+      return;
+    }
+    if (code === "10-19") {
+      const target = callsRef.current.find((c) => c.status === "dispatched") || callsRef.current.find((c) => c.status === "pending" && c.assignedCharacterId);
+      if (!target) { notify("10-19 heard, but no dispatched call to mark enroute."); return; }
+      patchCall(target, { status: "enroute", note: "10-19 Enroute to location (VC radio)" }, "Marked enroute via radio.");
+      return;
+    }
+    if (code === "10-8" || code === "10-7") {
+      if (!radioUnitId) { notify(`${code} heard — pick a unit above first to set them ${code === "10-8" ? "in service" : "out of service"}.`); return; }
+      const d = await j("/api/cad/radio/availability", { method: "POST", body: JSON.stringify({ characterId: radioUnitId, available: code === "10-8" }) });
+      if (d.error) { notify(d.error); return; }
+      notify(`${code}: unit ${code === "10-8" ? "in service" : "out of service"}${d.autoAssigned ? " — auto-assigned a pending call" : ""}.`);
+      loadBoard(div);
+    }
+  }
+  function toggleListen() {
+    if (listeningRef.current) { listeningRef.current = false; setListening(false); try { recRef.current?.stop(); } catch {} return; }
+    const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+    if (!SR) { notify("Voice recognition needs Chrome or Edge — the ten-code buttons below work in every browser."); return; }
+    const rec = new SR();
+    rec.continuous = true; rec.interimResults = false; rec.lang = "en-US";
+    rec.onresult = (ev) => {
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const txt = ev.results[i][0].transcript.toUpperCase();
+        (txt.match(/10[-\s]?\d{1,2}/g) || []).forEach((x) => handleTenCode(x, "VC mic"));
+      }
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed") { notify("Microphone permission denied for voice ten-codes."); listeningRef.current = false; setListening(false); } };
+    rec.onend = () => { if (listeningRef.current && recRef.current === rec) { try { rec.start(); } catch {} } };
+    recRef.current = rec; listeningRef.current = true; setListening(true);
+    try { rec.start(); } catch {}
+    notify("Listening for ten-codes in VC audio… click again to stop.");
+  }
+
+  // ── Bodycam (screen-share recording; segments upload to the private channel) ──
+  const [bcState, setBcState] = useState(null);
+  const [bcRecording, setBcRecording] = useState(false);
+  const [bcElapsed, setBcElapsed] = useState(0);
+  const bcStreamRef = useRef(null);
+  const bcRecorderRef = useRef(null);
+  const bcPartsRef = useRef([]);
+  const bcTimerRef = useRef(null);
+  const bcElapsedRef = useRef(0);
+  const bcSegRef = useRef(0);
+  const bcUploadingRef = useRef(false);
+  async function loadBodycam(div) {
+    if (!div || div === "civmine") { setBcState(null); return; }
+    const d = await j(`/api/cad/bodycam?division=${div}`).catch(() => ({}));
+    if (d && !d.error) setBcState(d);
+  }
+  async function uploadBodycamBlob(blob, title) {
+    const sess = sessionRef.current;
+    if (!sess?.token) { notify("Log your character in to record bodycam."); return false; }
+    const recordId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `bc-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+    try {
+      const buf = await blob.arrayBuffer();
+      const CHUNK = 384 * 1024;
+      let seq = 0;
+      for (let off = 0; off < buf.byteLength; off += CHUNK) {
+        const slice = new Uint8Array(buf, off, Math.min(CHUNK, buf.byteLength - off));
+        let bin = "";
+        for (let i = 0; i < slice.length; i += 32768) bin += String.fromCharCode.apply(null, slice.subarray(i, i + 32768));
+        const d = await j("/api/cad/bodycam/chunk", { method: "POST", body: JSON.stringify({ recordId, seq: seq++, dataBase64: btoa(bin) }), cadToken: sess.token });
+        if (d.error) { notify(d.error); return false; }
+      }
+      const d = await j("/api/cad/bodycam/finish", { method: "POST", body: JSON.stringify({ recordId, title }), cadToken: sess.token });
+      if (d.error) { notify(d.error); return false; }
+      notify("Bodycam saved.");
+      loadBodycam(tabRef.current);
+      return true;
+    } catch (e) { notify(e.message || "Bodycam upload failed."); return false; }
+  }
+  async function bcFlushSegment() {
+    if (!bcPartsRef.current.length || bcUploadingRef.current) return;
+    bcUploadingRef.current = true;
+    const parts = bcPartsRef.current; bcPartsRef.current = [];
+    bcSegRef.current += 1;
+    try { await uploadBodycamBlob(new Blob(parts, { type: "video/webm" }), `${sessionRef.current?.character?.callsign || "Unit"} bodycam · part ${bcSegRef.current}`); }
+    finally { bcUploadingRef.current = false; }
+  }
+  async function startBodycam() {
+    if (!sessionRef.current?.token) { notify("Log your character in to record bodycam."); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); }
+    catch { notify("Screen share was cancelled or blocked."); return; }
+    const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } });
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 1200000 } : { videoBitsPerSecond: 1200000 });
+    bcStreamRef.current = stream; bcRecorderRef.current = rec; bcPartsRef.current = []; bcSegRef.current = 0; bcElapsedRef.current = 0;
+    rec.ondataavailable = (e) => { if (e.data?.size) bcPartsRef.current.push(e.data); };
+    rec.onstop = () => { bcFlushSegment(); };
+    stream.getVideoTracks()[0]?.addEventListener("ended", () => stopBodycam());
+    rec.start(1000);
+    setBcRecording(true); setBcElapsed(0);
+    bcTimerRef.current = setInterval(() => { bcElapsedRef.current += 1; setBcElapsed(bcElapsedRef.current); if (bcElapsedRef.current % 45 === 0) bcFlushSegment(); }, 1000);
+    notify("Bodycam recording — segments save automatically every 45 seconds.");
+  }
+  function stopBodycam() {
+    if (bcTimerRef.current) { clearInterval(bcTimerRef.current); bcTimerRef.current = null; }
+    try { bcRecorderRef.current?.stop(); } catch {}
+    try { bcStreamRef.current?.getTracks().forEach((t) => t.stop()); } catch {}
+    setBcRecording(false);
+  }
+
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  const callsRef = useRef([]);
+  callsRef.current = calls;
+  const listeningRef = useRef(false);
 
   // Voice dispatch: read new calls out loud (browser TTS, no key needed)
   const [voiceOn, setVoiceOn] = useState(false);
@@ -147,6 +273,7 @@ export default function CadPage() {
     const out = new Set();
     if (access.isMgmt) ["le", "fd", "dot"].forEach((d) => out.add(d));
     (access.headOf || []).forEach((d) => { if (d !== "civ") out.add(d); });
+    (access.dispatchOf || []).forEach((d) => { if (d !== "civ") out.add(d); });
     chars.forEach((c) => { if (c.division !== "civ") out.add(c.division); });
     return DIVS.filter((d) => out.has(d));
   }, [access, chars]);
@@ -181,9 +308,11 @@ export default function CadPage() {
   useEffect(() => {
     if (!tab) return;
     loadBoard(tab);
-    const iv = setInterval(() => loadBoard(tabRef.current), 15000);
+    loadBodycam(tab);
+    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); }, 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
+  useEffect(() => () => { try { stopBodycam(); } catch {} }, []);
 
   const visibleCalls = useMemo(() => {
     const list = showClosed ? calls : calls.filter((c) => c.status !== "closed");
@@ -501,6 +630,74 @@ export default function CadPage() {
               </span>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Radio / VC ten-codes */}
+      {tab && tab !== "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-white font-extrabold flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Radio — VC ten-codes</h2>
+            <button onClick={toggleListen} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${listening ? "bg-rose-600 border-rose-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />} {listening ? "Stop listening" : "Listen for ten-codes"}</button>
+          </div>
+          <p className="text-zinc-500 text-xs">Heard a ten-code in VC? Click it (or say it with <span className="text-zinc-300 font-bold">Listen</span> on — Chrome/Edge) and dispatch acts: call-type codes create a call and AI-assign the least busy unit, <span className="font-mono text-rose-300">10-19</span> marks the dispatched call enroute, <span className="font-mono text-rose-300">10-8 / 10-7</span> set the picked unit in/out of service.</p>
+          <div className="flex flex-wrap gap-2">
+            <input value={radioLoc} onChange={(e) => setRadioLoc(e.target.value)} placeholder="Location heard on radio (optional)" className={`${INPUT} max-w-xs`} />
+            <select value={radioUnitId} onChange={(e) => setRadioUnitId(e.target.value)} className={`${INPUT} max-w-xs`}>
+              <option value="">Unit for 10-8 / 10-7…</option>
+              {units.map((u) => <option key={u.characterId} value={u.characterId}>{u.callsign} ({u.availability})</option>)}
+            </select>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(codes?.codes || []).map((c) => (
+              <button key={c.code} onClick={() => handleTenCode(c.code, "button")} className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] text-zinc-200" title={c.meaning}><span className="font-mono font-bold text-rose-300">{c.code}</span> {c.meaning}</button>
+            ))}
+          </div>
+          {radioLog.length > 0 && (
+            <div className="space-y-1 max-h-32 overflow-y-auto">
+              {radioLog.map((l, i) => (<p key={i} className="text-[11px] text-zinc-400"><span className="text-zinc-600 font-mono">{l.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span> {l.text}</p>))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bodycam */}
+      {tab && tab !== "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Video className="w-4 h-4 text-rose-400" /> Bodycam recordings</h2>
+          {session ? (
+            <>
+              <p className="text-zinc-500 text-xs">Record your patrol: share your ER:LC tab or window — footage auto-saves in 45-second segments to the private bodycam channel. Who can watch is set in CAD Admin → Bodycam access.</p>
+              <div className="flex flex-wrap gap-2 items-center">
+                {!bcRecording ? (
+                  <button onClick={startBodycam} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold"><Video className="w-4 h-4" /> Start bodycam (screen share)</button>
+                ) : (
+                  <button onClick={stopBodycam} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-bold animate-pulse">■ REC {String(Math.floor(bcElapsed / 60)).padStart(2, "0")}:{String(bcElapsed % 60).padStart(2, "0")} — Stop &amp; save</button>
+                )}
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-zinc-200 cursor-pointer"><Upload className="w-3.5 h-3.5" /> Upload a recording<input type="file" accept="video/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await uploadBodycamBlob(f, f.name); e.target.value = ""; }} /></label>
+              </div>
+            </>
+          ) : (
+            <p className="text-zinc-500 text-xs">Log a character in to record bodycam.</p>
+          )}
+          {bcState && (bcState.canView ? (
+            bcState.recordings?.length ? (
+              <div className="space-y-2">
+                {bcState.recordings.map((rec) => (
+                  <div key={rec._id} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-white text-sm font-bold truncate">{rec.title}</p>
+                      <p className="text-zinc-500 text-[11px]">{rec.callsign} · {new Date(rec.createdAt).toLocaleString()} · {((rec.sizeBytes || 0) / 1048576).toFixed(1)} MB</p>
+                    </div>
+                    {(rec.urls || []).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/30 border border-white/10 text-[11px] font-bold text-zinc-200 shrink-0">Play{rec.urls.length > 1 ? ` part ${i + 1}` : ""}</a>))}
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-zinc-600 text-xs italic">No bodycam footage saved for this division yet.</p>
+          ) : (
+            <p className="text-zinc-500 text-xs">Restricted — footage is only visible to {bcState.minLevel != null ? `ranks level ${bcState.minLevel}+ in this division` : "department heads and management"}.{bcState.recordings?.length ? ` ${bcState.recordings.length} recording(s) on file.` : ""}</p>
+          ))}
+          {bcState && !bcState.configured && <p className="text-amber-400 text-[11px]">Bodycam storage channel isn&apos;t configured yet — an owner needs to set CAD_BODYCAM_CHANNEL_ID on the API.</p>}
         </div>
       )}
 

@@ -31,6 +31,7 @@ export default function DiscordStaffPage() {
   const [checked, setChecked] = useState(false);
   const [canView, setCanView] = useState(false);
   const [canReview, setCanReview] = useState(false);
+  const [canReviewErlc, setCanReviewErlc] = useState(false);
   const [appeals, setAppeals] = useState([]);
   const [statusFilter, setStatusFilter] = useState("pending");
   const [loading, setLoading] = useState(true);
@@ -48,6 +49,7 @@ export default function DiscordStaffPage() {
       .then((d) => {
         setAppeals(Array.isArray(d.appeals) ? d.appeals : []);
         if (typeof d.canReviewAppeals === "boolean") setCanReview(d.canReviewAppeals);
+        if (typeof d.canReviewErlcAppeals === "boolean") setCanReviewErlc(d.canReviewErlcAppeals);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -66,6 +68,7 @@ export default function DiscordStaffPage() {
         const view = !!d.canViewDiscordStaff || d.role === "administration" || d.role === "ownership";
         setCanView(view);
         setCanReview(!!d.canReviewAppeals || d.role === "ownership");
+        setCanReviewErlc(!!d.canReviewErlcAppeals || !!d.canReviewAppeals || d.role === "ownership");
       })
       .catch(() => {})
       .finally(() => setChecked(true));
@@ -126,7 +129,7 @@ export default function DiscordStaffPage() {
         <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Gavel className="w-6 h-6 text-rose-400" /> Discord Staff</h1>
         <p className="text-zinc-500 text-sm mt-1">
           Ban/kick/blacklist appeals submitted on the public <span className="text-zinc-300 font-bold">/appeals</span> page, plus recent Discord moderations.
-          {!canReview && <span className="text-amber-300/90"> You have view-only access — only Ownership and the appeal reviewer roles can approve or deny.</span>}
+          {!canReview && !canReviewErlc && <span className="text-amber-300/90"> You have view-only access — only Ownership and the appeal reviewer roles can approve or deny.</span>}
         </p>
       </div>
 
@@ -255,7 +258,7 @@ export default function DiscordStaffPage() {
                 Reviewed by <span className="font-mono text-zinc-300">&lt;@{selected.reviewedBy}&gt;</span>{selected.reviewedAt ? ` · ${new Date(selected.reviewedAt).toLocaleString()}` : ""}
                 {selected.reviewNote ? <><br />Note: <span className="text-zinc-300">{selected.reviewNote}</span></> : null}
               </p>
-            ) : canReview ? (
+            ) : (canReview || (selected.type === "erlc_ban" && canReviewErlc)) ? (
               <div className="space-y-3">
                 {reviewError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">{reviewError}</p>}
                 <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
@@ -263,11 +266,12 @@ export default function DiscordStaffPage() {
                   <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : "Approve"}</button>
                   <button onClick={() => review("denied")} disabled={reviewing} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><XCircle className="w-4 h-4" /> Deny</button>
                 </div>
-                {selected.type === "ban" && <p className="text-zinc-600 text-[11px]">Approving unbans this user from the Discord server.</p>}
+                {selected.type === "ban" && <p className="text-zinc-600 text-[11px]">Approving unbans this user from the Discord server and removes the ban record.</p>}
+                {selected.type === "erlc_ban" && <p className="text-zinc-600 text-[11px]">Approving lifts the in-game ER:LC ban automatically and removes the ban record.</p>}
                 {selected.type === "ticket_blacklist" && <p className="text-zinc-600 text-[11px]">Approving removes them from the ticket blacklist.</p>}
               </div>
             ) : (
-              <p className="text-amber-300/90 text-xs bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">View-only: only Ownership and the appeal reviewer roles can approve or deny this appeal.</p>
+              <p className="text-amber-300/90 text-xs bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">View-only: only Ownership and the appeal reviewer roles can approve or deny this appeal{selected.type === "erlc_ban" ? " (ER:LC ban appeals can also be decided by High Rank+)" : ""}.</p>
             )}
             <button onClick={() => setSelected(null)} className="w-full mt-4 bg-white/5 hover:bg-white/10 text-zinc-200 py-2.5 rounded-xl text-sm font-bold">Close</button>
           </div>

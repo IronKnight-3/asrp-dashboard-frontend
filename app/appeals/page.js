@@ -15,6 +15,7 @@ import { notify } from "@/lib/dialog";
 // removes the blacklist.
 const APPEAL_TYPES = [
   { value: "ban", label: "Ban appeal" },
+  { value: "erlc_ban", label: "ER:LC ban appeal" },
   { value: "kick", label: "Kick appeal" },
   { value: "ticket_blacklist", label: "Ticket blacklist appeal" },
   { value: "other", label: "Something else" },
@@ -140,7 +141,7 @@ export default function AppealsPage() {
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>
               {APPEAL_TYPES.map((t) => {
                 const ineligible = context?.eligibility && context.eligibility[t.value] === false;
-                const suffix = t.value === "ban" ? " (no ban on record)" : t.value === "kick" ? " (no kick on record)" : t.value === "ticket_blacklist" ? " (not blacklisted)" : "";
+                const suffix = t.value === "ban" ? " (no ban on record)" : t.value === "erlc_ban" ? " (no ER:LC ban on record)" : t.value === "kick" ? " (no kick on record)" : t.value === "ticket_blacklist" ? " (not blacklisted)" : "";
                 return <option key={t.value} value={t.value} disabled={ineligible}>{t.label}{ineligible ? suffix : ""}</option>;
               })}
             </select>
@@ -154,7 +155,7 @@ export default function AppealsPage() {
           </div>
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-1.5">Case # <span className="text-zinc-600 font-normal">(optional)</span></label>
-            <input value={form.caseNumber} onChange={(e) => setForm({ ...form, caseNumber: e.target.value.replace(/[^\d]/g, "") })} placeholder="e.g. 128" inputMode="numeric" className={INPUT} />
+            <input value={form.caseNumber} onChange={(e) => setForm({ ...form, caseNumber: form.type === "erlc_ban" ? e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 64) : e.target.value.replace(/[^\d]/g, "") })} placeholder={form.type === "erlc_ban" ? "e.g. PUN-BAN-XXXX" : "e.g. 128"} className={INPUT} />
           </div>
         </div>
 
