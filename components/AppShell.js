@@ -47,9 +47,7 @@ export default function AppShell({ children }) {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-rose-600/10 rounded-full blur-[120px] pointer-events-none" />
         
         <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full relative z-10">
-          <div className="w-16 h-16 bg-rose-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6 border border-rose-500/20">
-            <Shield className="w-8 h-8 text-rose-500" />
-          </div>
+          <img src="/logo.svg" alt="Arkansas State Roleplay" className="w-24 h-24 mx-auto mb-5 drop-shadow-[0_0_28px_rgba(185,28,28,0.5)]" />
           <h1 className="text-2xl font-extrabold text-white mb-2 tracking-tight">ASRP Dashboard</h1>
           <p className="text-zinc-400 mb-8 text-sm">Please sign in with Discord to access the panel.</p>
           <a href="/api/auth/discord" className="flex items-center justify-center gap-2 bg-[#5865F2] hover:bg-[#4752C4] text-white px-6 py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-[#5865F2]/25">

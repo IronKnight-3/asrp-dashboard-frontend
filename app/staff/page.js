@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
@@ -21,6 +21,10 @@ export default function StaffPage() {
   const [playersError, setPlayersError] = useState(null);
   const [playerAvatars, setPlayerAvatars] = useState({});
   const [playerSearch, setPlayerSearch] = useState("");
+  const [quota, setQuota] = useState(null);
+  const [playerMenu, setPlayerMenu] = useState(null);
+  const [punishTarget, setPunishTarget] = useState(null);
+  const [quickPunish, setQuickPunish] = useState({ action: "warn", reason: "" });
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("punish");
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
@@ -41,8 +45,8 @@ export default function StaffPage() {
       setUser(data.user); setRole(data.role);
       if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
-    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers();
-    const i = setInterval(fetchShift, 15000);
+    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota();
+    const i = setInterval(() => { fetchShift(); fetchQuota(); }, 15000);
     const pi = setInterval(fetchPlayers, 30000);
     const di = setInterval(fetchDuty, 30000);
     return () => { clearInterval(i); clearInterval(pi); clearInterval(di); };
@@ -50,6 +54,42 @@ export default function StaffPage() {
 
   const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
   const fetchDuty = () => apiFetch('/api/shifts/on-duty').then((r) => r.json()).then((d) => setDutyList(Array.isArray(d) ? d : [])).catch(() => {});
+  const fetchQuota = () => apiFetch('/api/staff/quota/me').then((r) => r.json()).then((d) => { if (d && !d.error) setQuota(d); }).catch(() => {});
+  const fmtDur = (m) => { const v = Math.max(0, Math.round(m || 0)); return v >= 60 ? `${Math.floor(v / 60)}h ${v % 60 ? `${v % 60}m` : ""}`.trim() : `${v}m`; };
+  const openPlayerMenu = (x, y, name) => {
+    const width = 228, height = 214;
+    setPlayerMenu({ x: Math.max(8, Math.min(x, window.innerWidth - width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - height - 8)), name });
+  };
+  useEffect(() => {
+    if (!playerMenu && !punishTarget) return;
+    const onKey = (e) => { if (e.key === "Escape") { setPlayerMenu(null); setPunishTarget(null); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [playerMenu, punishTarget]);
+  const runPlayerAction = async (action, username) => {
+    setPlayerMenu(null);
+    if (action === "kill" || action === "jail") {
+      if (!(await confirmAction({ title: `${action === "kill" ? "Kill" : "Jail"} ${username}?`, message: `Send the ER:LC :${action} command to ${username} in-game? This is logged in the punishment logs.`, confirmText: action === "kill" ? "Kill player" : "Jail player", danger: true }))) return;
+    }
+    try {
+      const res = await apiFetch('/api/erlc/player-action', { method: "POST", body: JSON.stringify({ action, username }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.success) { notify(`${action === "teleport" ? "Teleport" : action === "kill" ? "Kill" : "Jail"} command sent to ${d.robloxUsername || username}.`); fetchLogs(); fetchPlayers(); }
+      else notify(d.error || "Action failed", "error");
+    } catch (err) { notify(err.message, "error"); }
+  };
+  const submitQuickPunish = async (e) => {
+    e.preventDefault();
+    if (!punishTarget || !quickPunish.reason.trim()) { notify("A reason is required.", "error"); return; }
+    setLoading(true);
+    try {
+      const res = await apiFetch('/api/erlc/punish', { method: "POST", body: JSON.stringify({ targetUsername: punishTarget, action: quickPunish.action, reason: quickPunish.reason.trim() }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.success) { notify(`Player ${{ warn: "warned", kick: "kicked", ban: "banned" }[quickPunish.action] || quickPunish.action}.`); setPunishTarget(null); setQuickPunish({ action: "warn", reason: "" }); fetchLogs(); fetchPlayers(); }
+      else notify(d.error || "Failed to punish player", "error");
+    } catch (err) { notify(err.message, "error"); }
+    setLoading(false);
+  };
   const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then((d) => setLogs(Array.isArray(d) ? d : [])).catch(() => {});
   const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
   const fetchErlcStats = () => apiFetch('/api/admin/session/status').then((r) => r.json()).then(setErlcStats).catch(() => {});
@@ -75,7 +115,7 @@ export default function StaffPage() {
     setLoading(true);
     try { await apiFetch(`/api/staff/shift/${a}`, { method: "POST" }); } 
     catch (err) { notify(err.message, "error"); } 
-    finally { await fetchShift(); fetchDuty(); setLoading(false); }
+    finally { await fetchShift(); fetchDuty(); fetchQuota(); setLoading(false); }
   };
 
   const submitPunish = async (e) => {
@@ -217,6 +257,31 @@ export default function StaffPage() {
               </button>
             )}
           </div>
+
+          {/* Weekly Quota */}
+          {quota && (
+            <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
+              <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2"><Target className="w-3.5 h-3.5 text-rose-400" /> Weekly Quota</p>
+              {quota.exempt || quota.onLoa ? (
+                <>
+                  <div className="h-3 rounded-full bg-zinc-800 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: "100%" }} /></div>
+                  <p className="text-emerald-300 text-sm font-bold mt-2.5">{quota.onLoa ? "On LOA — quota paused" : "Quota exempt"}</p>
+                  <p className="text-zinc-500 text-[11px] mt-0.5">{fmtDur(quota.workedMinutes)} worked this week</p>
+                </>
+              ) : (
+                <>
+                  <div className="h-3 rounded-full bg-zinc-800 overflow-hidden">
+                    <div className={`h-full transition-all duration-500 ${quota.percent >= 100 ? "bg-emerald-500" : quota.percent >= 50 ? "bg-amber-400" : "bg-rose-500"}`} style={{ width: `${Math.min(100, quota.percent)}%` }} />
+                  </div>
+                  <div className="flex items-baseline justify-between mt-2.5">
+                    <p className="text-white text-sm font-bold">{fmtDur(quota.workedMinutes)} <span className="text-zinc-500 font-normal">/ {fmtDur(quota.targetMinutes)}</span></p>
+                    <p className={`text-sm font-extrabold ${quota.percent >= 100 ? "text-emerald-400" : "text-zinc-300"}`}>{quota.rawPercent}%</p>
+                  </div>
+                  <p className="text-zinc-500 text-[11px] mt-0.5">{quota.percent >= 100 ? "Quota met for this week" : `${fmtDur(Math.max(0, quota.targetMinutes - quota.workedMinutes))} to go · week resets Sunday`}</p>
+                </>
+              )}
+            </div>
+          )}
 
           {/* On Duty Now */}
           <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
@@ -362,7 +427,7 @@ export default function StaffPage() {
                     const name = p.username || p.player || p.name || "Unknown";
                     const rid = p.robloxId || p.roblox_id || p.id;
                     return (
-                      <div key={`${rid || name}-${idx}`} className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors">
+                      <div key={`${rid || name}-${idx}`} onContextMenu={(e) => { e.preventDefault(); openPlayerMenu(e.clientX, e.clientY, name); }} className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors">
                         {rid && playerAvatars[rid] ? (
                           <img src={playerAvatars[rid]} alt="" className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-800" />
                         ) : (
@@ -377,6 +442,9 @@ export default function StaffPage() {
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
+                        <button onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openPlayerMenu(r.left - 180, r.bottom + 4, name); }} title="Player actions" className="shrink-0 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer">
+                          <MoreVertical className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     );
                   })}
@@ -424,6 +492,57 @@ export default function StaffPage() {
           </div>
         </div>
       </div>
+
+      {/* ─── PLAYER QUICK MENU (right-click / ⋯ on Players In-Game) ─── */}
+      {playerMenu && (
+        <div className="fixed inset-0 z-[70]" onClick={() => setPlayerMenu(null)} onContextMenu={(e) => { e.preventDefault(); setPlayerMenu(null); }}>
+          <div className="absolute w-56 bg-[#18181b] border border-zinc-700 rounded-2xl shadow-2xl shadow-black/60 p-1.5 animate-fade-in" style={{ left: playerMenu.x, top: playerMenu.y }} onClick={(e) => e.stopPropagation()}>
+            <p className="px-3 pt-2 pb-1.5 text-[11px] font-bold text-zinc-400 truncate">{playerMenu.name}</p>
+            <button onClick={() => runPlayerAction("teleport", playerMenu.name)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
+              <Navigation className="w-4 h-4 text-sky-400" /> Teleport to them
+            </button>
+            <button onClick={() => { const n = playerMenu.name; setPlayerMenu(null); setPunishTarget(n); setQuickPunish({ action: "warn", reason: "" }); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
+              <Gavel className="w-4 h-4 text-amber-400" /> Punish them
+            </button>
+            <button onClick={() => runPlayerAction("kill", playerMenu.name)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer">
+              <Skull className="w-4 h-4" /> Kill them
+            </button>
+            <button onClick={() => runPlayerAction("jail", playerMenu.name)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
+              <Lock className="w-4 h-4 text-orange-400" /> Jail them
+            </button>
+            <p className="px-3 pt-1.5 pb-1 text-[10px] text-zinc-600">Kill/Jail are logged; punishments go through the normal log.</p>
+          </div>
+        </div>
+      )}
+
+      {/* ─── QUICK PUNISH DIALOG ─── */}
+      {punishTarget && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[80] animate-fade-in" onClick={() => setPunishTarget(null)}>
+          <form onSubmit={submitQuickPunish} className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold text-lg mb-4 flex items-center gap-2"><Gavel className="w-4 h-4 text-amber-400" /> Punish {punishTarget}</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">Action</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {["warn", "kick", "ban"].map((a) => (
+                    <button type="button" key={a} onClick={() => setQuickPunish({ ...quickPunish, action: a })} className={`px-4 py-2 rounded-lg font-bold text-sm transition-all capitalize cursor-pointer ${quickPunish.action === a ? "bg-rose-600 text-white shadow-lg shadow-rose-900/30" : "bg-white/5 text-zinc-400 hover:text-white border border-white/5"}`}>{a}</button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label>
+                <textarea value={quickPunish.reason} onChange={e => setQuickPunish({ ...quickPunish, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why is this player being punished?" />
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button type="button" onClick={() => setPunishTarget(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={loading} className="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer">
+                <Gavel className="w-4 h-4" /> {loading ? "Punishing…" : "Punish"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* ─── EDIT MODAL ─── */}
       {editingLog && (
