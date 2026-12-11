@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,6 +9,14 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   const pathname = usePathname();
   const role = user?.role || null;
   const [openGroups, setOpenGroups] = useState({});
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    const read = () => setHash(window.location.hash || "");
+    read();
+    const iv = setInterval(read, 300);
+    window.addEventListener("hashchange", read);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", read); };
+  }, []);
 
   const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
   const EVERYONE = [...STAFF, "member"];
@@ -55,7 +63,12 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   ];
 
   const itemVisible = (t) => (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user));
-  const childActive = (c) => pathname === c.href.split("#")[0] && !c.href.includes("#");
+  const childActive = (c) => {
+    const idx = c.href.indexOf("#");
+    const base = idx >= 0 ? c.href.slice(0, idx) : c.href;
+    const h = idx >= 0 ? c.href.slice(idx) : "";
+    return pathname === base && hash === h;
+  };
   const groupActive = (g) => g.children.some((c) => pathname === c.href.split("#")[0]);
   const isOpen = (g) => openGroups[g.name] ?? groupActive(g);
 
@@ -75,7 +88,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
               <t.icon className={`w-4 h-4 shrink-0 ${active ? "text-rose-400" : "text-zinc-500"}`} />
             </Link>
             {t.children.map((c) => (
-              <Link key={c.name} href={c.href} title={c.name} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
+              <Link key={c.name} href={c.href} title={c.name} onClick={() => setHash(c.href.includes("#") ? c.href.slice(c.href.indexOf("#")) : "")} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
                 <c.icon className="w-3.5 h-3.5 shrink-0" />
               </Link>
             ))}
@@ -103,6 +116,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
                     key={c.name}
                     href={c.href}
                     title={c.name}
+                    onClick={() => setHash(c.href.includes("#") ? c.href.slice(c.href.indexOf("#")) : "")}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all duration-200 ${
                       ca ? "bg-rose-500/10 text-rose-300" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
                     }`}

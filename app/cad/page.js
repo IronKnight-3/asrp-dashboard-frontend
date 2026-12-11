@@ -83,15 +83,6 @@ export default function CadPage() {
   const [livePlayers, setLivePlayers] = useState([]);
   const [hoverP, setHoverP] = useState(null);
   const charByRoblox = (name) => units.find((u) => (u.robloxUsername || "").toLowerCase() === String(name || "").toLowerCase());
-  useEffect(() => {
-    if (!session?.character?._id) return;
-    let alive = true;
-    const load = () => apiFetch("/api/cad/locations").then((d) => { if (alive) setLivePlayers(d.players || []); }).catch(() => {});
-    load();
-    const iv = setInterval(load, 10000);
-    return () => { alive = false; clearInterval(iv); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.character?._id]);
   const seenPanicIdsRef = useRef(new Set());
   const [units, setUnits] = useState([]);
   const [showClosed, setShowClosed] = useState(false);
@@ -101,6 +92,17 @@ export default function CadPage() {
   const [loginCharId, setLoginCharId] = useState("");
   const [loginPin, setLoginPin] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+
+  // Live player dots poll (declared after `session` — deps array evaluates during render)
+  useEffect(() => {
+    if (!session?.character?._id) return;
+    let alive = true;
+    const load = () => apiFetch("/api/cad/locations").then((d) => { if (alive) setLivePlayers(d.players || []); }).catch(() => {});
+    load();
+    const iv = setInterval(load, 10000);
+    return () => { alive = false; clearInterval(iv); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.character?._id]);
 
   // Create character form
   const [newChar, setNewChar] = useState({ division: "le", name: "", callsign: "", pin: "", pin2: "" });
