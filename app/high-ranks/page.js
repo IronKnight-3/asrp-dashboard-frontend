@@ -1,11 +1,15 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Medal, Lock, RefreshCw, BadgeCheck } from "lucide-react";
+import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
+const BTN_PRIMARY = "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 font-bold transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-2";
+const BTN_GHOST = "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 font-bold transition-all cursor-pointer inline-flex items-center gap-2";
 const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const fmtDT = (d) => d ? new Date(d).toLocaleString() : "—";
+const GUILD_ID = "1459609014475166024";
 
 function EntryList({ obj }) {
   if (!obj || typeof obj !== "object") return obj ? <p className="text-zinc-300 text-sm whitespace-pre-wrap break-words">{String(obj)}</p> : null;
@@ -23,8 +27,255 @@ function EntryList({ obj }) {
   );
 }
 
+// ─── INFRACTIONS (same records + endpoints as Management → Infractions) ───
+const INFRACTION_TYPE_LABELS = {
+  verbal_warning: "Verbal Warning",
+  warning: "Warning",
+  strike: "Strike",
+  suspension: "Suspension",
+  investigation: "Investigation",
+  demotion: "Demotion",
+  termination: "Termination",
+};
+const INFRACTION_STATUS_STYLE = {
+  active: "bg-rose-500/10 text-rose-400 border-rose-500/25",
+  completed: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25",
+  lifted: "bg-amber-500/10 text-amber-400 border-amber-500/25",
+  voided: "bg-zinc-800 text-zinc-500 border-zinc-700",
+};
+function ordinalShort(n) {
+  const v = Number(n) || 0;
+  if (!v) return "";
+  const s = ["th", "st", "nd", "rd"];
+  const m = v % 100;
+  return v + (s[(m >= 11 && m <= 13) ? 0 : (v % 10 > 3 ? 0 : v % 10)] || "th");
+}
+
+function InfractionsPanel() {
+  const [rows, setRows] = useState([]);
+  const [q, setQ] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+
+  const load = useCallback(() => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (statusFilter) params.set("status", statusFilter);
+    if (typeFilter) params.set("type", typeFilter);
+    apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error"));
+  }, [q, statusFilter, typeFilter]);
+  useEffect(load, [load]);
+
+  const endInfraction = async (r, status) => {
+    const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";
+    const ok = await confirmAction({
+      title: `${verb} infraction #${r.caseNumber}?`,
+      message: status === "voided"
+        ? "This marks the case voided in the bot's infraction system (it stops counting toward strike thresholds) and restores any roles the bot stripped for it."
+        : "This ends the case in the bot's infraction system and restores any roles the bot stripped for it.",
+      confirmText: verb,
+      danger: status === "voided",
+    });
+    if (!ok) return;
+    setBusyId(r._id);
+    try {
+      const res = await apiFetch(`/api/management/infractions/${r._id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      const d = await res.json();
+      if (d.success) { notify(`Infraction #${r.caseNumber} ${status}.`, "success"); load(); }
+      else notify(d.error || "Failed to update infraction", "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusyId(null); }
+  };
+
+  // Voided cases are hidden everywhere except an explicit Voided filter (bot parity).
+  const visibleRows = statusFilter === "voided" ? rows : rows.filter(r => r.status !== "voided");
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-white font-extrabold flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-400" /> Staff Infractions ({visibleRows.length})</h3>
+        <div className="flex flex-wrap gap-2">
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} w-52`} />
+          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
+          <button onClick={() => setCreating(true)} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>
+        </div>
+      </div>
+      <p className="text-zinc-500 text-xs">Same records the Discord bot uses — issuing here posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord.</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {visibleRows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">No infractions found.</p> : visibleRows.map(r => (
+          <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-col">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-orange-500/10 text-orange-400 border-orange-500/25 uppercase">{r.typeNumber ? `${ordinalShort(r.typeNumber)} ` : ""}{(INFRACTION_TYPE_LABELS[r.type] || r.type)}</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">#{r.caseNumber}</span>
+                <span className="text-white text-sm font-bold">{r.staffName || r.userId}</span>
+              </div>
+              <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${INFRACTION_STATUS_STYLE[r.status] || INFRACTION_STATUS_STYLE.active}`}>{r.status}</span>
+            </div>
+            <p className="text-zinc-400 text-sm mb-3 flex-1">{r.reason}</p>
+            {r.type === "suspension" && r.endsAt && r.status === "active" && <p className="text-amber-400/90 text-xs mb-2">Suspended until {fmtDT(r.endsAt)}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-3 border-t border-zinc-800/50">
+              <p className="text-zinc-600 text-[10px]">{fmtDT(r.timestamp || r.createdAt)} · by {r.issuerName || r.issuedById}</p>
+              {r.status === "active" && (
+                <div className="flex gap-1.5">
+                  {r.type === "investigation" && <button disabled={busyId === r._id} onClick={() => endInfraction(r, "completed")} title="Complete the investigation" className="inline-flex items-center gap-1 bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><CheckCircle className="w-3 h-3" /> Complete</button>}
+                  <button disabled={busyId === r._id} onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className="bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer">Lift</button>
+                  <button disabled={busyId === r._id} onClick={() => endInfraction(r, "voided")} title="Void — as if it never happened" className="inline-flex items-center gap-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><Ban className="w-3 h-3" /> Void</button>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      {creating && <InfractionModal onClose={() => setCreating(false)} onCreated={load} />}
+    </div>
+  );
+}
+
+function InfractionModal({ onClose, onCreated }) {
+  const [staffList, setStaffList] = useState([]);
+  const [form, setForm] = useState({ staffId: "", type: "warning", reason: "", durationDays: 3, evidenceUrls: "" });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {}); }, []);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const body = {
+        staffId: form.staffId,
+        type: form.type,
+        reason: form.reason,
+        evidenceUrls: form.evidenceUrls.split(/[\s,]+/).filter(Boolean),
+        ...(form.type === "suspension" ? { durationDays: Number(form.durationDays) || 3 } : {}),
+      };
+      const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
+      const d = await r.json();
+      if (d.success) {
+        const del = d.delivered || {};
+        const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
+        notify(`Case #${d.infraction.caseNumber} created.${del.announcement || del.log ? " Posted to Discord." : ""}${del.dm ? " Member DM'd." : ""}${failed}`, failed ? "error" : "success");
+        onCreated(); onClose();
+      } else notify(d.error || "Failed to create infraction", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setSaving(false);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50" onClick={onClose}>
+      <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Infraction</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
+        <div className="space-y-4">
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => setForm({ ...form, staffId: e.target.value })} className={INPUT}><option value="">Select…</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).filter(([k]) => !["demotion", "termination"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord (<code>/infraction</code>) — they need rank changes / management approval.</p>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Evidence URLs</label><input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="Comma separated" className={INPUT} /></div>
+        </div>
+        <div className="flex gap-3 mt-6">
+          <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
+          <button onClick={save} disabled={saving || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}>{saving ? "Saving…" : "Create"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── TICKETS OVERVIEW (read-only, every ticket visible to High Ranks) ───
+const TICKET_STATUS_STYLE = {
+  open: "bg-emerald-500/10 text-emerald-300 border-emerald-500/25",
+  claimed: "bg-blue-500/10 text-blue-300 border-blue-500/25",
+  pending: "bg-amber-500/10 text-amber-300 border-amber-500/25",
+  closed: "bg-zinc-500/10 text-zinc-400 border-zinc-500/25",
+};
+function StatCard({ label, value, sub }) {
+  return (
+    <div className="card p-4">
+      <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest">{label}</p>
+      <p className="text-white font-extrabold text-2xl mt-1">{value}</p>
+      {sub && <p className="text-zinc-500 text-[11px] mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+function TicketsPanel() {
+  const [tickets, setTickets] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState(null);
+  const [status, setStatus] = useState("");
+  const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    const params = new URLSearchParams({ limit: "50" });
+    if (status) params.set("status", status);
+    if (q) params.set("q", q);
+    apiFetch(`/api/highranks/tickets/overview?${params}`)
+      .then(r => r.json())
+      .then(d => { setTickets(Array.isArray(d.tickets) ? d.tickets : []); setTotal(d.total || 0); setStats(d.stats || null); })
+      .catch(e => notify(e.message, "error"))
+      .finally(() => setLoading(false));
+  }, [status, q]);
+  useEffect(load, [load]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-white font-extrabold flex items-center gap-2"><TicketIcon className="w-5 h-5 text-rose-400" /> Ticket Overview</h3>
+        <div className="flex flex-wrap gap-2">
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search opener or ticket #…" className={`${INPUT} w-56`} />
+          <select value={status} onChange={e => setStatus(e.target.value)} className={`${INPUT} w-36`}><option value="">All statuses</option><option value="open">Open</option><option value="claimed">Claimed</option><option value="pending">Pending</option><option value="closed">Closed</option></select>
+          <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
+        </div>
+      </div>
+
+      {stats && (
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <StatCard label="Open now" value={stats.openNow} sub={`${stats.pending} awaiting claim/review`} />
+          <StatCard label="Opened today" value={stats.openedToday} />
+          <StatCard label="Closed today" value={stats.closedToday} />
+          <StatCard label="Matching filter" value={total} sub="all time" />
+        </div>
+      )}
+
+      {loading && tickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">Loading tickets…</p>
+        : tickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">No tickets match.</p>
+        : (
+          <div className="space-y-2">
+            {tickets.map(t => (
+              <div key={t._id} className="bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap hover:border-zinc-700 transition-colors">
+                <div className="min-w-0">
+                  <p className="text-sm text-zinc-200 truncate">
+                    <span className="font-mono text-zinc-500">#{t.ticketNumber ?? "—"}</span>{" "}
+                    <span className="font-bold">{t.typeKey || t.type || "Ticket"}</span>{" "}
+                    <span className="text-zinc-500">· {t.openerUsername || t.openerId || "Unknown"}</span>
+                  </p>
+                  <p className="text-zinc-600 text-[11px] mt-0.5">{fmtDT(t.createdAt)}{t.closedAt ? ` · closed ${fmtDT(t.closedAt)}` : ""}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md border ${TICKET_STATUS_STYLE[t.status] || TICKET_STATUS_STYLE.open}`}>{t.status}</span>
+                  {t.channelId && (
+                    <a href={`https://discord.com/channels/${GUILD_ID}/${t.channelId}`} target="_blank" rel="noreferrer" title="Open ticket channel in Discord" className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 transition-all"><ExternalLink className="w-3 h-3" /> Discord</a>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      <p className="text-zinc-600 text-[11px]">Read-only overview for High Ranks — claim, reply and close tickets in Discord (Management can also close from the web).</p>
+    </div>
+  );
+}
+
+// ─── HIGH RANKS PAGE ───
 export default function HighRanksPage() {
   const [access, setAccess] = useState(null);
+  const [section, setSection] = useState("applications");
   const [view, setView] = useState("pending");
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +305,7 @@ export default function HighRanksPage() {
       <div className="card p-10 text-center max-w-lg mx-auto mt-10">
         <Lock className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
         <h3 className="text-white font-extrabold">High Ranks only</h3>
-        <p className="text-zinc-500 text-sm mt-1.5">Application review from the web dashboard requires your Discord role to be at or above the High Rank role — the same gate the bot uses.</p>
+        <p className="text-zinc-500 text-sm mt-1.5">Application review, infractions and the ticket overview require your Discord role to be at or above the High Rank role — the same gate the bot uses.</p>
       </div>
     );
   }
@@ -76,68 +327,87 @@ export default function HighRanksPage() {
     finally { setBusyId(null); }
   };
 
+  const sectionBtn = (id, label, Icon) => (
+    <button onClick={() => setSection(id)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${section === id ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-2xl font-extrabold text-white flex items-center gap-2.5"><Medal className="w-6 h-6 text-rose-400" /> High Ranks — Applications</h2>
-          <p className="text-zinc-500 text-sm mt-1.5">Review staff applications exactly like the bot: approving assigns the roles, posts the result and DMs the applicant; denying requires a reason.</p>
+          <h2 className="text-2xl font-extrabold text-white flex items-center gap-2.5"><Medal className="w-6 h-6 text-rose-400" /> High Ranks</h2>
+          <p className="text-zinc-500 text-sm mt-1.5">Application review, staff infractions and a ticket overview — gated by your Discord role being at or above High Rank, exactly like the bot.</p>
         </div>
-        <button onClick={load} disabled={loading} className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
-      </div>
-
-      <div className="flex gap-1.5">
-        <button onClick={() => setView("pending")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${view === "pending" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Pending review</button>
-        <button onClick={() => setView("recent")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${view === "recent" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Recent decisions</button>
-      </div>
-
-      {loading ? <p className="text-zinc-500 text-sm italic py-10 text-center">Loading applications…</p>
-        : apps.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">{view === "pending" ? "No applications waiting for review." : "No reviewed applications yet."}</p>
-        : (
-          <div className="space-y-4">
-            {apps.map((a) => (
-              <div key={a.id} className="card p-5">
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div className="min-w-0">
-                    <p className="text-sm">
-                      <span className="text-white font-extrabold">{a.applicantName || a.applicantId}</span>{" "}
-                      <span className="text-zinc-500 font-mono text-xs">{a.applicantId}</span>
-                    </p>
-                    <p className="text-xs text-zinc-400 mt-1">
-                      {a.typeLabel} · submitted {fmtD(a.submittedAt)}
-                      {a.verifiedRoblox && <span className="text-emerald-300 inline-flex items-center gap-1 ml-2"><BadgeCheck className="w-3.5 h-3.5" /> Roblox verified</span>}
-                      {view === "recent" && a.decision && <span className={`ml-2 font-bold ${a.decision === "approved" ? "text-emerald-300" : "text-rose-300"}`}>{a.decision}</span>}
-                    </p>
-                  </div>
-                  {view === "pending" && (
-                    <div className="flex gap-2 shrink-0">
-                      <button disabled={busyId === a.id} onClick={() => decide(a, "approve")} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600/25 transition-all disabled:opacity-50 cursor-pointer">Approve</button>
-                      <button disabled={busyId === a.id} onClick={() => { setDenyFor(denyFor === a.id ? null : a.id); setDenyReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer">Deny</button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="bg-black/40 border border-white/5 rounded-xl p-4 mt-3.5">
-                  <EntryList obj={a.answers} />
-                </div>
-                {a.screening && (
-                  <div className="mt-3">
-                    <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Screening checks</p>
-                    <EntryList obj={a.screening} />
-                  </div>
-                )}
-                {view === "recent" && a.reviewReason && <p className="text-xs text-zinc-400 mt-3">Reason: <span className="text-zinc-200">{a.reviewReason}</span> · reviewed {fmtD(a.reviewedAt)}</p>}
-
-                {denyFor === a.id && (
-                  <div className="flex gap-2 mt-3.5">
-                    <input value={denyReason} onChange={(e) => setDenyReason(e.target.value)} placeholder="Denial reason (required, at least 3 characters) — sent to the applicant" className={INPUT} />
-                    <button disabled={busyId === a.id || denyReason.trim().length < 3} onClick={() => decide(a, "deny")} className="text-xs font-bold px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shrink-0 disabled:opacity-50 cursor-pointer">Confirm deny</button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+        {section === "applications" && (
+          <button onClick={load} disabled={loading} className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
         )}
+      </div>
+
+      <div className="flex gap-1.5 flex-wrap">
+        {sectionBtn("applications", "Applications", Medal)}
+        {sectionBtn("infractions", "Infractions", FileWarning)}
+        {sectionBtn("tickets", "Tickets", TicketIcon)}
+      </div>
+
+      {section === "infractions" && <InfractionsPanel />}
+      {section === "tickets" && <TicketsPanel />}
+
+      {section === "applications" && (
+        <>
+          <div className="flex gap-1.5">
+            <button onClick={() => setView("pending")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${view === "pending" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Pending review</button>
+            <button onClick={() => setView("recent")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${view === "recent" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Recent decisions</button>
+          </div>
+
+          {loading ? <p className="text-zinc-500 text-sm italic py-10 text-center">Loading applications…</p>
+            : apps.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">{view === "pending" ? "No applications waiting for review." : "No reviewed applications yet."}</p>
+            : (
+              <div className="space-y-4">
+                {apps.map((a) => (
+                  <div key={a.id} className="card p-5">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="min-w-0">
+                        <p className="text-sm">
+                          <span className="text-white font-extrabold">{a.applicantName || a.applicantId}</span>{" "}
+                          <span className="text-zinc-500 font-mono text-xs">{a.applicantId}</span>
+                        </p>
+                        <p className="text-xs text-zinc-400 mt-1">
+                          {a.typeLabel} · submitted {fmtD(a.submittedAt)}
+                          {a.verifiedRoblox && <span className="text-emerald-300 inline-flex items-center gap-1 ml-2"><BadgeCheck className="w-3.5 h-3.5" /> Roblox verified</span>}
+                          {view === "recent" && a.decision && <span className={`ml-2 font-bold ${a.decision === "approved" ? "text-emerald-300" : "text-rose-300"}`}>{a.decision}</span>}
+                        </p>
+                      </div>
+                      {view === "pending" && (
+                        <div className="flex gap-2 shrink-0">
+                          <button disabled={busyId === a.id} onClick={() => decide(a, "approve")} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600/25 transition-all disabled:opacity-50 cursor-pointer">Approve</button>
+                          <button disabled={busyId === a.id} onClick={() => { setDenyFor(denyFor === a.id ? null : a.id); setDenyReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer">Deny</button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-black/40 border border-white/5 rounded-xl p-4 mt-3.5">
+                      <EntryList obj={a.answers} />
+                    </div>
+                    {a.screening && (
+                      <div className="mt-3">
+                        <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Screening checks</p>
+                        <EntryList obj={a.screening} />
+                      </div>
+                    )}
+                    {view === "recent" && a.reviewReason && <p className="text-xs text-zinc-400 mt-3">Reason: <span className="text-zinc-200">{a.reviewReason}</span> · reviewed {fmtD(a.reviewedAt)}</p>}
+
+                    {denyFor === a.id && (
+                      <div className="flex gap-2 mt-3.5">
+                        <input value={denyReason} onChange={(e) => setDenyReason(e.target.value)} placeholder="Denial reason (required, at least 3 characters) — sent to the applicant" className={INPUT} />
+                        <button disabled={busyId === a.id || denyReason.trim().length < 3} onClick={() => decide(a, "deny")} className="text-xs font-bold px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shrink-0 disabled:opacity-50 cursor-pointer">Confirm deny</button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+        </>
+      )}
     </div>
   );
 }
