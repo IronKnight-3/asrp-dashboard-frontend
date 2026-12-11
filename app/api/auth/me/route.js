@@ -20,6 +20,7 @@ export async function GET(request) {
 
   let role = null;
   let isMember = false;
+  let isServerOwner = false;
   const accessToken = request.cookies.get('discord_token')?.value;
   if (accessToken) {
     try {
@@ -32,11 +33,12 @@ export async function GET(request) {
         const data = await r.json();
         role = data.role || null;
         isMember = !!data.isMember || role === 'member';
+        isServerOwner = !!data.isServerOwner;
       }
     } catch {
       role = null; // API unreachable — pages still gate server-side via the API
     }
   }
 
-  return NextResponse.json({ user, role, isMember });
+  return NextResponse.json({ user, role, isMember, isServerOwner });
 }
