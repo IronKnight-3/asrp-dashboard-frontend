@@ -1,5 +1,6 @@
 "use client";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store } from "lucide-react";
+import { useState } from "react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -7,30 +8,124 @@ import { ROLE_LABELS } from "@/lib/roles";
 export default function Sidebar({ user, collapsed = false, onToggleCollapse = null }) {
   const pathname = usePathname();
   const role = user?.role || null;
+  const [openGroups, setOpenGroups] = useState({});
 
   const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
-  const tabs = [
-    { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
-    { name: "Play", href: "/play", icon: Gamepad2, roles: [...STAFF, "member"] },
-    { name: "CAD", href: "/cad", icon: Siren, roles: [...STAFF, "member"] },
-    { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
-    { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
-    { name: "High Ranks", href: "/high-ranks", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess },
-    { name: "Report Player", href: "/report", icon: Flag, roles: [...STAFF, "member"] },
-    { name: "Suggestions", href: "/suggestions", icon: Lightbulb, roles: [...STAFF, "member"] },
-    { name: "Appeals", href: "/appeals", icon: Scale, roles: [...STAFF, "member"] },
-    { name: "Licenses", href: "/licenses", icon: CreditCard, roles: [...STAFF, "member"] },
-    { name: "Businesses", href: "/businesses", icon: Store, roles: [...STAFF, "member"] },
-    { name: "Court", href: "/court", icon: Gavel, roles: [...STAFF, "member"] },
-    { name: "Management", href: "/management", icon: BarChart3, roles: ["management", "ownership"] },
-    { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
-    { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },
+  const EVERYONE = [...STAFF, "member"];
+  const MGMT = ["management", "ownership"];
+
+  // Grouped nav: main → CAD dropdown → community → staff → management.
+  // Fail closed: while the role is loading (or unresolved) nothing shows
+  // rather than flashing every link (High Ranks still relies on its
+  // flag). The API enforces access server-side regardless.
+  const sections = [
+    { id: "main", label: null, items: [
+      { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
+      { name: "Play", href: "/play", icon: Gamepad2, roles: EVERYONE },
+    ]},
+    { id: "cad", label: "CAD System", items: [
+      { name: "CAD", kind: "group", icon: Siren, roles: EVERYONE, children: [
+        { name: "CAD Board", href: "/cad", icon: Siren },
+        { name: "Licenses", href: "/licenses", icon: CreditCard },
+        { name: "Businesses", href: "/businesses", icon: Store },
+        { name: "Court", href: "/court", icon: Gavel },
+      ]},
+    ]},
+    { id: "community", label: "Community", items: [
+      { name: "Suggestions", href: "/suggestions", icon: Lightbulb, roles: EVERYONE },
+      { name: "Appeals", href: "/appeals", icon: Scale, roles: EVERYONE },
+      { name: "Report Player", href: "/report", icon: Flag, roles: EVERYONE },
+    ]},
+    { id: "staff", label: "Staff", items: [
+      { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
+      { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
+      { name: "High Ranks", href: "/high-ranks", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess },
+    ]},
+    { id: "management", label: "Management", items: [
+      { name: "Management", kind: "group", icon: BarChart3, roles: MGMT, children: [
+        { name: "Overview", href: "/management", icon: BarChart3 },
+        { name: "Applications", href: "/management#applications", icon: ClipboardList },
+        { name: "Infractions", href: "/management#infractions", icon: FileWarning },
+        { name: "Call Analytics", href: "/management#calls", icon: MapIcon },
+        { name: "Funnel", href: "/management#funnel", icon: BarChart3 },
+      ]},
+      { name: "Administration", href: "/administration", icon: Crown, roles: ["ownership"] },
+      { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },
+    ]},
   ];
 
-  // Fail closed: while the role is loading (or unresolved) show nothing
-  // rather than flashing every link. Community members (role 'member')
-  // only ever see Play. The API enforces access server-side regardless.
-  const visibleTabs = tabs.filter((t) => (role && t.roles.includes(role)) || (t.flag && t.flag(user)));
+  const itemVisible = (t) => (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user));
+  const childActive = (c) => pathname === c.href.split("#")[0] && !c.href.includes("#");
+  const groupActive = (g) => g.children.some((c) => pathname === c.href.split("#")[0]);
+  const isOpen = (g) => openGroups[g.name] ?? groupActive(g);
+
+  const linkCls = (active) => `flex items-center ${collapsed ? "justify-center px-0" : "gap-3 px-3"} py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 group ${
+    active
+      ? "bg-rose-500/10 text-rose-300 border border-rose-500/25 shadow-[0_0_18px_rgba(225,29,72,0.12)]"
+      : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100 border border-transparent"
+  }`;
+
+  const renderItem = (t) => {
+    if (t.kind === "group") {
+      const active = groupActive(t);
+      if (collapsed) {
+        return (
+          <div key={t.name} className="space-y-1">
+            <Link href={t.children[0].href} title={t.name} className={linkCls(active)}>
+              <t.icon className={`w-4 h-4 shrink-0 ${active ? "text-rose-400" : "text-zinc-500"}`} />
+            </Link>
+            {t.children.map((c) => (
+              <Link key={c.name} href={c.href} title={c.name} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
+                <c.icon className="w-3.5 h-3.5 shrink-0" />
+              </Link>
+            ))}
+          </div>
+        );
+      }
+      const open = isOpen(t);
+      return (
+        <div key={t.name}>
+          <button
+            onClick={() => setOpenGroups((s) => ({ ...s, [t.name]: !open }))}
+            className={`w-full cursor-pointer ${linkCls(active)}`}
+            aria-expanded={open}
+          >
+            <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
+            <span className="truncate">{t.name}</span>
+            <ChevronDown className={`w-4 h-4 ml-auto shrink-0 text-zinc-500 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+          </button>
+          {open && (
+            <div className="ml-4 mt-1 space-y-0.5 border-l border-white/10 pl-2">
+              {t.children.map((c) => {
+                const ca = childActive(c);
+                return (
+                  <Link
+                    key={c.name}
+                    href={c.href}
+                    title={c.name}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all duration-200 ${
+                      ca ? "bg-rose-500/10 text-rose-300" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
+                    }`}
+                  >
+                    <c.icon className={`w-3.5 h-3.5 shrink-0 ${ca ? "text-rose-400" : "text-zinc-500"}`} />
+                    <span className="truncate">{c.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+    const active = pathname === t.href;
+    return (
+      <Link key={t.name} href={t.href} title={t.name} className={linkCls(active)}>
+        <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
+        {!collapsed && <span className="truncate">{t.name}</span>}
+        {!collapsed && active && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)] shrink-0" />}
+      </Link>
+    );
+  };
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -58,32 +153,26 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       )}
 
       {/* Nav */}
-      <nav className="flex-1 p-3.5 space-y-1 overflow-y-auto min-h-0">
-        {!collapsed && <p className="px-3 text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2.5 mt-1">Menu</p>}
-        {visibleTabs.map((t) => {
-          const active = pathname === t.href;
+      <nav className="flex-1 p-3.5 space-y-4 overflow-y-auto min-h-0">
+        {sections.map((sec) => {
+          const items = sec.items.filter(itemVisible);
+          if (!items.length) return null;
           return (
-            <Link
-              key={t.name}
-              href={t.href}
-              title={t.name}
-              className={`flex items-center ${collapsed ? "justify-center px-0" : "gap-3 px-3"} py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 group ${
-                active
-                  ? "bg-rose-500/10 text-rose-300 border border-rose-500/25 shadow-[0_0_18px_rgba(225,29,72,0.12)]"
-                  : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100 border border-transparent"
-              }`}
-            >
-              <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
-              {!collapsed && <span className="truncate">{t.name}</span>}
-              {!collapsed && active && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)] shrink-0" />}
-            </Link>
+            <div key={sec.id}>
+              {!collapsed && sec.label && (
+                <p className="px-3 text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 mt-1">{sec.label}</p>
+              )}
+              <div className="space-y-1">
+                {items.map(renderItem)}
+              </div>
+            </div>
           );
         })}
       </nav>
 
       {/* User Profile */}
       <div className="p-3.5 border-t border-white/5 shrink-0">
-        <div className={`flex items-center ${collapsed ? "justify-center px-2 flex-col gap-2" : "gap-3"} bg-white/[0.03] p-3 rounded-xl border border-white/5 mb-3 hover:border-white/10 transition-colors`}> 
+        <div className={`flex items-center ${collapsed ? "justify-center px-2 flex-col gap-2" : "gap-3"} bg-white/[0.03] p-3 rounded-xl border border-white/5 mb-3 hover:border-white/10 transition-colors`}>
           {user.avatar ? (
             <img src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`} className="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0" alt="" />
           ) : (

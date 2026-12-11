@@ -47,7 +47,13 @@ export default function ManagementPage() {
   const [role, setRole] = useState(null);
   const [staffFilter, setStaffFilter] = useState(""); // set from Staff tab -> Infractions tab
 
-  useEffect(() => { fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.role)).catch(() => {}); }, []);
+  useEffect(() => {
+    fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.role)).catch(() => {});
+    const applyHash = () => { const h = (window.location.hash || "").replace("#", ""); if (h) setTab(h); };
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, []);
 
   return (
     <div className="space-y-6 animate-fade-in">

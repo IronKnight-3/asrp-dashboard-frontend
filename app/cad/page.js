@@ -31,7 +31,7 @@ const CAD_PLACES = [
 ];
 // Official ER:LC map image (api.erlc.gg) as the live-map backdrop.
 // Override with NEXT_PUBLIC_CAD_MAP_URL (e.g. a self-hosted copy).
-const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "https://api.erlc.gg/maps/summer_blank.png";
+const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "/erlc-map.jpg";
 function matchPlace(text) {
   const t = String(text || "").toLowerCase();
   return CAD_PLACES.find((p) => t.includes(p.name.toLowerCase()) || t.includes(p.name.toLowerCase().split(" ")[0])) || null;
