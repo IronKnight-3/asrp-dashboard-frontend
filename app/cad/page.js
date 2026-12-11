@@ -32,6 +32,14 @@ const CAD_PLACES = [
 // Official ER:LC map image (api.erlc.gg) as the live-map backdrop.
 // Override with NEXT_PUBLIC_CAD_MAP_URL (e.g. a self-hosted copy).
 const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "/erlc-map.jpg";
+// ER:LC player locations: centre-origin coords over the 5355px official map
+// (X right+, Z down+ per apidocs.erlc.gg) → normalised onto the 800x500 view.
+const ERLC_HALF = 2677.5;
+const playerXY = (p) => ({
+  x: Math.min(800, Math.max(0, ((p.x / ERLC_HALF) + 1) / 2 * 800)),
+  y: Math.min(500, Math.max(0, ((p.z / ERLC_HALF) + 1) / 2 * 500)),
+});
+const DIV_DOT = { le: "#60a5fa", fd: "#f87171", dot: "#fbbf24", civ: "#c084fc" };
 function matchPlace(text) {
   const t = String(text || "").toLowerCase();
   return CAD_PLACES.find((p) => t.includes(p.name.toLowerCase()) || t.includes(p.name.toLowerCase().split(" ")[0])) || null;
@@ -72,6 +80,18 @@ export default function CadPage() {
   const [panics, setPanics] = useState([]);
   const [canPanicAck, setCanPanicAck] = useState([]);
   const [mapImgOk, setMapImgOk] = useState(true);
+  const [livePlayers, setLivePlayers] = useState([]);
+  const [hoverP, setHoverP] = useState(null);
+  const charByRoblox = (name) => units.find((u) => (u.robloxUsername || "").toLowerCase() === String(name || "").toLowerCase());
+  useEffect(() => {
+    if (!session?.character?._id) return;
+    let alive = true;
+    const load = () => apiFetch("/api/cad/locations").then((d) => { if (alive) setLivePlayers(d.players || []); }).catch(() => {});
+    load();
+    const iv = setInterval(load, 10000);
+    return () => { alive = false; clearInterval(iv); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.character?._id]);
   const seenPanicIdsRef = useRef(new Set());
   const [units, setUnits] = useState([]);
   const [showClosed, setShowClosed] = useState(false);
@@ -1059,6 +1079,7 @@ export default function CadPage() {
       {tab && tab !== "civmine" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
           <h2 className="text-white font-extrabold flex items-center gap-2"><MapPin className="w-4 h-4 text-rose-400" /> Live map — {DIV_LABELS[tab]}</h2>
+          <div className="relative">
           <svg viewBox="0 0 800 500" className="w-full rounded-xl border border-white/10 bg-[#0a0f14]">
             {mapImgOk ? (
               <>
@@ -1074,9 +1095,7 @@ export default function CadPage() {
                 <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
               </>
             )}
-            {CAD_PLACES.map((p) => (
-              <g key={p.name}><circle cx={p.x} cy={p.y} r="3" fill="#71717a" /><text x={p.x + 7} y={p.y + 4} fontSize="11" fill="#a1a1aa">{p.name}</text></g>
-            ))}
+            {/* town name labels removed per request — live player dots render below */}
             {calls.filter((c) => c.status !== "closed").map((c) => {
               const p = matchPlace(`${c.location} ${c.description || ""}`);
               if (!p) return null;
@@ -1087,8 +1106,30 @@ export default function CadPage() {
                 </g>
               );
             })}
+            {livePlayers.map((p, i) => {
+              const xy = playerXY(p);
+              const ch = charByRoblox(p.username);
+              const col = ch ? (DIV_DOT[tab] || "#34d399") : "#a1a1aa";
+              return (
+                <g key={`${p.username}-${i}`} className="cursor-pointer" onMouseEnter={() => setHoverP({ p, ch, x: xy.x, y: xy.y })} onMouseLeave={() => setHoverP(null)} onClick={() => setHoverP((h) => (h && h.p.username === p.username ? null : { p, ch, x: xy.x, y: xy.y }))}>
+                  <title>{p.username}</title>
+                  {p.wantedStars > 0 && <circle cx={xy.x} cy={xy.y} r="8.5" fill="none" stroke="#ef4444" strokeWidth="1.5" opacity="0.85" />}
+                  <circle cx={xy.x} cy={xy.y} r={ch ? 4.5 : 3.5} fill={col} fillOpacity={ch ? 1 : 0.55} stroke="#000" strokeOpacity="0.5" strokeWidth="0.75" />
+                </g>
+              );
+            })}
           </svg>
-          <p className="text-zinc-500 text-[11px]">Pins match call locations by place name (put the town in the location field). Click a pin for details. {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).length > 0 && <>Unlocated: {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).map((c) => c.location).join(" · ")}</>}</p>
+          {hoverP && (
+            <div className="absolute z-10 pointer-events-none rounded-xl border border-white/15 bg-zinc-950/95 px-3 py-2 text-[12px] shadow-xl max-w-[260px]" style={{ left: `${Math.min(72, Math.max(1, (hoverP.x / 800) * 100))}%`, top: `${Math.max(2, (hoverP.y / 500) * 100)}%`, transform: "translate(12px,-115%)" }}>
+              <p className="text-white font-extrabold">{hoverP.p.username}{hoverP.p.callsign ? <span className="text-rose-300 font-bold"> · {hoverP.p.callsign}</span> : null}</p>
+              <p className="text-zinc-300">{[hoverP.p.street, hoverP.p.postal ? `Postal ${hoverP.p.postal}` : "", hoverP.p.building ? `#${hoverP.p.building}` : ""].filter(Boolean).join(" · ") || "Location not reported"}</p>
+              {hoverP.p.team ? <p className="text-zinc-500">ER:LC team: {hoverP.p.team}</p> : null}
+              {hoverP.ch ? <p className="text-emerald-300 font-semibold">CAD: {hoverP.ch.firstName} {hoverP.ch.lastName}{hoverP.ch.callsign ? ` · ${hoverP.ch.callsign}` : ""}</p> : <p className="text-zinc-500">Not on this board&apos;s roster</p>}
+              {hoverP.p.wantedStars > 0 ? <p className="text-red-400 font-bold">⭐ {hoverP.p.wantedStars} wanted star{hoverP.p.wantedStars > 1 ? "s" : ""}</p> : null}
+            </div>
+          )}
+          </div>
+          <p className="text-zinc-500 text-[11px]">Live dots = players in-game now (colored = on this board&apos;s roster, gray = in-game but not on this board, red ring = wanted). Hover/tap a dot for name + street. Call pins match place names — click a pin for details. {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).length > 0 && <>Unlocated: {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).map((c) => c.location).join(" · ")}</>}</p>
         </div>
       )}
 
