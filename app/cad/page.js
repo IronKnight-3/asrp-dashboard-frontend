@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall } from "lucide-react";
+import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -21,6 +21,22 @@ const S_STYLES = {
 async function j(path, opts = {}) {
   const r = await apiFetch(path, opts);
   return r.json().catch(() => ({}));
+}
+function speakText(text) {
+  try {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.05;
+    u.pitch = 1;
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+function speakCall(call) {
+  const p = call.priority === 1 ? "Priority 1 critical" : call.priority === 2 ? "Priority 2" : "Priority 3";
+  const src = call.source === "erlc" ? "New ER:LC call. " : "New call. ";
+  const where = call.location && call.location !== "Not provided" ? ` at ${call.location}` : "";
+  const unit = call.assignedCallsign ? `. Assigned to ${call.assignedCallsign}` : "";
+  speakText(`${src}${p}. ${call.type}${where}${unit}.`);
 }
 function fmtTime(iso) {
   if (!iso) return "";
@@ -58,6 +74,46 @@ export default function CadPage() {
   tabRef.current = tab;
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
+  // Voice dispatch: read new calls out loud (browser TTS, no key needed)
+  const [voiceOn, setVoiceOn] = useState(false);
+  const voiceRef = useRef(false);
+  const seenCallIdsRef = useRef(null);
+  const myAssignedRef = useRef(new Set());
+  useEffect(() => {
+    try { const v = localStorage.getItem("aksrp-cad-voice") === "1"; setVoiceOn(v); voiceRef.current = v; } catch {}
+  }, []);
+  function toggleVoice() {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    voiceRef.current = next;
+    try { localStorage.setItem("aksrp-cad-voice", next ? "1" : "0"); } catch {}
+    try { window.speechSynthesis?.cancel(); } catch {}
+    if (next) speakText("Voice dispatch on. New calls will be read out loud.");
+    else notify("Voice dispatch muted.");
+  }
+  function announceCalls(list) {
+    if (!Array.isArray(list)) return;
+    const myId = sessionRef.current?.character?._id;
+    if (!seenCallIdsRef.current) {
+      seenCallIdsRef.current = new Set(list.map((c) => c._id));
+      if (myId) list.forEach((c) => { if (c.assignedCharacterId === myId) myAssignedRef.current.add(c._id); });
+      return; // first load: mark existing calls seen, don't read the backlog
+    }
+    const fresh = list.filter((c) => !seenCallIdsRef.current.has(c._id));
+    fresh.forEach((c) => seenCallIdsRef.current.add(c._id));
+    if (voiceRef.current && fresh.length && fresh.length <= 3) {
+      [...fresh].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)).forEach(speakCall);
+    }
+    if (myId) {
+      list.forEach((c) => {
+        if (c.assignedCharacterId === myId && !myAssignedRef.current.has(c._id)) {
+          myAssignedRef.current.add(c._id);
+          if (voiceRef.current) speakText(`You have been assigned. ${c.type}${c.location && c.location !== "Not provided" ? ` at ${c.location}` : ""}.`);
+        }
+      });
+    }
+  }
 
   const loadAccess = useCallback(async () => {
     const d = await j("/api/cad/access").catch(() => ({}));
@@ -109,14 +165,14 @@ export default function CadPage() {
     try {
       if (t === "civmine") {
         const d = await j("/api/cad/calls?mine=1").catch(() => ({}));
-        if (Array.isArray(d.calls)) setCalls(d.calls);
+        if (Array.isArray(d.calls)) { announceCalls(d.calls); setCalls(d.calls); }
         setUnits([]);
       } else {
         const [cd, ud] = await Promise.all([
           j(`/api/cad/calls?division=${t}&includeClosed=1`).catch(() => ({})),
           j(`/api/cad/units?division=${t}`).catch(() => ({})),
         ]);
-        if (Array.isArray(cd.calls)) setCalls(cd.calls);
+        if (Array.isArray(cd.calls)) { announceCalls(cd.calls); setCalls(cd.calls); }
         if (Array.isArray(ud.units)) setUnits(ud.units);
       }
     } catch {}
@@ -290,6 +346,9 @@ export default function CadPage() {
           )}
           <button onClick={() => loadBoard(tab)} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">
             <Radio className="w-4 h-4" /> Refresh
+          </button>
+          <button onClick={toggleVoice} title={voiceOn ? "Mute voice dispatch" : "Read new calls out loud"} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${voiceOn ? "border-rose-500/50 bg-rose-500/15 text-rose-200" : "border-zinc-700 bg-zinc-800/70 text-zinc-200 hover:bg-zinc-800"}`}>
+            {voiceOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />} {voiceOn ? "Voice On" : "Voice"}
           </button>
         </div>
       </div>
