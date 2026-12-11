@@ -38,8 +38,8 @@ export default function AppealsPage() {
   const [form, setForm] = useState({ type: "ban", robloxUsername: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
   const [submitting, setSubmitting] = useState(false);
 
-  const loadMine = () => {
-    setLoadingMine(true);
+  const loadMine = (silent = false) => {
+    if (!silent) setLoadingMine(true);
     apiFetch("/api/appeals/mine")
       .then((r) => r.json())
       .then((d) => setMine(Array.isArray(d) ? d : []))
@@ -49,8 +49,22 @@ export default function AppealsPage() {
 
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setUser(d.user || null)).catch(() => {});
-    apiFetch("/api/appeals/context").then((r) => r.json()).then((d) => { if (d && !d.error) setContext(d); }).catch(() => {});
+    apiFetch("/api/appeals/context").then((r) => r.json()).then((d) => {
+      if (d && !d.error) {
+        setContext(d);
+        // Default to an appeal type the account is actually eligible for.
+        if (d.eligibility) {
+          setForm((prev) => (d.eligibility[prev.type] === false ? { ...prev, type: "other" } : prev));
+        }
+      }
+    }).catch(() => {});
     loadMine();
+    // Keep the tracker fresh while staff review (decisions can land at any
+    // time): silent refetch every 30s and whenever the tab regains focus.
+    const interval = setInterval(() => loadMine(true), 30000);
+    const onFocus = () => loadMine(true);
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(interval); window.removeEventListener("focus", onFocus); };
   }, []);
 
   const submit = async (e) => {
@@ -124,8 +138,15 @@ export default function AppealsPage() {
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-1.5">Appeal type</label>
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>
-              {APPEAL_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {APPEAL_TYPES.map((t) => {
+                const ineligible = context?.eligibility && context.eligibility[t.value] === false;
+                const suffix = t.value === "ban" ? " (no ban on record)" : t.value === "kick" ? " (no kick on record)" : t.value === "ticket_blacklist" ? " (not blacklisted)" : "";
+                return <option key={t.value} value={t.value} disabled={ineligible}>{t.label}{ineligible ? suffix : ""}</option>;
+              })}
             </select>
+            {form.type !== "other" && context?.eligibility && context.eligibility[form.type] === false && (
+              <p className="text-amber-300/90 text-[11px] mt-1.5">No matching record for this type — choose &quot;Something else&quot; and explain what happened.</p>
+            )}
           </div>
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-1.5">Roblox username <span className="text-zinc-600 font-normal">(optional)</span></label>
