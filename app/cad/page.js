@@ -78,6 +78,16 @@ export default function CadPage() {
   const [tab, setTab] = useState(null);
   const [calls, setCalls] = useState([]);
   const [panics, setPanics] = useState([]);
+  const [panicSound, setPanicSound] = useState(() => { try { return localStorage.getItem("cad-panic-sound") === "1"; } catch { return false; } });
+  const panicSoundRef = useRef(false);
+  useEffect(() => { panicSoundRef.current = panicSound; }, [panicSound]);
+  const togglePanicSound = () => {
+    const next = !panicSound;
+    setPanicSound(next);
+    try { localStorage.setItem("cad-panic-sound", next ? "1" : "0"); } catch {}
+    if (next && "Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+    if (next) notify("Panic sound alerts ON — you hear a beep + browser notification for new panics, even in a background tab.");
+  };
   const [canPanicAck, setCanPanicAck] = useState([]);
   const [mapImgOk, setMapImgOk] = useState(true);
   const [livePlayers, setLivePlayers] = useState([]);
@@ -586,6 +596,13 @@ export default function CadPage() {
         if (fresh.length) {
           fresh.forEach((p) => seenPanicIdsRef.current.add(p._id));
           if (voiceRef.current) speakText(`Panic button activated by ${fresh[0].callsign}, ${DIV_LABELS[fresh[0].division] || fresh[0].division}.`);
+          if (panicSoundRef.current) {
+            try {
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (Ctx) { const ctx = new Ctx(); [0, 0.25].forEach((off) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = 880; g.gain.value = 0.1; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + off); o.stop(ctx.currentTime + off + 0.16); }); }
+            } catch {}
+            try { if ("Notification" in window && Notification.permission === "granted") new Notification(`🚨 PANIC — ${fresh[0].callsign} · ${fresh[0].name}`, { body: `${DIV_LABELS[fresh[0].division] || fresh[0].division}${fresh[0].location ? ` · ${fresh[0].location}` : ""}` }); } catch {}
+          }
         }
         setPanics(d.panics);
       }
@@ -978,6 +995,7 @@ export default function CadPage() {
               <span key={u._id} className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/60 px-2.5 py-1 text-xs text-zinc-300">
                 <span className={`w-2 h-2 rounded-full ${u.available ? "bg-emerald-400" : "bg-zinc-600"}`} />
                 {u.callsign} · {u.name}
+                {liveSessions.some((s) => String(s.characterId) === String(u._id)) && <span className="text-[10px] font-bold text-white bg-red-600 rounded-full px-1.5 py-0.5 animate-pulse" title="Broadcasting live bodycam">● LIVE</span>}
                 <span className="text-zinc-500">({u.activeCalls || 0} active)</span>
               </span>
             ))}
@@ -991,6 +1009,7 @@ export default function CadPage() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-white font-extrabold flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Radio — VC ten-codes</h2>
             <button onClick={toggleListen} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${listening ? "bg-rose-600 border-rose-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />} {listening ? "Stop listening" : "Listen for ten-codes"}</button>
+            <button onClick={togglePanicSound} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold ${panicSound ? "bg-red-600 border-red-500 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"}`}>{panicSound ? "🔊" : "🔇"} Panic alerts</button>
           </div>
           <p className="text-zinc-500 text-xs">Heard a ten-code in VC? Click it (or say it with <span className="text-zinc-300 font-bold">Listen</span> on — Chrome/Edge) and dispatch acts: call-type codes create a call and AI-assign the least busy unit, <span className="font-mono text-rose-300">10-19</span> marks the dispatched call enroute, <span className="font-mono text-rose-300">10-8 / 10-7</span> set the picked unit in/out of service.</p>
           <div className="flex flex-wrap gap-2">
@@ -1300,10 +1319,23 @@ export default function CadPage() {
           </div>
           {(flags.warrants || []).length > 0 && (
             <div className="space-y-1.5">
+              <p className="text-xs font-bold text-amber-300">🏆 Most Wanted — longest outstanding:</p>
+              {[...flags.warrants].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)).slice(0, 5).map((w, i) => (
+                <div key={`mw-${w._id}`} className="flex items-center gap-2 text-sm bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-1.5">
+                  <span className="font-extrabold text-amber-300">#{i + 1}</span>
+                  <span className="flex-1 text-amber-100 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}</span>
+                  <span className="text-[11px] text-zinc-500">out {Math.max(0, Math.floor((Date.now() - new Date(w.createdAt || Date.now()).getTime()) / 86400000))}d{w.hearingAt ? ` · ⚖️ ${new Date(w.hearingAt).toLocaleDateString()}` : ""}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {(flags.warrants || []).length > 0 && (
+            <div className="space-y-1.5">
               <p className="text-xs font-bold text-zinc-400">Active warrants on this board:</p>
               {flags.warrants.map((w) => (
                 <div key={w._id} className="flex items-center gap-2 text-sm bg-red-500/5 border border-red-500/20 rounded-lg px-3 py-1.5">
-                  <span className="flex-1 text-red-200 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}</span>
+                  <span className="flex-1 text-red-200 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}{w.hearingAt ? <span className="text-violet-300 font-semibold"> · ⚖️ Hearing {new Date(w.hearingAt).toLocaleDateString()}</span> : null}</span>
+                  {w.expiresAt && <span className={`text-[11px] font-bold shrink-0 ${new Date(w.expiresAt) < new Date() ? "text-red-400" : "text-zinc-500"}`}>{new Date(w.expiresAt) < new Date() ? "EXPIRED" : `expires ${new Date(w.expiresAt).toLocaleDateString()}`}</span>}
                   <button onClick={() => clearWarrant(w._id)} className="text-[11px] font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-red-600/40 border border-white/10 rounded-lg px-2 py-1 rounded">Clear</button>
                 </div>
               ))}

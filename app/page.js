@@ -29,6 +29,7 @@ export default function Home() {
   const [statusData, setStatusData] = useState(null);
   const [hist, setHist] = useState(null);
   const [recent, setRecent] = useState([]);
+  const [boards, setBoards] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -56,6 +57,7 @@ export default function Home() {
   useEffect(() => {
     apiFetch("/api/status").then((r) => r.json()).then((d) => { if (d && !d.error) setStatusData(d); }).catch(() => {});
     apiFetch("/api/status/history?hours=24").then((r) => r.json()).then((d) => { if (d && !d.error && Array.isArray(d.samples) && d.samples.length >= 2) setHist(d); }).catch(() => {});
+    apiFetch("/api/leaderboards").then((r) => r.json()).then((d) => { if (d && !d.error) setBoards(d); }).catch(() => {});
   }, []);
 
   if (loading) return null;
@@ -106,6 +108,33 @@ export default function Home() {
           </div>
         ))}
       </div>
+
+      {boards && (boards.units?.length || boards.earners?.length || boards.compliant?.length || boards.richest?.length) && (
+        <div className="card p-5">
+          <h2 className="text-white font-extrabold mb-1">🏆 Leaderboards</h2>
+          <p className="text-zinc-500 text-xs mb-4">Busiest units (7 days) · top earners, most compliant and richest (30 days).</p>
+          <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {[
+              { title: "🚨 Busiest units", sub: "calls handled · 7d", rows: boards.units, fmt: (r) => `${r.count} calls` },
+              { title: "💰 Top earners", sub: "income · 30d", rows: boards.earners, fmt: (r) => `$${Number(r.total).toLocaleString()}` },
+              { title: "😇 Most compliant", sub: "fines paid · 30d", rows: boards.compliant, fmt: (r) => `${r.count} paid` },
+              { title: "🏦 Richest players", sub: "current balance", rows: boards.richest, fmt: (r) => `$${Number(r.balance).toLocaleString()}` },
+            ].map((col) => (
+              <div key={col.title} className="bg-black/40 border border-white/5 rounded-xl p-3.5">
+                <p className="text-white text-xs font-extrabold">{col.title}</p>
+                <p className="text-zinc-600 text-[10px] mb-2 uppercase tracking-wider font-bold">{col.sub}</p>
+                {col.rows?.length ? col.rows.map((r, i) => (
+                  <div key={i} className="flex items-center gap-2 text-sm py-1">
+                    <span className={`font-extrabold w-5 shrink-0 ${i === 0 ? "text-amber-300" : i === 1 ? "text-zinc-300" : i === 2 ? "text-amber-600" : "text-zinc-600"}`}>{i + 1}</span>
+                    <span className="text-zinc-200 font-semibold truncate flex-1">{r.name}</span>
+                    <span className="text-zinc-500 text-xs font-bold shrink-0">{col.fmt(r)}</span>
+                  </div>
+                )) : <p className="text-zinc-600 text-xs italic py-2">No data yet.</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

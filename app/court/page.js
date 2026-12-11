@@ -39,10 +39,20 @@ export default function CourtPage() {
       const ok = await confirmAction({ title: `Sign warrant — ${w.subjectName}?`, message: minutes > 0 ? `It becomes active now and ${w.subjectName} is sentenced to ${minutes} minute(s) in jail (${charge || w.reason || "court sentence"}).` : "It becomes active immediately on calls and record checks.", confirmText: "Sign warrant" });
       if (!ok) return;
     }
-    const res = await apiFetch(`/api/cad/warrants/${w._id}/sign`, { method: "PATCH", body: JSON.stringify({ decision, reason, charge, sentenceMinutes: minutes }) });
+    const res = await apiFetch(`/api/cad/warrants/${w._id}/sign`, { method: "PATCH", body: JSON.stringify({ decision, reason, charge, sentenceMinutes: minutes, hearingAt: sel[w._id]?.hearing ? new Date(sel[w._id].hearing).toISOString() : null }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
     notify(decision === "deny" ? "Warrant denied — officer DM'd." : d.sentence ? `Warrant signed — ${w.subjectName} jailed for ${minutes} minute(s).` : "Warrant signed and active.");
+    load();
+  }
+
+  async function setHearing(w) {
+    const v = sel[w._id]?.hearing || "";
+    if (!v) return notify("Pick a hearing date/time first.", "error");
+    const res = await apiFetch(`/api/cad/warrants/${w._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: new Date(v).toISOString() }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.error) return notify(d.error, "error");
+    notify(`Hearing set for ${w.subjectName} — they get a DM reminder.`);
     load();
   }
 
@@ -75,6 +85,7 @@ export default function CourtPage() {
                   {CHARGES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <input value={sel[w._id]?.minutes || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) } })} inputMode="numeric" placeholder="Sentence (minutes, 0 = none)" className={`${INPUT} max-w-[210px]`} />
+                <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className={`${INPUT} max-w-[220px]`} title="Court hearing date/time (optional)" />
                 <button onClick={() => decide(w, "sign")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Sign warrant</button>
                 <button onClick={() => decide(w, "deny")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold"><X className="w-3.5 h-3.5" /> Deny</button>
               </div>
@@ -87,10 +98,18 @@ export default function CourtPage() {
         <h2 className="text-white font-extrabold">Decided warrants</h2>
         {history.length === 0 ? <p className="text-zinc-500 text-sm italic">Nothing decided yet.</p> : history.map((w) => (
           <div key={w._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
-            <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${w.status === "denied" ? "bg-red-500/15 text-red-300 border-red-500/30" : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"}`}>{w.status === "denied" ? "Denied" : "Signed"}</span>
+            <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${w.status === "denied" ? "bg-red-500/15 text-red-300 border-red-500/30" : w.status === "expired" ? "bg-amber-500/15 text-amber-300 border-amber-500/30" : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"}`}>{w.status === "denied" ? "Denied" : w.status === "expired" ? "Expired" : "Signed"}</span>
             <span className="text-white text-sm font-bold">{w.subjectName}</span>
             <span className="text-zinc-500 text-xs">{w.status === "denied" ? w.denyReason || "No reason given" : w.reason || "Signed"}</span>
-            <span className="ml-auto text-zinc-600 text-[11px]">by {w.signedByName || "—"} · {w.signedAt ? new Date(w.signedAt).toLocaleString() : ""}</span>
+            {w.hearingAt && <span className="text-[11px] font-bold text-violet-300">⚖️ Hearing {new Date(w.hearingAt).toLocaleString()}</span>}
+            {w.status === "active" && w.expiresAt && <span className="text-[11px] text-zinc-500">expires {new Date(w.expiresAt).toLocaleDateString()}</span>}
+            {w.status === "active" && (
+              <span className="flex items-center gap-1.5 ml-auto">
+                <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className="bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1 text-zinc-100 text-xs" />
+                <button onClick={() => setHearing(w)} className="px-2 py-1 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold">Set hearing</button>
+              </span>
+            )}
+            <span className="text-zinc-600 text-[11px]">by {w.signedByName || "—"} · {w.signedAt ? new Date(w.signedAt).toLocaleString() : ""}</span>
           </div>
         ))}
       </div>

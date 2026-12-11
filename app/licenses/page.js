@@ -6,11 +6,11 @@ import { notify } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 const TYPES = [
-  { key: "drivers", label: "Driver's License" },
-  { key: "firearms", label: "Firearm License" },
-  { key: "business", label: "Business License" },
-  { key: "watercraft", label: "Watercraft License" },
-  { key: "pilot", label: "Pilot's License" },
+  { key: "drivers", label: "Driver's License", fee: 250 },
+  { key: "firearms", label: "Firearm License", fee: 500 },
+  { key: "business", label: "Business License", fee: 500 },
+  { key: "watercraft", label: "Watercraft License", fee: 300 },
+  { key: "pilot", label: "Pilot's License", fee: 750 },
 ];
 const JOBS = [
   { key: "judge", label: "Judge", blurb: "Signs or denies warrants requested by LEO (in Civilian CAD)" },
@@ -32,6 +32,9 @@ const STATUS_STYLES = {
 
 export default function LicensesPage() {
   const [mine, setMine] = useState([]);
+  const [held, setHeld] = useState([]);
+  const [fees, setFees] = useState({});
+  const [renewBusy, setRenewBusy] = useState("");
   const [form, setForm] = useState({ type: "drivers", robloxName: "", characterName: "", reason: "" });
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -43,7 +46,7 @@ export default function LicensesPage() {
   const load = () => {
     apiFetch("/api/licenses/mine")
       .then((r) => r.json())
-      .then((d) => { if (d.error) setLoadError(d.error); else setMine(d.applications || []); })
+      .then((d) => { if (d.error) setLoadError(d.error); else { setMine(d.applications || []); setHeld(d.held || []); setFees(d.fees || {}); } })
       .catch(() => setLoadError("Could not load your applications — are you signed in?"));
   };
   useEffect(() => { load(); loadJobs(); loadLedger(); }, []);
@@ -59,6 +62,14 @@ export default function LicensesPage() {
     if (d.error) return notify(d.error, "error");
     notify("Fine paid from your balance.");
     loadLedger();
+  }
+  async function renewLicense(type) {
+    setRenewBusy(type);
+    const d = await apiFetch("/api/licenses/renew", { method: "POST", body: JSON.stringify({ type }) }).then((r) => r.json()).catch((e) => ({ error: e.message }));
+    setRenewBusy("");
+    if (d.error) return notify(d.error, "error");
+    notify(`Renewed — valid until ${d.expiresAt ? new Date(d.expiresAt).toLocaleDateString() : "—"}.`);
+    load(); loadLedger();
   }
   async function submitLedger(e) {
     e.preventDefault();
@@ -128,6 +139,24 @@ export default function LicensesPage() {
           <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Why do you need this license? (roleplay background)" rows={3} className={INPUT} />
           <button disabled={busy} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {busy ? "Submitting…" : "Submit application"}</button>
         </form>
+      </div>
+
+      <div className="card p-5 space-y-3">
+        <h2 className="text-white font-extrabold">My licenses</h2>
+        {held.length === 0 ? <p className="text-zinc-500 text-sm italic">No active licenses yet — apply below and staff review decides.</p> : held.map((h) => {
+          const t = TYPES.find((x) => x.key === h.type) || {};
+          const expSoon = h.expiresAt && new Date(h.expiresAt).getTime() - Date.now() < 7 * 86400000;
+          return (
+            <div key={h.type} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-3">
+              <CreditCard className={`w-4 h-4 shrink-0 ${h.valid ? "text-emerald-400" : "text-red-400"}`} />
+              <span className="text-white text-sm font-bold">{t.label || h.type}</span>
+              <span className="text-zinc-500 text-xs">{h.expiresAt ? (h.valid ? `valid until ${new Date(h.expiresAt).toLocaleDateString()}` : `expired ${new Date(h.expiresAt).toLocaleDateString()}`) : "no expiry on record"}</span>
+              {(h.valid && !expSoon) ? <span className="ml-auto text-[11px] font-bold uppercase rounded-full border px-2 py-0.5 bg-emerald-500/15 text-emerald-300 border-emerald-500/30">Active</span>
+                : <button onClick={() => renewLicense(h.type)} disabled={renewBusy === h.type} className="ml-auto px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold disabled:opacity-50">{renewBusy === h.type ? "Renewing…" : `Renew — $${Number(fees[h.type] ?? t.fee ?? 250).toLocaleString()}`}</button>}
+            </div>
+          );
+        })}
+        <p className="text-zinc-600 text-[11px]">Licenses last 30 days, then renew from your balance. You&apos;ll get a DM reminder 72h before expiry.</p>
       </div>
 
       <div className="card p-5 space-y-3">
