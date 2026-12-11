@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import {
   Gamepad2, Users, Clock, Shield, RefreshCw, Lock, Globe,
-  TriangleAlert, KeyRound, UserCheck, Coffee,
+  TriangleAlert, KeyRound, UserCheck, Coffee, Check, Pencil,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
@@ -20,6 +20,7 @@ export default function PlayPage() {
   const [form, setForm] = useState({ timezone: "", activeStart: 10, activeEnd: 22 });
   const [savedTz, setSavedTz] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [editingTz, setEditingTz] = useState(false);
 
   const load = () => {
     apiFetch("/api/member/server-status")
@@ -68,6 +69,7 @@ export default function PlayPage() {
       const d = await r.json().catch(() => ({}));
       if (d && !d.error) {
         setSavedTz(form.timezone);
+        setEditingTz(false);
         notify("Timezone saved — thanks! You're helping us pick the best session times.", "success");
       } else {
         notify(d?.error || "Failed to save timezone", "error");
@@ -204,7 +206,8 @@ export default function PlayPage() {
                 onChange={(e) => setForm({ ...form, timezone: e.target.value })}
                 list="aksrp-play-timezones"
                 placeholder="e.g. America/Chicago"
-                className={INPUT}
+                disabled={!!savedTz && !editingTz}
+                className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}
               />
               <datalist id="aksrp-play-timezones">
                 {tzOptions.map((tz) => <option key={tz} value={tz} />)}
@@ -214,13 +217,13 @@ export default function PlayPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-zinc-400 text-xs font-bold block mb-2">Usually active from</label>
-                <select value={form.activeStart} onChange={(e) => setForm({ ...form, activeStart: Number(e.target.value) })} className={INPUT}>
+                <select value={form.activeStart} onChange={(e) => setForm({ ...form, activeStart: Number(e.target.value) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 
                   {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
                 </select>
               </div>
               <div>
                 <label className="text-zinc-400 text-xs font-bold block mb-2">…until</label>
-                <select value={form.activeEnd} onChange={(e) => setForm({ ...form, activeEnd: Number(e.target.value) })} className={INPUT}>
+                <select value={form.activeEnd} onChange={(e) => setForm({ ...form, activeEnd: Number(e.target.value) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 
                   {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
                 </select>
               </div>
@@ -229,9 +232,20 @@ export default function PlayPage() {
               <p className="text-zinc-600 text-[11px]">
                 {savedTz ? <>Saved timezone: <span className="text-zinc-400 font-bold">{String(savedTz).replace(/_/g, " ")}</span></> : "No timezone saved yet."}
               </p>
-              <button onClick={saveTimezone} disabled={saving || !form.timezone} className="inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-rose-900/30 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
-                <Globe className="w-4 h-4" /> {saving ? "Saving…" : "Save timezone"}
-              </button>
+              {savedTz && !editingTz ? (
+                <div className="flex items-center gap-2">
+                  <button disabled className="inline-flex items-center gap-2 bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 px-5 py-2.5 rounded-xl text-sm font-bold cursor-default">
+                    <Check className="w-4 h-4" /> Timezone saved
+                  </button>
+                  <button onClick={() => setEditingTz(true)} className="inline-flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] cursor-pointer">
+                    <Pencil className="w-4 h-4" /> Edit timezone
+                  </button>
+                </div>
+              ) : (
+                <button onClick={saveTimezone} disabled={saving || !form.timezone} className="inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-rose-900/30 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                  <Globe className="w-4 h-4" /> {saving ? "Saving…" : "Save timezone"}
+                </button>
+              )}
             </div>
           </div>
         </div>
