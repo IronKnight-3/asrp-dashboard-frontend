@@ -1133,7 +1133,7 @@ function FunnelTab() {
   if (!f) return <p className="text-zinc-500 text-sm italic">Loading funnel…</p>;
   return (
     <div className="space-y-4">
-      {table("License applications", f.licences, null)}
+      {table("License applications", f.licenses, null)}
       {table("Job applications", f.jobs, (k) => humanize(k))}
       <p className="text-zinc-600 text-xs">Approval rate excludes pending applications. Median decision time is across decided applications only.</p>
     </div>
