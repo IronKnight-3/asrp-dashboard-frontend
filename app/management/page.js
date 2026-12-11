@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -30,6 +30,7 @@ const TABS = [
   { id: "timeline", label: "Member Timeline", icon: FileText },
   { id: "funnel", label: "Application Funnel", icon: BarChart3 },
   { id: "calls", label: "Call Analytics", icon: MapIcon },
+  { id: "applications", label: "Applications", icon: ClipboardList },
 ];
 
 const GUILD_ID = "1459609014475166024"; 
@@ -89,6 +90,7 @@ export default function ManagementPage() {
           {tab === "timeline" && <TimelineTab />}
       {tab === "funnel" && <FunnelTab />}
           {tab === "calls" && <CallsTab />}
+          {tab === "applications" && <ApplicationsTab />}
           </TabErrorBoundary>
         </div>
       )}
@@ -1025,6 +1027,71 @@ function HeatmapTab() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function ApplicationsTab() {
+  const [licenses, setLicenses] = useState([]);
+  const [jobApps, setJobApps] = useState([]);
+  const fetchLicenses = () => apiFetch('/api/licenses?status=pending').then((r) => r.json()).then((d) => { if (Array.isArray(d?.applications)) setLicenses(d.applications); }).catch(() => {});
+  const decideLicense = async (a, status) => {
+    let reason = "";
+    if (status === "denied") {
+      reason = await promptAction({ title: "Deny license application?", message: "The applicant gets this reason by DM.", placeholder: "Reason for denying…", confirmText: "Deny", danger: true, required: true });
+      if (!reason) return;
+    }
+    const res = await apiFetch(`/api/licenses/${a._id}`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.error) return notify(d.error, "error");
+    notify(status === "approved" ? "License approved — applicant DM'd and CAD characters flagged." : "License application denied — applicant DM'd.");
+    fetchLicenses();
+  };
+  const fetchJobs = () => apiFetch('/api/jobs?status=pending').then((r) => r.json()).then((d) => { if (Array.isArray(d?.applications)) setJobApps(d.applications); }).catch(() => {});
+  const decideJob = async (a, status) => {
+    let reason = "";
+    if (status === "denied") {
+      reason = await promptAction({ title: "Deny job application?", message: "The applicant gets this reason by DM.", placeholder: "Reason for denying…", confirmText: "Deny", danger: true, required: true });
+      if (!reason) return;
+    }
+    const res = await apiFetch(`/api/jobs/${a._id}`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.error) return notify(d.error, "error");
+    notify(status === "approved" ? "Job approved — applicant DM'd, job set on their civilian CAD character(s)." : "Job application denied — applicant DM'd.");
+    fetchJobs();
+  };
+  useEffect(() => { fetchLicenses(); fetchJobs(); }, []);
+  const card = (title, count, onRefresh, emptyText, rows, decide) => (
+    <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-sm font-bold text-white flex items-center gap-2"><Shield className="w-4 h-4 text-rose-400" /> {title} <span className="text-zinc-500 font-normal">({count} pending)</span></h2>
+        <button onClick={onRefresh} title="Refresh" className="p-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"><RefreshCw className="w-3.5 h-3.5" /></button>
+      </div>
+      <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+        {rows.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-4 text-center">{emptyText}</p>
+        ) : rows.map((a) => (
+          <div key={a._id} className="bg-[#09090b] p-4 rounded-xl border border-zinc-800">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="text-white text-sm font-bold capitalize">{a.label}</span>
+              <span className="text-zinc-500 text-xs">{a.robloxName || "—"}{a.characterName ? ` · ${a.characterName}` : ""} · {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : ""}</span>
+              <span className="text-zinc-600 text-[11px] font-mono">{a.discordId}</span>
+            </div>
+            {a.reason && <p className="text-zinc-400 text-xs mb-2">{a.reason}</p>}
+            <div className="flex gap-2">
+              <button onClick={() => decide(a, "approved")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Approve</button>
+              <button onClick={() => decide(a, "denied")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold"><X className="w-3.5 h-3.5" /> Deny</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className="space-y-5">
+      <p className="text-zinc-400 text-sm">Pending civilian license and job applications. Approving DMs the applicant and flags the license/job on their CAD character(s); denying asks for a reason that's sent to them too.</p>
+      {card("License Applications", licenses.length, fetchLicenses, "No pending license applications.", licenses.map((a) => ({ ...a, label: `${a.type} license` })), decideLicense)}
+      {card("Civilian Job Applications", jobApps.length, fetchJobs, "No pending job applications.", jobApps.map((a) => ({ ...a, label: String(a.job || "").replace(/_/g, " ") })), decideJob)}
     </div>
   );
 }
