@@ -44,8 +44,20 @@ textarea {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* NOTE: no `forwards` fill on purpose. A retained `transform: translateY(0)`
+   on an ancestor turns it into the containing block for fixed descendants,
+   which made modal backdrops (fixed inset-0) only cover part of the page
+   instead of the whole viewport — the "half-page blur" bug. */
 .animate-fade-in {
-  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-backdrop-in {
+  animation: backdropIn 0.2s ease-out;
 }
 
 /* Toast + modal entrance (DialogHost) */
@@ -54,7 +66,7 @@ textarea {
   to { opacity: 1; transform: translateX(0) scale(1); }
 }
 .animate-toast-in {
-  animation: toastIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: toastIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes modalPop {
@@ -62,7 +74,7 @@ textarea {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .animate-modal-pop {
-  animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 ::selection {

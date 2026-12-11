@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, XCircle, Info, AlertTriangle, X } from "lucide-react";
 
 // Renders the toasts + modal dialogs triggered via lib/dialog.js.
@@ -14,6 +15,10 @@ const TOAST_STYLES = {
 export default function DialogHost() {
   const [toasts, setToasts] = useState([]);
   const [dialog, setDialog] = useState(null);
+  // Rendered in a portal on document.body so no ancestor's transform/layout
+  // can ever clip the fixed modal backdrop (the old half-page blur bug).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -51,7 +56,7 @@ export default function DialogHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [dialog, closeDialog]);
 
-  return (
+  const ui = (
     <>
       {/* Toasts — bottom right stack */}
       <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[min(360px,calc(100vw-2rem))] pointer-events-none">
@@ -77,12 +82,13 @@ export default function DialogHost() {
       {dialog && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-fade-in"
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-backdrop-in"
             onClick={() => closeDialog(dialog.cancelText === null ? true : false)}
           />
-          <div className="relative w-full max-w-md bg-zinc-900 border border-white/10 rounded-3xl shadow-2xl shadow-black/60 p-6 animate-modal-pop">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4 border ${dialog.danger ? "bg-rose-500/10 border-rose-500/30" : "bg-rose-500/10 border-rose-500/25"}`}>
-              <AlertTriangle className={`w-6 h-6 ${dialog.danger ? "text-rose-400" : "text-rose-300"}`} />
+          <div className="relative w-full max-w-md bg-zinc-900/95 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl shadow-black/60 p-6 animate-modal-pop overflow-hidden">
+            <div className={`absolute inset-x-0 top-0 h-px ${dialog.danger ? "bg-gradient-to-r from-transparent via-rose-500/70 to-transparent" : "bg-gradient-to-r from-transparent via-rose-500/40 to-transparent"}`} />
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4 border ${dialog.danger ? "bg-rose-500/15 border-rose-500/40 shadow-lg shadow-rose-900/40" : "bg-white/5 border-white/10"}`}>
+              <AlertTriangle className={`w-6 h-6 ${dialog.danger ? "text-rose-400" : "text-zinc-200"}`} />
             </div>
             <h2 className="text-lg font-extrabold text-white text-center tracking-tight">{dialog.title}</h2>
             {dialog.message && (
@@ -99,7 +105,7 @@ export default function DialogHost() {
               )}
               <button
                 onClick={() => closeDialog(true)}
-                className={`flex-1 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] shadow-lg ${dialog.danger ? "bg-rose-600 hover:bg-rose-500 shadow-rose-900/40" : "bg-rose-600 hover:bg-rose-500 shadow-rose-900/40"}`}
+                className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] shadow-lg ${dialog.danger ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/40" : "bg-white hover:bg-zinc-200 text-zinc-900 shadow-black/30"}`}
               >
                 {dialog.confirmText}
               </button>
@@ -109,4 +115,6 @@ export default function DialogHost() {
       )}
     </>
   );
+
+  return mounted ? createPortal(ui, document.body) : null;
 }

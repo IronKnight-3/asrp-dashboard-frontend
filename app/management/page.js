@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
@@ -22,6 +22,7 @@ const TABS = [
   { id: "sessions", label: "Sessions", icon: Server },
   { id: "staff", label: "Staff", icon: Users },
   { id: "infractions", label: "Infractions", icon: FileWarning },
+  { id: "promotions", label: "Promotions", icon: TrendingUp },
   { id: "quotas", label: "Quotas", icon: Target },
   { id: "audit", label: "Audit", icon: FileText },
 ];
@@ -74,6 +75,7 @@ export default function ManagementPage() {
           {tab === "sessions" && <SessionsTab />}
           {tab === "staff" && <StaffTab onViewInfractions={(discordId) => { setStaffFilter(discordId); setTab("infractions"); }} />}
           {tab === "infractions" && <InfractionsTab staffFilter={staffFilter} onClearStaffFilter={() => setStaffFilter("")} />}
+          {tab === "promotions" && <PromotionsTab />}
           {tab === "quotas" && <QuotasTab />}
           {tab === "audit" && <AuditTab />}
         </div>
@@ -426,49 +428,104 @@ function StaffTab({ onViewInfractions }) {
   );
 }
 
-// ─── INFRACTIONS TAB (Grid Layout) ───
+// ─── INFRACTIONS TAB (bot StaffInfraction system — no severity) ───
+const INFRACTION_TYPE_LABELS = {
+  verbal_warning: "Verbal Warning",
+  warning: "Warning",
+  strike: "Strike",
+  suspension: "Suspension",
+  investigation: "Investigation",
+  demotion: "Demotion",
+  termination: "Termination",
+};
+const INFRACTION_STATUS_STYLE = {
+  active: "bg-rose-500/10 text-rose-400 border-rose-500/25",
+  completed: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25",
+  lifted: "bg-amber-500/10 text-amber-400 border-amber-500/25",
+  voided: "bg-zinc-800 text-zinc-500 border-zinc-700",
+};
+function ordinalShort(n) {
+  const v = Number(n) || 0;
+  if (!v) return "";
+  const s = ["th", "st", "nd", "rd"];
+  const m = v % 100;
+  return v + (s[(m >= 11 && m <= 13) ? 0 : (v % 10 > 3 ? 0 : v % 10)] || "th");
+}
+
 function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
   const [rows, setRows] = useState([]);
+  const [nameById, setNameById] = useState({});
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    apiFetch("/api/management/staff").then(r => r.json()).then(d => {
+      if (Array.isArray(d)) setNameById(Object.fromEntries(d.map(s => [s.discordId, s.username])));
+    }).catch(() => {});
+  }, []);
 
   const load = () => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (statusFilter) params.set("status", statusFilter);
+    if (typeFilter) params.set("type", typeFilter);
     if (staffFilter) params.set("staffId", staffFilter);
     apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error"));
   };
-  useEffect(load, [q, statusFilter, staffFilter]);
+  useEffect(load, [q, statusFilter, typeFilter, staffFilter]);
 
-  const updateStatus = async (id, status) => {
-    try { const r = await apiFetch(`/api/management/infractions/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); const d = await r.json(); if (d.success) load(); else notify(d.error, "error"); } catch (e) { notify(e.message, "error"); }
+  const endInfraction = async (r, status) => {
+    const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";
+    const ok = await confirmAction(`${verb} infraction #${r.caseNumber}?`, status === "voided"
+      ? "This marks the case voided in the bot's infraction system (it stops counting toward strike thresholds) and restores any roles the bot stripped for it."
+      : "This ends the case in the bot's infraction system and restores any roles the bot stripped for it.");
+    if (!ok) return;
+    try {
+      const res = await apiFetch(`/api/management/infractions/${r._id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      const d = await res.json();
+      if (d.success) { notify(`Infraction #${r.caseNumber} ${status}.`, "success"); load(); }
+      else notify(d.error || "Failed to update infraction", "error");
+    } catch (e) { notify(e.message, "error"); }
   };
 
-  const severityColor = { high: "bg-rose-500/10 text-rose-400 border-rose-500/20", medium: "bg-amber-500/10 text-amber-400 border-amber-500/20", low: "bg-blue-500/10 text-blue-400 border-blue-500/20" };
+  const nameOf = (id, enriched) => enriched || nameById[id] || id;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({rows.length}){staffFilter && (<button onClick={onClearStaffFilter} className="inline-flex items-center gap-1 text-[11px] bg-rose-500/10 text-rose-300 border border-rose-500/25 rounded-lg px-2 py-1 hover:bg-rose-500/20 transition-colors" title="Clear staff filter">Staff: <span className="font-mono">{staffFilter}</span> <X className="w-3 h-3" /></button>)}</h2>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search staff or reason…" className={`${INPUT} w-56`} />
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} w-32`}><option value="">All</option><option value="open">Open</option><option value="resolved">Resolved</option><option value="archived">Archived</option></select>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} w-52`} />
+          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
           <button onClick={() => setCreating(true)} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>
         </div>
       </div>
+      <p className="text-zinc-500 text-xs">Same records the Discord bot uses (<code className="text-zinc-400">/infractions</code>) — issuing here posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord because the bot gates them behind rank changes / management approval.</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {rows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No infractions found.</p> : rows.map(r => (
           <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex flex-wrap items-center gap-2"><span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${severityColor[r.severity] || severityColor.low}`}>{r.severity || "low"}</span><span className="text-white text-sm font-bold">{r.staffName || r.staffId}</span><span className="text-zinc-500 text-xs">· {r.type}</span></div>
-              <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border bg-zinc-800 text-zinc-300 border-zinc-700`}>{r.status}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-orange-500/10 text-orange-400 border-orange-500/25 uppercase">{r.typeNumber ? `${ordinalShort(r.typeNumber)} ` : ""}{(INFRACTION_TYPE_LABELS[r.type] || r.type)}</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">#{r.caseNumber}</span>
+                <span className="text-white text-sm font-bold">{nameOf(r.userId, r.staffName)}</span>
+              </div>
+              <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${INFRACTION_STATUS_STYLE[r.status] || INFRACTION_STATUS_STYLE.active}`}>{r.status}</span>
             </div>
             <p className="text-zinc-400 text-sm mb-3 flex-1">{r.reason}</p>
-            <div className="flex items-center justify-between gap-2 mt-auto pt-3 border-t border-zinc-800/50">
-              <p className="text-zinc-600 text-[10px]">{new Date(r.createdAt).toLocaleString()} · by {r.issuedBy}</p>
-              {r.status === "open" && <button onClick={() => updateStatus(r._id, "resolved")} className={`${BASE_BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] px-2.5 py-1 rounded`}><CheckCircle className="w-3 h-3" /> Resolve</button>}
+            {r.type === "suspension" && r.endsAt && r.status === "active" && <p className="text-amber-400/90 text-xs mb-2">Suspended until {new Date(r.endsAt).toLocaleString()}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-3 border-t border-zinc-800/50">
+              <p className="text-zinc-600 text-[10px]">{new Date(r.timestamp || r.createdAt).toLocaleString()} · by {nameOf(r.issuedById, r.issuerName)}</p>
+              {r.status === "active" && (
+                <div className="flex gap-1.5">
+                  <button onClick={() => endInfraction(r, "completed")} title="Mark completed (serve the suspension / finish the investigation)" className={`${BASE_BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] px-2.5 py-1 rounded`}><CheckCircle className="w-3 h-3" /> Complete</button>
+                  <button onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className={`${BASE_BTN} bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] px-2.5 py-1 rounded`}>Lift</button>
+                  <button onClick={() => endInfraction(r, "voided")} title="Void — as if it never happened" className={`${BASE_BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] px-2.5 py-1 rounded`}><Ban className="w-3 h-3" /> Void</button>
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -517,17 +574,28 @@ function ShiftEditModal({ shift, onClose, onSaved }) {
 
 function InfractionModal({ onClose, onCreated }) {
   const [staffList, setStaffList] = useState([]);
-  const [form, setForm] = useState({ staffId: "", staffName: "", type: "warning", reason: "", severity: "low", evidenceUrls: "" });
+  const [form, setForm] = useState({ staffId: "", type: "warning", reason: "", durationDays: 3, evidenceUrls: "" });
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { apiFetch("/api/management/staff").then(r => r.json()).then(setStaffList).catch(() => {}); }, []);
+  useEffect(() => { apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {}); }, []);
 
   const save = async () => {
     setSaving(true);
     try {
-      const body = { ...form, evidenceUrls: form.evidenceUrls.split(/[\s,]+/).filter(Boolean) };
+      const body = {
+        staffId: form.staffId,
+        type: form.type,
+        reason: form.reason,
+        evidenceUrls: form.evidenceUrls.split(/[\s,]+/).filter(Boolean),
+        ...(form.type === "suspension" ? { durationDays: Number(form.durationDays) || 3 } : {}),
+      };
       const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
-      const d = await r.json(); if (d.success) { onCreated(); onClose(); } else notify(d.error, "error");
+      const d = await r.json();
+      if (d.success) {
+        const del = d.delivered || {};
+        notify(`Case #${d.infraction.caseNumber} created.${del.announcement || del.log ? " Posted to Discord." : ""}${del.dm ? " Member DM'd." : ""}`, "success");
+        onCreated(); onClose();
+      } else notify(d.error || "Failed to create infraction", "error");
     } catch (e) { notify(e.message, "error"); }
     setSaving(false);
   };
@@ -538,16 +606,106 @@ function InfractionModal({ onClose, onCreated }) {
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Infraction</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => { const s = staffList.find(x => x.discordId === e.target.value); setForm({ ...form, staffId: e.target.value, staffName: s?.username || "" }); }} className={INPUT}><option value="">Select…</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
-          <div className="grid grid-cols-2 gap-4">
-            <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}><option value="warning">Warning</option><option value="strike">Strike</option><option value="termination">Termination</option><option value="other">Other</option></select></div>
-            <div><label className="text-zinc-400 text-xs font-bold block mb-2">Severity</label><select value={form.severity} onChange={e => setForm({ ...form, severity: e.target.value })} className={INPUT}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
-          </div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).filter(([k]) => !["demotion", "termination"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord (<code>/infraction</code>) — they need rank changes / management approval.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Evidence URLs</label><input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="Comma separated" className={INPUT} /></div>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
           <button onClick={save} disabled={saving || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Saving…" : "Create"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── PROMOTIONS TAB (bot Promotion system) ───
+function PromotionsTab() {
+  const [rows, setRows] = useState([]);
+  const [nameById, setNameById] = useState({});
+  const [creating, setCreating] = useState(false);
+
+  const load = () => {
+    apiFetch("/api/management/promotions").then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error"));
+  };
+  useEffect(() => {
+    load();
+    apiFetch("/api/management/staff").then(r => r.json()).then(d => {
+      if (Array.isArray(d)) setNameById(Object.fromEntries(d.map(s => [s.discordId, s.username])));
+    }).catch(() => {});
+  }, []);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <h2 className="text-white font-bold text-lg flex items-center gap-2"><TrendingUp className="w-5 h-5 text-emerald-400" /> Promotions ({rows.length})</h2>
+        <button onClick={() => setCreating(true)} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New Promotion</button>
+      </div>
+      <p className="text-zinc-500 text-xs">Issuing a promotion here swaps the staff member's rank role in Discord, announces it in the promotions channel, DMs them, and stores the same Promotion record the bot's <code className="text-zinc-400">/promote</code> uses. A 7-day cooldown between promotions is enforced (Ownership can override).</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {rows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No promotions recorded yet.</p> : rows.map(r => (
+          <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-col">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-white text-sm font-bold">{r.staffName || nameById[r.discordId] || r.discordId}</span>
+                <span className="text-zinc-400 text-xs">{r.oldRankName || "—"} <span className="text-emerald-400">→</span> {r.newRankName || r.newRankId}</span>
+              </div>
+              {r.cooldownOverridden && <span className="text-[10px] px-2 py-0.5 rounded font-bold uppercase border bg-amber-500/10 text-amber-400 border-amber-500/25">Cooldown overridden</span>}
+            </div>
+            <p className="text-zinc-400 text-sm mb-3 flex-1">{r.reason}</p>
+            {r.notes && <p className="text-zinc-500 text-xs mb-3">{r.notes}</p>}
+            <p className="text-zinc-600 text-[10px] mt-auto pt-3 border-t border-zinc-800/50">{new Date(r.timestamp).toLocaleString()} · promoted by {nameById[r.promotedById] || r.promotedById}</p>
+          </div>
+        ))}
+      </div>
+      {creating && <PromotionModal onClose={() => setCreating(false)} onCreated={load} />}
+    </div>
+  );
+}
+
+function PromotionModal({ onClose, onCreated }) {
+  const [staffList, setStaffList] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [form, setForm] = useState({ discordId: "", oldRankId: "", newRankId: "", reason: "", notes: "" });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {});
+    apiFetch("/api/management/rank-roles").then(r => r.json()).then(d => Array.isArray(d) && setRoles(d)).catch(e => notify(e.message, "error"));
+  }, []);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const r = await apiFetch("/api/management/promotions", { method: "POST", body: JSON.stringify(form) });
+      const d = await r.json();
+      if (d.success) {
+        notify(`Promoted to ${d.promotion.newRankName}.${d.announced ? " Announced in Discord." : ""}`, "success");
+        onCreated(); onClose();
+      } else notify(d.error || "Failed to issue promotion", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setSaving(false);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={onClose}>
+      <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Promotion</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
+        <div className="space-y-4">
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.discordId} onChange={e => setForm({ ...form, discordId: e.target.value })} className={INPUT}><option value="">Select…</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
+          <div className="grid grid-cols-2 gap-4">
+            <div><label className="text-zinc-400 text-xs font-bold block mb-2">From rank (optional)</label><select value={form.oldRankId} onChange={e => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+            <div><label className="text-zinc-400 text-xs font-bold block mb-2">To rank</label><select value={form.newRankId} onChange={e => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select…</option>{roles.filter(r => r.id !== form.oldRankId).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+          </div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why are they being promoted?" /></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Notes (optional, internal)</label><input value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} className={INPUT} /></div>
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Swaps their Discord rank role, posts to the promotions channel, and DMs them — same as the bot's <code>/promote</code>. Leave “From rank” on Auto-detect to use their current highest role. The 7-day cooldown applies unless you're Ownership.</p>
+        </div>
+        <div className="flex gap-3 mt-6">
+          <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
+          <button onClick={save} disabled={saving || !form.discordId || !form.newRankId || !form.reason.trim()} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Promoting…" : "Promote"}</button>
         </div>
       </div>
     </div>
