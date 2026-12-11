@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye } from "lucide-react";
+import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
@@ -41,6 +41,23 @@ export default function DiscordStaffPage() {
   const [reviewNote, setReviewNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [reviewError, setReviewError] = useState("");
+  const [lookupInput, setLookupInput] = useState("");
+  const [lookupData, setLookupData] = useState(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+
+  const doLookup = async (overrideId) => {
+    const id = String(overrideId || lookupInput || "").trim();
+    if (!id) return;
+    setLookupLoading(true); setLookupError(""); setLookupData(null);
+    try {
+      const r = await apiFetch(`/api/discord-staff/lookup?userId=${encodeURIComponent(id)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { setLookupError(d.error || "Lookup failed."); return; }
+      setLookupData(d);
+    } catch (e) { setLookupError(e.message || "Lookup failed."); }
+    finally { setLookupLoading(false); }
+  };
 
   const loadAppeals = () => {
     setLoading(true);
@@ -128,9 +145,85 @@ export default function DiscordStaffPage() {
       <div>
         <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Gavel className="w-6 h-6 text-rose-400" /> Discord Staff</h1>
         <p className="text-zinc-500 text-sm mt-1">
-          Ban/kick/blacklist appeals submitted on the public <span className="text-zinc-300 font-bold">/appeals</span> page, plus recent Discord moderations.
+          Ban/kick/blacklist appeals submitted on the public <span className="text-zinc-300 font-bold">/appeals</span> page, plus recent Discord moderations and a user mod-history lookup.
           {!canReview && !canReviewErlc && <span className="text-amber-300/90"> You have view-only access — only Ownership and the appeal reviewer roles can approve or deny.</span>}
         </p>
+      </div>
+
+      <div className="card p-5">
+        <h2 className="text-white font-extrabold flex items-center gap-2 mb-1"><Search className="w-4 h-4 text-rose-400" /> User lookup</h2>
+        <p className="text-zinc-500 text-xs mb-3">Check a user before you decide: account age, server membership + roles, bot mod-case history, prior appeals, ticket blacklist and any active ER:LC ban. Paste an ID or a mention.</p>
+        <div className="flex gap-2">
+          <input value={lookupInput} onChange={(e) => setLookupInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") doLookup(); }} placeholder="Discord user ID or <@…> mention" className={`${INPUT} font-mono`} />
+          <button onClick={() => doLookup()} disabled={lookupLoading} className={`${BTN} bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl text-sm shrink-0`}><Search className="w-4 h-4" /> {lookupLoading ? "Looking…" : "Look up"}</button>
+        </div>
+        {lookupError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2 mt-3">{lookupError}</p>}
+        {lookupData && (
+          <div className="mt-4 space-y-4">
+            <div className="flex items-center gap-3 flex-wrap">
+              {lookupData.user?.avatar ? (
+                <img src={`https://cdn.discordapp.com/avatars/${lookupData.userId}/${lookupData.user.avatar}.png?size=64`} alt="" className="w-11 h-11 rounded-full border border-white/10" />
+              ) : (
+                <span className="w-11 h-11 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400"><UserRound className="w-5 h-5" /></span>
+              )}
+              <div className="min-w-0">
+                <p className="text-white font-extrabold truncate">{lookupData.user?.globalName || lookupData.user?.username || "Unknown user"} {lookupData.user?.bot && <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 align-middle">Bot</span>}</p>
+                <p className="text-zinc-500 text-xs truncate">{lookupData.user?.username ? `@${lookupData.user.username} · ` : ""}<span className="font-mono">{lookupData.userId}</span></p>
+              </div>
+              <span className={`ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${lookupData.member?.inGuild ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-zinc-500/10 text-zinc-400 border-zinc-500/20"}`}>{lookupData.member?.inGuild ? "In server" : "Not in server"}</span>
+            </div>
+            <p className="text-zinc-500 text-xs">
+              Account created <span className="text-zinc-200 font-semibold">{lookupData.accountCreatedAt ? new Date(lookupData.accountCreatedAt).toLocaleDateString() : "—"}</span>
+              {lookupData.member?.joinedAt ? <> · Joined <span className="text-zinc-200 font-semibold">{new Date(lookupData.member.joinedAt).toLocaleDateString()}</span></> : null}
+              {" · Roblox: "}{lookupData.verification ? <span className="text-zinc-200 font-semibold">{lookupData.verification.robloxUsername || lookupData.verification.robloxId || "linked"}</span> : <span className="text-zinc-600">not linked</span>}
+            </p>
+            {lookupData.member?.roleNames?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {lookupData.member.roleNames.slice(0, 14).map((rn) => <span key={rn} className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-300">{rn}</span>)}
+                {lookupData.member.roleNames.length > 14 && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-500">+{lookupData.member.roleNames.length - 14} more</span>}
+              </div>
+            )}
+            {lookupData.blacklist && (
+              <p className="flex items-start gap-2 text-amber-300 text-xs bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2"><TriangleAlert className="w-4 h-4 shrink-0" /><span>Ticket-blacklisted{lookupData.blacklist.reason ? ` — ${lookupData.blacklist.reason}` : ""}{lookupData.blacklist.blacklistedBy ? <> by <span className="font-mono">&lt;@{lookupData.blacklist.blacklistedBy}&gt;</span></> : ""}{lookupData.blacklist.at ? ` · ${new Date(lookupData.blacklist.at).toLocaleString()}` : ""}</span></p>
+            )}
+            {(lookupData.erlcBans || []).map((b) => (
+              <p key={b.punishmentId} className="flex items-start gap-2 text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"><Ban className="w-4 h-4 shrink-0" /><span>Active ER:LC ban <span className="font-mono">{b.punishmentId}</span>{b.reason ? ` — ${b.reason}` : ""}{b.timestamp ? ` · ${new Date(b.timestamp).toLocaleString()}` : ""}</span></p>
+            ))}
+            <div>
+              <h3 className="text-zinc-300 text-xs font-bold uppercase tracking-widest mb-2 flex items-center gap-1.5"><History className="w-3.5 h-3.5 text-rose-400" /> Mod history ({lookupData.modCases?.length || 0})</h3>
+              {(lookupData.modCases || []).length === 0 ? (
+                <p className="text-zinc-600 text-xs italic">No mod cases on record for this user.</p>
+              ) : (
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                  {lookupData.modCases.map((c, i) => (
+                    <div key={c.caseId ? String(c.caseId) : i} className="flex items-center gap-2.5 bg-black/40 border border-white/5 rounded-lg px-3 py-2 text-xs">
+                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-200 shrink-0">{c.action}</span>
+                      {c.caseId ? <span className="font-mono text-zinc-500 shrink-0">#{c.caseId}</span> : null}
+                      <span className="text-zinc-300 truncate flex-1">{c.reason || "No reason recorded"}</span>
+                      {c.moderatorId ? <span className="font-mono text-zinc-500 shrink-0">&lt;@{c.moderatorId}&gt;</span> : null}
+                      <span className="text-zinc-600 shrink-0">{c.timestamp ? new Date(c.timestamp).toLocaleString() : ""}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            {(lookupData.appeals || []).length > 0 && (
+              <div>
+                <h3 className="text-zinc-300 text-xs font-bold uppercase tracking-widest mb-2">Appeal history ({lookupData.appeals.length})</h3>
+                <div className="space-y-1.5">
+                  {lookupData.appeals.map((a) => (
+                    <div key={a._id} className="flex items-center gap-2.5 bg-black/40 border border-white/5 rounded-lg px-3 py-2 text-xs">
+                      <span className="text-zinc-200 font-semibold">{TYPE_LABELS[a.type] || a.type}</span>
+                      {a.caseNumber ? <span className="font-mono text-zinc-500">case #{a.caseNumber}</span> : null}
+                      <span className="ml-auto text-zinc-600">{a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}</span>
+                      <StatusBadge status={a.status} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="card p-5">
@@ -212,6 +305,7 @@ export default function DiscordStaffPage() {
               <p className="text-zinc-500 text-xs">Submitted {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : ""}</p>
             </div>
             <p className="text-zinc-500 text-xs mb-3">Discord account created: <span className="text-zinc-200 font-bold">{selected.discordAccountCreatedAt ? new Date(selected.discordAccountCreatedAt).toLocaleDateString() : "—"}</span></p>
+            <button onClick={() => { const id = selected.discordId; setSelected(null); setLookupInput(id); doLookup(id); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-300 hover:text-rose-200 mb-4 transition-colors"><History className="w-3.5 h-3.5" /> View mod history for this user</button>
             {selected.latestModCase ? (
               <div className="bg-amber-500/[0.06] border border-amber-500/20 rounded-xl p-4 mb-4">
                 <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest mb-1">Mod case on record</p>

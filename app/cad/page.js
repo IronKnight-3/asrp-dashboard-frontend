@@ -23,7 +23,7 @@ const S_STYLES = {
 // Stylised duty map: place pins matched from call location text.
 const CAD_PLACES = [
   { name: "Fort Smith", x: 90, y: 180 }, { name: "Van Buren", x: 175, y: 150 }, { name: "Booneville", x: 140, y: 295 },
-  { name: "Paris", x: 250, y: 305 }, { name: "Alma", x: 235, y: 215 }, { name: "Ozark", x: 305, y: 255 },
+  { name: "Alma", x: 235, y: 215 }, { name: "Ozark", x: 305, y: 255 },
   { name: "Clarksville", x: 365, y: 220 }, { name: "Russellville", x: 435, y: 265 }, { name: "Dardanelle", x: 485, y: 305 },
   { name: "Atkins", x: 505, y: 205 }, { name: "Morrilton", x: 525, y: 245 }, { name: "Conway", x: 595, y: 235 },
   { name: "Clinton", x: 615, y: 160 }, { name: "Mountain View", x: 705, y: 150 }, { name: "Batesville", x: 745, y: 240 },
