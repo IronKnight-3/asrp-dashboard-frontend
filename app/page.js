@@ -27,6 +27,7 @@ export default function Home() {
   const [stats, setStats] = useState(null);
   const [erlcStats, setErlcStats] = useState(null);
   const [statusData, setStatusData] = useState(null);
+  const [hist, setHist] = useState(null);
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -54,6 +55,7 @@ export default function Home() {
 
   useEffect(() => {
     apiFetch("/api/status").then((r) => r.json()).then((d) => { if (d && !d.error) setStatusData(d); }).catch(() => {});
+    apiFetch("/api/status/history?hours=24").then((r) => r.json()).then((d) => { if (d && !d.error && Array.isArray(d.samples) && d.samples.length >= 2) setHist(d); }).catch(() => {});
   }, []);
 
   if (loading) return null;
@@ -120,7 +122,20 @@ export default function Home() {
               <span>Checked {statusData.at ? new Date(statusData.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
             </div>
           )}
-          {erlcStats && (
+          {hist && (
+        <div className="bg-[#18181b] border border-white/10 rounded-2xl px-4 py-3">
+          <div className="flex items-baseline justify-between flex-wrap gap-2">
+            <span className="text-white text-sm font-bold">Server uptime — last 24h</span>
+            <span className="text-zinc-500 text-xs">Online <span className="text-emerald-300 font-bold">{hist.onlinePct}%</span> · avg <span className="text-zinc-200 font-bold">{hist.avgPlayers}</span> players</span>
+          </div>
+          <svg viewBox="0 0 300 60" preserveAspectRatio="none" className="w-full h-14 mt-2">
+            <polyline points={hist.samples.map((s, i) => `${((i / (hist.samples.length - 1)) * 300).toFixed(1)},${(58 - Math.min(1, (s.players || 0) / 40) * 52).toFixed(1)}`).join(" ")} fill="none" stroke="#fb7185" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <p className="text-zinc-600 text-[11px] mt-1">Sampler records every minute (online = bot panel logic). Thin area fills in as the day goes on.</p>
+        </div>
+      )}
+
+      {erlcStats && (
             <div className="card p-6 relative overflow-hidden group">
               <div className="absolute top-0 right-0 w-64 h-64 bg-rose-500/5 rounded-full blur-3xl group-hover:bg-rose-500/10 transition-colors pointer-events-none" />
 

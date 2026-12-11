@@ -145,6 +145,10 @@ export default function CadPage() {
   const [checkQ, setCheckQ] = useState("");
   const [checkRes, setCheckRes] = useState(null);
   const [judgeReqs, setJudgeReqs] = useState([]);
+  const [jailList, setJailList] = useState({ serving: [], recent: [] });
+  const [jailForm, setJailForm] = useState({ subject: "", charge: "", minutes: "30" });
+  const [fineAmt, setFineAmt] = useState("");
+  const [fineReason, setFineReason] = useState("");
   const [warrantReason, setWarrantReason] = useState("");
   const [bcRecording, setBcRecording] = useState(false);
   const [bcElapsed, setBcElapsed] = useState(0);
@@ -277,6 +281,43 @@ export default function CadPage() {
     if (d.error) return notify(d.error);
     notify(decision === "deny" ? "Warrant denied — officer DM'd." : "Warrant signed and active.");
     loadJudgeRequests();
+  }
+  async function loadJail() {
+    const d = await j("/api/cad/jail").catch(() => ({}));
+    if (d && !d.error) setJailList({ serving: d.serving || [], recent: d.recent || [] });
+  }
+  function remainLabel(iso) {
+    const ms = new Date(iso).getTime() - Date.now();
+    if (!(ms > 0)) return "due for release";
+    const m = Math.floor(ms / 60000);
+    return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m}m left`;
+  }
+  async function arrestToJail() {
+    if (!jailForm.subject.trim()) return notify("Enter the subject's name.");
+    const d = await j("/api/cad/jail", { method: "POST", body: JSON.stringify({ subjectName: jailForm.subject.trim(), charge: jailForm.charge.trim(), durationMin: Number(jailForm.minutes || 30) }) });
+    if (d.error) return notify(d.error);
+    notify(`${jailForm.subject.trim()} jailed for ${jailForm.minutes || 30} minute(s).`);
+    setJailForm({ subject: "", charge: "", minutes: "30" });
+    loadJail();
+  }
+  async function releaseSentence(s) {
+    const ok = await confirmAction({ title: `Release ${s.subjectName}?`, message: "Early release is logged against their sentence.", confirmText: "Release" });
+    if (!ok) return;
+    const d = await j(`/api/cad/jail/${s._id}/release`, { method: "PATCH", body: JSON.stringify({ reason: "Released early by officer" }) });
+    if (d.error) return notify(d.error);
+    notify(`${s.subjectName} released.`);
+    loadJail();
+  }
+  async function issueFine() {
+    const subject = checkQ.trim();
+    const amount = Number(fineAmt);
+    if (!subject) return notify("Run a record check first — the fine uses that name.");
+    if (!(amount >= 1)) return notify("Enter a fine amount.");
+    const targetDiscordId = checkRes?.characters?.[0]?.discordId || null;
+    const d = await j("/api/civ-ledger", { method: "POST", body: JSON.stringify({ kind: "fine", robloxName: subject, amount, reason: fineReason.trim(), targetDiscordId }) });
+    if (d.error) return notify(d.error);
+    notify(`Fine of $${amount.toLocaleString()} issued to ${subject}${targetDiscordId ? " — player DM'd" : ""}.`);
+    setFineAmt(""); setFineReason("");
   }
   function callFlag(call) {
     if (!call?.subjectName) return null;
@@ -487,6 +528,7 @@ export default function CadPage() {
     loadFlags(tab);
     loadLive(tab);
     if (tab === "civmine") loadJudgeRequests();
+    if (tab === "le") loadJail();
     const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); }, 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
@@ -928,6 +970,32 @@ export default function CadPage() {
         </div>
       )}
 
+      {/* Jail (LEO board) */}
+      {tab === "le" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Shield className="w-4 h-4 text-rose-400" /> Jail — in custody</h2>
+          <div className="flex flex-wrap gap-2">
+            <input value={jailForm.subject} onChange={(e) => setJailForm({ ...jailForm, subject: e.target.value })} placeholder="Subject name" className={`${INPUT} max-w-[200px]`} />
+            <input value={jailForm.charge} onChange={(e) => setJailForm({ ...jailForm, charge: e.target.value })} placeholder="Charge" className={`${INPUT} max-w-[200px]`} />
+            <input value={jailForm.minutes} onChange={(e) => setJailForm({ ...jailForm, minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) })} inputMode="numeric" placeholder="Minutes" className={`${INPUT} max-w-[100px]`} />
+            <button onClick={arrestToJail} className="px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Arrest &amp; jail</button>
+          </div>
+          {jailList.serving.length === 0 ? (
+            <p className="text-zinc-600 text-xs italic">Nobody in custody right now.</p>
+          ) : jailList.serving.map((s) => (
+            <div key={s._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
+              <span className="text-white text-sm font-bold">{s.subjectName}</span>
+              <span className="text-zinc-500 text-xs flex-1 truncate">{s.charge || "—"} · by {s.arrestedByName || "—"}</span>
+              <span className="text-amber-300 text-xs font-bold">{remainLabel(s.expiresAt)}</span>
+              <button onClick={() => releaseSentence(s)} className="px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold">Release</button>
+            </div>
+          ))}
+          {jailList.recent.length > 0 && (
+            <p className="text-zinc-600 text-[11px]">Recently released: {jailList.recent.slice(0, 5).map((s) => `${s.subjectName} (${s.releaseReason || "completed"})`).join(" · ")}</p>
+          )}
+        </div>
+      )}
+
       {/* Live map */}
       {tab && tab !== "civmine" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
@@ -996,6 +1064,12 @@ export default function CadPage() {
             </div>
           )}
           <p className="text-zinc-500 text-[11px]">Officer-issued warrants go to a <span className="text-zinc-300 font-bold">judge</span> (Civilian CAD job) for signature before they flag. Department heads and management sign instantly.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-zinc-300">Issue fine to “{checkQ || "…"}”</span>
+            <input value={fineAmt} onChange={(e) => setFineAmt(e.target.value.replace(/[^\d]/g, "").slice(0, 9))} inputMode="numeric" placeholder="$ amount" className={`${INPUT} max-w-[130px]`} />
+            <input value={fineReason} onChange={(e) => setFineReason(e.target.value)} placeholder="Reason (e.g. Speeding)" className={`${INPUT} max-w-[220px]`} />
+            <button onClick={issueFine} className="px-3 py-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/40 text-amber-300 text-xs font-bold">Issue fine</button>
+          </div>
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/5">
             <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> Request warrant for “{checkQ || "…"}”</span>
             <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} max-w-xs`} />

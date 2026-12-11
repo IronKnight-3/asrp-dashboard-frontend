@@ -45,7 +45,24 @@ export default function LicensesPage() {
       .then((d) => { if (d.error) setLoadError(d.error); else setMine(d.applications || []); })
       .catch(() => setLoadError("Could not load your applications — are you signed in?"));
   };
-  useEffect(() => { load(); loadJobs(); }, []);
+  useEffect(() => { load(); loadJobs(); loadLedger(); }, []);
+
+  const [ledger, setLedger] = useState([]);
+  const [ledgerForm, setLedgerForm] = useState({ kind: "income", amount: "", reason: "" });
+  function loadLedger() {
+    apiFetch("/api/civ-ledger/mine").then((r) => r.json()).then((d) => { if (!d.error && Array.isArray(d.entries)) setLedger(d.entries); }).catch(() => {});
+  }
+  async function submitLedger(e) {
+    e.preventDefault();
+    const amount = Number(ledgerForm.amount);
+    if (!(amount >= 1)) return notify("Enter an amount.", "error");
+    const res = await apiFetch("/api/civ-ledger", { method: "POST", body: JSON.stringify({ kind: ledgerForm.kind, amount, reason: ledgerForm.reason.trim() }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.error) return notify(d.error, "error");
+    notify("Ledger entry recorded.");
+    setLedgerForm({ kind: "income", amount: "", reason: "" });
+    loadLedger();
+  }
 
   function loadJobs() {
     apiFetch("/api/jobs/mine")
@@ -120,6 +137,35 @@ export default function LicensesPage() {
             </span>
           </div>
         ))}
+      </div>
+
+      <div className="card p-5 space-y-3">
+        <div className="flex items-baseline justify-between flex-wrap gap-2">
+          <h2 className="text-white font-extrabold">My ledger</h2>
+          <span className="text-sm font-extrabold">Balance <span className={ledger.reduce((a, e) => a + (e.kind === "income" ? e.amount : -e.amount), 0) >= 0 ? "text-emerald-300" : "text-red-300"}>${ledger.reduce((a, e) => a + (e.kind === "income" ? e.amount : -e.amount), 0).toLocaleString()}</span></span>
+        </div>
+        <p className="text-zinc-500 text-xs">Fines issued by staff land here (and in your DMs). Business owners can record income/expenses below to keep books.</p>
+        {ledger.length === 0 ? <p className="text-zinc-500 text-sm italic">No ledger entries yet.</p> : (
+          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+            {ledger.map((e) => (
+              <div key={e._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-lg px-3 py-2">
+                <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${e.kind === "income" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : e.kind === "fine" ? "bg-red-500/15 text-red-300 border-red-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}`}>{e.kind}</span>
+                <span className={`text-sm font-extrabold tabular-nums ${e.kind === "income" ? "text-emerald-300" : "text-zinc-200"}`}>{e.kind === "income" ? "+" : "-"}${Number(e.amount).toLocaleString()}</span>
+                <span className="text-zinc-400 text-xs flex-1 truncate">{e.reason || "—"}</span>
+                <span className="text-zinc-600 text-[11px]">{e.createdAt ? new Date(e.createdAt).toLocaleDateString() : ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <form onSubmit={submitLedger} className="flex flex-wrap gap-2 pt-1 border-t border-white/5">
+          <select value={ledgerForm.kind} onChange={(e) => setLedgerForm({ ...ledgerForm, kind: e.target.value })} className={`${INPUT} max-w-[150px]`}>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+          </select>
+          <input value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value.replace(/[^\d]/g, "").slice(0, 9) })} inputMode="numeric" placeholder="$ amount" className={`${INPUT} max-w-[130px]`} />
+          <input value={ledgerForm.reason} onChange={(e) => setLedgerForm({ ...ledgerForm, reason: e.target.value })} placeholder="Reason (e.g. Repair job)" className={`${INPUT} flex-1 min-w-[160px]`} />
+          <button className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Record</button>
+        </form>
       </div>
 
       <div className="card p-5 space-y-4">

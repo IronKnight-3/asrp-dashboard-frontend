@@ -28,6 +28,7 @@ const TABS = [
   { id: "audit", label: "Audit", icon: FileText },
   { id: "heatmap", label: "Activity Heatmap", icon: TrendingUp },
   { id: "timeline", label: "Member Timeline", icon: FileText },
+  { id: "funnel", label: "Application Funnel", icon: BarChart3 },
 ];
 
 const GUILD_ID = "1459609014475166024"; 
@@ -85,6 +86,7 @@ export default function ManagementPage() {
           {tab === "audit" && <AuditTab />}
           {tab === "heatmap" && <HeatmapTab />}
           {tab === "timeline" && <TimelineTab />}
+      {tab === "funnel" && <FunnelTab />}
           </TabErrorBoundary>
         </div>
       )}
@@ -1021,6 +1023,45 @@ function HeatmapTab() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function FunnelTab() {
+  const [f, setF] = useState(null);
+  useEffect(() => { apiFetch("/api/management/funnel").then((r) => r.json()).then((d) => { if (!d.error) setF(d); }).catch(() => {}); }, []);
+  const humanize = (k) => String(k).replace(/_/g, " ".replace(" ", " ")).replace(/\b\w/g, (c) => c.toUpperCase());
+  const fmtH = (h) => (h == null ? "—" : h < 1 ? `${Math.round(h * 60)}m` : h < 48 ? `${h.toFixed(1)}h` : `${(h / 24).toFixed(1)}d`);
+  const table = (title, rows, labelOf) => (
+    <div className="card p-5 space-y-3">
+      <h2 className="text-white font-extrabold">{title}</h2>
+      {!rows || rows.length === 0 ? <p className="text-zinc-500 text-sm italic">No applications yet in this funnel.</p> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm min-w-[620px]">
+            <thead><tr className="text-zinc-500 text-[11px] uppercase tracking-wide border-b border-white/5">
+              <th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Total</th><th className="py-2 pr-3">Approved</th><th className="py-2 pr-3">Denied</th><th className="py-2 pr-3">Pending</th><th className="py-2 pr-3">Approval rate</th><th className="py-2">Median decision time</th>
+            </tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key} className="border-b border-white/5">
+                  <td className="py-2 pr-3 text-zinc-100 font-bold">{labelOf ? labelOf(r.key) : humanize(r.key)}</td>
+                  <td className="py-2 pr-3 text-zinc-300">{r.total}</td><td className="py-2 pr-3 text-emerald-300">{r.approved}</td><td className="py-2 pr-3 text-red-300">{r.denied}</td><td className="py-2 pr-3 text-amber-300">{r.pending}</td>
+                  <td className="py-2 pr-3"><span className="inline-flex items-center gap-2"><span className="w-20 h-1.5 rounded-full bg-zinc-800 overflow-hidden inline-block"><span className="block h-full bg-rose-500" style={{ width: `${r.approvalRate || 0}%` }} /></span><span className="text-zinc-300 tabular-nums">{r.approvalRate || 0}%</span></span></td>
+                  <td className="py-2 text-zinc-300 tabular-nums">{fmtH(r.medianDecisionHours)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+  if (!f) return <p className="text-zinc-500 text-sm italic">Loading funnel…</p>;
+  return (
+    <div className="space-y-4">
+      {table("License applications", f.licences, null)}
+      {table("Job applications", f.jobs, (k) => humanize(k))}
+      <p className="text-zinc-600 text-xs">Approval rate excludes pending applications. Median decision time is across decided applications only.</p>
     </div>
   );
 }
