@@ -39,6 +39,7 @@ export default function DiscordStaffPage() {
   const [selected, setSelected] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const [reviewError, setReviewError] = useState("");
 
   const loadAppeals = () => {
     setLoading(true);
@@ -84,19 +85,24 @@ export default function DiscordStaffPage() {
         ? " Approving will remove them from the ticket blacklist."
         : "";
     if (!(await confirmAction({ title: `${verb} this appeal?`, message: `The appellant will be DM'd the outcome.${effectNote}`, confirmText: verb, danger: status === "denied" }))) return;
-    setReviewing(true);
+    setReviewing(true); setReviewError("");
     try {
       const res = await apiFetch(`/api/discord-staff/appeals/${selected._id}`, { method: "PATCH", body: JSON.stringify({ status, note: reviewNote }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
         notify(`Appeal ${status}${d.effects && d.effects.length ? ` — ${d.effects.join(", ")}` : ""}.`, "success");
+        // Update the list immediately (and re-fetch to confirm), so a
+        // decided appeal never lingers in the Pending view looking stuck.
+        setAppeals((prev) => statusFilter === "pending" ? prev.filter((a) => a._id !== selected._id) : prev.map((a) => a._id === selected._id ? { ...a, status } : a));
         setSelected(null);
         setReviewNote("");
         loadAppeals();
       } else {
+        setReviewError(d.error || "Failed to review appeal");
         notify(d.error || "Failed to review appeal", "error");
       }
     } catch (e) {
+      setReviewError(e.message || "Failed to review appeal");
       notify(e.message, "error");
     } finally {
       setReviewing(false);
@@ -143,7 +149,7 @@ export default function DiscordStaffPage() {
         ) : (
           <div className="space-y-2">
             {appeals.map((a) => (
-              <button key={a._id} onClick={() => { setSelected(a); setReviewNote(""); }} className="w-full flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3 hover:border-white/15 transition-colors text-left">
+              <button key={a._id} onClick={() => { setSelected(a); setReviewNote(""); setReviewError(""); }} className="w-full flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3 hover:border-white/15 transition-colors text-left">
                 <div className="min-w-0 flex-1">
                   <p className="text-white text-sm font-bold truncate">
                     {TYPE_LABELS[a.type] || a.type}
@@ -251,6 +257,7 @@ export default function DiscordStaffPage() {
               </p>
             ) : canReview ? (
               <div className="space-y-3">
+                {reviewError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">{reviewError}</p>}
                 <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
                 <div className="flex gap-2">
                   <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : "Approve"}</button>

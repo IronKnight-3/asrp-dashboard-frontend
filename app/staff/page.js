@@ -234,7 +234,7 @@ export default function StaffPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr_340px] gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr_340px] gap-6 items-start">
         {/* LEFT COLUMN */}
         <div className="space-y-6">
           {/* Profile */}
