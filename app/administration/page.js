@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -46,6 +46,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "quotas", label: "Quotas", icon: TimerReset },
     { id: "discord", label: "Discord", icon: Server },
     { id: "tickets", label: "Tickets", icon: TicketCheck },
+    { id: "verified", label: "Verified Members", icon: BadgeCheck },
     { id: "partnerships", label: "Partnerships", icon: Handshake },
     { id: "hints", label: "ER:LC Hints", icon: Megaphone },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
@@ -116,10 +117,68 @@ export default function AdministrationPage() {
       {tab === "quotas" && <QuotasAdminTab />}
       {tab === "discord" && <DiscordTab isServerOwner={isServerOwner} />}
       {tab === "tickets" && <TicketsAdminTab />}
+      {tab === "verified" && <VerifiedTab />}
       {tab === "partnerships" && <PartnershipsTab />}
       {tab === "hints" && <HintsTab />}
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
+    </div>
+  );
+}
+
+// ───────────────────── VERIFIED MEMBERS ─────────────────────
+function VerifiedTab() {
+  const [rows, setRows] = useState(null);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    apiFetch("/api/admin/verifications").then((r) => r.json()).then((d) => { if (!d.error) setRows(d.verifications || []); else setRows([]); }).catch(() => setRows([]));
+  }, []);
+  const filtered = useMemo(() => {
+    if (!rows) return [];
+    const s = q.trim().toLowerCase();
+    if (!s) return rows;
+    return rows.filter((r) => [r.discordId, r.discordUsername, r.robloxId, r.robloxUsername].some((v) => String(v || "").toLowerCase().includes(s)));
+  }, [rows, q]);
+  return (
+    <div className="card p-5 space-y-4">
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-white font-extrabold flex items-center gap-2"><BadgeCheck className="w-4 h-4 text-rose-400" /> Verified Members</h2>
+          <p className="text-zinc-500 text-xs mt-1">Everyone who ran Discord verification — the linked Roblox account and when they verified.{rows ? ` ${rows.length} total.` : ""}</p>
+        </div>
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Discord / Roblox…" className={`${INPUT} pl-9 w-64`} />
+        </div>
+      </div>
+      {rows === null ? (
+        <p className="text-zinc-500 text-sm italic">Loading verifications…</p>
+      ) : filtered.length === 0 ? (
+        <p className="text-zinc-500 text-sm italic">No verified members match your search.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm min-w-[640px]">
+            <thead><tr className="text-zinc-500 text-[11px] uppercase tracking-wide border-b border-white/5">
+              <th className="py-2 pr-3">Discord</th><th className="py-2 pr-3">Roblox account</th><th className="py-2">Verified</th>
+            </tr></thead>
+            <tbody>
+              {filtered.map((r) => (
+                <tr key={r.discordId} className="border-b border-white/5">
+                  <td className="py-2 pr-3">
+                    <span className="text-zinc-100 font-bold">{r.discordUsername || r.discordId}</span>
+                    {r.discordUsername && <span className="block text-zinc-600 text-[11px]">{r.discordId}</span>}
+                  </td>
+                  <td className="py-2 pr-3">
+                    <a href={`https://www.roblox.com/users/${r.robloxId}/profile`} target="_blank" rel="noreferrer" className="text-rose-300 font-bold hover:underline inline-flex items-center gap-1">{r.robloxUsername || r.robloxId} <ExternalLink className="w-3 h-3" /></a>
+                    <span className="block text-zinc-600 text-[11px]">ID {r.robloxId}</span>
+                  </td>
+                  <td className="py-2 text-zinc-400 tabular-nums">{r.verifiedAt ? fmtDateTime(r.verifiedAt) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

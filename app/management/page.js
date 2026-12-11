@@ -682,7 +682,7 @@ function InfractionModal({ onClose, onCreated }) {
       if (d.success) {
         const del = d.delivered || {};
         const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
-        notify(`Case #${d.infraction.caseNumber} created.${del.announcement ? " Announcement posted." : ""}${del.log ? " Log posted." : ""}${del.dm ? " Member DM'd." : ""}${failed}`, failed ? "error" : "success");
+        notify(`Case #${d.infraction.caseNumber} created.${del.announcement ? " Announcement posted." : ""}${del.log ? " Log posted." : ""}${del.dm ? " Member DM'd." : ""}${d.ticketChannelId ? " Investigation ticket opened." : ""}${failed}`, failed ? "error" : "success");
         onCreated(); onClose();
       } else notify(d.error || "Failed to create infraction", "error");
     } catch (e) { notify(e.message, "error"); }
