@@ -783,14 +783,14 @@ function LoaTab() {
   const act = async (id, action) => {
     const loa = loas.find(l => l._id === id);
     if (!loa) return;
-    if (action === "approve" && !(await confirmAction({ title: "Approve this LOA?", message: `Approve the ${loa.days}-day LOA for ${nameOf(loa.discordId)}? They'll receive the LOA role and a DM, and the Discord request message will update to Approved.`, confirmText: "Approve LOA" }))) return;
+    if (action === "approve" && !(await confirmAction({ title: "Approve this LOA?", message: `Approve the ${loa.days}-day LOA for ${nameOf(loa.discordId)}? They'll receive the LOA role and a DM, and the Discord request message will update to Approved (if it was deleted, a fresh copy is posted).`, confirmText: "Approve LOA" }))) return;
     setBusyId(id);
     try {
       const r = await apiFetch(`/api/management/loa/${id}/${action}`, { method: "POST", body: JSON.stringify(action === "deny" ? { denyReason: denyReason.trim() || undefined } : {}) });
       const d = await r.json();
       if (d.success) { setLoas(prev => prev.map(x => x._id === id ? { ...x, status: action === "approve" ? "approved" : "denied" } : x)); notify(action === "approve" ? "LOA approved." : "LOA denied."); if (d.requestMessageUpdated === false) notify("Note: the Discord request message could not be updated.", "error"); setDenyFor(null); setDenyReason(""); load(); }
-      else notify(d.error || "Action failed.", "error");
-    } catch (e) { notify(e.message, "error"); } finally { setBusyId(null); }
+      else { notify(d.error || "Action failed.", "error"); load(); }
+    } catch (e) { notify(e.message, "error"); load(); } finally { setBusyId(null); }
   };
 
   const actForceEnd = async (id) => {
@@ -808,8 +808,8 @@ function LoaTab() {
         notify("LOA force ended — the staff member has been DMed.");
         if (d.requestMessageUpdated === false) notify("Note: the Discord request message could not be updated.", "error");
         setForceFor(null); setForceReason(""); load();
-      } else notify(d.error || "Force end failed.", "error");
-    } catch (e) { notify(e.message, "error"); } finally { setBusyId(null); }
+      } else { notify(d.error || "Force end failed.", "error"); load(); }
+    } catch (e) { notify(e.message, "error"); load(); } finally { setBusyId(null); }
   };
 
   const STATUS_BADGE = {

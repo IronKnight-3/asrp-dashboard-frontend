@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Scale, Send, RefreshCw, Clock, CheckCircle2, XCircle, FolderOpen } from "lucide-react";
+import { Scale, Send, RefreshCw, Clock, CheckCircle2, XCircle, FolderOpen, Search } from "lucide-react";
+import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
@@ -85,6 +86,15 @@ export default function AppealsPage() {
           anymore, signing in here is enough. It goes straight to the Discord Staff team&apos;s appeal log, and
           you&apos;ll be DM&apos;d when it&apos;s reviewed. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
         </p>
+      </div>
+
+      <div className="card p-4 flex gap-3 items-start">
+        <Search className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div className="text-sm min-w-0">
+          <p className="text-zinc-300 font-bold text-white">Applied for a staff team?</p>
+          <p className="text-zinc-400 mt-1">Track your application or appeal status with your Discord User ID.</p>
+          <Link href="/track" className="inline-flex items-center gap-1.5 mt-2 text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all">Track application / appeal status</Link>
+        </div>
       </div>
 
       {context && (
