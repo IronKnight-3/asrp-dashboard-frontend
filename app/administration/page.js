@@ -913,6 +913,525 @@ function DiscordTab({ isServerOwner }) {
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold flex items-center gap-2 mb-3"><MessagesSquare className="w-5 h-5 text-emerald-400" /> Message Logs</h3>
+          <p className="text-zinc-500 text-xs mb-3">Recent messages across the server, recorded by the bot. Search text or pick a channel. (Head staff only — contents stay on this page.)</p>
+          <div className="flex gap-2 flex-wrap mb-3">
+            <select className="flex-1 min-w-40 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white" value={msgChannel} onChange={(e) => setMsgChannel(e.target.value)}>
+              <option value="">All channels</option>
+              {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
+            </select>
+            <input className={`${INPUT} flex-1 min-w-40 w-auto`} placeholder="Search message text…" value={msgQuery} onChange={(e) => setMsgQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadLogs()} />
+            <button onClick={loadLogs} className={`${BTN_GHOST} py-2`}><Search className="w-3.5 h-3.5" /> Search</button>
+          </div>
+          <div className="space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+            {logs.length === 0 && <p className="text-zinc-500 text-sm italic">No messages logged yet — logs start once the updated bot is running and people chat.</p>}
+            {logs.map((l) => (
+              <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl px-3 py-2">
+                <p className="text-[11px] text-zinc-500"><span className="text-zinc-200 font-bold">{l.username || l.userId}</span> · #{l.channelName || l.channelId} · {fmtDateTime(l.createdAt)}</p>
+                <p className="text-zinc-200 text-sm break-words mt-0.5">{l.content || "—"}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-white font-extrabold flex items-center gap-2"><History className="w-5 h-5 text-amber-400" /> Discord Audit Log</h3>
+            <button onClick={loadAudit} className={BTN_GHOST}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+          </div>
+          <div className="space-y-2 max-h-[32rem] overflow-y-auto pr-1">
+            {auditEntries.length === 0 && <p className="text-zinc-500 text-sm italic">No audit entries returned.</p>}
+            {auditEntries.map((e) => (
+              <div key={e.id} className="flex items-start justify-between gap-3 bg-black/40 border border-white/5 rounded-xl px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-zinc-100 text-sm font-bold truncate">{e.actionLabel} <span className="text-zinc-500 font-normal">by {e.username}</span></p>
+                  <p className="text-zinc-500 text-[11px] truncate">target <span className="font-mono">{String(e.targetId || "").slice(0, 20)}</span>{e.reason ? ` · “${e.reason}”` : ""}</p>
+                </div>
+                <span className="text-zinc-600 text-[10px] tabular-nums shrink-0">{fmtDateTime(e.timestamp)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────── TICKETS ADMIN ─────────────────────────
+const TICKET_TYPE_LABELS = {
+  general: "General Support", highrank: "High Rank", partnership: "Partnership",
+  management: "Management", directive: "Directive", ingamereports: "Ingame Reports",
+};
+function TicketsAdminTab() {
+  const [data, setData] = useState(null);
+  const [blacklist, setBlacklist] = useState([]);
+  const [blForm, setBlForm] = useState({ discordId: "", reason: "" });
+
+  const load = () => {
+    apiFetch("/api/admin/tickets/analytics").then((r) => r.json()).then((d) => { if (!d.error) setData(d); }).catch(() => {});
+    apiFetch("/api/admin/tickets/blacklist").then((r) => r.json()).then((d) => setBlacklist(Array.isArray(d.blacklist) ? d.blacklist : [])).catch(() => {});
+  };
+  useEffect(load, []);
+
+  const addBlacklist = async () => {
+    try {
+      const res = await apiFetch("/api/admin/tickets/blacklist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: blForm.discordId.trim(), reason: blForm.reason }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) { notify("User blacklisted from opening tickets.", "success"); setBlForm({ discordId: "", reason: "" }); load(); }
+      else notify(d.error || "Failed", "error");
+    } catch (e) { notify(e.message, "error"); }
+  };
+  const removeBlacklist = async (discordId) => {
+    if (!(await confirmAction({ title: "Remove from ticket blacklist?", message: "This user will be able to open tickets again.", confirmText: "Remove", danger: true }))) return;
+    await apiFetch(`/api/admin/tickets/blacklist/${discordId}`, { method: "DELETE" }).catch(() => {});
+    notify("Removed from blacklist.", "success");
+    load();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><TicketCheck className="w-5 h-5 text-rose-400" /> Ticket Response Analytics</h2>
+          <button onClick={load} className={BTN_GHOST}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        </div>
+        <p className="text-zinc-500 text-xs mb-4">Last 180 days. “Avg claim” is how long tickets of that type wait before a staff member claims them. To disable a whole ticket type, use Bot Control (owner) on the next tab over.</p>
+        {!data ? (
+          <p className="text-zinc-500 text-sm italic">Loading ticket analytics…</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {data.types.length === 0 && <p className="text-zinc-500 text-sm italic">No tickets yet.</p>}
+            {data.types.map((t) => (
+              <div key={t.typeKey} className="bg-black/40 border border-white/5 rounded-xl p-4">
+                <p className="text-white font-extrabold">{TICKET_TYPE_LABELS[t.typeKey] || t.typeKey}</p>
+                <div className="grid grid-cols-3 gap-2 text-center mt-3">
+                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Total</p><p className="text-white font-extrabold tabular-nums">{t.total}</p></div>
+                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Open</p><p className="text-white font-extrabold tabular-nums">{t.open}</p></div>
+                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Closed</p><p className="text-white font-extrabold tabular-nums">{t.closed}</p></div>
+                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Avg claim</p><p className="text-white font-extrabold tabular-nums">{t.avgClaimMinutes == null ? "—" : fmtMins(t.avgClaimMinutes)}</p></div>
+                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Avg rating</p><p className="text-amber-300 font-extrabold tabular-nums">{t.avgRating == null ? "—" : `★ ${t.avgRating}`}</p></div>
+                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Unclaimed</p><p className={`font-extrabold tabular-nums ${t.unclaimedOpen > 0 ? "text-rose-400" : "text-white"}`}>{t.unclaimedOpen}</p></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold mb-3">Oldest Unclaimed Tickets</h3>
+          {!data ? <p className="text-zinc-500 text-sm italic">Loading…</p> : data.unclaimed.length === 0 ? (
+            <p className="text-emerald-300/90 text-sm">Nothing waiting — every open ticket is claimed. 🎉</p>
+          ) : (
+            <div className="space-y-2">
+              {data.unclaimed.map((t) => (
+                <div key={t.ticketNumber + String(t.createdAt)} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-white text-sm font-bold truncate">#{t.ticketNumber} · {TICKET_TYPE_LABELS[t.typeKey] || t.typeKey}</p>
+                    <p className="text-zinc-500 text-[11px] truncate">by {t.openerUsername || t.openerId} · #{t.channelName || t.channelId || "—"}</p>
+                  </div>
+                  <span className="text-rose-300 text-[11px] font-bold tabular-nums shrink-0">{fmtMins((Date.now() - new Date(t.createdAt)) / 60000)} waiting</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <div className="card p-5">
+            <h3 className="text-white font-extrabold mb-3">Staff claims this quota week</h3>
+            {!data || data.claimsThisWeek.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic">No claims recorded this week yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {data.claimsThisWeek.map((c, i) => (
+                  <div key={c.discordId} className="flex items-center gap-3 text-sm">
+                    <span className="text-zinc-500 font-mono w-6">#{i + 1}</span>
+                    <span className="text-zinc-100 font-bold truncate flex-1">{c.username}</span>
+                    <span className="text-white font-extrabold tabular-nums">{c.count} claims</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5 border-rose-500/20">
+            <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><Ban className="w-5 h-5 text-rose-400" /> Ticket Blacklist</h3>
+            <p className="text-zinc-500 text-xs mb-3">Blacklisted users get an error when they try to open any ticket (enforced by the bot too).</p>
+            <div className="space-y-2 mb-3">
+              {blacklist.length === 0 && <p className="text-zinc-500 text-sm italic">Nobody blacklisted.</p>}
+              {blacklist.map((b) => (
+                <div key={b._id} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-white text-sm font-bold font-mono truncate">{b.discordId}</p>
+                    <p className="text-zinc-500 text-[11px] truncate">{b.reason || "No reason"} · by <span className="font-mono">{String(b.blacklistedBy || "").slice(0, 10)}…</span> · {fmtDate(b.blacklistedAt)}</p>
+                  </div>
+                  <button onClick={() => removeBlacklist(b.discordId)} className={BTN_RED}>Remove</button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              <input className={`${INPUT} flex-1 min-w-36 w-auto`} placeholder="Discord user ID" value={blForm.discordId} onChange={(e) => setBlForm({ ...blForm, discordId: e.target.value })} />
+              <input className={`${INPUT} flex-1 min-w-36 w-auto`} placeholder="Reason (optional)" value={blForm.reason} onChange={(e) => setBlForm({ ...blForm, reason: e.target.value })} />
+              <button onClick={addBlacklist} className={`${BTN_RED} py-2`}>Add to blacklist</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <AllTicketsBrowser />
+    </div>
+  );
+}
+
+// ─────────────────────── ALL TICKETS BROWSER ───────────────────────
+// Every ticket in the system (Administration sees all of them, unlike the
+// Management tab's recent open/claimed list). Supports close-from-here.
+const ADMIN_GUILD_ID = "1459609014475166024";
+function AllTicketsBrowser() {
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [status, setStatus] = useState("");
+  const [type, setType] = useState("");
+  const [q, setQ] = useState("");
+  const [appliedQ, setAppliedQ] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = (append = false) => {
+    setLoading(true);
+    const params = new URLSearchParams({ limit: "50", offset: String(append ? rows.length : 0) });
+    if (status) params.set("status", status);
+    if (type) params.set("type", type);
+    if (appliedQ) params.set("q", appliedQ);
+    apiFetch(`/api/admin/tickets/all?${params}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const list = Array.isArray(d.tickets) ? d.tickets : [];
+        setRows((prev) => (append ? [...prev, ...list] : list));
+        setTotal(d.total || 0);
+      })
+      .catch(() => notify("Failed to load tickets", "error"))
+      .finally(() => setLoading(false));
+  };
+  useEffect(() => { load(false); }, [status, type, appliedQ]);
+
+  const closeTicket = async (t) => {
+    if (!(await confirmAction({ title: `Close ticket #${t.ticketNumber || ""}?`, message: "This closes the ticket, posts a closing note in the channel and deletes the channel after 10 seconds.", confirmText: "Close ticket", danger: true }))) return;
+    try {
+      const res = await apiFetch(`/api/management/tickets/${t._id}/close`, { method: "POST", body: JSON.stringify({ reason: "Closed via Administration." }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.success) { notify("Ticket closed.", "success"); load(false); }
+      else notify(d.error || "Failed to close ticket", "error");
+    } catch (e) { notify(e.message, "error"); }
+  };
+
+  const statusBadge = (s) =>
+    s === "closed" ? "bg-zinc-500/10 text-zinc-400 border-zinc-500/20" :
+    s === "claimed" ? "bg-purple-500/10 text-purple-400 border-purple-500/20" :
+    "bg-blue-500/10 text-blue-400 border-blue-500/20";
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+        <h3 className="text-white font-extrabold flex items-center gap-2"><TicketCheck className="w-5 h-5 text-rose-400" /> All Tickets <span className="text-zinc-500 font-normal text-sm">({total})</span></h3>
+        <button onClick={() => load(false)} className={BTN_GHOST}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+      </div>
+      <p className="text-zinc-500 text-xs mb-4">Every ticket ever opened — Ownership can browse, search and close any of them.</p>
+      <div className="flex flex-wrap gap-2 mb-4">
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT} w-36`}>
+          <option value="">All statuses</option>
+          <option value="open">Open</option>
+          <option value="claimed">Claimed</option>
+          <option value="closed">Closed</option>
+        </select>
+        <select value={type} onChange={(e) => setType(e.target.value)} className={`${INPUT} w-44`}>
+          <option value="">All types</option>
+          {Object.entries(TICKET_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setAppliedQ(q.trim()); }} placeholder="Ticket #, username or user ID…" className={`${INPUT} flex-1 min-w-48 w-auto`} />
+        <button onClick={() => setAppliedQ(q.trim())} className={BTN_GHOST}><Search className="w-3.5 h-3.5" /> Search</button>
+      </div>
+      {loading && rows.length === 0 ? (
+        <p className="text-zinc-500 text-sm italic py-6 text-center">Loading tickets…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-zinc-500 text-sm italic py-6 text-center">No tickets match.</p>
+      ) : (
+        <div className="space-y-2">
+          {rows.map((t) => (
+            <div key={t._id} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 hover:border-white/15 transition-colors">
+              <div className="min-w-0 flex-1">
+                <p className="text-white text-sm font-bold truncate">
+                  #{t.ticketNumber} · {TICKET_TYPE_LABELS[t.typeKey] || t.typeKey || "Ticket"}
+                  <span className={`ml-2 text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${statusBadge(t.status)}`}>{t.status || "open"}</span>
+                </p>
+                <p className="text-zinc-500 text-[11px] truncate">
+                  by {t.openerUsername || t.openerId || "unknown"}
+                  {t.claimedBy ? ` · claimed by ${String(t.claimedBy).slice(0, 18)}` : ""}
+                  {" · "}{t.createdAt ? fmtDate(t.createdAt) : ""}
+                  {t.closedAt ? ` · closed ${fmtDate(t.closedAt)}` : ""}
+                </p>
+              </div>
+              {t.channelId && t.status !== "closed" && (
+                <a href={`https://discord.com/channels/${ADMIN_GUILD_ID}/${t.channelId}`} target="_blank" rel="noopener noreferrer" title="Jump to ticket channel" className={`${BTN_GHOST} px-2.5 py-1.5`}><ExternalLink className="w-3.5 h-3.5" /></a>
+              )}
+              {t.status !== "closed" && (
+                <button onClick={() => closeTicket(t)} title="Close this ticket" className={`${BTN_RED} px-2.5 py-1.5`}><Lock className="w-3.5 h-3.5" /> Close</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {rows.length > 0 && rows.length < total && (
+        <button onClick={() => load(true)} disabled={loading} className={`${BTN_GHOST} w-full mt-4`}>{loading ? "Loading…" : `Load more (${rows.length}/${total})`}</button>
+      )}
+    </div>
+  );
+}
+
+// ───────────────────────── PARTNERSHIPS ─────────────────────────
+// Tracker of /partner ad postings (bot Partnership collection): who we are
+// partnered with, who posted the ad, jump straight to the message, and view
+// the full advertisement text without digging through Discord.
+function PartnershipsTab() {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState(null);
+
+  const load = () => {
+    setLoading(true);
+    apiFetch("/api/admin/partnerships")
+      .then((r) => r.json())
+      .then((d) => setRows(Array.isArray(d) ? d : []))
+      .catch(() => notify("Failed to load partnerships", "error"))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const filtered = rows.filter((r) => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return true;
+    return [r.serverName, r.representativeName, r.representativeId, r.managerName, r.managerId]
+      .some((v) => String(v || "").toLowerCase().includes(needle));
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Handshake className="w-5 h-5 text-rose-400" /> Partnerships <span className="text-zinc-500 font-normal text-sm">({rows.length})</span></h2>
+          <button onClick={load} className={BTN_GHOST}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        </div>
+        <p className="text-zinc-500 text-xs mb-4">Every partnership ad posted through the bot&apos;s <span className="font-mono text-zinc-400">/partner</span> command. Jump to the live ad message or open it here to read the full advertisement.</p>
+        <div className="relative mb-4 max-w-md">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search server, representative or manager…" className={`${INPUT} pl-9`} />
+        </div>
+        {loading ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">Loading partnerships…</p>
+        ) : filtered.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic py-6 text-center">{rows.length === 0 ? "No partnerships recorded yet." : "No partnerships match your search."}</p>
+        ) : (
+          <div className="space-y-2">
+            {filtered.map((r) => (
+              <div key={r._id || r.messageId} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-3 hover:border-white/15 transition-colors">
+                <div className="min-w-0 flex-1">
+                  <p className="text-white text-sm font-bold truncate">{r.serverName || "Partner server"}</p>
+                  <p className="text-zinc-500 text-[11px] truncate">
+                    Rep: {r.representativeName || "—"}{r.representativeId ? ` (${r.representativeId})` : ""}
+                    {" · "}Manager: {r.managerName || "—"}{r.managerId ? ` (${r.managerId})` : ""}
+                    {r.createdAt ? ` · ${fmtDate(r.createdAt)}` : ""}
+                  </p>
+                </div>
+                <button onClick={() => setSelected(r)} className={`${BTN_GHOST} px-3 py-1.5 shrink-0`}><Eye className="w-3.5 h-3.5" /> View ad</button>
+                {r.messageUrl && (
+                  <a href={r.messageUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-1.5 shrink-0`}><ExternalLink className="w-3.5 h-3.5" /> Jump</a>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {selected && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50" onClick={() => setSelected(null)}>
+          <div className="card p-6 w-full max-w-2xl shadow-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <h3 className="text-white font-extrabold flex items-center gap-2"><Handshake className="w-5 h-5 text-rose-400" /> {selected.serverName || "Partner server"}</h3>
+              <button onClick={() => setSelected(null)} className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 shrink-0"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-zinc-500 text-xs mb-3">
+              Representative: <span className="text-zinc-300 font-bold">{selected.representativeName || "—"}</span>{selected.representativeId && <span className="font-mono"> ({selected.representativeId})</span>}
+              {" · "}Manager: <span className="text-zinc-300 font-bold">{selected.managerName || "—"}</span>{selected.managerId && <span className="font-mono"> ({selected.managerId})</span>}
+              {selected.createdAt && <>{" · "}{fmtDate(selected.createdAt)}</>}
+            </p>
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Advertisement</p>
+            <div className="bg-black/40 border border-white/5 rounded-xl p-4 overflow-y-auto flex-1">
+              <p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.advertisementText || "No advertisement text stored for this partnership."}</p>
+            </div>
+            <div className="flex gap-2 mt-4 flex-wrap">
+              {selected.messageUrl && <a href={selected.messageUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-2`}><ExternalLink className="w-3.5 h-3.5" /> Jump to ad message</a>}
+              {selected.logUrl && <a href={selected.logUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} px-3 py-2`}><ExternalLink className="w-3.5 h-3.5" /> Jump to log message</a>}
+              <button onClick={() => setSelected(null)} className={`${BTN_RED} px-3 py-2 ml-auto`}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ───────────────────────── ANALYTICS ─────────────────────────
+function AnalyticsTab() {
+  const [days, setDays] = useState(null);
+  useEffect(() => {
+    apiFetch("/api/admin/analytics?days=14").then((r) => r.json()).then((d) => setDays(Array.isArray(d.days) ? d.days : [])).catch(() => setDays([]));
+  }, []);
+
+  const filled = useMemo(() => {
+    const byDate = Object.fromEntries((days || []).map((d) => [d.date, d]));
+    const out = [];
+    for (let i = 13; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400000);
+      const key = dt.toISOString().slice(0, 10);
+      out.push({ date: key, label: dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), ...(byDate[key] || { messages: 0, joins: 0, vcMinutes: 0 }) });
+    }
+    return out;
+  }, [days]);
+
+  const totals = filled.reduce((a, d) => ({ messages: a.messages + (d.messages || 0), joins: a.joins + (d.joins || 0), vcMinutes: a.vcMinutes + (d.vcMinutes || 0) }), { messages: 0, joins: 0, vcMinutes: 0 });
+  const maxMsg = Math.max(1, ...filled.map((d) => d.messages || 0));
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="card p-5 text-center">
+          <p className="text-zinc-500 text-[10px] uppercase font-bold">Messages (14d)</p>
+          <p className="text-white text-3xl font-black tabular-nums mt-1">{totals.messages.toLocaleString()}</p>
+        </div>
+        <div className="card p-5 text-center">
+          <p className="text-zinc-500 text-[10px] uppercase font-bold">Joins (14d)</p>
+          <p className="text-emerald-300 text-3xl font-black tabular-nums mt-1">{totals.joins.toLocaleString()}</p>
+        </div>
+        <div className="card p-5 text-center">
+          <p className="text-zinc-500 text-[10px] uppercase font-bold">Voice time (14d)</p>
+          <p className="text-white text-3xl font-black tabular-nums mt-1">{fmtMins(totals.vcMinutes)}</p>
+        </div>
+      </div>
+
+      <div className="card p-5">
+        <h3 className="text-white font-extrabold flex items-center gap-2 mb-4"><BarChart3 className="w-5 h-5 text-rose-400" /> Daily activity</h3>
+        {days === null ? (
+          <p className="text-zinc-500 text-sm italic">Loading analytics…</p>
+        ) : (
+          <div className="space-y-2.5">
+            {filled.map((d) => (
+              <div key={d.date} className="flex items-center gap-3">
+                <span className="text-zinc-400 text-xs font-bold w-28 shrink-0">{d.label}</span>
+                <div className="flex-1 h-2.5 rounded-full bg-white/5 overflow-hidden" title={`Messages: ${d.messages}`}>
+                  <div className="h-full rounded-full bg-rose-500/80 transition-all" style={{ width: `${Math.max(d.messages ? 3 : 0, Math.round(((d.messages || 0) / maxMsg) * 100))}%` }} />
+                </div>
+                <span className="text-white text-xs font-bold tabular-nums w-14 text-right">{(d.messages || 0).toLocaleString()}</span>
+                <span className="text-emerald-300 text-xs font-bold tabular-nums w-16 text-right" title="Joins">+{d.joins || 0} joins</span>
+                <span className="text-zinc-400 text-xs tabular-nums w-16 text-right" title="Voice">{fmtMins(d.vcMinutes || 0)} VC</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-zinc-600 text-[11px] mt-3">Tracked by the bot daily (messages sent, members joined, voice-channel minutes). Empty days simply mean no activity was recorded that day.</p>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────── BOT CONTROL (server owner only) ─────────────────────────
+function BotControlTab() {
+const APPLICATION_TYPE_OPTIONS = [
+  { key: "erlc_staff", label: "Staff (ER:LC)" },
+  { key: "discord_staff", label: "Discord Staff" },
+  { key: "partnership_manager", label: "Partnership Manager" },
+];
+  const [meta, setMeta] = useState(null);
+  const [control, setControl] = useState({ disabledCommands: [], disabledSystems: [], disabledTicketTypes: [], maintenance: { enabled: false, eta: "", message: "" }, applications: { enabled: true, disabledTypes: [] } });
+  const [cmdSearch, setCmdSearch] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = () => {
+    apiFetch("/api/admin/bot-control")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.error) { notify(d.error, "error"); setLoading(false); return; }
+        setMeta(d);
+        setControl({
+          disabledCommands: d.control.disabledCommands || [],
+          disabledSystems: d.control.disabledSystems || [],
+          disabledTicketTypes: d.control.disabledTicketTypes || [],
+          maintenance: { enabled: !!d.control.maintenance?.enabled, eta: d.control.maintenance?.eta || "", message: d.control.maintenance?.message || "" },
+          applications: { enabled: d.control.applications?.enabled !== false, disabledTypes: Array.isArray(d.control.applications?.disabledTypes) ? d.control.applications.disabledTypes : [] },
+        });
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await apiFetch("/api/admin/bot-control", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(control) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) notify("Bot control saved — the bot applies changes within ~30 seconds.", "success");
+      else notify(d.error || "Save failed", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setSaving(false);
+  };
+
+  const toggleIn = (key, val) => {
+    setControl((c) => ({ ...c, [key]: c[key].includes(val) ? c[key].filter((x) => x !== val) : [...c[key], val] }));
+  };
+
+  const commands = (meta?.commands || []).filter((c) => c.includes(cmdSearch.trim().toLowerCase()));
+  const systems = Object.entries(meta?.systems || {});
+  const ticketTypes = meta?.ticketTypes || [];
+
+  if (loading) return <p className="text-zinc-500 text-sm italic">Loading bot control…</p>;
+
+  return (
+    <div className="space-y-4">
+      <div className="card p-5 border-amber-500/20">
+        <div className="flex items-start justify-between flex-wrap gap-3">
+          <div>
+            <h2 className="text-white font-extrabold flex items-center gap-2"><Crown className="w-5 h-5 text-amber-400" /> Bot Control — server owner only</h2>
+            <p className="text-zinc-500 text-xs mt-1 max-w-2xl">
+              Everything here is enforced by the bot itself (checked on every interaction, refreshed every ~30 seconds). <b className="text-zinc-300">You, as server owner, bypass maintenance and all disables.</b> Turning maintenance on makes the bot answer commands/buttons with a maintenance embed instead of running them.
+            </p>
+          </div>
+          <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50 shrink-0">{saving ? "Saving…" : "Save all bot settings"}</button>
+        </div>
+      </div>
+
+      {/* Maintenance */}
+      <div className="card p-5">
+        <h3 className="text-white font-extrabold flex items-center gap-2 mb-3"><ShieldAlert className="w-5 h-5 text-amber-400" /> Maintenance Mode</h3>
+        <label className="flex items-center gap-2.5 text-sm text-zinc-200 font-bold mb-3 cursor-pointer">
+          <input type="checkbox" checked={control.maintenance.enabled} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, enabled: e.target.checked } })} className="accent-rose-500 w-4 h-4" />
+          Maintenance mode ON — bot stops taking commands
+        </label>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1.5">ETA (shown in the embed)</p>
+            <input className={INPUT} placeholder="e.g. about 2 hours / back by 8pm" value={control.maintenance.eta} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, eta: e.target.value } })} />
+          </div>
+          <div>
+            <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1.5">Custom note (optional)</p>
+            <input className={INPUT} placeholder="Anything members should know…" value={control.maintenance.message} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, message: e.target.value } })} />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
         <div className="space-y-4">
       {/* Applications open/closed */}
       <div className="card p-5">
@@ -980,7 +1499,9 @@ function DiscordTab({ isServerOwner }) {
               </label>
             ))}
           </div>
-        </div>
+
+                  </div>
+
         {/* Disabled commands */}
         <div className="card p-5">
           <h3 className="text-white font-extrabold mb-1">Disable individual commands <span className="text-zinc-500 text-xs font-normal">({control.disabledCommands.length} disabled)</span></h3>
@@ -1000,10 +1521,11 @@ function DiscordTab({ isServerOwner }) {
           </div>
         </div>
         </div>
+      </div>
 
       <div className="sticky bottom-4 flex items-center justify-between gap-3 bg-[#18181b]/90 backdrop-blur border border-zinc-800 rounded-2xl px-4 py-3 shadow-2xl">
         <p className="text-zinc-500 text-xs">Changes apply in the bot within ~30 seconds of saving.</p>
-        <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50 shrink-0">{saving ? "Saving…" : "Save all bot settings"}</button>
+        <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{saving ? "Saving…" : "Save all bot settings"}</button>
       </div>
     </div>
   );

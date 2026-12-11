@@ -713,7 +713,8 @@ function PromotionModal({ onClose, onCreated }) {
       const r = await apiFetch("/api/management/promotions", { method: "POST", body: JSON.stringify(form) });
       const d = await r.json();
       if (d.success) {
-        notify(`Promoted to ${d.promotion.newRankName}.${d.announced ? " Announced in Discord." : ""}`, "success");
+        const promoFailed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}) — check API logs.` : "";
+        notify(`Promoted to ${d.promotion.newRankName}.${d.announced ? " Announced in Discord." : ""}${d.dmDelivered ? " Member DM'd." : ""}${promoFailed}`, promoFailed ? "error" : "success");
         onCreated(); onClose();
       } else notify(d.error || "Failed to issue promotion", "error");
     } catch (e) { notify(e.message, "error"); }

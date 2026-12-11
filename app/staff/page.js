@@ -18,6 +18,7 @@ export default function StaffPage() {
   const [erlcStats, setErlcStats] = useState(null);
   const [players, setPlayers] = useState([]);
   const [playersOnline, setPlayersOnline] = useState(null);
+  const [playersError, setPlayersError] = useState(null);
   const [playerAvatars, setPlayerAvatars] = useState({});
   const [playerSearch, setPlayerSearch] = useState("");
   const [search, setSearch] = useState("");
@@ -56,6 +57,7 @@ export default function StaffPage() {
     const list = Array.isArray(d.players) ? d.players : [];
     setPlayers(list);
     setPlayersOnline(d.isOnline !== false);
+    setPlayersError(d.error || null);
     const ids = list.map(p => p.robloxId || p.roblox_id || p.id).filter(Boolean);
     if (ids.length) {
       fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids.join(",")}&size=48x48&format=Png&isCircular=false`)
@@ -343,7 +345,9 @@ export default function StaffPage() {
               <h2 className="text-sm font-bold text-white flex items-center gap-2"><Gamepad2 className="w-4 h-4 text-emerald-400" /> Players In-Game <span className="text-zinc-500 font-normal">({players.length})</span></h2>
               <button onClick={fetchPlayers} title="Refresh players" className="p-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"><RefreshCw className="w-3.5 h-3.5" /></button>
             </div>
-            {playersOnline === false ? (
+            {playersError ? (
+              <p className="text-rose-300 text-xs py-4 text-center">Couldn&rsquo;t load the player list: {playersError} Check the ER:LC API key (API env <span className="font-mono">ERLC_API_KEY</span> or the bot&rsquo;s <span className="font-mono">/config</span> setting).</p>
+            ) : playersOnline === false ? (
               <p className="text-zinc-500 text-sm italic py-4 text-center">The in-game server appears to be offline.</p>
             ) : players.length === 0 ? (
               <p className="text-zinc-500 text-sm italic py-4 text-center">No players in-game right now.</p>
