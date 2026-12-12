@@ -17,6 +17,13 @@ function relTime(d) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+// How many times the home page has mounted in this SPA session. The
+// Personal Settings landing preference only applies on the FIRST mount
+// (fresh login / opening the site) — never when the user clicks the
+// Dashboard sidebar item mid-session, or they'd be bounced straight
+// back to their landing page and could never reach the dashboard.
+let _homeMounts = 0;
+
 const TYPE_DOT = { ban: "bg-rose-500", bolo: "bg-orange-500", kick: "bg-amber-500", warning: "bg-blue-500", warn: "bg-blue-500" };
 const TYPE_LABEL = { ban: "Ban logged", bolo: "BOLO created", kick: "Kick logged", warning: "Warning issued", warn: "Warning issued" };
 
@@ -40,8 +47,13 @@ export default function Home() {
         if (data.user) {
           // Non-staff members don't get the staff dashboard landing — Play only.
           if (data.role === "member") { router.replace("/play"); return; }
-          // Personal Settings landing page (this browser)
-          try { const lp = localStorage.getItem("aksrp-pref-landing"); if (lp && ["/play", "/my-staff", "/staff"].includes(lp)) { router.replace(lp); return; } } catch {}
+          // Personal Settings landing page (this browser) — first mount
+          // of the session only, and never after an explicit Dashboard
+          // sidebar click (flag set by the sidebar).
+          _homeMounts += 1;
+          let explicitHome = false;
+          try { explicitHome = sessionStorage.getItem("aksrp-explicit-home") === "1"; if (explicitHome) sessionStorage.removeItem("aksrp-explicit-home"); } catch {}
+          try { const lp = localStorage.getItem("aksrp-pref-landing"); if (!explicitHome && _homeMounts <= 1 && lp && ["/play", "/my-staff", "/staff"].includes(lp)) { router.replace(lp); return; } } catch {}
           setUser(data.user);
           setRole(data.role || null);
           Promise.all([

@@ -248,7 +248,7 @@ export default function SettingsPage() {
             <option value="/my-staff">My Staff</option>
             <option value="/staff">Staff Panel</option>
           </select>
-          <p className="text-zinc-500 text-xs mt-2">Where you land when you open the dashboard home.</p>
+          <p className="text-zinc-500 text-xs mt-2">Where you land when you first open the site after logging in. Clicking Dashboard in the sidebar always goes to the dashboard, regardless of this.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Sparkles className="w-4 h-4 text-rose-400" /> Animations</label>

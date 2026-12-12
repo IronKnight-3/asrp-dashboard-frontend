@@ -262,7 +262,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     }
     const active = pathname === t.href;
     return (
-      <Link key={t.name} href={t.href} title={t.name} className={linkCls(active)}>
+      <Link key={t.name} href={t.href} title={t.name} className={linkCls(active)} onClick={t.href === "/" ? () => { try { sessionStorage.setItem("aksrp-explicit-home", "1"); } catch {} } : undefined}>
         <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
         {!collapsed && <span className="truncate">{t.name}</span>}
         {!collapsed && active && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)] shrink-0" />}
