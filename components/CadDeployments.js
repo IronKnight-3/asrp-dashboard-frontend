@@ -20,8 +20,10 @@ const ago = (iso) => {
 };
 
 async function j(path, opts = {}) {
-  const r = await apiFetch(path, { ...opts, cadToken: opts.cadToken || undefined });
-  return r.json().catch(() => ({}));
+  try {
+    const r = await apiFetch(path, { ...opts, cadToken: opts.cadToken || undefined });
+    return r.json().catch(() => ({}));
+  } catch (e) { return { error: e?.message || "Request failed" }; }
 }
 
 export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharDivision }) {
@@ -32,7 +34,7 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
 
   const load = useCallback(async () => {
     const d = await j(`/api/cad/deployments?division=${division}`, { cadToken });
-    if (d.error) { setList([]); return; }
+    if (d.error) return;
     setList(d.deployments || []);
   }, [division, cadToken]);
 
