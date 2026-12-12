@@ -661,7 +661,7 @@ function OverviewTab() {
           {[
             { label: "Players", value: status ? `${status.players ?? 0}/${status.maxPlayers || 40}` : "—" },
             { label: "Queue", value: status?.queue ?? "—" },
-            { label: "Staff In-Game", value: status?.staff ?? "—" },
+            { label: "Staff In-Game", value: status?.staffInGame ?? status?.staff ?? "—" },
             { label: "Join Code", value: status?.joinCode || "—", mono: true },
           ].map((c) => (
             <div key={c.label} className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">

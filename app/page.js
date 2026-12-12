@@ -221,7 +221,7 @@ export default function Home() {
                 </div>
                 <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
                   <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Staff In-Game</p>
-                  <p className="text-2xl font-extrabold text-white tabular-nums">{erlcStats.staff ?? 0}</p>
+                  <p className="text-2xl font-extrabold text-white tabular-nums">{erlcStats.staffInGame ?? erlcStats.staff ?? 0}</p>
                 </div>
                 <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
                   <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Join Code</p>

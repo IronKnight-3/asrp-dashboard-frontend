@@ -247,14 +247,14 @@ export default function StaffPage() {
           <div className="flex items-center gap-3">
             <Server className="w-5 h-5 text-rose-500" />
             <h3 className="text-white font-bold text-lg">ER:LC Status</h3>
-            <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase border ${erlcStats.isOnline ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>
-              {erlcStats.isOnline ? "Online" : "Offline"}
+            <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase border ${erlcStats.isOnline || erlcStats.players > 0 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>
+              {erlcStats.isOnline || erlcStats.players > 0 ? "Online" : "Offline"}
             </span>
           </div>
           <div className="flex gap-6">
             <div className="text-center"><p className="text-zinc-500 text-xs uppercase font-bold">Players</p><p className="text-white font-bold">{erlcStats.players}/{erlcStats.maxPlayers}</p></div>
             <div className="text-center"><p className="text-zinc-500 text-xs uppercase font-bold">Queue</p><p className="text-white font-bold">{erlcStats.queue}</p></div>
-            <div className="text-center"><p className="text-zinc-500 text-xs uppercase font-bold">Staff</p><p className="text-white font-bold">{erlcStats.staff}</p></div>
+            <div className="text-center"><p className="text-zinc-500 text-xs uppercase font-bold">Staff</p><p className="text-white font-bold">{erlcStats.staffInGame ?? erlcStats.staff}</p></div>
             <div className="text-center"><p className="text-zinc-500 text-xs uppercase font-bold">Join Code</p><p className="text-rose-400 font-bold font-mono tracking-wider">{erlcStats.joinCode}</p></div>
           </div>
         </div>
@@ -506,7 +506,7 @@ export default function StaffPage() {
             </div>
             {playersError ? (
               <p className="text-rose-300 text-xs py-4 text-center">Couldn&rsquo;t load the player list: {playersError} Check the ER:LC API key (API env <span className="font-mono">ERLC_API_KEY</span> or the bot&rsquo;s <span className="font-mono">/config</span> setting).</p>
-            ) : playersOnline === false ? (
+            ) : playersOnline === false && players.length === 0 ? (
               <p className="text-zinc-500 text-sm italic py-4 text-center">The in-game server appears to be offline.</p>
             ) : players.length === 0 ? (
               <p className="text-zinc-500 text-sm italic py-4 text-center">No players in-game right now.</p>
