@@ -97,9 +97,9 @@ function InfractionsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-white font-extrabold flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-400" /> Staff Infractions ({visibleRows.length})</h3>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} w-52`} />
-          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} !w-52`} />
+          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
           <button onClick={() => setCreating(true)} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>
         </div>
       </div>
@@ -277,8 +277,8 @@ function TicketsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-white font-extrabold flex items-center gap-2"><TicketIcon className="w-5 h-5 text-rose-400" /> Ticket Overview</h3>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search opener or ticket #…" className={`${INPUT} w-56`} />
-          <select value={status} onChange={e => setStatus(e.target.value)} className={`${INPUT} w-36`}><option value="">All statuses</option><option value="open">Open</option><option value="claimed">Claimed</option><option value="pending">Pending</option><option value="closed">Closed</option></select>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search opener or ticket #…" className={`${INPUT} !w-56`} />
+          <select value={status} onChange={e => setStatus(e.target.value)} className={`${INPUT} !w-36`}><option value="">All statuses</option><option value="open">Open</option><option value="claimed">Claimed</option><option value="pending">Pending</option><option value="closed">Closed</option></select>
           <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
         </div>
       </div>
@@ -440,11 +440,12 @@ export default function HighRanksPage() {
         {sectionBtn("applications", "Applications", Medal)}
         {sectionBtn("infractions", "Infractions", FileWarning)}
         {sectionBtn("tickets", "Tickets", TicketIcon)}
+        {sectionBtn("feedback", "Feedback", Star)}
       </div>
 
       {section === "infractions" && <InfractionsPanel />}
       {section === "tickets" && <TicketsPanel />}
-      <FeedbackPanel />
+      {section === "feedback" && <FeedbackPanel />}
 
       {section === "applications" && (
         <>

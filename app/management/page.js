@@ -470,7 +470,7 @@ function StaffTab({ onViewInfractions }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <h2 className="text-white font-bold text-lg flex items-center gap-2"><Users className="w-5 h-5 text-rose-400" /> Staff Roster ({filtered.length})</h2>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or Discord ID…" className={`${INPUT} w-64`} />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or Discord ID…" className={`${INPUT} !w-64`} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -589,9 +589,9 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({visibleRows.length}){staffFilter && (<button onClick={onClearStaffFilter} className="inline-flex items-center gap-1 text-[11px] bg-rose-500/10 text-rose-300 border border-rose-500/25 rounded-lg px-2 py-1 hover:bg-rose-500/20 transition-colors" title="Clear staff filter">Staff: <span className="font-mono">{staffFilter}</span> <X className="w-3 h-3" /></button>)}</h2>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} w-52`} />
-          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} !w-52`} />
+          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
           <button onClick={() => setCreating(true)} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>
         </div>
       </div>
@@ -599,7 +599,7 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
       <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-white font-bold text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-orange-400" /> Infraction Analytics{analytics && <span className="text-zinc-500 font-semibold">· {analytics.total} in the last {analytics.days} days</span>}</h3>
-          <select value={analyticsDays} onChange={e => setAnalyticsDays(e.target.value)} className={`${INPUT} w-36 text-xs`}>
+          <select value={analyticsDays} onChange={e => setAnalyticsDays(e.target.value)} className={`${INPUT} !w-36 text-xs`}>
             <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
           </select>
         </div>

@@ -1231,7 +1231,7 @@ function DiscordTab({ isServerOwner }) {
             </select>
             <textarea value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} rows={3} maxLength={2000} placeholder="Announcement text…" className={`${INPUT} resize-y`} />
             <div className="flex gap-2 items-center flex-wrap">
-              <select value={annPing} onChange={(e) => setAnnPing(e.target.value)} className={`${INPUT} w-40`}>
+              <select value={annPing} onChange={(e) => setAnnPing(e.target.value)} className={`${INPUT} !w-40`}>
                 <option value="none">No ping</option>
                 <option value="here">@here</option>
                 <option value="everyone">@everyone</option>
@@ -1492,13 +1492,13 @@ function AllTicketsBrowser() {
       </div>
       <p className="text-zinc-500 text-xs mb-4">Every ticket ever opened — Ownership can browse, search and close any of them.</p>
       <div className="flex flex-wrap gap-2 mb-4">
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT} w-36`}>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT} !w-36`}>
           <option value="">All statuses</option>
           <option value="open">Open</option>
           <option value="claimed">Claimed</option>
           <option value="closed">Closed</option>
         </select>
-        <select value={type} onChange={(e) => setType(e.target.value)} className={`${INPUT} w-44`}>
+        <select value={type} onChange={(e) => setType(e.target.value)} className={`${INPUT} !w-44`}>
           <option value="">All types</option>
           {Object.entries(TICKET_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>

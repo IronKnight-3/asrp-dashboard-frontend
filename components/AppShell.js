@@ -35,7 +35,7 @@ export default function AppShell({ children }) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#09090b] text-zinc-500 gap-4">
         <Shield className="w-10 h-10 text-rose-500 animate-pulse" />
-        <p className="text-sm font-bold tracking-widest uppercase">Loading ASRP...</p>
+        <p className="text-sm font-bold tracking-widest uppercase">Loading AKSRP...</p>
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default function AppShell({ children }) {
         
         <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full relative z-10">
           <img src="/logo.svg" alt="Arkansas State Roleplay" className="w-24 h-24 mx-auto mb-5 drop-shadow-[0_0_28px_rgba(185,28,28,0.5)]" />
-          <h1 className="text-2xl font-extrabold text-white mb-2 tracking-tight">ASRP Dashboard</h1>
+          <h1 className="text-2xl font-extrabold text-white mb-2 tracking-tight">AKSRP Dashboard</h1>
           <p className="text-zinc-400 mb-8 text-sm">Please sign in with Discord to access the panel.</p>
           <a href="/api/auth/discord" className="flex items-center justify-center gap-2 bg-[#5865F2] hover:bg-[#4752C4] text-white px-6 py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-[#5865F2]/25">
             Sign in with Discord
@@ -63,7 +63,7 @@ export default function AppShell({ children }) {
       {/* Mobile Header */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-16 bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-800 flex items-center justify-between px-4 z-40">
         <div className="flex items-center gap-2 font-extrabold text-white tracking-tight">
-          <img src="/logo.svg" alt="" className="w-7 h-7 rounded-lg" /> ASRP Panel
+          <img src="/logo.svg" alt="" className="w-7 h-7 rounded-lg" /> AKSRP Panel
         </div>
         <button onClick={() => setIsOpen(true)} className="text-zinc-400 hover:text-white p-2 rounded-lg hover:bg-zinc-800 transition-colors">
           <Menu className="w-6 h-6" />
