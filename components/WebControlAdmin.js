@@ -105,7 +105,8 @@ function DevelopersSection() {
           <p className="text-zinc-500 text-sm italic">No developers granted yet — only you have full access.</p>
         ) : list.map((d) => (
           <div key={d.discordId} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
-            <span className="font-mono text-sm text-zinc-100">{d.discordId}</span>
+            <span className="text-sm text-zinc-100 font-bold">{d.username || "Unknown user"}{d.globalName && d.globalName !== d.username ? <span className="text-zinc-500 font-semibold"> ({d.globalName})</span> : null}</span>
+            <span className="font-mono text-xs text-zinc-500">{d.discordId}</span>
             <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/30">Developer</span>
             {d.createdAt && <span className="text-zinc-500 text-xs">added {new Date(d.createdAt).toLocaleString()}</span>}
             <button onClick={() => remove(d.discordId)} disabled={busy} className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600/30 border border-rose-500/30 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-50"><Trash2 className="w-3.5 h-3.5" /> Remove</button>
