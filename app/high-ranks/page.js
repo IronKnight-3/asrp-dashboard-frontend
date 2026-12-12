@@ -317,7 +317,7 @@ function TicketsPanel() {
             ))}
           </div>
         )}
-      <p className="text-zinc-600 text-[11px]">Read-only overview for High Ranks — claim, reply and close tickets in Discord (Management can also close from the web).</p>
+      <p className="text-zinc-600 text-[11px]">Read-only overview for High Ranks — claim, reply and close tickets in Discord (Management can also close from the web). Directive tickets are Management-only and hidden here.</p>
     </div>
   );
 }
