@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert, BookOpen, Paperclip } from "lucide-react";
+import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert, BookOpen, Paperclip, FileWarning, Plus, X, Upload, Save, TrendingUp } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
-import { notify, confirmAction } from "@/lib/dialog";
+import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
 // Discord Staff page — visible to the Administration tier + holders of the
 // Discord Staff role (1459609014865236030). Only Ownership and the appeal
@@ -33,6 +33,8 @@ export default function DiscordStaffPage() {
   const [canView, setCanView] = useState(false);
   const [canReview, setCanReview] = useState(false);
   const [canReviewErlc, setCanReviewErlc] = useState(false);
+  const [canManage, setCanManage] = useState(false);
+  const [banReqCount, setBanReqCount] = useState(0);
   const [appeals, setAppeals] = useState([]);
   const [statusFilter, setStatusFilter] = useState("pending");
   const [loading, setLoading] = useState(true);
@@ -91,10 +93,17 @@ export default function DiscordStaffPage() {
         setCanView(view);
         setCanReview(!!d.canReviewAppeals || d.role === "ownership");
         setCanReviewErlc(!!d.canReviewErlcAppeals || !!d.canReviewAppeals || d.role === "ownership");
+        setCanManage(!!d.canManageDiscordStaff || !!d.canReviewAppeals || d.role === "administration" || d.role === "ownership");
       })
       .catch(() => {})
       .finally(() => setChecked(true));
   }, []);
+
+  const loadBanReqCount = () => {
+    apiFetch("/api/discord-staff/ban-requests").then((r) => r.json()).then((d) => { if (d && !d.error) setBanReqCount(Number(d.pendingCount) || 0); }).catch(() => {});
+  };
+
+  useEffect(() => { if (canReview) loadBanReqCount(); }, [canReview]);
 
   useEffect(() => {
     if (canView) { loadAppeals(); loadModerations(); }
@@ -162,6 +171,9 @@ export default function DiscordStaffPage() {
 
       <div className="flex gap-1.5 flex-wrap">
         <button onClick={() => setSubTab("review")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "review" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><Gavel className="w-3.5 h-3.5" /> Appeals &amp; lookup</button>
+        <button onClick={() => setSubTab("infractions")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "infractions" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><FileWarning className="w-3.5 h-3.5" /> Infractions</button>
+        <button onClick={() => setSubTab("promotions")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "promotions" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><TrendingUp className="w-3.5 h-3.5" /> Promotions</button>
+        {canReview && <button onClick={() => setSubTab("banrequests")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "banrequests" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ShieldAlert className="w-3.5 h-3.5" /> Ban requests{banReqCount > 0 && <span className="bg-amber-400 text-black text-[10px] font-black px-1.5 py-px rounded-full leading-none">{banReqCount}</span>}</button>}
         <button onClick={() => setSubTab("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "handbook" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
       </div>
 
@@ -324,6 +336,9 @@ export default function DiscordStaffPage() {
       </>
       )}
 
+      {subTab === "infractions" && <DsInfractionsTab canManage={canManage} />}
+      {subTab === "promotions" && <DsPromotionsTab canManage={canManage} />}
+      {subTab === "banrequests" && canReview && <DsBanRequestsTab onChanged={() => loadBanReqCount()} />}
       {subTab === "handbook" && <HandbookSection area="discordstaff" heading="Discord Staff Handbook" description="Discord Staff handbooks — created and edited by Administration, readable by everyone with Discord Staff access." />}
 
       {selected && (
@@ -422,4 +437,530 @@ export default function DiscordStaffPage() {
 
 function Scale2() {
   return <span className="text-rose-400 font-black text-lg leading-none">§</span>;
+}
+
+// ─── Discord Staff infractions / promotions / ban requests ───
+// Mirrors of the normal staff systems (same types + rules, banner-less
+// embeds to the Discord Staff log channel, logs on the website).
+const DS_TYPE_LABELS = {
+  verbal_warning: "Verbal Warning",
+  warning: "Warning",
+  strike: "Strike",
+  suspension: "Suspension",
+  investigation: "Investigation",
+};
+const DS_STATUS_STYLE = {
+  active: "bg-rose-500/10 text-rose-400 border-rose-500/25",
+  completed: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25",
+  lifted: "bg-amber-500/10 text-amber-400 border-amber-500/25",
+  voided: "bg-zinc-800 text-zinc-500 border-zinc-700",
+};
+const dsFmtD = (d) => (d ? new Date(d).toLocaleString() : "—");
+function dsOrdinal(n) {
+  const v = Number(n) || 0;
+  if (!v) return "";
+  const s = ["th", "st", "nd", "rd"];
+  const m = v % 100;
+  return v + (s[(m >= 11 && m <= 13) ? 0 : (v % 10 > 3 ? 0 : v % 10)] || "th");
+}
+const DS_MODAL_WRAP = "fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in";
+const DS_MODAL_BOX = "bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto";
+
+function DsMemberVerify({ memberId, setMemberId, memberInfo, setMemberInfo }) {
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
+  const verify = async () => {
+    const id = String(memberId || "").trim();
+    if (!/^\d{17,20}$/.test(id)) { setVerifyError("Enter a valid Discord user ID first."); setMemberInfo(null); return; }
+    setVerifying(true); setVerifyError("");
+    try {
+      const r = await apiFetch(`/api/discord-staff/lookup?userId=${encodeURIComponent(id)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { setVerifyError(d.error || "Lookup failed."); setMemberInfo(null); return; }
+      if (!d.member?.inGuild) { setVerifyError("That user is not in the server."); setMemberInfo(null); return; }
+      if (!d.isDiscordStaff) { setVerifyError("That user does not hold the Discord Staff role."); setMemberInfo(null); return; }
+      setMemberInfo(d);
+    } catch (e) { setVerifyError(e.message || "Lookup failed."); setMemberInfo(null); }
+    finally { setVerifying(false); }
+  };
+  const name = memberInfo?.user?.globalName || memberInfo?.user?.username || null;
+  return (
+    <div>
+      <label className="text-zinc-400 text-xs font-bold block mb-2">Discord Staff member (Discord ID)</label>
+      <div className="flex gap-2">
+        <input value={memberId} onChange={(e) => { setMemberId(e.target.value); setMemberInfo(null); setVerifyError(""); }} placeholder="Discord user ID" className={`${INPUT} font-mono`} />
+        <button onClick={verify} disabled={verifying} className={`${BTN} bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 px-3.5 py-2 rounded-xl text-xs shrink-0`}>{verifying ? "Checking…" : "Verify"}</button>
+      </div>
+      {verifyError && <p className="text-rose-400 text-xs mt-2">{verifyError}</p>}
+      {memberInfo && (
+        <div className="flex items-center gap-2.5 mt-2.5 bg-emerald-500/[0.06] border border-emerald-500/20 rounded-xl px-3 py-2">
+          <span className="text-emerald-300 text-xs font-bold truncate">{name || memberInfo.userId}{name ? <span className="text-zinc-500 font-normal"> · @{memberInfo.user.username}</span> : null}</span>
+          <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider ml-auto shrink-0">Discord Staff ✓</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DsInfractionsTab({ canManage }) {
+  const [rows, setRows] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = () => {
+    setLoading(true);
+    apiFetch("/api/discord-staff/infractions")
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.error || `Request failed (${r.status})`); return d; })
+      .then((d) => { setRows(Array.isArray(d.infractions) ? d.infractions : []); setStats(d.stats || null); setError(""); })
+      .catch((e) => setError(e.message || "Could not load infractions."))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const endInfraction = async (r, status) => {
+    const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";
+    const ok = await confirmAction({
+      title: `${verb} Discord Staff infraction #${r.caseNumber}?`,
+      message: status === "voided"
+        ? "This marks the case voided (it stops counting toward the member's record) and restores any Discord Staff roles stripped for it. The log embed in the Discord Staff channel updates too."
+        : "This ends the case and restores any Discord Staff roles stripped for it. The log embed in the Discord Staff channel updates too.",
+      confirmText: verb,
+      danger: status === "voided",
+    });
+    if (!ok) return;
+    try {
+      const res = await apiFetch(`/api/discord-staff/infractions/${r._id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.success) { notify(`Infraction #${r.caseNumber} ${status}.`, "success"); load(); }
+      else notify(d.error || "Failed to update infraction", "error");
+    } catch (e) { notify(e.message, "error"); }
+  };
+
+  const visibleRows = rows.filter((r) => {
+    if (statusFilter === "voided") { if (r.status !== "voided") return false; }
+    else if (r.status === "voided") return false;
+    if (statusFilter && statusFilter !== "voided" && r.status !== statusFilter) return false;
+    if (typeFilter && r.type !== typeFilter) return false;
+    if (q.trim()) {
+      const hay = `${r.caseNumber} ${r.reason || ""} ${r.userId} ${r.userName || ""}`.toLowerCase();
+      if (!hay.includes(q.trim().toLowerCase())) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-white font-bold text-lg flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({visibleRows.length})</h2>
+        <div className="flex flex-wrap gap-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reason, case # or member…" className={`${INPUT} !w-56`} />
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
+          {canManage && <button onClick={() => setCreating(true)} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>}
+        </div>
+      </div>
+      <p className="text-zinc-600 text-[11px]">Same types and rules as normal staff infractions. Embeds (no banners) go to the Discord Staff log channel and the member is DM'd; full records live here. Suspension / investigation strips Discord Staff roles until the case ends.</p>
+      {stats && (
+        <div className="flex flex-wrap gap-2">
+          {[["Active", stats.active, "text-rose-300 border-rose-500/25 bg-rose-500/10"], ["Completed", stats.completed, "text-emerald-300 border-emerald-500/25 bg-emerald-500/10"], ["Lifted", stats.lifted, "text-amber-300 border-amber-500/25 bg-amber-500/10"], ["Voided", stats.voided, "text-zinc-400 border-zinc-700 bg-zinc-800/60"], ["Total", stats.total, "text-zinc-200 border-white/10 bg-white/5"]].map(([label, val, cls]) => (
+            <span key={label} className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${cls}`}>{label}: <span className="tabular-nums">{val}</span></span>
+          ))}
+        </div>
+      )}
+      {loading ? (
+        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading infractions…</p>
+      ) : error ? (
+        <p className="text-rose-400 text-sm text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Couldn’t load infractions: {error}</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {visibleRows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No infractions found.</p> : visibleRows.map((r) => (
+            <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-col">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-orange-500/10 text-orange-400 border-orange-500/25 uppercase">{r.typeNumber ? `${dsOrdinal(r.typeNumber)} ` : ""}{DS_TYPE_LABELS[r.type] || r.type}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">#{r.caseNumber}</span>
+                  <span className="text-white text-sm font-bold">{r.userName || r.userId}</span>
+                </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${DS_STATUS_STYLE[r.status] || DS_STATUS_STYLE.active}`}>{r.status}</span>
+              </div>
+              <p className="text-zinc-400 text-sm mb-3 flex-1">{r.reason}</p>
+              {(Array.isArray(r.evidenceUrls) && r.evidenceUrls.length > 0 || r.evidenceRef) && (
+                <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Proof:</span>
+                  {[...new Set([...(r.evidenceUrls || []), ...(r.evidenceRef ? [r.evidenceRef] : [])])].map((u, i) => (
+                    <a key={i} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-white/5 border border-white/10 text-sky-300 hover:bg-white/10 transition-colors"><Paperclip className="w-3 h-3" /> {i + 1}</a>
+                  ))}
+                </div>
+              )}
+              {r.type === "suspension" && r.endsAt && r.status === "active" && <p className="text-amber-400/90 text-xs mb-2">Suspended until {dsFmtD(r.endsAt)}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-3 border-t border-zinc-800/50">
+                <p className="text-zinc-600 text-[10px]">{dsFmtD(r.timestamp || r.createdAt)} · by {r.issuerName || r.issuedById}</p>
+                {canManage && r.status === "active" && (
+                  <div className="flex gap-1.5">
+                    {r.type === "investigation" && <button onClick={() => endInfraction(r, "completed")} title="Complete the investigation" className={`${BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] px-2.5 py-1 rounded-lg`}><CheckCircle2 className="w-3 h-3" /> Complete</button>}
+                    <button onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className={`${BTN} bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] px-2.5 py-1 rounded-lg`}>Lift</button>
+                    <button onClick={() => endInfraction(r, "voided")} title="Void — as if it never happened" className={`${BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] px-2.5 py-1 rounded-lg`}><Ban className="w-3 h-3" /> Void</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {creating && <DsInfractionModal onClose={() => setCreating(false)} onCreated={load} />}
+    </div>
+  );
+}
+
+function DsInfractionModal({ onClose, onCreated }) {
+  const [memberId, setMemberId] = useState("");
+  const [memberInfo, setMemberInfo] = useState(null);
+  const [form, setForm] = useState({ type: "warning", reason: "", durationDays: 3, evidenceUrls: "" });
+  const [evidenceFiles, setEvidenceFiles] = useState([]);
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const uploadEvidence = async (fileList) => {
+    const files = [...(fileList || [])].filter(Boolean).slice(0, 5 - evidenceFiles.length);
+    if (!files.length) return;
+    setUploadingEvidence(true);
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        if (!/^(image|video)\//.test(file.type || "")) { notify(`"${file.name}" is not an image or video.`, "error"); continue; }
+        if (file.size > 25 * 1024 * 1024) { notify(`"${file.name}" is over the 25MB limit.`, "error"); continue; }
+        const dataBase64 = await new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "").split(",")[1] || ""); rd.onerror = reject; rd.readAsDataURL(file); });
+        const r = await apiFetch("/api/evidence/upload", { method: "POST", body: JSON.stringify({ name: file.name, mime: file.type, dataBase64 }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.url) { notify(d.error || `Upload failed for ${file.name}`, "error"); continue; }
+        uploaded.push({ name: d.filename || file.name, url: d.url });
+      }
+      if (uploaded.length) setEvidenceFiles((prev) => [...prev, ...uploaded].slice(0, 5));
+    } catch (e) { notify(e.message, "error"); }
+    setUploadingEvidence(false);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const body = {
+        staffId: String(memberId).trim(),
+        type: form.type,
+        reason: form.reason,
+        evidenceUrls: [...evidenceFiles.map((f) => f.url), ...form.evidenceUrls.split(/[\s,]+/).filter(Boolean)].slice(0, 5),
+        ...(form.type === "suspension" ? { durationDays: Number(form.durationDays) || 3 } : {}),
+      };
+      const r = await apiFetch("/api/discord-staff/infractions", { method: "POST", body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (d.success) {
+        const del = d.delivered || {};
+        const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
+        notify(`Case #${d.infraction.caseNumber} created.${del.announcement ? " Posted to the Discord Staff log channel." : ""}${del.dm ? " Member DM'd." : ""}${failed}`, failed ? "error" : "success");
+        onCreated(); onClose();
+      } else notify(d.error || "Failed to create infraction", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setSaving(false);
+  };
+
+  return (
+    <div className={DS_MODAL_WRAP} onClick={onClose}>
+      <div className={DS_MODAL_BOX} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Discord Staff Infraction</h3><button onClick={onClose} className="p-1.5 rounded-md text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button></div>
+        <div className="space-y-4">
+          <DsMemberVerify memberId={memberId} setMemberId={setMemberId} memberInfo={memberInfo} setMemberInfo={setMemberInfo} />
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts a banner-less embed to the Discord Staff log channel and DMs the member — same rules as normal staff infractions. Demotions &amp; terminations stay in Discord for now.</p>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
+          <div>
+            <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
+            <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
+              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
+              <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={(e) => { uploadEvidence(e.target.files); e.target.value = ""; }} />
+            </label>
+            {evidenceFiles.length > 0 && (
+              <div className="mt-2 space-y-1">
+                {evidenceFiles.map((f) => (
+                  <div key={f.url} className="flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs">
+                    <Paperclip className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-zinc-200 truncate flex-1 hover:underline">{f.name}</a>
+                    <button onClick={() => setEvidenceFiles(evidenceFiles.filter((x) => x.url !== f.url))} className="text-zinc-500 hover:text-rose-300 shrink-0" title="Remove"><X className="w-3.5 h-3.5" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <input value={form.evidenceUrls} onChange={(e) => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="…or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
+            <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered in the log embed (up to 5 files).</p>
+          </div>
+        </div>
+        <div className="flex gap-3 mt-6">
+          <button onClick={onClose} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200`}>Cancel</button>
+          <button onClick={save} disabled={saving || uploadingEvidence || !memberInfo || !form.reason} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-rose-600 hover:bg-rose-500 text-white`}><Save className="w-4 h-4" />{saving ? "Saving…" : "Create"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DsPromotionsTab({ canManage }) {
+  const [rows, setRows] = useState([]);
+  const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const load = () => {
+    setLoading(true);
+    apiFetch("/api/discord-staff/promotions")
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.error || `Request failed (${r.status})`); return d; })
+      .then((d) => { setRows(Array.isArray(d) ? d : []); setError(""); })
+      .catch((e) => setError(e.message || "Could not load promotions."))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-white font-bold text-lg flex items-center gap-2"><TrendingUp className="w-5 h-5 text-emerald-400" /> Promotions ({rows.length})</h2>
+        {canManage && <button onClick={() => setCreating(true)} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New promotion</button>}
+      </div>
+      <p className="text-zinc-600 text-[11px]">Same flow as normal staff promotions: the role is swapped in Discord, a banner-less embed goes to the Discord Staff log channel, the member is DM'd, and the 7-day promotion cooldown applies (Ownership can override).</p>
+      {loading ? (
+        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading promotions…</p>
+      ) : error ? (
+        <p className="text-rose-400 text-sm text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Couldn’t load promotions: {error}</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {rows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No Discord Staff promotions yet.</p> : rows.map((r) => (
+            <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors">
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="text-white text-sm font-bold">{r.staffName || r.discordId}</span>
+                <span className="text-zinc-500 text-xs">promoted</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-white/5 text-zinc-300 border-white/10">{r.oldRankName || "None"}</span>
+                <span className="text-zinc-600">→</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-emerald-500/10 text-emerald-300 border-emerald-500/25">{r.newRankName}</span>
+                {r.cooldownOverridden && <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-amber-500/10 text-amber-300 border-amber-500/25">Cooldown overridden</span>}
+              </div>
+              <p className="text-zinc-400 text-sm mb-2">{r.reason}</p>
+              {r.notes && <p className="text-zinc-500 text-xs mb-2">Notes: {r.notes}</p>}
+              <p className="text-zinc-600 text-[10px]">{dsFmtD(r.timestamp)} · by {r.promoterName || r.promotedById}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {creating && <DsPromotionModal onClose={() => setCreating(false)} onCreated={load} />}
+    </div>
+  );
+}
+
+function DsPromotionModal({ onClose, onCreated }) {
+  const [memberId, setMemberId] = useState("");
+  const [memberInfo, setMemberInfo] = useState(null);
+  const [rankRoles, setRankRoles] = useState([]);
+  const [form, setForm] = useState({ newRankId: "", oldRankId: "", reason: "", notes: "" });
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { apiFetch("/api/discord-staff/rank-roles").then((r) => r.json()).then((d) => Array.isArray(d) && setRankRoles(d)).catch(() => {}); }, []);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const r = await apiFetch("/api/discord-staff/promotions", { method: "POST", body: JSON.stringify({ discordId: String(memberId).trim(), newRankId: form.newRankId, ...(form.oldRankId ? { oldRankId: form.oldRankId } : {}), reason: form.reason, notes: form.notes }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.success) {
+        const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
+        notify(`Promoted to ${d.promotion.newRankName}.${d.announced ? " Posted to the Discord Staff log channel." : ""}${d.dmDelivered ? " Member DM'd." : ""}${failed}`, failed ? "error" : "success");
+        onCreated(); onClose();
+      } else notify(d.error || "Failed to create promotion", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setSaving(false);
+  };
+  return (
+    <div className={DS_MODAL_WRAP} onClick={onClose}>
+      <div className={DS_MODAL_BOX} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Discord Staff Promotion</h3><button onClick={onClose} className="p-1.5 rounded-md text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button></div>
+        <div className="space-y-4">
+          <DsMemberVerify memberId={memberId} setMemberId={setMemberId} memberInfo={memberInfo} setMemberInfo={setMemberInfo} />
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank</label><select value={form.newRankId} onChange={(e) => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select new rank…</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Previous rank <span className="text-zinc-600 font-normal">(blank = auto-detect from their current Discord Staff roles)</span></label><select value={form.oldRankId} onChange={(e) => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why are they being promoted?" /></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Notes <span className="text-zinc-600 font-normal">(optional)</span></label><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={INPUT} placeholder="Anything else worth recording…" /></div>
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Swaps the role in Discord immediately, posts a banner-less embed to the Discord Staff log channel and DMs the member. 7-day cooldown between promotions (Ownership can override).</p>
+        </div>
+        <div className="flex gap-3 mt-6">
+          <button onClick={onClose} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200`}>Cancel</button>
+          <button onClick={save} disabled={saving || !memberInfo || !form.newRankId || !form.reason} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-rose-600 hover:bg-rose-500 text-white`}><Save className="w-4 h-4" />{saving ? "Saving…" : "Promote"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DsBanRequestsTab({ onChanged }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState(null);
+  const load = () => {
+    setLoading(true);
+    apiFetch("/api/discord-staff/ban-requests")
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.error || `Request failed (${r.status})`); return d; })
+      .then((d) => { setRows(Array.isArray(d.requests) ? d.requests : []); setError(""); })
+      .catch((e) => setError(e.message || "Could not load ban requests."))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+  const visible = rows.filter((r) => {
+    if (!q.trim()) return true;
+    const hay = `${r.caseId} ${r.userId} ${r.targetName || ""} ${r.reason || ""} ${r.requestedByName || ""}`.toLowerCase();
+    return hay.includes(q.trim().toLowerCase());
+  });
+  const decide = async (req, decision) => {
+    const reason = await promptAction(decision === "approve"
+      ? { title: "Approve ban request", message: `Approve the ban for ${req.targetName || req.userId} (Case ${req.caseId})? They get the ban DM with the appeals link first, then they are banned — exactly like the bot. Enter the official ban reason:`, placeholder: "Official reason for this ban…", confirmText: "Approve & ban", required: true, danger: true }
+      : { title: "Deny ban request", message: `Deny the ban request for ${req.targetName || req.userId} (Case ${req.caseId})? The case is removed and the Discord embed is updated. Enter the reason for denial:`, placeholder: "Reason this ban request is being denied…", confirmText: "Deny request", required: true, danger: true });
+    if (!reason) return;
+    try {
+      const r = await apiFetch(`/api/discord-staff/ban-requests/${encodeURIComponent(req.caseId)}/decide`, { method: "POST", body: JSON.stringify({ decision, reason }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) { notify(d.error || "Could not decide this ban request.", "error"); return; }
+      notify(decision === "approve" ? `Case ${req.caseId} approved — user banned (DM sent first).` : `Case ${req.caseId} denied.`, "success");
+      setSelected(null);
+      load();
+      if (onChanged) onChanged();
+    } catch (e) { notify(e.message, "error"); }
+  };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><ShieldAlert className="w-5 h-5 text-rose-400" /> Ban requests ({visible.length})</h2>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search user, case ID or reason…" className={`${INPUT} !w-64`} />
+      </div>
+      <p className="text-zinc-600 text-[11px]">Submitted in Discord via <span className="text-zinc-400">/ban-request</span>. Approving DMs the user the ban notice with the appeals link, then bans them, and edits the Discord embed — same as the bot buttons. Denying removes the case and updates the embed.</p>
+      {loading ? (
+        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading ban requests…</p>
+      ) : error ? (
+        <p className="text-rose-400 text-sm text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Couldn’t load ban requests: {error}</p>
+      ) : (
+        <div className="space-y-2.5">
+          {visible.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">No pending ban requests.</p> : visible.map((r) => (
+            <div key={r.caseId} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-wrap items-center gap-3">
+              {r.targetAvatar && <img src={r.targetAvatar} alt="" className="w-11 h-11 rounded-full border border-white/10 shrink-0" loading="lazy" />}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-white text-sm font-bold truncate">{r.targetName || r.userId}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">{r.caseId}</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-amber-500/10 text-amber-400 border-amber-500/25">Pending</span>
+                  {!r.messageFound && <span className="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-rose-500/10 text-rose-400 border-rose-500/25" title="Its Discord message could not be located — decide in Discord">Not in channel scan</span>}
+                </div>
+                <p className="text-zinc-400 text-sm mt-1 break-words">{r.reason}</p>
+                <p className="text-zinc-600 text-[10px] mt-1">{dsFmtD(r.timestamp)} · requested by {r.requestedByName || r.requestedById || "unknown"} · <span className="font-mono">{r.userId}</span></p>
+              </div>
+              <button onClick={() => setSelected(r)} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs shrink-0`}>Review</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {selected && <DsBanRequestModal req={selected} onClose={() => setSelected(null)} onDecide={decide} />}
+    </div>
+  );
+}
+
+function DsBanRequestModal({ req, onClose, onDecide }) {
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [info, setInfo] = useState(null);
+  const [infoLoading, setInfoLoading] = useState(false);
+  const [infoError, setInfoError] = useState("");
+  const [deciding, setDeciding] = useState(false);
+  const loadInfo = async () => {
+    setInfoOpen(true);
+    if (info || infoLoading) return;
+    setInfoLoading(true); setInfoError("");
+    try {
+      const r = await apiFetch(`/api/discord-staff/lookup?userId=${encodeURIComponent(req.userId)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { setInfoError(d.error || "User info failed to load."); return; }
+      setInfo(d);
+    } catch (e) { setInfoError(e.message || "User info failed to load."); }
+    finally { setInfoLoading(false); }
+  };
+  const doDecide = async (decision) => { setDeciding(true); await onDecide(req, decision); setDeciding(false); };
+  return (
+    <div className={DS_MODAL_WRAP} onClick={onClose}>
+      <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3 min-w-0">
+            {req.targetAvatar && <img src={req.targetAvatar} alt="" className="w-12 h-12 rounded-full border border-white/10" />}
+            <div className="min-w-0">
+              <h3 className="text-white font-extrabold truncate">{req.targetName || req.userId}</h3>
+              <p className="text-zinc-500 text-xs font-mono">{req.userId} · Case <span className="text-zinc-300">{req.caseId}</span></p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-md text-zinc-400 hover:text-white shrink-0"><X className="w-4 h-4" /></button>
+        </div>
+        <div className="space-y-1.5 text-sm mb-4">
+          <p className="text-zinc-400">Requested by: <span className="text-zinc-100 font-bold">{req.requestedByName || req.requestedById || "unknown"}</span></p>
+          <p className="text-zinc-400">Submitted: <span className="text-zinc-100 font-bold">{dsFmtD(req.timestamp)}</span></p>
+          <p className="text-zinc-400">Submitted reason:</p>
+          <p className="text-zinc-200 text-sm bg-white/[0.03] border border-white/[0.06] rounded-xl p-3 whitespace-pre-wrap break-words">“{req.reason}”</p>
+        </div>
+        {req.evidenceUrl && (
+          <div className="mb-4">
+            <p className="text-zinc-400 text-xs font-bold mb-2">Evidence</p>
+            <a href={req.evidenceUrl} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden border border-white/10 hover:border-rose-500/50 transition-colors">
+              <img src={req.evidenceUrl} alt="Ban request evidence" className="w-full max-h-80 object-contain bg-black/40" loading="lazy" />
+            </a>
+          </div>
+        )}
+        {!infoOpen ? (
+          <button onClick={loadInfo} className={`${BTN} bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 px-4 py-2 rounded-xl text-xs mb-4`}><UserRound className="w-3.5 h-3.5" /> User info</button>
+        ) : (
+          <div className="border border-white/10 rounded-2xl p-4 mb-4 bg-black/30">
+            <p className="text-zinc-300 text-xs font-black uppercase tracking-widest mb-3">User info</p>
+            {infoLoading ? <p className="text-zinc-500 text-sm italic">Loading user info…</p> : infoError ? <p className="text-rose-400 text-sm">{infoError}</p> : info && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Username</p><p className="text-zinc-100 font-bold break-words">{info.user?.globalName || info.user?.username || "—"}{info.user?.username ? <span className="text-zinc-500 font-normal"> @{info.user.username}</span> : null}</p></div>
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Account created</p><p className="text-zinc-100 font-bold">{info.accountCreatedAt ? new Date(info.accountCreatedAt).toLocaleDateString() : "—"}</p></div>
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Joined server</p><p className="text-zinc-100 font-bold">{info.member?.inGuild ? (info.member.joinedAt ? new Date(info.member.joinedAt).toLocaleDateString() : "Yes") : <span className="text-amber-300">Not in this server</span>}</p></div>
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Messages tracked</p><p className="text-zinc-100 font-bold tabular-nums">{Number(info.messageCount) || 0}</p></div>
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Roblox linked</p><p className="text-zinc-100 font-bold break-words">{info.verification?.robloxUsername || info.verification?.robloxId || "None"}</p></div>
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Prior appeals</p><p className="text-zinc-100 font-bold tabular-nums">{(info.appeals || []).length}</p></div>
+                </div>
+                {info.member?.roleNames?.length > 0 && (
+                  <div>
+                    <p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider mb-1.5">Roles held ({info.member.roleNames.length})</p>
+                    <div className="flex flex-wrap gap-1.5">{info.member.roleNames.map((n) => <span key={n} className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-zinc-200">{n}</span>)}</div>
+                  </div>
+                )}
+                {info.blacklist && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">Ticket blacklisted{info.blacklist.reason ? `: ${info.blacklist.reason}` : ""}</p>}
+                {(info.erlcBans || []).length > 0 && <p className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">Active ER:LC ban{(info.erlcBans || []).length > 1 ? "s" : ""}: {info.erlcBans.map((b) => b.punishmentId).join(", ")}</p>}
+                <div>
+                  <p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider mb-1.5">Mod cases ({(info.modCases || []).length})</p>
+                  {(info.modCases || []).length === 0 ? <p className="text-zinc-500 text-sm italic">No mod cases on record.</p> : (
+                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                      {(info.modCases || []).slice(0, 8).map((c, i) => (
+                        <div key={c.caseId + "-" + i} className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2 text-xs">
+                          <span className="font-mono text-zinc-200 font-bold">{c.caseId}</span> <span className="text-rose-300 font-bold uppercase">{c.action}</span><span className="text-zinc-600"> · {dsFmtD(c.timestamp)}</span>
+                          <p className="text-zinc-400 mt-0.5 break-words">{c.reason}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2.5">
+          <button onClick={() => doDecide("approve")} disabled={deciding} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> Approve &amp; ban</button>
+          <button onClick={() => doDecide("deny")} disabled={deciding} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm flex-1`}><Ban className="w-4 h-4" /> Deny request</button>
+          <button onClick={onClose} disabled={deciding} className={`${BTN} bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 px-5 py-2.5 rounded-xl text-sm`}>Close</button>
+        </div>
+        {!req.messageFound && <p className="text-amber-300/90 text-xs mt-3">Note: this request's Discord message couldn't be located in the channel scan, so deciding here will be refused — decide it in Discord instead.</p>}
+      </div>
+    </div>
+  );
 }

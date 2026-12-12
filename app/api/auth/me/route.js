@@ -23,6 +23,7 @@ export async function GET(request) {
   let isServerOwner = false;
   let canViewDiscordStaff = false;
   let canReviewAppeals = false;
+  let canManageDiscordStaff = false;
   let highRankAccess = false;
   let canAccessTrainings = false;
   const accessToken = request.cookies.get('discord_token')?.value;
@@ -40,6 +41,7 @@ export async function GET(request) {
         isServerOwner = !!data.isServerOwner;
         canViewDiscordStaff = !!data.canViewDiscordStaff;
         canReviewAppeals = !!data.canReviewAppeals;
+        canManageDiscordStaff = !!data.canManageDiscordStaff;
         highRankAccess = !!data.highRankAccess;
         canAccessTrainings = !!data.canAccessTrainings;
       }
@@ -48,5 +50,5 @@ export async function GET(request) {
     }
   }
 
-  return NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, highRankAccess, canAccessTrainings });
+  return NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, canManageDiscordStaff, highRankAccess, canAccessTrainings });
 }
