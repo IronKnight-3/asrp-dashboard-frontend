@@ -38,6 +38,8 @@ export default function Home() {
       .then((r) => r.json())
       .then((data) => {
         if (data.user) {
+          // Non-staff members don't get the staff dashboard landing — Play only.
+          if (data.role === "member") { router.replace("/play"); return; }
           setUser(data.user);
           setRole(data.role || null);
           Promise.all([

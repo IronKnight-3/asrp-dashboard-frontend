@@ -125,7 +125,10 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     ]},
   ];
 
-  const itemVisible = (t) => (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user));
+  // Non-staff members see ONLY Play, CAD, Suggestions, Appeals, Report Player
+  // — hard allowlist, so no flag-based items (High Ranks/Trainings/etc.) leak in.
+  const MEMBER_ALLOWED = new Set(["Play", "CAD", "Suggestions", "Appeals", "Report Player"]);
+  const itemVisible = (t) => (role === "member" ? MEMBER_ALLOWED.has(t.name) : (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user)));
   const childActive = (c) => {
     const idx = c.href.indexOf("#");
     const base = idx >= 0 ? c.href.slice(0, idx) : c.href;
