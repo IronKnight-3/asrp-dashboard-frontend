@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
@@ -1250,6 +1250,21 @@ function _hsvToHex(h, s, v) {
 const EMBED_COLOR_PRESETS = ["#f43f5e", "#e11d48", "#f59e0b", "#fee75c", "#57f287", "#1abc9c", "#38bdf8", "#5865f2", "#8b5cf6", "#eb459e", "#ffffff", "#9ca3af", "#4b5563", "#111827", "#000000", "#7c2d12"];
 let _v2uidc = 0;
 const _uid = () => `n${Date.now().toString(36)}${(++_v2uidc).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+// Auto-growing textarea for V2 text nodes: a fixed rows={2} box makes the
+// browser scroll long content internally, half-clipping the first line
+// once the cursor is at the end. Growing to fit keeps every line visible.
+function AutoTextarea({ value, onChange, placeholder, maxLength, minRows = 2, className }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const grow = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; };
+    grow();
+    window.addEventListener('resize', grow);
+    return () => window.removeEventListener('resize', grow);
+  }, [value]);
+  return <textarea ref={ref} value={value} onChange={onChange} placeholder={placeholder} maxLength={maxLength} rows={minRows} className={className} />;
+}
 function _blankNode(type) {
   const id = _uid();
   switch (type) {
@@ -1432,7 +1447,7 @@ function EmbedEditorTab() {
     switch (node.type) {
       case 'text':
         return wrap(nodeHead(<Type className="w-4 h-4 text-rose-400" />, 'Text Display', node.id),
-          <textarea value={node.content} onChange={(e) => v2Set(node.id, { content: e.target.value })} rows={3} maxLength={4000} placeholder={"Text — **bold**, ## headings, lists, -# small text…"} className={`${INPUT} resize-y`} />);
+          <AutoTextarea value={node.content} onChange={(e) => v2Set(node.id, { content: e.target.value })} minRows={3} maxLength={4000} placeholder={"Text — **bold**, ## headings, lists, -# small text…"} className={INPUT} />);
       case 'separator':
         return wrap(nodeHead(<Minus className="w-4 h-4 text-rose-400" />, 'Separator', node.id), (
           <div className="flex flex-wrap items-center gap-4">
@@ -1465,7 +1480,7 @@ function EmbedEditorTab() {
           <div className="space-y-2.5">
             {(node.texts || []).map((t, i) => (
               <div key={t.id} className="flex items-start gap-2">
-                <textarea value={t.content} onChange={(e) => v2Set(node.id, { texts: (node.texts || []).map((x, j) => (j === i ? { ...x, content: e.target.value } : x)) })} rows={2} maxLength={4000} placeholder="Section text…" className={`${INPUT} resize-y flex-1`} />
+                <AutoTextarea value={t.content} onChange={(e) => v2Set(node.id, { texts: (node.texts || []).map((x, j) => (j === i ? { ...x, content: e.target.value } : x)) })} minRows={2} maxLength={4000} placeholder="Section text…" className={`${INPUT} flex-1`} />
                 {(node.texts || []).length > 1 && <button type="button" onClick={() => v2Set(node.id, { texts: (node.texts || []).filter((_, j) => j !== i) })} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer mt-2" title="Remove text"><Trash2 className="w-4 h-4" /></button>}
               </div>))}
             {(node.texts || []).length < 3 && <button type="button" onClick={() => v2Set(node.id, { texts: [...(node.texts || []), { id: _uid(), content: '' }] })} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add text (max 3)</button>}
