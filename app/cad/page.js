@@ -147,6 +147,17 @@ export default function CadPage() {
   const [listening, setListening] = useState(false);
   const [heardText, setHeardText] = useState("");
   const recRef = useRef(null);
+  const recRunningRef = useRef(false);
+  const recRestartTimerRef = useRef(null);
+  const recWatchdogRef = useRef(null);
+  // Stop voice recognition + its restart machinery on unmount.
+  useEffect(() => () => {
+    listeningRef.current = false; recRunningRef.current = false;
+    if (recRestartTimerRef.current) { clearTimeout(recRestartTimerRef.current); recRestartTimerRef.current = null; }
+    if (recWatchdogRef.current) { clearInterval(recWatchdogRef.current); recWatchdogRef.current = null; }
+    try { recRef.current?.abort?.(); } catch {}
+    try { recRef.current?.stop?.(); } catch {}
+  }, []);
   function radioLogPush(text) { setRadioLog((prev) => [{ at: new Date(), text }, ...prev].slice(0, 30)); }
   async function handleTenCode(codeRaw, via) {
     const code = String(codeRaw).replace(/\s+/g, "-").toUpperCase();
@@ -177,7 +188,7 @@ export default function CadPage() {
     }
   }
   async function toggleListen() {
-    if (listeningRef.current) { listeningRef.current = false; setListening(false); try { recRef.current?.stop(); } catch {} return; }
+    if (listeningRef.current) { listeningRef.current = false; setListening(false); recRunningRef.current = false; if (recRestartTimerRef.current) { clearTimeout(recRestartTimerRef.current); recRestartTimerRef.current = null; } if (recWatchdogRef.current) { clearInterval(recWatchdogRef.current); recWatchdogRef.current = null; } try { recRef.current?.stop(); } catch {} return; }
     const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
     if (!SR) { notify("Voice recognition needs Chrome or Edge — the ten-code buttons below work in every browser."); return; }
     try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.getTracks().forEach((t) => t.stop()); }
@@ -240,7 +251,7 @@ export default function CadPage() {
         const res = ev.results[i];
         const txt = res[0].transcript;
         if (res.isFinal) {
-          netErrors = 0;
+          netErrors = 0; warnedStuck = false;
           const pretty = prettifyHeard(txt);
           setHeardText(pretty);
           const found = extractTenCodes(txt);
@@ -252,17 +263,47 @@ export default function CadPage() {
       }
       if (interim.trim()) setHeardText(prettifyHeard(interim.trim()));
     };
+    // Restart machinery: Chrome ends continuous sessions on its own
+    // (silence timeouts, speech-service hiccups) and start() can throw
+    // InvalidStateError if called a hair too early. The old code caught
+    // that throw silently with no retry, so recognition died after the
+    // first code while the UI still said "listening". Track real running
+    // state, retry starts with backoff, and run a watchdog interval that
+    // revives the recognizer if it ever stalls in the stopped state.
+    let startAttempts = 0; let warnedStuck = false;
+    const scheduleRestart = (delay) => {
+      if (!listeningRef.current || recRef.current !== rec) return;
+      if (recRestartTimerRef.current) clearTimeout(recRestartTimerRef.current);
+      recRestartTimerRef.current = setTimeout(() => {
+        recRestartTimerRef.current = null;
+        if (!listeningRef.current || recRef.current !== rec || recRunningRef.current) return;
+        try { rec.start(); }
+        catch { startAttempts += 1; scheduleRestart(Math.min(3000, 250 * startAttempts)); }
+      }, delay);
+    };
+    rec.onstart = () => { recRunningRef.current = true; startAttempts = 0; };
     rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") { notify("Microphone permission denied for voice ten-codes."); listeningRef.current = false; setListening(false); }
-      else if (e.error === "audio-capture") { notify("No microphone found — connect a mic, then click Listen again."); listeningRef.current = false; setListening(false); }
-      else if (e.error === "network") {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { notify("Microphone permission denied for voice ten-codes."); listeningRef.current = false; setListening(false); if (recWatchdogRef.current) { clearInterval(recWatchdogRef.current); recWatchdogRef.current = null; } }
+      else if (e.error === "audio-capture") { notify("No microphone found — connect a mic, then click Listen again."); listeningRef.current = false; setListening(false); if (recWatchdogRef.current) { clearInterval(recWatchdogRef.current); recWatchdogRef.current = null; } }
+      else if (e.error === "network" || e.error === "aborted" || e.error === "no-speech") {
+        // Transient in continuous mode — onend follows and restarts.
+        // Warn once if they pile up with no successful result, but never
+        // silently give up while the Listen toggle is on.
         netErrors += 1;
-        if (netErrors >= 2) { notify("Chrome's speech service can't reach its server (network error) — browser listening stopped. The ten-code buttons below always work; /vcdispatch in Discord is the other path."); listeningRef.current = false; setListening(false); try { rec.stop(); } catch {} }
+        if (netErrors === 6 && !warnedStuck) { warnedStuck = true; notify("Chrome's speech service is hiccuping (network errors) — still retrying to listen. The ten-code buttons below always work; /vcdispatch in Discord is the other path."); }
+        scheduleRestart(Math.min(3000, 300 * netErrors));
       }
     };
-    rec.onend = () => { if (listeningRef.current && recRef.current === rec) { try { rec.start(); } catch {} } };
+    rec.onend = () => {
+      recRunningRef.current = false;
+      if (listeningRef.current && recRef.current === rec) scheduleRestart(200);
+    };
     recRef.current = rec; listeningRef.current = true; setListening(true);
-    try { rec.start(); } catch {}
+    if (recWatchdogRef.current) clearInterval(recWatchdogRef.current);
+    recWatchdogRef.current = setInterval(() => {
+      if (listeningRef.current && recRef.current === rec && !recRunningRef.current && !recRestartTimerRef.current) scheduleRestart(200);
+    }, 5000);
+    try { rec.start(); } catch { scheduleRestart(300); }
     notify("Listening for ten-codes — try “Dispatch, show me ten-eight” and watch the Heard line under the button.");
   }
 
