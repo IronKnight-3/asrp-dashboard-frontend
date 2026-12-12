@@ -55,6 +55,7 @@ export default function StatusPage() {
         <div className="bg-[#18181b]/80 backdrop-blur-2xl border border-zinc-800 rounded-2xl p-5 space-y-2.5 shadow-2xl">
           <Row icon={Server} label="Dashboard API" value={loading ? "Checking…" : data ? "Online" : "Unreachable"} ok={data ? true : error ? false : undefined} />
           <Row icon={Clock} label="API uptime" value={fmtUptime(data?.apiUptimeSec)} />
+          <Row icon={Activity} label="Bot uptime (30d)" value={data?.botUptime30d != null ? `${data.botUptime30d}%` : "—"} ok={data?.botUptime30d != null ? data.botUptime30d >= 99 : undefined} />
           <Row icon={Database} label="Database" value={data ? (data.mongoConnected ? "Connected" : "Disconnected") : "—"} ok={data?.mongoConnected} />
           <Row icon={Gamepad2} label="ER:LC server" value={loading ? "Checking…" : erlc ? (erlc.name || "Online") : "Offline / no session"} ok={erlc ? true : data ? false : undefined} />
           <Row icon={Users} label="Players" value={erlc && erlc.players != null ? `${erlc.players}${erlc.maxPlayers != null ? ` / ${erlc.maxPlayers}` : ""}` : "—"} />

@@ -2734,6 +2734,25 @@ const APPLICATION_TYPE_OPTIONS = [
                 {meta.bot.heartbeatAt && <> · last heartbeat {new Date(meta.bot.heartbeatAt).toLocaleTimeString()}</>}
               </p>
             )}
+            {meta?.backlog && (
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">Watchdog pending: {meta.backlog.watchdogPending}</span>
+                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">Appeals pending: {meta.backlog.appealsPending}</span>
+                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">LOAs pending: {meta.backlog.loaPending}</span>
+                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">Unclaimed tickets: {meta.backlog.ticketsUnclaimed}</span>
+              </div>
+            )}
+            {meta?.crashLoop && (
+              <p className="text-rose-300 text-xs font-bold bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2 mt-3">Possible crash loop — 5+ bot restarts in the last 30 minutes. Check the Wispbyte console for the failing deploy.</p>
+            )}
+            {meta?.deploys?.length > 0 && (
+              <div className="mt-3">
+                <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Recent deploys{meta.longestGapMs ? ` · longest gap between restarts ${Math.round(meta.longestGapMs / 3600000 * 10) / 10}h` : ""}</p>
+                {meta.deploys.slice(0, 5).map((d, i) => (
+                  <p key={i} className="text-zinc-400 text-xs font-mono">{d.commit || "unknown"} · {d.startedAt ? new Date(d.startedAt).toLocaleString() : "—"}</p>
+                ))}
+              </div>
+            )}
             <p className="text-zinc-500 text-xs mt-1 max-w-2xl">
               Everything here is enforced by the bot itself (checked on every interaction, refreshed every ~30 seconds). <b className="text-zinc-300">You, as server owner, bypass maintenance and all disables.</b> Turning maintenance on makes the bot answer commands/buttons with a maintenance embed instead of running them.
             </p>
