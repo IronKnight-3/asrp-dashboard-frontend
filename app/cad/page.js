@@ -1163,7 +1163,7 @@ export default function CadPage() {
           ) : (
             <p className="text-zinc-500 text-xs">Restricted — footage is only visible to {bcState.minLevel != null ? `ranks level ${bcState.minLevel}+ in this division` : "department heads and management"}.{bcState.recordings?.length ? ` ${bcState.recordings.length} recording(s) on file.` : ""}</p>
           ))}
-          {bcState && !bcState.configured && <p className="text-amber-400 text-[11px]">Bodycam storage channel isn&apos;t configured yet — an owner needs to set CAD_BODYCAM_CHANNEL_ID on the API.</p>}
+          {bcState && !bcState.configured && <p className="text-amber-400 text-[11px]">Bodycam storage channel isn&apos;t configured yet — management can set it in CAD Admin (or via CAD_BODYCAM_CHANNEL_ID on the API).</p>}
         </div>
       )}
 

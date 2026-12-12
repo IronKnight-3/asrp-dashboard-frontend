@@ -27,12 +27,16 @@ export default function CadAdminPage() {
   const [rosterForm, setRosterForm] = useState({ discordId: "", rankId: "", status: "active", notes: "" });
   const [dispId, setDispId] = useState("");
   const [bcLevelInput, setBcLevelInput] = useState("");
+  const [bcChannelInput, setBcChannelInput] = useState("");
   const [busy, setBusy] = useState("");
 
   useEffect(() => {
     const v = state?.bodycamMinLevels?.[tab];
     setBcLevelInput(v == null ? "" : String(v));
   }, [state, tab]);
+  useEffect(() => {
+    if (state?.bodycamChannelId) setBcChannelInput(String(state.bodycamChannelId));
+  }, [state?.bodycamChannelId]);
 
   const manageable = useMemo(() => {
     if (!state) return [];
@@ -148,6 +152,18 @@ export default function CadAdminPage() {
       const d = await j("/api/cad/admin/bodycam-access", { method: "PATCH", body: JSON.stringify({ division: tab, minLevel }) });
       if (d.error) return notify(d.error, "error");
       notify(minLevel == null ? "Bodycam restricted to heads & management." : `Bodycam visible to roster ranks level ${minLevel}+.`);
+      loadState();
+    } finally { setBusy(""); }
+  }
+
+  async function saveBodycamChannel() {
+    const channelId = bcChannelInput.trim();
+    if (!/^\d{17,20}$/.test(channelId)) return notify("Paste a valid Discord channel ID (right-click channel → Copy ID).", "error");
+    setBusy("bc-chan");
+    try {
+      const d = await j("/api/cad/admin/bodycam-channel", { method: "POST", body: JSON.stringify({ channelId }) });
+      if (d.error) return notify(d.error, "error");
+      notify(`Bodycam storage channel saved${d.channelName ? ` (#${d.channelName})` : ""} — recordings will save there.`);
       loadState();
     } finally { setBusy(""); }
   }
@@ -350,7 +366,20 @@ export default function CadAdminPage() {
               <button disabled={busy === "bc-save"} onClick={saveBodycamAccess} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">Save bodycam access</button>
               <span className="text-xs text-zinc-500">Current: {state.bodycamMinLevels?.[tab] == null ? "heads & management only" : `level ${state.bodycamMinLevels[tab]}+`}</span>
             </div>
-            {state.bodycamConfigured === false && <p className="text-amber-400 text-xs mt-2">Storage channel not configured — create a private footage channel, set <span className="font-mono">CAD_BODYCAM_CHANNEL_ID</span> on the API env, and recordings will save there.</p>}
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-3">
+              <span className="text-sm text-zinc-300">Footage storage channel:</span>
+              {state.isMgmt ? (
+                <>
+                  <input value={bcChannelInput} onChange={(e) => setBcChannelInput(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} inputMode="numeric" placeholder="Discord channel ID" className={`${inpCls} w-44`} />
+                  <button disabled={busy === "bc-chan"} onClick={saveBodycamChannel} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">Save channel</button>
+                </>
+              ) : null}
+              <span className={`text-xs ${state.bodycamConfigured ? "text-emerald-400" : "text-amber-400"}`}>
+                {state.bodycamConfigured
+                  ? `Configured${state.bodycamChannelId ? ` — channel ${state.bodycamChannelId}` : ""} (recordings save here; make sure the bot can post files in it)`
+                  : "Not configured — management: create a private footage channel, paste its ID here and save (or set CAD_BODYCAM_CHANNEL_ID on the API). Recordings stay disabled until then."}
+              </span>
+            </div>
           </div>
 
           {/* Roster */}
