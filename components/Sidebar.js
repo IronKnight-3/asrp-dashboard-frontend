@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText, Download } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -46,6 +46,20 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   const [clock, setClock] = useState(() => new Date());
   const [erlcStatus, setErlcStatus] = useState(null);
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(t); }, []);
+  // PWA install prompt: capture beforeinstallprompt and only offer the
+  // button when the browser says the app is installable (and we're not
+  // already running installed/standalone).
+  const [installPrompt, setInstallPrompt] = useState(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (standalone) return;
+    const onPrompt = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
+  }, []);
   useEffect(() => {
     if (!role) return;
     const load = () => apiFetch("/api/member/server-status").then((r) => r.json()).then((d) => { if (d && !d.error) setErlcStatus(d); }).catch(() => {});
@@ -370,6 +384,11 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         {isMgmtSidebar && (
           <button onClick={toggleNotifications} title={notifState === "granted" ? (notifMuted ? "Unmute review notifications" : "Mute review notifications") : "Get a browser notification when new items need review"} className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/25 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 cursor-pointer">
             {notifState === "granted" && !notifMuted ? <Bell className="w-4 h-4 shrink-0" /> : <BellOff className="w-4 h-4 shrink-0" />} {!collapsed && (notifState === "granted" ? (notifMuted ? "Notifications muted" : "Notifications on") : notifState === "denied" ? "Notifications blocked" : "Enable notifications")}
+          </button>
+        )}
+        {installPrompt && !collapsed && (
+          <button onClick={async () => { try { installPrompt.prompt(); const choice = await installPrompt.userChoice; if (choice?.outcome === "accepted") setInstallPrompt(null); } catch {} }} title="Install the AKSRP Dashboard app" className="w-full flex items-center justify-center gap-2 text-rose-200 bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 cursor-pointer">
+            <Download className="w-4 h-4 shrink-0" /> Install App
           </button>
         )}
         <a href="/api/auth/logout" title="Sign Out" className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/25 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200">
