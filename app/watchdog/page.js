@@ -101,11 +101,13 @@ export default function Watchdog() {
                 <tr><td colSpan="3" className="p-6 text-center text-gray-500">No active alerts.</td></tr>
               ) : alerts.map(alert => (
                 <tr key={alert._id} className="border-b border-white/5 hover:bg-white/5">
-                  <td className="p-4 font-bold text-white">{alert.targetUsername}</td>
+                  <td className="p-4 font-bold text-white">{alert.targetUsername}
+                    {alert.suggestedPunishment && <span className="block mt-1 text-[11px] font-bold text-amber-300">Suggested: {alert.suggestedPunishment}{typeof alert.repeatWindowCount === "number" && alert.repeatWindowCount > 0 ? ` · alert #${alert.repeatWindowCount + 1} in 7 days` : ""}</span>}
+                  </td>
                   <td className="p-4 text-red-400 text-sm">{alert.alertType}</td>
                   <td className="p-4 text-right space-x-2">
-                    <button onClick={() => handleAction(alert._id, 'kick')} className="bg-orange-500/20 text-orange-400 px-4 py-1 rounded hover:bg-orange-500 hover:text-white transition-all">Kick</button>
-                    <button onClick={() => handleAction(alert._id, 'ban')} className="bg-red-500/20 text-red-400 px-4 py-1 rounded hover:bg-red-500 hover:text-white transition-all">Ban</button>
+                    <button onClick={() => handleAction(alert._id, 'kick')} className={`bg-orange-500/20 text-orange-400 px-4 py-1 rounded hover:bg-orange-500 hover:text-white transition-all ${String(alert.suggestedPunishment || "").toLowerCase() === 'kick' ? 'ring-2 ring-orange-400' : ''}`}>Kick</button>
+                    <button onClick={() => handleAction(alert._id, 'ban')} className={`bg-red-500/20 text-red-400 px-4 py-1 rounded hover:bg-red-500 hover:text-white transition-all ${String(alert.suggestedPunishment || "").toLowerCase() === 'ban' ? 'ring-2 ring-red-400' : ''}`}>Ban</button>
                     <button onClick={() => handleAction(alert._id, 'dismiss')} className="bg-gray-500/20 text-gray-400 px-4 py-1 rounded hover:bg-gray-500 hover:text-white transition-all">Dismiss</button>
                   </td>
                 </tr>
