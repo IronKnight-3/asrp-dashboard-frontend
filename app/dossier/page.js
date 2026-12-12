@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Search, FolderSearch, ShieldAlert, FileWarning, Ticket, Scale, CalendarOff, Clock, Gavel, UserX } from "lucide-react";
+import { Search, FolderSearch, ShieldAlert, FileWarning, Ticket, Scale, CalendarOff, Clock, Gavel, UserX, Eye, Gamepad2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
@@ -118,6 +118,7 @@ export default function DossierPage() {
             <div>
               <p className="text-white text-lg font-bold">{dossier.user?.globalName || dossier.user?.username || dossier.user?.id}</p>
               <p className="text-zinc-400 text-sm font-mono">{dossier.user?.username} · {dossier.user?.id}</p>
+              {dossier.verification && <p className="text-zinc-400 text-sm">Roblox: <span className="text-zinc-100 font-semibold">{dossier.verification.robloxUsername || "—"}</span> <span className="font-mono text-xs text-zinc-500">({dossier.verification.robloxId || "no ID"})</span>{dossier.verification.verifiedAt ? <span className="text-zinc-500 text-xs"> · verified {fmtDate(dossier.verification.verifiedAt)}</span> : null}</p>}
             </div>
             <div className="flex flex-wrap gap-1.5 ml-auto">
               <span className="text-xs font-bold bg-zinc-800 text-zinc-200 px-2.5 py-1 rounded-lg">Role: {dossier.role || "member"}</span>
@@ -126,6 +127,8 @@ export default function DossierPage() {
               <span className="text-xs font-bold bg-amber-500/15 text-amber-300 px-2.5 py-1 rounded-lg">{dossier.modCases?.length || 0} mod cases</span>
               <span className="text-xs font-bold bg-sky-500/15 text-sky-300 px-2.5 py-1 rounded-lg">{dossier.tickets?.length || 0} tickets</span>
               <span className="text-xs font-bold bg-violet-500/15 text-violet-300 px-2.5 py-1 rounded-lg">{dossier.appeals?.length || 0} appeals</span>
+              {(dossier.watchdogAlerts?.length || 0) > 0 && <span className="text-xs font-bold bg-rose-500/15 text-rose-300 px-2.5 py-1 rounded-lg">{dossier.watchdogAlerts.length} watchdog alerts</span>}
+              {(dossier.erlcPunishments?.length || 0) > 0 && <span className="text-xs font-bold bg-amber-500/15 text-amber-300 px-2.5 py-1 rounded-lg">{dossier.erlcPunishments.length} ER:LC punishments</span>}
             </div>
           </div>
 
@@ -142,10 +145,20 @@ export default function DossierPage() {
             <Section icon={Ticket} title="Support tickets opened" count={dossier.tickets?.length || 0}>
               {(dossier.tickets || []).map((t) => <Row key={t._id} title={`Ticket #${t.ticketNumber ?? "—"} · ${t.typeKey || "general"}`} sub={`Opened ${fmtDate(t.createdAt)}${t.closedAt ? ` · closed ${fmtDate(t.closedAt)}` : ""}`} right={t.status} />)}
             </Section>
+            <Section icon={Eye} title="Watchdog alerts (in-game)" count={dossier.watchdogAlerts?.length || 0} empty={dossier.verification ? "No watchdog alerts for their linked Roblox account." : "No linked Roblox account — watchdog history unavailable."}>
+              {(dossier.watchdogAlerts || []).map((a) => <Row key={a._id} title={`${a.type} — ${a.status}${a.suggestedPunishment ? ` · Suggested: ${a.suggestedPunishment}` : ""}${typeof a.repeatWindowCount === "number" ? ` · alert #${a.repeatWindowCount + 1} in window` : ""}`} sub={[a.reason, a.kills ? `${a.kills} recent kills` : null].filter(Boolean).join(" · ")} right={fmtDate(a.createdAt)} />)}
+            </Section>
+            <Section icon={Gamepad2} title="ER:LC punishments" count={dossier.erlcPunishments?.length || 0} empty={dossier.verification ? "No ER:LC punishments on their linked Roblox account." : "No linked Roblox account — ER:LC history unavailable."}>
+              {(dossier.erlcPunishments || []).map((p) => <Row key={p._id} title={`${p.type}${p.punishmentId ? ` · ${p.punishmentId}` : ""}`} sub={p.reason} right={`${p.status || ""} · ${fmtDate(p.createdAt)}`} />)}
+            </Section>
+            <Section icon={Ticket} title="Tickets handled (as staff)" count={dossier.handledTickets?.length || 0}>
+              {(dossier.handledTickets || []).map((t) => <Row key={t._id} title={`Ticket #${t.ticketNumber ?? "—"} · ${t.typeKey || "general"}`} sub={t.closedAt ? `Closed ${fmtDate(t.closedAt)}` : `Opened ${fmtDate(t.createdAt)}`} right={t.status} />)}
+            </Section>
             <Section icon={Scale} title="Appeals & reports filed" count={dossier.appeals?.length || 0}>
               {(dossier.appeals || []).map((a) => <Row key={a._id} title={`${a.type}${a.reportedUser ? ` → ${a.reportedUser}` : ""}`} sub={a.reason} right={`${a.status} · ${fmtDate(a.createdAt)}`} />)}
             </Section>
             <Section icon={CalendarOff} title="Leaves of absence" count={dossier.loas?.length || 0}>
+              {(() => { const recent = (dossier.loas || []).filter((l) => l.status === "approved" && new Date(l.requestedAt || l.createdAt) > Date.now() - 90 * 86400000); const days = recent.reduce((acc, l) => acc + (Number(l.days) || Math.max(0, Math.round((new Date(l.endsAt) - new Date(l.startsAt)) / 86400000)) || 0), 0); return recent.length >= 2 || days >= 28 ? <p className="text-amber-300 text-xs font-bold bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 mb-2">{recent.length} approved LOAs in the last 90 days · {days} days total — check for a pattern.</p> : null; })()}
               {(dossier.loas || []).map((l, ix) => <Row key={l._id || ix} title={l.status || "LOA"} sub={`Requested ${fmtDate(l.createdAt)}`} right={fmtDate(l.endDate || l.endsAt)} />)}
             </Section>
           </div>
