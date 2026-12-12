@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -1277,10 +1277,14 @@ function _blankNode(type) {
     case 'file': return { id, type: 'file', url: '', spoiler: false };
     case 'separator': return { id, type: 'separator', divider: true, spacing: 'small' };
     case 'row': return { id, type: 'row', buttons: [{ id: _uid(), label: '', style: 2, url: '', customId: '' }] };
+    case 'select': return { id, type: 'select', selectType: 'string', customId: '', placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] };
     default: return { id, type: 'text', content: '' };
   }
 }
 const V2_BTN_STYLES = [{ v: 1, l: 'Primary' }, { v: 2, l: 'Secondary' }, { v: 3, l: 'Success' }, { v: 4, l: 'Danger' }];
+const _blankSelect = () => ({ selectType: 'string', customId: '', placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] });
+const SELECT_TYPES = [{ v: 'string', l: 'String (custom options)' }, { v: 'user', l: 'User' }, { v: 'role', l: 'Role' }, { v: 'mentionable', l: 'Mentionable (role or user)' }, { v: 'channel', l: 'Channel' }];
+const CHANNEL_TYPE_OPTS = [{ v: 0, l: 'Text' }, { v: 5, l: 'Announcement' }, { v: 2, l: 'Voice' }, { v: 4, l: 'Category' }, { v: 13, l: 'Stage' }, { v: 15, l: 'Forum' }];
 const V2_TOP_OPTIONS = [
   { type: 'text', label: 'Text Display', icon: Type },
   { type: 'container', label: 'Container', icon: Box },
@@ -1288,6 +1292,7 @@ const V2_TOP_OPTIONS = [
   { type: 'file', label: 'File', icon: FileIcon },
   { type: 'separator', label: 'Separator', icon: Minus },
   { type: 'row', label: 'Action Row', icon: LayoutList },
+  { type: 'select', label: 'Select Menu', icon: ChevronsUpDown },
 ];
 const V2_CHILD_OPTIONS = [
   { type: 'text', label: 'Text Display', icon: Type },
@@ -1296,6 +1301,7 @@ const V2_CHILD_OPTIONS = [
   { type: 'file', label: 'File', icon: FileIcon },
   { type: 'separator', label: 'Separator', icon: Minus },
   { type: 'row', label: 'Action Row', icon: LayoutList },
+  { type: 'select', label: 'Select Menu', icon: ChevronsUpDown },
 ];
 function V2AddMenu({ label, options, onAdd }) {
   const [open, setOpen] = useState(false);
@@ -1377,7 +1383,13 @@ function EmbedColorPicker({ value, onChange }) {
 }
 function EmbedEditorTab() {
   const blank = { content: "", title: "", description: "", color: "#f43f5e", url: "", authorName: "", authorUrl: "", authorIconUrl: "", footerText: "", footerIconUrl: "", thumbnailUrl: "", imageUrl: "", timestamp: false, fields: [{ name: "", value: "", inline: false }] };
-  const [form, setForm] = useState(blank);
+  const [embeds, setEmbeds] = useState(() => [{ ...blank, fields: blank.fields.map((f) => ({ ...f })) }]);
+  const [activeEmb, setActiveEmb] = useState(0);
+  const [msgContent, setMsgContent] = useState("");
+  const [classicRows, setClassicRows] = useState([]);
+  const [guildRoles, setGuildRoles] = useState([]);
+  const form = embeds[Math.min(activeEmb, embeds.length - 1)] || blank;
+  const setForm = (updater) => setEmbeds((prev) => prev.map((e, i) => (i === activeEmb ? (typeof updater === 'function' ? updater(e) : updater) : e)));
   const [channels, setChannels] = useState([]);
   const [channelId, setChannelId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1388,21 +1400,26 @@ function EmbedEditorTab() {
   useEffect(() => { apiFetch("/api/admin/discord/bot-identity").then((r) => r.json()).then((d) => { if (d?.username) setBot(d); }).catch(() => {}); }, []);
   useEffect(() => {
     apiFetch("/api/admin/discord/channels").then((r) => r.json()).then((d) => setChannels(Array.isArray(d.channels) ? d.channels : [])).catch(() => {});
+    apiFetch("/api/roles").then((r) => r.json()).then((d) => { const arr = Array.isArray(d) ? d : (d?.roles || []); setGuildRoles(arr.filter((x) => String(x.id) !== "1459609014475166024").sort((a, b) => (b.position || 0) - (a.position || 0))); }).catch(() => {});
     try {
       const saved = JSON.parse(localStorage.getItem("aksrp-embed-draft") || "null");
-      if (saved?.form) setForm({ ...blank, ...saved.form, fields: Array.isArray(saved.form.fields) && saved.form.fields.length ? saved.form.fields : blank.fields });
+      if (saved?.form) { setMsgContent(saved.form.content || ""); setEmbeds([{ ...blank, ...saved.form, content: "", fields: Array.isArray(saved.form.fields) && saved.form.fields.length ? saved.form.fields : blank.fields.map((f) => ({ ...f })) }]); }
+      if (Array.isArray(saved?.embeds) && saved.embeds.length) setEmbeds(saved.embeds.map((e) => ({ ...blank, ...e, content: "", fields: Array.isArray(e.fields) && e.fields.length ? e.fields : blank.fields.map((f) => ({ ...f })) })));
+      if (saved?.activeEmb) setActiveEmb(saved.activeEmb);
+      if (typeof saved?.msgContent === "string") setMsgContent(saved.msgContent);
+      if (Array.isArray(saved?.classicRows)) setClassicRows(saved.classicRows);
       if (saved?.channelId) setChannelId(saved.channelId);
       if (saved?.format === "embed" || saved?.format === "v2") setFormat(saved.format);
       if (Array.isArray(saved?.v2comps) && saved.v2comps.length) setV2comps(saved.v2comps);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ form, channelId, format, v2comps })); } catch {} }, [form, channelId, format, v2comps]);
+  useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ embeds, activeEmb, msgContent, classicRows, channelId, format, v2comps })); } catch {} }, [embeds, activeEmb, msgContent, classicRows, channelId, format, v2comps]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const updField = (i, k, v) => setForm((f) => ({ ...f, fields: f.fields.map((fld, j) => (j === i ? { ...fld, [k]: v } : fld)) }));
-  const totalChars = (form.content || "").length + (form.title || "").length + (form.description || "").length + (form.authorName || "").length + (form.footerText || "").length + (form.fields || []).reduce((a, f) => a + (f.name || "").length + (f.value || "").length, 0);
-  const hasContent = Object.values(form).some((v) => (typeof v === "string" && v.trim()) || (Array.isArray(v) && v.some((f) => (f.name || "").trim() && (f.value || "").trim())));
+  const totalChars = (msgContent || "").length + embeds.reduce((a, e) => a + (e.title || "").length + (e.description || "").length + (e.authorName || "").length + (e.footerText || "").length + (e.fields || []).reduce((x, f) => x + (f.name || "").length + (f.value || "").length, 0), 0);
+  const hasContent = !!msgContent?.trim() || classicRows.length > 0 || embeds.some((e) => Object.values(e).some((v) => (typeof v === "string" && v.trim()) || (Array.isArray(v) && v.some((f) => (f.name || "").trim() && (f.value || "").trim()))));
 
   const patchDeep = (list, id, fn) => (list || []).map((n) => { if (n.id === id) return fn(n); if (n.type === 'container' && Array.isArray(n.children)) return { ...n, children: patchDeep(n.children, id, fn) }; return n; });
   const v2Patch = (id, fn) => setV2comps((prev) => patchDeep(prev, id, fn));
@@ -1466,6 +1483,8 @@ function EmbedEditorTab() {
       case 'gallery':
         return wrap(nodeHead(<ImageIcon className="w-4 h-4 text-rose-400" />, 'Media Gallery', node.id),
           renderGalleryItems(node.items || [], (items) => v2Set(node.id, { items })));
+      case 'select':
+        return wrap(nodeHead(<ChevronsUpDown className="w-4 h-4 text-rose-400" />, 'Select Menu', node.id), renderSelectFields(node, (p) => v2Set(node.id, p)));
       case 'row':
         return wrap(nodeHead(<LayoutList className="w-4 h-4 text-rose-400" />, 'Action Row (buttons)', node.id), (
           <div className="space-y-2">
@@ -1527,6 +1546,10 @@ function EmbedEditorTab() {
       }
       case 'file':
         return <div key={node.id}><a href={node.url || undefined} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm text-[#00a8fc] hover:underline break-all"><FileIcon className="w-4 h-4 shrink-0" />{node.url ? node.url.split('/').pop().split('?')[0] : 'file attachment'}</a></div>;
+      case 'select': {
+        const labels = (node.options || []).map((o) => o.label).filter(Boolean);
+        return <div key={node.id} className="flex items-center justify-between bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-2 text-sm text-zinc-400 max-w-md"><span className="truncate">{node.placeholder || labels[0] || `Select a ${node.selectType || 'string'}…`}</span><ChevronDown className="w-4 h-4 shrink-0" /></div>;
+      }
       case 'row':
         return <div key={node.id} className="flex flex-wrap gap-1.5">{(node.buttons || []).map((b, i) => <span key={b.id || i} className={`px-3 py-1.5 rounded-md text-sm font-medium ${btnChipStyle[b.url ? 5 : b.style] || btnChipStyle[2]}`}>{b.label || '(button)'}</span>)}</div>;
       case 'section': {
@@ -1553,14 +1576,113 @@ function EmbedEditorTab() {
         return null;
     }
   };
+  const renderSelectFields = (sel, patch) => {
+    const st = sel.selectType || 'string';
+    const setOpt = (i, p) => patch({ options: (sel.options || []).map((x, j) => (j === i ? { ...x, ...p } : x)) });
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={st} onChange={(e) => patch({ selectType: e.target.value })} className={`${INPUT} !w-auto`}>
+            {SELECT_TYPES.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
+          </select>
+          <input value={sel.customId || ''} onChange={(e) => patch({ customId: e.target.value })} placeholder="Custom ID (e.g. giveaway_picker)" maxLength={100} className={`${INPUT} flex-1 min-w-[150px]`} />
+          <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!sel.disabled} onChange={(e) => patch({ disabled: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Disabled</label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={sel.placeholder || ''} onChange={(e) => patch({ placeholder: e.target.value })} placeholder="Placeholder text (shown when nothing is selected)" maxLength={150} className={`${INPUT} flex-1 min-w-[180px]`} />
+          <label className="text-zinc-400 text-xs font-bold flex items-center gap-1.5">Min <input type="number" min={0} max={25} value={sel.minValues ?? 1} onChange={(e) => patch({ minValues: Number(e.target.value) })} className={`${INPUT} !w-16`} /></label>
+          <label className="text-zinc-400 text-xs font-bold flex items-center gap-1.5">Max <input type="number" min={1} max={25} value={sel.maxValues ?? 1} onChange={(e) => patch({ maxValues: Number(e.target.value) })} className={`${INPUT} !w-16`} /></label>
+        </div>
+        {st === 'string' && (
+          <div className="space-y-2">
+            {(sel.options || []).map((o, i) => (
+              <div key={o.id || i} className="bg-black/20 border border-white/5 rounded-lg p-2 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input value={o.label} onChange={(e) => setOpt(i, { label: e.target.value })} placeholder="Option label *" maxLength={100} className={`${INPUT} flex-1 min-w-[110px]`} />
+                  <input value={o.value} onChange={(e) => setOpt(i, { value: e.target.value })} placeholder="Value (defaults to label)" maxLength={100} className={`${INPUT} flex-1 min-w-[110px]`} />
+                  <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!o.default} onChange={(e) => setOpt(i, { default: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Default</label>
+                  <button type="button" onClick={() => patch({ options: (sel.options || []).filter((_, j) => j !== i) })} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer" title="Remove option"><Trash2 className="w-4 h-4" /></button>
+                </div>
+                <input value={o.description || ''} onChange={(e) => setOpt(i, { description: e.target.value })} placeholder="Description (optional)" maxLength={100} className={INPUT} />
+              </div>
+            ))}
+            {(sel.options || []).length < 25 && <button type="button" onClick={() => patch({ options: [...(sel.options || []), { id: _uid(), label: '', value: '', description: '', default: false }] })} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add option</button>}
+          </div>
+        )}
+        {st === 'user' && <input value={sel.defaultUserId || ''} onChange={(e) => patch({ defaultUserId: e.target.value.replace(/[^\d]/g, '') })} placeholder="Default user ID (optional)" maxLength={20} className={INPUT} />}
+        {(st === 'role' || st === 'mentionable') && (guildRoles.length > 0 ? (
+          <select value={sel.defaultRoleId || ''} onChange={(e) => patch({ defaultRoleId: e.target.value })} className={`${INPUT} !w-auto`}>
+            <option value="">No default role</option>
+            {guildRoles.map((r) => <option key={r.id} value={r.id}>@{r.name}</option>)}
+          </select>
+        ) : <input value={sel.defaultRoleId || ''} onChange={(e) => patch({ defaultRoleId: e.target.value.replace(/[^\d]/g, '') })} placeholder="Default role ID (optional)" maxLength={20} className={INPUT} />)}
+        {st === 'channel' && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-zinc-500 text-[11px] font-bold uppercase tracking-wider">Channel types</span>
+              {CHANNEL_TYPE_OPTS.map((ct) => (
+                <label key={ct.v} className="flex items-center gap-1.5 text-zinc-300 text-xs font-bold cursor-pointer"><input type="checkbox" checked={(sel.channelTypes || []).includes(ct.v)} onChange={(e) => patch({ channelTypes: e.target.checked ? [...(sel.channelTypes || []), ct.v] : (sel.channelTypes || []).filter((x) => x !== ct.v) })} className="accent-rose-500 w-4 h-4" />{ct.l}</label>
+              ))}
+            </div>
+            <input value={sel.defaultChannelId || ''} onChange={(e) => patch({ defaultChannelId: e.target.value.replace(/[^\d]/g, '') })} placeholder="Default channel ID (optional)" maxLength={20} className={INPUT} />
+          </div>
+        )}
+        <p className="text-zinc-600 text-[11px]">Menus are interactive — picking something sends an interaction with this Custom ID, so the bot needs a handler for that ID to act on it.</p>
+      </div>
+    );
+  };
+  const renderClassicPreview = (e, ei) => (
+    <div>
+      {embeds.length > 1 && <p className="text-zinc-500 text-[11px] font-bold mb-1">Embed {ei + 1}{ei === activeEmb ? " (editing)" : ""}</p>}
+      <div className={`bg-[#2b2d31] rounded-md border-l-4 overflow-hidden ${ei === activeEmb ? "ring-1 ring-rose-500/60" : ""}`} style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(e.color || '') ? e.color : "#f43f5e" }}>
+        <div className="p-3">
+          <div className="flex gap-3">
+            <div className="min-w-0 flex-1">
+              {e.authorName?.trim() && (
+                <p className="flex items-center gap-2 text-white text-xs font-bold mb-1">
+                  {e.authorIconUrl && /^https?:\/\//i.test(e.authorIconUrl) && <img src={e.authorIconUrl} alt="" className="w-6 h-6 rounded-full object-cover" />}
+                  {e.authorUrl ? <a href={e.authorUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{e.authorName}</a> : e.authorName}
+                </p>
+              )}
+              {e.title?.trim() && (
+                <p className="text-white font-bold text-[15px] leading-snug">
+                  {e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-white hover:underline">{e.title}</a> : e.title}
+                </p>
+              )}
+              {e.description?.trim() && <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words mt-1" dangerouslySetInnerHTML={{ __html: _mdLite(e.description) }} />}
+              {(e.fields || []).filter((f) => f.name.trim() && f.value.trim()).length > 0 && (
+                <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-2">
+                  {(e.fields || []).filter((f) => f.name.trim() && f.value.trim()).map((f, i) => (
+                    <div key={i} className={f.inline ? "" : "col-span-3"}>
+                      <p className="text-white text-xs font-bold">{f.name}</p>
+                      <div className="text-[#dbdee1] text-xs whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(f.value) }} />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {e.footerText?.trim() && (
+                <p className="text-[#b5bac1] text-[11px] mt-2 flex items-center gap-1.5">
+                  {e.footerIconUrl && /^https?:\/\//i.test(e.footerIconUrl) && <img src={e.footerIconUrl} alt="" className="w-4 h-4 rounded-full object-cover" />}
+                  {e.footerText}{e.timestamp ? ` \u2022 Today at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}
+                </p>
+              )}
+              {!e.footerText?.trim() && e.timestamp && <p className="text-[#b5bac1] text-[11px] mt-2">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>}
+            </div>
+            {e.thumbnailUrl && /^https?:\/\//i.test(e.thumbnailUrl) && <img src={e.thumbnailUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0" />}
+          </div>
+          {e.imageUrl && /^https?:\/\//i.test(e.imageUrl) && <img src={e.imageUrl} alt="" className="w-full rounded-lg object-cover mt-2" />}
+        </div>
+      </div>
+    </div>
+  );
   const send = async () => {
     if (!channelId) { notify("Pick a channel first.", "error"); return; }
-    if (format === "v2" ? (!v2comps.length && !form.content?.trim()) : !hasContent) { notify("Add some content first.", "error"); return; }
+    if (format === "v2" ? (!v2comps.length && !msgContent?.trim()) : !hasContent) { notify("Add some content first.", "error"); return; }
     const chName = channels.find((c) => c.id === channelId)?.name || "channel";
     if (!(await confirmAction({ title: "Send embed?", message: `This posts the ${format === "v2" ? "Components V2 container" : "embed"} via the bot to #${chName} right now.`, confirmText: "Send embed" }))) return;
     setBusy(true);
     try {
-      const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify(format === "v2" ? { channelId, content: form.content, format, components: v2comps } : { channelId, content: form.content, embed: form, format }) });
+      const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify(format === "v2" ? { channelId, content: msgContent, format, components: v2comps } : { channelId, content: msgContent, format, embeds: embeds.map(({ content, ...rest }) => rest), components: classicRows }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
         notify("Embed sent!", "success");
@@ -1582,7 +1704,7 @@ function EmbedEditorTab() {
       <div className="card p-5 space-y-4">
         <div className="flex items-center gap-2">
           <h3 className="text-white font-extrabold flex items-center gap-2 flex-1"><LayoutTemplate className="w-5 h-5 text-rose-400" /> Embed Editor</h3>
-          <button onClick={() => { setForm(blank); try { localStorage.removeItem("aksrp-embed-draft"); } catch {} }} className={`${BTN_GHOST}`}><Trash2 className="w-3.5 h-3.5" /> Clear draft</button>
+          <button onClick={() => { setEmbeds([{ ...blank, fields: blank.fields.map((f) => ({ ...f })) }]); setActiveEmb(0); setMsgContent(""); setClassicRows([]); try { localStorage.removeItem("aksrp-embed-draft"); } catch {} }} className={`${BTN_GHOST}`}><Trash2 className="w-3.5 h-3.5" /> Clear draft</button>
         </div>
         <p className="text-zinc-500 text-xs">Build a Components V2 container (same style as the bot) or a classic embed, Discohook-style, and send it through the bot to any text or announcement channel. Drafts autosave in this browser.</p>
         <div>
@@ -1600,14 +1722,14 @@ function EmbedEditorTab() {
           </select>
         </div>
         <div>
-          {lbl("Message content (above embed, optional)", `${2000 - (form.content || "").length}`)}
-          <textarea value={form.content} onChange={(e) => set("content", e.target.value)} rows={2} maxLength={2000} placeholder="Optional plain message sent with the embed…" className={`${INPUT} resize-y`} />
+          {lbl("Message content (above embed, optional)", `${2000 - (msgContent || "").length}`)}
+          <textarea value={msgContent} onChange={(e) => setMsgContent(e.target.value)} rows={2} maxLength={2000} placeholder="Optional plain message sent with the embed…" className={`${INPUT} resize-y`} />
         </div>
         {format === "v2" ? (
           <div className="space-y-3">
             <div>
               {lbl("Message components", `${v2TextLen(v2comps)}/4000 text chars`)}
-              <p className="text-zinc-600 text-[11px]">Real Components V2 building blocks, like Discohook — containers hold sections, text, media galleries, files, separators and button rows. The container accent colour is the sidebar bar. Max 40 components counting nested ones.</p>
+              <p className="text-zinc-600 text-[11px]">Real Components V2 building blocks, like Discohook — containers hold sections, text, media galleries, files, separators, button rows and select menus. The container accent colour is the sidebar bar. Max 40 components counting nested ones.</p>
             </div>
             {v2comps.map((n) => renderNodeEditor(n))}
             {v2comps.length === 0 && <p className="text-zinc-500 text-sm italic text-center py-4">No components yet — add one below.</p>}
@@ -1615,6 +1737,19 @@ function EmbedEditorTab() {
           </div>
         ) : (
         <>
+        <div>
+          {lbl(`Embeds (${embeds.length}/10)`)}
+          <div className="flex flex-wrap gap-1.5">
+            {embeds.map((e, i) => (
+              <span key={i} className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${i === activeEmb ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"}`}>
+                <button type="button" onClick={() => setActiveEmb(i)} className="cursor-pointer">Embed {i + 1}</button>
+                {embeds.length > 1 && <button type="button" onClick={() => { const next = embeds.filter((_, j) => j !== i); setEmbeds(next); setActiveEmb(Math.min(activeEmb, next.length - 1)); }} className="opacity-70 hover:opacity-100 cursor-pointer" title={`Remove embed ${i + 1}`}><Trash2 className="w-3 h-3" /></button>}
+              </span>
+            ))}
+            {embeds.length < 10 && <button type="button" onClick={() => { setEmbeds((prev) => [...prev, { ...blank, fields: [{ name: "", value: "", inline: false }] }]); setActiveEmb(embeds.length); }} className={`${BTN_GHOST} !py-1.5`}><Plus className="w-3.5 h-3.5" /> Another embed</button>}
+          </div>
+          <p className="text-zinc-600 text-[11px] mt-1.5">One message can carry up to 10 embeds stacked in Discord. 6000 characters total across the message content + all embeds.</p>
+        </div>
         <div>
           {lbl("Author name", `${_embedLimit((form.authorName || "").length, 256)} left`)}
           <input value={form.authorName} onChange={(e) => set("authorName", e.target.value)} maxLength={256} placeholder="Author name" className={INPUT} />
@@ -1677,6 +1812,39 @@ function EmbedEditorTab() {
           </label>
           <span className={`text-xs font-mono ml-auto ${totalChars > 6000 ? "text-rose-400" : "text-zinc-500"}`}>{totalChars}/6000</span>
         </div>
+        <div>
+          {lbl("Buttons & select menus (optional)")}
+          <div className="space-y-2">
+            {classicRows.map((row, ri) => (
+              <div key={row.id} className="bg-white/[0.03] border border-white/10 rounded-xl p-2.5 space-y-2">
+                <div className="flex items-center gap-2">
+                  <select value={row.kind} onChange={(e) => setClassicRows((prev) => prev.map((r, j) => (j === ri ? (e.target.value === 'select' ? { id: r.id, kind: 'select', select: r.select || _blankSelect() } : { id: r.id, kind: 'buttons', buttons: r.buttons?.length ? r.buttons : [{ id: _uid(), label: '', style: 2, url: '', customId: '' }] }) : r)))} className={`${INPUT} !w-auto`}>
+                    <option value="buttons">Buttons row</option>
+                    <option value="select">Select menu</option>
+                  </select>
+                  <button type="button" onClick={() => setClassicRows((prev) => prev.filter((_, j) => j !== ri))} className="text-zinc-500 hover:text-rose-300 cursor-pointer ml-auto" title="Remove row"><Trash2 className="w-4 h-4" /></button>
+                </div>
+                {row.kind === 'select' ? renderSelectFields(row.select || _blankSelect(), (p) => setClassicRows((prev) => prev.map((r, j) => (j === ri ? { ...r, select: { ...(r.select || _blankSelect()), ...p } } : r)))) : (
+                  <div className="space-y-2">
+                    {(row.buttons || []).map((b, i) => (
+                      <div key={b.id} className="flex items-start gap-2 bg-black/20 border border-white/5 rounded-lg p-2">
+                        <div className="flex-1 min-w-0">{renderButtonFields(b, (p) => setClassicRows((prev) => prev.map((r, j) => (j === ri ? { ...r, buttons: (r.buttons || []).map((x, k) => (k === i ? { ...x, ...p } : x)) } : r))))}</div>
+                        <button type="button" onClick={() => setClassicRows((prev) => prev.map((r, j) => (j === ri ? { ...r, buttons: (r.buttons || []).filter((_, k) => k !== i) } : r)))} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer mt-2" title="Remove button"><Trash2 className="w-4 h-4" /></button>
+                      </div>
+                    ))}
+                    {(row.buttons || []).length < 5 && <button type="button" onClick={() => setClassicRows((prev) => prev.map((r, j) => (j === ri ? { ...r, buttons: [...(r.buttons || []), { id: _uid(), label: '', style: 2, url: '', customId: '' }] } : r)))} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add button</button>}
+                  </div>
+                )}
+              </div>
+            ))}
+            {classicRows.length < 5 && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setClassicRows((prev) => [...prev, { id: _uid(), kind: 'buttons', buttons: [{ id: _uid(), label: '', style: 2, url: '', customId: '' }] }])} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Button row</button>
+                <button type="button" onClick={() => setClassicRows((prev) => [...prev, { id: _uid(), kind: 'select', select: _blankSelect() }])} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Select menu</button>
+              </div>
+            )}
+          </div>
+        </div>
         </>
         )}
         <button onClick={send} disabled={busy} className={`${BTN_RED} w-full justify-center !py-2.5 !text-sm`}><MessagesSquare className="w-4 h-4" /> {busy ? "Sending…" : format === "v2" ? "Send V2 container via bot" : "Send embed via bot"}</button>
@@ -1689,50 +1857,19 @@ function EmbedEditorTab() {
             {bot?.avatarUrl ? <img src={bot.avatarUrl} alt="" className="w-10 h-10 rounded-full shrink-0 object-cover" /> : <div className="w-10 h-10 rounded-full bg-[#5865f2] shrink-0 flex items-center justify-center text-white font-extrabold text-sm">B</div>}
             <div className="min-w-0 flex-1">
               <p className="text-white text-sm font-bold">{bot?.username || "Arkansas Bot"} <span className="bg-[#5865f2] text-white text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">APP</span> <span className="text-zinc-500 font-normal text-[11px] ml-1">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></p>
-              {form.content?.trim() && <p className="text-[#dbdee1] text-sm mt-1 whitespace-pre-wrap break-words">{form.content}</p>}
+              {msgContent?.trim() && <p className="text-[#dbdee1] text-sm mt-1 whitespace-pre-wrap break-words">{msgContent}</p>}
               {format === "v2" ? (
                 <div className="mt-2 max-w-md space-y-2">
                   {v2comps.length ? v2comps.map((n) => renderV2Preview(n)) : <p className="text-zinc-500 text-sm italic">No components yet — add one on the left.</p>}
                 </div>
               ) : (
-              <div className="mt-2 bg-[#2b2d31] rounded-md border-l-4 max-w-md overflow-hidden" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e" }}>
-                <div className="p-3">
-                  <div className="flex gap-3">
-                    <div className="min-w-0 flex-1">
-                      {form.authorName?.trim() && (
-                        <p className="flex items-center gap-2 text-white text-xs font-bold mb-1">
-                          {form.authorIconUrl && /^https?:\/\//i.test(form.authorIconUrl) && <img src={form.authorIconUrl} alt="" className="w-6 h-6 rounded-full object-cover" />}
-                          {form.authorUrl ? <a href={form.authorUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{form.authorName}</a> : form.authorName}
-                        </p>
-                      )}
-                      {form.title?.trim() && (
-                        <p className="text-white font-bold text-[15px] leading-snug">
-                          {form.url ? <a href={form.url} target="_blank" rel="noopener noreferrer" className="text-white hover:underline">{form.title}</a> : form.title}
-                        </p>
-                      )}
-                      {form.description?.trim() && <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words mt-1" dangerouslySetInnerHTML={{ __html: _mdLite(form.description) }} />}
-                      {form.fields.filter((f) => f.name.trim() && f.value.trim()).length > 0 && (
-                        <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-2">
-                          {form.fields.filter((f) => f.name.trim() && f.value.trim()).map((f, i) => (
-                            <div key={i} className={f.inline ? "" : "col-span-3"}>
-                              <p className="text-white text-xs font-bold">{f.name}</p>
-                              <div className="text-[#dbdee1] text-xs whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(f.value) }} />
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {form.footerText?.trim() && (
-                        <p className="text-[#b5bac1] text-[11px] mt-2 flex items-center gap-1.5">
-                          {form.footerIconUrl && /^https?:\/\//i.test(form.footerIconUrl) && <img src={form.footerIconUrl} alt="" className="w-4 h-4 rounded-full object-cover" />}
-                          {form.footerText}{form.timestamp ? ` • Today at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}
-                        </p>
-                      )}
-                      {!form.footerText?.trim() && form.timestamp && <p className="text-[#b5bac1] text-[11px] mt-2">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>}
-                    </div>
-                    {form.thumbnailUrl && /^https?:\/\//i.test(form.thumbnailUrl) && <img src={form.thumbnailUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0" />}
-                  </div>
-                  {form.imageUrl && /^https?:\/\//i.test(form.imageUrl) && <img src={form.imageUrl} alt="" className="w-full rounded-lg object-cover mt-2" />}
-                </div>
+              <div className="space-y-2 max-w-md">
+                {embeds.map((e, ei) => <div key={ei}>{renderClassicPreview(e, ei)}</div>)}
+                {classicRows.map((row) => row.kind === 'select' ? (
+                  <div key={row.id} className="flex items-center justify-between bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-2 text-sm text-zinc-400"><span className="truncate">{row.select?.placeholder || 'Select an option…'}</span><ChevronDown className="w-4 h-4 shrink-0" /></div>
+                ) : (
+                  <div key={row.id} className="flex flex-wrap gap-1.5">{(row.buttons || []).map((b, i) => <span key={b.id || i} className={`px-3 py-1.5 rounded-md text-sm font-medium ${btnChipStyle[b.url ? 5 : b.style] || btnChipStyle[2]}`}>{b.label || '(button)'}</span>)}</div>
+                ))}
               </div>
               )}
             </div>
