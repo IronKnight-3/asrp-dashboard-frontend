@@ -32,7 +32,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [nowTick, setNowTick] = useState(Date.now());
-  // Site preferences — saved in this browser only (localStorage), applied live.
+  // Site preferences — saved in this browser only (localStorage), staged until Save.
   const [landing, setLanding] = useState("");
   const [motion, setMotion] = useState("full");
   const [notifOn, setNotifOn] = useState(true);
@@ -45,7 +45,6 @@ export default function SettingsPage() {
   const [dmShiftReminders, setDmShiftReminders] = useState(true);
   const [loaTemplate, setLoaTemplate] = useState("");
   const [sessionNoteTemplate, setSessionNoteTemplate] = useState("");
-  const [savingExtras, setSavingExtras] = useState(false);
 
   useEffect(() => {
     try {
@@ -60,23 +59,6 @@ export default function SettingsPage() {
     } catch {}
   }, []);
 
-  const writePref = (key, val, msg) => {
-    try { localStorage.setItem(key, val); } catch {}
-    try { window.dispatchEvent(new Event("aksrp-prefs-changed")); } catch {}
-    if (msg) notify(msg);
-  };
-
-  const saveExtras = async (e) => {
-    e.preventDefault();
-    setSavingExtras(true);
-    try {
-      const res = await apiFetch("/api/me/preferences", { method: "PUT", body: JSON.stringify({ dmOnOutcome, dmShiftReminders, loaTemplate, sessionNoteTemplate }) });
-      const d = await res.json().catch(() => ({}));
-      if (res.ok && !d.error) notify("DM preferences and templates saved!");
-      else notify(d.error || "Failed to save", "error");
-    } catch (err) { notify(err.message || "Failed to save", "error"); }
-    setSavingExtras(false);
-  };
 
   const timezones = useMemo(() => {
     try {
@@ -122,16 +104,27 @@ export default function SettingsPage() {
     } catch { return "Invalid timezone"; }
   }, [timezone, nowTick]);
 
-  const save = async (e) => {
+  const saveAll = async (e) => {
     e.preventDefault();
     setSaving(true);
+    // Site preferences (this browser only) — staged in state until save.
+    try {
+      localStorage.setItem("aksrp-pref-landing", landing);
+      localStorage.setItem("aksrp-pref-motion", motion);
+      localStorage.setItem("aksrp-notif-muted", notifOn ? "0" : "1");
+      localStorage.setItem("aksrp-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+      localStorage.setItem("aksrp-pref-accent", accent);
+      localStorage.setItem("aksrp-pref-clock", clockPref);
+      localStorage.setItem("aksrp-pref-density", density);
+      window.dispatchEvent(new Event("aksrp-prefs-changed"));
+    } catch {}
     try {
       const res = await apiFetch("/api/me/preferences", {
         method: "PUT",
-        body: JSON.stringify({ timezone: timezone || null, preferredName, afkDefault, activeStart: Number(activeStart), activeEnd: Number(activeEnd) }),
+        body: JSON.stringify({ timezone: timezone || null, preferredName, afkDefault, activeStart: Number(activeStart), activeEnd: Number(activeEnd), dmOnOutcome, dmShiftReminders, loaTemplate, sessionNoteTemplate }),
       });
       const d = await res.json().catch(() => ({}));
-      if (res.ok && !d.error) notify("Personal settings saved!");
+      if (res.ok && !d.error) notify("All settings saved!");
       else notify(d.error || "Failed to save settings", "error");
     } catch (err) {
       notify(err.message || "Failed to save settings", "error");
@@ -174,7 +167,8 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <form onSubmit={save} className="card p-6 space-y-6">
+      <form onSubmit={saveAll} className="space-y-6">
+      <div className="card p-6 space-y-6">
         {/* Timezone */}
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Clock className="w-4 h-4 text-rose-400" /> Timezone</label>
@@ -238,24 +232,17 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        <button
-          type="submit"
-          disabled={saving || loading}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-rose-900/30"
-        >
-          <Save className="w-4 h-4" /> {saving ? "Saving…" : "Save settings"}
-        </button>
-      </form>
+      </div>
 
       {/* Site preferences (this browser only) */}
       <div className="card p-6 space-y-6">
         <div>
           <h2 className="text-white font-extrabold flex items-center gap-2"><Sparkles className="w-4 h-4 text-rose-400" /> Site preferences</h2>
-          <p className="text-zinc-500 text-xs mt-1">Saved in this browser only — they don&apos;t change your account or anything for the bot, and they apply immediately.</p>
+          <p className="text-zinc-500 text-xs mt-1">Saved in this browser only — they don&apos;t change your account or anything for the bot. Applied when you press <span className="text-zinc-300 font-semibold">Save all settings</span> at the bottom.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Home className="w-4 h-4 text-rose-400" /> Landing page</label>
-          <select value={landing} onChange={(e) => { setLanding(e.target.value); writePref("aksrp-pref-landing", e.target.value, "Landing page saved — applies next time you open the dashboard home."); }} className={INPUT}>
+          <select value={landing} onChange={(e) => setLanding(e.target.value)} className={INPUT}>
             <option value="">Dashboard home (default)</option>
             <option value="/play">Play</option>
             <option value="/my-staff">My Staff</option>
@@ -265,7 +252,7 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Sparkles className="w-4 h-4 text-rose-400" /> Animations</label>
-          <select value={motion} onChange={(e) => { setMotion(e.target.value); writePref("aksrp-pref-motion", e.target.value, e.target.value === "reduced" ? "Animations reduced." : "Animations back on."); }} className={INPUT}>
+          <select value={motion} onChange={(e) => setMotion(e.target.value)} className={INPUT}>
             <option value="full">Full (drifting background)</option>
             <option value="reduced">Reduced (still background)</option>
           </select>
@@ -273,7 +260,7 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Bell className="w-4 h-4 text-rose-400" /> Review notifications</label>
-          <select value={notifOn ? "on" : "off"} onChange={(e) => { const on = e.target.value === "on"; setNotifOn(on); writePref("aksrp-notif-muted", on ? "0" : "1", on ? "Review notifications on." : "Review notifications muted."); }} className={INPUT}>
+          <select value={notifOn ? "on" : "off"} onChange={(e) => setNotifOn(e.target.value === "on")} className={INPUT}>
             <option value="on">On</option>
             <option value="off">Off (muted)</option>
           </select>
@@ -283,7 +270,7 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><PanelLeft className="w-4 h-4 text-rose-400" /> Sidebar</label>
-          <select value={sidebarCollapsed ? "collapsed" : "expanded"} onChange={(e) => { const c = e.target.value === "collapsed"; setSidebarCollapsed(c); writePref("aksrp-sidebar-collapsed", c ? "1" : "0", c ? "Sidebar collapsed." : "Sidebar expanded."); }} className={INPUT}>
+          <select value={sidebarCollapsed ? "collapsed" : "expanded"} onChange={(e) => setSidebarCollapsed(e.target.value === "collapsed")} className={INPUT}>
             <option value="expanded">Expanded</option>
             <option value="collapsed">Collapsed (icon rail)</option>
           </select>
@@ -291,7 +278,7 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Palette className="w-4 h-4 text-rose-400" /> Accent colour</label>
-          <select value={accent} onChange={(e) => { setAccent(e.target.value); writePref("aksrp-pref-accent", e.target.value, "Accent colour saved."); }} className={INPUT}>
+          <select value={accent} onChange={(e) => setAccent(e.target.value)} className={INPUT}>
             <option value="rose">Rose (default)</option>
             <option value="amber">Amber</option>
             <option value="sky">Sky</option>
@@ -302,7 +289,7 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Clock className="w-4 h-4 text-rose-400" /> Clock format</label>
-          <select value={clockPref} onChange={(e) => { setClockPref(e.target.value); writePref("aksrp-pref-clock", e.target.value, "Clock format saved — applies site-wide on next navigation."); }} className={INPUT}>
+          <select value={clockPref} onChange={(e) => setClockPref(e.target.value)} className={INPUT}>
             <option value="auto">Auto (browser default)</option>
             <option value="h12">12-hour (AM/PM)</option>
             <option value="h23">24-hour</option>
@@ -311,7 +298,7 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Gauge className="w-4 h-4 text-rose-400" /> Density</label>
-          <select value={density} onChange={(e) => { setDensity(e.target.value); writePref("aksrp-pref-density", e.target.value, "Density saved."); }} className={INPUT}>
+          <select value={density} onChange={(e) => setDensity(e.target.value)} className={INPUT}>
             <option value="comfortable">Comfortable (default)</option>
             <option value="compact">Compact</option>
           </select>
@@ -320,7 +307,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Account: bot DM preferences + quick-insert templates */}
-      <form onSubmit={saveExtras} className="card p-6 space-y-6">
+      <div className="card p-6 space-y-6">
         <div>
           <h2 className="text-white font-extrabold flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> Bot DMs &amp; templates</h2>
           <p className="text-zinc-500 text-xs mt-1">Saved to your account — used by the dashboard and the bot.</p>
@@ -350,9 +337,14 @@ export default function SettingsPage() {
           <textarea value={sessionNoteTemplate} onChange={(e) => setSessionNoteTemplate(e.target.value)} placeholder="e.g. Good comms, needs work on call priority. Passed with minor notes." maxLength={500} rows={3} className={`${INPUT} resize-y`} />
           <p className="text-zinc-500 text-xs mt-2">One-click insert on training attendee notes (Trainings page). Max 500 characters.</p>
         </div>
-        <button type="submit" disabled={savingExtras} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-rose-900/30">
-          <Save className="w-4 h-4" /> {savingExtras ? "Saving…" : "Save DM prefs & templates"}
+      </div>
+
+      <div className="card p-5 flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={saving || loading} className="inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-rose-900/30 cursor-pointer">
+          <Save className="w-4 h-4" /> {saving ? "Saving…" : "Save all settings"}
         </button>
+        <p className="text-zinc-500 text-xs flex-1 min-w-[200px]">One save for everything — your account settings, site preferences on this browser, DM prefs and templates.</p>
+      </div>
       </form>
     </div>
   );
