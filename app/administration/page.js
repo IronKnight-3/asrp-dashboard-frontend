@@ -1400,6 +1400,7 @@ function EmbedEditorTab() {
   const form = embeds[Math.min(activeEmb, embeds.length - 1)] || blank;
   const setForm = (updater) => setEmbeds((prev) => prev.map((e, i) => (i === activeEmb ? (typeof updater === 'function' ? updater(e) : updater) : e)));
   const [channels, setChannels] = useState([]);
+  const [respOpen, setRespOpen] = useState({});
   const [channelId, setChannelId] = useState("");
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState("v2");
@@ -1441,12 +1442,13 @@ function EmbedEditorTab() {
     return prev.map((n) => { if (n.type !== 'container') return n; const kids = swapIn(n.children || []); return kids ? { ...n, children: kids } : n; });
   });
   const v2TextLen = (ns) => (ns || []).reduce((a, n) => a + (n.type === 'text' ? (n.content || '').length : 0) + (n.type === 'section' ? (n.texts || []).reduce((x, t) => x + (t.content || '').length, 0) : 0) + (n.type === 'container' ? v2TextLen(n.children) : 0), 0);
-  const nodeHead = (icon, label, id) => (
+  const rootNodeOps = { set: v2Set, patch: v2Patch, remove: v2Remove, move: v2Move };
+  const nodeHead = (icon, label, id, ops = rootNodeOps) => (
     <div className="flex items-center gap-2">
       <span className="text-white text-sm font-bold flex items-center gap-1.5 flex-1 min-w-0">{icon}{label}</span>
-      <button type="button" onClick={() => v2Move(id, -1)} className="text-zinc-500 hover:text-zinc-200 cursor-pointer" title="Move up"><ChevronUp className="w-4 h-4" /></button>
-      <button type="button" onClick={() => v2Move(id, 1)} className="text-zinc-500 hover:text-zinc-200 cursor-pointer" title="Move down"><ChevronDown className="w-4 h-4" /></button>
-      <button type="button" onClick={() => v2Remove(id)} className="text-zinc-500 hover:text-rose-300 cursor-pointer" title="Remove component"><Trash2 className="w-4 h-4" /></button>
+      <button type="button" onClick={() => ops.move(id, -1)} className="text-zinc-500 hover:text-zinc-200 cursor-pointer" title="Move up"><ChevronUp className="w-4 h-4" /></button>
+      <button type="button" onClick={() => ops.move(id, 1)} className="text-zinc-500 hover:text-zinc-200 cursor-pointer" title="Move down"><ChevronDown className="w-4 h-4" /></button>
+      <button type="button" onClick={() => ops.remove(id)} className="text-zinc-500 hover:text-rose-300 cursor-pointer" title="Remove component"><Trash2 className="w-4 h-4" /></button>
     </div>
   );
   const renderButtonFields = (b, patch) => (
@@ -1471,31 +1473,32 @@ function EmbedEditorTab() {
       {items.length < 10 && <button type="button" onClick={() => setItems([...items, { id: _uid(), url: '', spoiler: false }])} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add image</button>}
     </div>
   );
-  const renderNodeEditor = (node) => {
+  const renderNodeEditor = (node, ops = rootNodeOps) => {
+    const v2Set = ops.set, v2Patch = ops.patch;
     const wrap = (head, body) => (<div key={node.id} className="border border-white/10 bg-white/[0.02] rounded-xl p-3 space-y-2.5">{head}{body}</div>);
     switch (node.type) {
       case 'text':
-        return wrap(nodeHead(<Type className="w-4 h-4 text-rose-400" />, 'Text Display', node.id),
+        return wrap(nodeHead(<Type className="w-4 h-4 text-rose-400" />, 'Text Display', node.id, ops),
           <AutoTextarea value={node.content} onChange={(e) => v2Set(node.id, { content: e.target.value })} minRows={3} maxLength={4000} placeholder={"Text — **bold**, ## headings, lists, -# small text…"} className={INPUT} />);
       case 'separator':
-        return wrap(nodeHead(<Minus className="w-4 h-4 text-rose-400" />, 'Separator', node.id), (
+        return wrap(nodeHead(<Minus className="w-4 h-4 text-rose-400" />, 'Separator', node.id, ops), (
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer"><input type="checkbox" checked={node.divider !== false} onChange={(e) => v2Set(node.id, { divider: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Show divider line</label>
             <select value={node.spacing} onChange={(e) => v2Set(node.id, { spacing: e.target.value })} className={`${INPUT} !w-auto`}><option value="small">Small spacing</option><option value="large">Large spacing</option></select>
           </div>));
       case 'file':
-        return wrap(nodeHead(<FileIcon className="w-4 h-4 text-rose-400" />, 'File', node.id), (
+        return wrap(nodeHead(<FileIcon className="w-4 h-4 text-rose-400" />, 'File', node.id, ops), (
           <div className="flex items-center gap-2">
             <input value={node.url} onChange={(e) => v2Set(node.id, { url: e.target.value })} placeholder="https://… file URL" className={`${INPUT} flex-1`} />
             <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!node.spoiler} onChange={(e) => v2Set(node.id, { spoiler: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Spoiler</label>
           </div>));
       case 'gallery':
-        return wrap(nodeHead(<ImageIcon className="w-4 h-4 text-rose-400" />, 'Media Gallery', node.id),
+        return wrap(nodeHead(<ImageIcon className="w-4 h-4 text-rose-400" />, 'Media Gallery', node.id, ops),
           renderGalleryItems(node.items || [], (items) => v2Set(node.id, { items })));
       case 'select':
-        return wrap(nodeHead(<ChevronsUpDown className="w-4 h-4 text-rose-400" />, 'Select Menu', node.id), renderSelectFields(node, (p) => v2Set(node.id, p)));
+        return wrap(nodeHead(<ChevronsUpDown className="w-4 h-4 text-rose-400" />, 'Select Menu', node.id, ops), renderSelectFields(node, (p) => v2Set(node.id, p)));
       case 'row':
-        return wrap(nodeHead(<LayoutList className="w-4 h-4 text-rose-400" />, 'Action Row (buttons)', node.id), (
+        return wrap(nodeHead(<LayoutList className="w-4 h-4 text-rose-400" />, 'Action Row (buttons)', node.id, ops), (
           <div className="space-y-2">
             {(node.buttons || []).map((b, i) => (
               <div key={b.id} className="flex items-start gap-2 bg-black/20 border border-white/5 rounded-lg p-2">
@@ -1507,7 +1510,7 @@ function EmbedEditorTab() {
       case 'section': {
         const acc = node.accessory || { kind: 'none', url: '', items: [], button: { label: '', style: 2, url: '', customId: '' } };
         const setAcc = (p) => v2Set(node.id, { accessory: { ...acc, ...p } });
-        return wrap(nodeHead(<LayoutList className="w-4 h-4 text-rose-400" />, 'Section', node.id), (
+        return wrap(nodeHead(<LayoutList className="w-4 h-4 text-rose-400" />, 'Section', node.id, ops), (
           <div className="space-y-2.5">
             {(node.texts || []).map((t, i) => (
               <div key={t.id} className="flex items-start gap-2">
@@ -1527,14 +1530,14 @@ function EmbedEditorTab() {
           </div>));
       }
       case 'container':
-        return wrap(nodeHead(<Box className="w-4 h-4 text-rose-400" />, 'Container', node.id), (
+        return wrap(nodeHead(<Box className="w-4 h-4 text-rose-400" />, 'Container', node.id, ops), (
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-4">
               <div>{lbl('Sidebar / accent colour')}<EmbedColorPicker value={node.accent} onChange={(c) => v2Set(node.id, { accent: c })} /></div>
               <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer mt-4"><input type="checkbox" checked={!!node.spoiler} onChange={(e) => v2Set(node.id, { spoiler: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Spoiler container</label>
             </div>
             <div className="space-y-2.5 border-l-2 border-white/5 pl-3">
-              {(node.children || []).map((c) => renderNodeEditor(c))}
+              {(node.children || []).map((c) => renderNodeEditor(c, ops))}
               <V2AddMenu label="Add component inside container" options={V2_CHILD_OPTIONS} onAdd={(t) => v2Patch(node.id, (c) => ({ ...c, children: [...(c.children || []), _blankNode(t)] }))} />
             </div>
           </div>));
@@ -1598,6 +1601,13 @@ function EmbedEditorTab() {
   const renderSelectFields = (sel, patch) => {
     const st = sel.selectType || 'string';
     const setOpt = (i, p) => patch({ options: (sel.options || []).map((x, j) => (j === i ? { ...x, ...p } : x)) });
+    const patchResp = (oi, fn) => patch({ options: (sel.options || []).map((o, j) => (j === oi ? { ...o, response: { components: fn(o.response?.components || []) } } : o)) });
+    const optRespCtx = (oi) => ({
+      set: (id, p) => patchResp(oi, (comps) => patchDeep(comps, id, (n) => ({ ...n, ...p }))),
+      patch: (id, fn) => patchResp(oi, (comps) => patchDeep(comps, id, fn)),
+      remove: (id) => patchResp(oi, (comps) => (comps || []).filter((n) => n.id !== id).map((n) => (n.type === 'container' ? { ...n, children: (n.children || []).filter((c) => c.id !== id) } : n))),
+      move: (id, dir) => patchResp(oi, (comps) => { const swap = (list) => { const a = [...(list || [])]; const x = a.findIndex((n) => n.id === id); if (x < 0) return null; const y = x + dir; if (y < 0 || y >= a.length) return list; [a[x], a[y]] = [a[y], a[x]]; return a; }; const top = swap(comps); if (top && top !== comps) return top; return (comps || []).map((n) => { if (n.type !== 'container') return n; const k = swap(n.children); return k ? { ...n, children: k } : n; }); }),
+    });
     return (
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -1606,6 +1616,7 @@ function EmbedEditorTab() {
           </select>
           <input value={sel.customId || ''} onChange={(e) => patch({ customId: e.target.value })} placeholder="Custom ID (e.g. giveaway_picker)" maxLength={100} className={`${INPUT} flex-1 min-w-[150px]`} />
           <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!sel.disabled} onChange={(e) => patch({ disabled: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Disabled</label>
+          <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={sel.ephemeral !== false} onChange={(e) => patch({ ephemeral: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Reply privately</label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input value={sel.placeholder || ''} onChange={(e) => patch({ placeholder: e.target.value })} placeholder="Placeholder text (shown when nothing is selected)" maxLength={150} className={`${INPUT} flex-1 min-w-[180px]`} />
@@ -1623,6 +1634,23 @@ function EmbedEditorTab() {
                   <button type="button" onClick={() => patch({ options: (sel.options || []).filter((_, j) => j !== i) })} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer" title="Remove option"><Trash2 className="w-4 h-4" /></button>
                 </div>
                 <input value={o.description || ''} onChange={(e) => setOpt(i, { description: e.target.value })} placeholder="Description (optional)" maxLength={100} className={INPUT} />
+                {o.response ? (
+                  <div className="space-y-2 border-t border-white/5 pt-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">On select, shows</span>
+                      <button type="button" onClick={() => setRespOpen((k) => ({ ...k, [`${sel.id}:${i}`]: !k[`${sel.id}:${i}`] }))} className="text-[11px] font-bold text-zinc-300 hover:text-white bg-white/5 border border-white/10 rounded-lg px-2 py-1 cursor-pointer">{respOpen[`${sel.id}:${i}`] ? "Hide" : "Edit"}</button>
+                      <button type="button" onClick={() => setOpt(i, { response: null })} className="text-[11px] font-bold text-zinc-400 hover:text-rose-300 cursor-pointer">Remove</button>
+                    </div>
+                    {respOpen[`${sel.id}:${i}`] && (
+                      <div className="space-y-2">
+                        {(o.response.components || []).map((n) => renderNodeEditor(n, optRespCtx(i)))}
+                        <V2AddMenu label="Add component to response" options={V2_TOP_OPTIONS} onAdd={(t) => setOpt(i, { response: { components: [...(o.response.components || []), _blankNode(t)] } })} />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => { const c = _blankNode('container'); if (c.children?.[0]?.texts?.[0]) c.children[0].texts[0].content = '## Response heading\nWrite what shows when this option is picked.'; setOpt(i, { response: { components: [c] } }); setRespOpen((k) => ({ ...k, [`${sel.id}:${i}`]: true })); }} className="text-[11px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer">+ On select, show a message</button>
+                )}
               </div>
             ))}
             {(sel.options || []).length < 25 && <button type="button" onClick={() => patch({ options: [...(sel.options || []), { id: _uid(), label: '', value: '', description: '', default: false }] })} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add option</button>}
@@ -1646,7 +1674,7 @@ function EmbedEditorTab() {
             <input value={sel.defaultChannelId || ''} onChange={(e) => patch({ defaultChannelId: e.target.value.replace(/[^\d]/g, '') })} placeholder="Default channel ID (optional)" maxLength={20} className={INPUT} />
           </div>
         )}
-        <p className="text-zinc-600 text-[11px]">Menus are interactive — picking something sends an interaction with this Custom ID, so the bot needs a handler for that ID to act on it.</p>
+        <p className="text-zinc-600 text-[11px]">Menus are interactive — picking something sends an interaction with this Custom ID. Give an option an “On select, show a message” response and the bot displays it when that option is picked (saved automatically when you send this embed{sel.ephemeral === false ? ", publicly" : ", privately"}). Without a response, the bot needs its own handler for this Custom ID.</p>
       </div>
     );
   };
