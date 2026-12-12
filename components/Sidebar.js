@@ -121,7 +121,10 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Staff Feedback", href: "/high-ranks#feedback", icon: Star },
         { name: "Handbook", href: "/high-ranks#handbook", icon: BookOpen },
       ]},
-      { name: "Trainings", href: "/trainings", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership" },
+      { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
+        { name: "Overview", href: "/trainings", icon: GraduationCap },
+        { name: "Handbook", href: "/trainings#handbook", icon: BookOpen },
+      ]},
       { name: "Leaderboards", href: "/leaderboard", icon: Trophy, roles: STAFF },
       { name: "Handbook", href: "/staff#handbook", icon: BookOpen, roles: STAFF },
     ]},

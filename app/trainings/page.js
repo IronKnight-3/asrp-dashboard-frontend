@@ -1,10 +1,11 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown } from "lucide-react";
+import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen } from "lucide-react";
+import HandbookSection from "@/components/HandbookSection";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
-const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 const BTN_PRIMARY = `${BASE_BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02]`;
 const BTN_GHOST = `${BASE_BTN} bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800`;
 const BTN_GREEN = `${BASE_BTN} bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40`;
@@ -110,6 +111,17 @@ export default function TrainingsPage() {
   const [form, setForm] = useState({ startAt: toLocalInput(new Date(Date.now() + 60 * 60 * 1000)), capacity: "" });
   const [announceErr, setAnnounceErr] = useState("");
   const [announcing, setAnnouncing] = useState(false);
+  const [showHandbook, setShowHandbook] = useState(false);
+
+  // Sidebar deep-link (/trainings#handbook): Next.js swaps #hash via
+  // pushState (no hashchange event), so also poll.
+  useEffect(() => {
+    const applyHash = () => setShowHandbook((window.location.hash || "").replace("#", "") === "handbook");
+    applyHash();
+    const iv = setInterval(applyHash, 300);
+    window.addEventListener("hashchange", applyHash);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -224,6 +236,13 @@ export default function TrainingsPage() {
 
   return (
     <div className="space-y-4">
+      <div className="flex gap-2">
+        <button onClick={() => setShowHandbook(false)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${!showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
+        <button onClick={() => setShowHandbook(true)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
+      </div>
+      {showHandbook ? (
+        <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by everyone with Trainings access." />
+      ) : (<>
       <div className="card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-white font-extrabold flex items-center gap-2 flex-1"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h2>
@@ -293,6 +312,7 @@ export default function TrainingsPage() {
           {past.length > 20 && <p className="text-zinc-600 text-xs mt-2">Showing the 20 most recent. Full history lives in the Management → Trainings mirror.</p>}
         </div>
       )}
+      </>)}
     </div>
   );
 }
