@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, Paperclip, BookOpen, Wrench } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -27,6 +27,8 @@ export default function StaffPage() {
   const [punishTarget, setPunishTarget] = useState(null);
   const [quickPunish, setQuickPunish] = useState({ action: "warn", reason: "" });
   const [reports, setReports] = useState([]);
+  const [watchdogAlerts, setWatchdogAlerts] = useState([]);
+  const [watchdogBusy, setWatchdogBusy] = useState(null);
   const [reportDialog, setReportDialog] = useState(null);
   const [reportForm, setReportForm] = useState({ punishmentType: "warning", reason: "" });
   const [search, setSearch] = useState("");
@@ -70,9 +72,9 @@ export default function StaffPage() {
       setUser(data.user); setRole(data.role);
       if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
-    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); 
+    fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); fetchWatchdog();
     const i = setInterval(() => { fetchShift(); fetchQuota(); fetchErlcStats(); }, 15000);
-    const pi = setInterval(() => { fetchPlayers(); fetchReports(); }, 30000);
+    const pi = setInterval(() => { fetchPlayers(); fetchReports(); fetchWatchdog(); }, 30000);
     const di = setInterval(fetchDuty, 30000);
     return () => { clearInterval(i); clearInterval(pi); clearInterval(di); };
   }, []);
@@ -117,6 +119,21 @@ export default function StaffPage() {
   };
   const fetchLogs = () => apiFetch('/api/erlc/punishments').then((r) => r.json()).then((d) => setLogs(Array.isArray(d) ? d : [])).catch(() => {});
   const fetchReports = () => apiFetch('/api/staff/player-reports').then((r) => r.json()).then((d) => { if (Array.isArray(d?.reports)) setReports(d.reports); }).catch(() => {});
+  const fetchWatchdog = () => apiFetch('/api/watchdog').then((r) => r.json()).then((d) => { if (Array.isArray(d)) setWatchdogAlerts(d); }).catch(() => {});
+  const actWatchdog = async (alert, action) => {
+    const verb = { warn: "Warn", kick: "Kick", ban: "Ban", dismiss: "Dismiss" }[action];
+    const past = { warn: "warned", kick: "kicked", ban: "banned" }[action];
+    if (action !== "dismiss" && !(await confirmAction({ title: `${verb} ${alert.targetUsername}?`, message: `Watchdog alert (${alert.alertType || "Alert"}): ${alert.aiReason || "No reason given."}`, confirmText: verb, danger: action === "ban" }))) return;
+    setWatchdogBusy(`${alert._id}-${action}`);
+    try {
+      const r = await apiFetch(`/api/watchdog/${alert._id}/action`, { method: "POST", body: JSON.stringify({ action }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { notify(d.error || "Couldn’t do that — alert left pending.", "error"); setWatchdogBusy(null); return; }
+      setWatchdogAlerts((list) => list.filter((a) => a._id !== alert._id));
+      notify(action === "dismiss" ? "Watchdog alert dismissed." : `${alert.targetUsername} ${past} via watchdog alert.`);
+    } catch { notify("Watchdog action failed.", "error"); }
+    setWatchdogBusy(null);
+  };
   const submitReportDecision = async (e) => {
     e.preventDefault();
     if (!reportDialog || !reportForm.reason.trim()) { notify("A reason is required.", "error"); return; }
@@ -453,6 +470,37 @@ export default function StaffPage() {
               </div>
             </div>
           )}
+
+          {/* Watchdog Alerts (bot watchdog queue — RDM + inappropriate-avatar flags) */}
+          <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-rose-400" /> Watchdog Alerts <span className="text-zinc-500 font-normal">({watchdogAlerts.length} pending)</span></h2>
+              <button onClick={fetchWatchdog} title="Refresh watchdog alerts" className="p-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"><RefreshCw className="w-3.5 h-3.5" /></button>
+            </div>
+            {watchdogAlerts.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic">No pending watchdog alerts.</p>
+            ) : (
+              <div className="space-y-2">
+                {watchdogAlerts.map((a) => (
+                  <div key={a._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <a href={`https://www.roblox.com/users/${a.targetRobloxId}/profile`} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-white hover:text-rose-300 truncate">{a.targetUsername}</a>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider shrink-0 px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20">{a.alertType || "Watchdog"}</span>
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">{a.aiReason}</p>
+                    {a.suggestedPunishment && <p className="text-[11px] font-bold text-amber-300 mt-1">Suggested: {a.suggestedPunishment}{typeof a.repeatWindowCount === "number" && a.repeatWindowCount > 0 ? ` · alert #${a.repeatWindowCount + 1} in 7 days` : ""}</p>}
+                    <p className="text-zinc-600 text-[11px] mt-1">{a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}</p>
+                    <div className="flex gap-1.5 mt-2.5">
+                      <button disabled={watchdogBusy === `${a._id}-warn`} onClick={() => actWatchdog(a, "warn")} className="flex-1 text-xs font-bold px-2 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition-all disabled:opacity-50">Warn</button>
+                      <button disabled={watchdogBusy === `${a._id}-kick`} onClick={() => actWatchdog(a, "kick")} className="flex-1 text-xs font-bold px-2 py-1.5 rounded-lg bg-orange-500/20 text-orange-400 border border-orange-500/30 hover:bg-orange-500/30 transition-all disabled:opacity-50">Kick</button>
+                      <button disabled={watchdogBusy === `${a._id}-ban`} onClick={() => actWatchdog(a, "ban")} className="flex-1 text-xs font-bold px-2 py-1.5 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30 transition-all disabled:opacity-50">Ban</button>
+                      <button disabled={watchdogBusy === `${a._id}-dismiss`} onClick={() => actWatchdog(a, "dismiss")} className="flex-1 text-xs font-bold px-2 py-1.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all disabled:opacity-50">Dismiss</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Player Reports (same queue as the Discord report cards) */}
           <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">

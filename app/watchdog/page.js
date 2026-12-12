@@ -106,6 +106,7 @@ export default function Watchdog() {
                   </td>
                   <td className="p-4 text-red-400 text-sm">{alert.alertType}</td>
                   <td className="p-4 text-right space-x-2">
+                    <button onClick={() => handleAction(alert._id, 'warn')} className={`bg-amber-500/20 text-amber-400 px-4 py-1 rounded hover:bg-amber-500 hover:text-white transition-all ${String(alert.suggestedPunishment || "").toLowerCase() === 'warn' ? 'ring-2 ring-amber-400' : ''}`}>Warn</button>
                     <button onClick={() => handleAction(alert._id, 'kick')} className={`bg-orange-500/20 text-orange-400 px-4 py-1 rounded hover:bg-orange-500 hover:text-white transition-all ${String(alert.suggestedPunishment || "").toLowerCase() === 'kick' ? 'ring-2 ring-orange-400' : ''}`}>Kick</button>
                     <button onClick={() => handleAction(alert._id, 'ban')} className={`bg-red-500/20 text-red-400 px-4 py-1 rounded hover:bg-red-500 hover:text-white transition-all ${String(alert.suggestedPunishment || "").toLowerCase() === 'ban' ? 'ring-2 ring-red-400' : ''}`}>Ban</button>
                     <button onClick={() => handleAction(alert._id, 'dismiss')} className="bg-gray-500/20 text-gray-400 px-4 py-1 rounded hover:bg-gray-500 hover:text-white transition-all">Dismiss</button>
