@@ -1251,6 +1251,8 @@ const EMBED_COLOR_PRESETS = ["#f43f5e", "#e11d48", "#f59e0b", "#fee75c", "#57f28
 function EmbedColorPicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
   const [hexText, setHexText] = useState(value || "#f43f5e");
+  const [dropUp, setDropUp] = useState(false);
+  const toggle = (e) => { if (!open) { const r = e.currentTarget.getBoundingClientRect(); setDropUp(window.innerHeight - r.bottom < 400 && r.top > 300); } setOpen((o) => !o); };
   const valid = /^#[0-9a-fA-F]{6}$/.test(String(value || ""));
   const hsv = _hexToHsv(valid ? value : "#f43f5e");
   useEffect(() => { setHexText(value || ""); }, [value]);
@@ -1271,7 +1273,7 @@ function EmbedColorPicker({ value, onChange }) {
   };
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 bg-[#09090b] border border-zinc-800 hover:border-zinc-600 rounded-xl pl-1.5 pr-3 py-1.5 transition-all cursor-pointer">
+      <button type="button" onClick={toggle} className="flex items-center gap-2 bg-[#09090b] border border-zinc-800 hover:border-zinc-600 rounded-xl pl-1.5 pr-3 py-1.5 transition-all cursor-pointer">
         <span className="w-8 h-8 rounded-lg border border-white/15 shrink-0" style={{ backgroundColor: valid ? value : "#f43f5e" }} />
         <span className="text-white text-xs font-mono font-bold">{valid ? value.toLowerCase() : "#f43f5e"}</span>
         <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -1279,7 +1281,7 @@ function EmbedColorPicker({ value, onChange }) {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-full mt-2 z-50 w-[252px] rounded-2xl border border-white/10 bg-[#121214] p-3 shadow-2xl shadow-black/70">
+          <div className={`absolute left-0 ${dropUp ? "bottom-full mb-2" : "top-full mt-2"} z-50 w-[252px] rounded-2xl border border-white/10 bg-[#121214] p-3 shadow-2xl shadow-black/70`}>
             <div className="relative h-[150px] rounded-lg cursor-crosshair touch-none border border-white/10" onPointerDown={startDrag("sv")} style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h}, 100%, 50%)` }}>
               <div className="absolute w-3.5 h-3.5 rounded-full border-2 border-white shadow-md shadow-black/50 pointer-events-none" style={{ left: `calc(${hsv.s}% - 7px)`, top: `calc(${100 - hsv.v}% - 7px)` }} />
             </div>
