@@ -1239,11 +1239,6 @@ function QuotasAdminTab() {
 
 // ───────────────────────── EMBED EDITOR ─────────────────────────
 const _escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const _mdLite = (s) => _escHtml(s)
-  .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-  .replace(/\*([^\s*][^*]*)\*/g, "<i>$1</i>")
-  .replace(/`([^`]+)`/g, '<code class="bg-black/40 px-1 rounded">$1</code>')
-  .replace(/\n/g, "<br/>");
 const _embedLimit = (used, max) => Math.max(0, max - used);
 
 function _hexToHsv(hex) {
@@ -1551,15 +1546,25 @@ function EmbedEditorTab() {
   const renderV2Preview = (node) => {
     switch (node.type) {
       case 'text':
-        return node.content?.trim() ? <div key={node.id} className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(node.content) }} /> : <p key={node.id} className="text-zinc-600 text-xs italic">Empty text display</p>;
+        return node.content?.trim() ? <div key={node.id} className="text-[#dbdee1] text-sm break-words"><DiscordMarkdown text={node.content} /></div> : <p key={node.id} className="text-zinc-600 text-xs italic">Empty text display</p>;
       case 'separator':
         return <hr key={node.id} className={`border-t ${node.divider !== false ? 'border-white/10' : 'border-transparent'} ${node.spacing === 'large' ? 'my-3' : 'my-1'}`} />;
       case 'gallery': {
         const imgs = (node.items || []).filter((i) => /^https?:\/\//i.test(i.url || ''));
-        return imgs.length ? <div key={node.id} className="flex flex-wrap gap-1.5">{imgs.map((i, j) => <img key={j} src={i.url} alt="" className="h-28 rounded-lg object-cover" />)}</div> : <p key={node.id} className="text-zinc-600 text-xs italic">Media gallery — no image URLs yet</p>;
+        if (!imgs.length) return <p key={node.id} className="text-zinc-600 text-xs italic">Media gallery — no image URLs yet</p>;
+        if (imgs.length === 1) return <img key={node.id} src={imgs[0].url} alt="" className="w-full h-52 rounded-lg object-cover" />;
+        const cols = Math.min(imgs.length, 3);
+        return <div key={node.id} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{imgs.map((i, j) => <img key={j} src={i.url} alt="" className={`w-full rounded-lg object-cover ${imgs.length > 4 ? "h-28" : "h-36"}`} />)}</div>;
       }
       case 'file':
-        return <div key={node.id}><a href={node.url || undefined} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm text-[#00a8fc] hover:underline break-all"><FileIcon className="w-4 h-4 shrink-0" />{node.url ? node.url.split('/').pop().split('?')[0] : 'file attachment'}</a></div>;
+        return (
+          <div key={node.id} className="flex items-center gap-2.5 bg-[#1e1f22]/60 border border-white/10 rounded-lg px-3 py-2 max-w-md">
+            <span className="bg-[#2b2d31] rounded-lg p-2 shrink-0"><FileIcon className="w-5 h-5 text-zinc-300" /></span>
+            <span className="min-w-0">
+              <a href={node.url || undefined} target="_blank" rel="noopener noreferrer" className="text-[#00a8fc] hover:underline text-sm font-medium break-all block truncate">{node.url ? decodeURIComponent(node.url.split('/').pop().split('?')[0]) : 'file attachment'}</a>
+              <span className="text-[11px] text-zinc-500">Attachment</span>
+            </span>
+          </div>);
       case 'select': {
         const labels = (node.options || []).map((o) => o.label).filter(Boolean);
         return <div key={node.id} className="flex items-center justify-between bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-2 text-sm text-zinc-400 max-w-md"><span className="truncate">{node.placeholder || labels[0] || `Select a ${node.selectType || 'string'}…`}</span><ChevronDown className="w-4 h-4 shrink-0" /></div>;
@@ -1572,16 +1577,16 @@ function EmbedEditorTab() {
         return (
           <div key={node.id} className="flex gap-3">
             <div className="flex-1 min-w-0 space-y-1.5">
-              {(node.texts || []).map((t) => (t.content?.trim() ? <div key={t.id} className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(t.content) }} /> : <p key={t.id} className="text-zinc-600 text-xs italic">Empty section text</p>))}
+              {(node.texts || []).map((t) => (t.content?.trim() ? <div key={t.id} className="text-[#dbdee1] text-sm break-words"><DiscordMarkdown text={t.content} /></div> : <p key={t.id} className="text-zinc-600 text-xs italic">Empty section text</p>))}
             </div>
-            {acc.kind === 'thumbnail' && /^https?:\/\//i.test(acc.url || '') && <img src={acc.url} alt="" className="w-16 h-16 rounded-lg object-cover shrink-0" />}
+            {acc.kind === 'thumbnail' && /^https?:\/\//i.test(acc.url || '') && <img src={acc.url} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0" />}
             {acc.kind === 'gallery' && galImgs.length > 0 && <div className="flex flex-wrap gap-1.5 shrink-0 max-w-[180px]">{galImgs.map((i, j) => <img key={j} src={i.url} alt="" className="h-16 rounded-lg object-cover" />)}</div>}
             {acc.kind === 'button' && <span className={`px-3 py-1.5 rounded-md text-sm font-medium self-start shrink-0 ${btnChipStyle[acc.button?.url ? 5 : acc.button?.style] || btnChipStyle[2]}`}>{acc.button?.label || '(button)'}</span>}
           </div>);
       }
       case 'container':
         return (
-          <div key={node.id} className="rounded-lg border border-white/10 border-l-4 bg-[#2b2d31] p-3 space-y-2" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(node.accent || '') ? node.accent : '#f43f5e' }}>
+          <div key={node.id} className="rounded-lg border border-[#232428] border-l-4 bg-[#2b2d31] px-4 py-3 space-y-2" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(node.accent || '') ? node.accent : '#f43f5e' }}>
             {node.spoiler && <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 px-1.5 py-0.5 rounded">Spoiler</span>}
             {(node.children || []).map((c) => renderV2Preview(c))}
             {!(node.children || []).length && <p className="text-zinc-600 text-xs italic">Empty container</p>}
@@ -1663,13 +1668,13 @@ function EmbedEditorTab() {
                   {e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-white hover:underline">{e.title}</a> : e.title}
                 </p>
               )}
-              {e.description?.trim() && <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words mt-1" dangerouslySetInnerHTML={{ __html: _mdLite(e.description) }} />}
+              {e.description?.trim() && <div className="text-[#dbdee1] text-sm break-words mt-1"><DiscordMarkdown text={e.description} /></div>}
               {(e.fields || []).filter((f) => f.name.trim() && f.value.trim()).length > 0 && (
                 <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-2">
                   {(e.fields || []).filter((f) => f.name.trim() && f.value.trim()).map((f, i) => (
                     <div key={i} className={f.inline ? "" : "col-span-3"}>
                       <p className="text-white text-xs font-bold">{f.name}</p>
-                      <div className="text-[#dbdee1] text-xs whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(f.value) }} />
+                      <div className="text-[#dbdee1] text-xs break-words"><DiscordMarkdown text={f.value} /></div>
                     </div>
                   ))}
                 </div>
@@ -1871,7 +1876,7 @@ function EmbedEditorTab() {
             {bot?.avatarUrl ? <img src={bot.avatarUrl} alt="" className="w-10 h-10 rounded-full shrink-0 object-cover" /> : <div className="w-10 h-10 rounded-full bg-[#5865f2] shrink-0 flex items-center justify-center text-white font-extrabold text-sm">B</div>}
             <div className="min-w-0 flex-1">
               <p className="text-white text-sm font-bold">{bot?.username || "Arkansas Bot"} <span className="bg-[#5865f2] text-white text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">APP</span> <span className="text-zinc-500 font-normal text-[11px] ml-1">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></p>
-              {msgContent?.trim() && <p className="text-[#dbdee1] text-sm mt-1 whitespace-pre-wrap break-words">{msgContent}</p>}
+              {msgContent?.trim() && <div className="text-[#dbdee1] text-sm mt-1 break-words"><DiscordMarkdown text={msgContent} /></div>}
               {format === "v2" ? (
                 <div className="mt-2 max-w-md space-y-2">
                   {v2comps.length ? v2comps.map((n) => renderV2Preview(n)) : <p className="text-zinc-500 text-sm italic">No components yet — add one on the left.</p>}
