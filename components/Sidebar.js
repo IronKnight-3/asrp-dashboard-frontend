@@ -128,6 +128,13 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Handbook", href: "/staff#handbook", icon: BookOpen },
       ]},
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
+      { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
+        { name: "Overview", href: "/trainings", icon: GraduationCap },
+        { name: "Handbook", href: "/trainings#handbook", icon: BookOpen },
+      ]},
+      { name: "Leaderboards", href: "/leaderboard", icon: Trophy, roles: STAFF },
+    ]},
+    { id: "highranks", label: "High Ranks", items: [
       { name: "High Ranks", kind: "group", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess, children: [
         { name: "Overview", href: "/high-ranks", icon: Medal },
         { name: "Applications", href: "/high-ranks#applications", icon: ClipboardList },
@@ -136,11 +143,6 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Staff Feedback", href: "/high-ranks#feedback", icon: Star },
         { name: "Handbook", href: "/high-ranks#handbook", icon: BookOpen },
       ]},
-      { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
-        { name: "Overview", href: "/trainings", icon: GraduationCap },
-        { name: "Handbook", href: "/trainings#handbook", icon: BookOpen },
-      ]},
-      { name: "Leaderboards", href: "/leaderboard", icon: Trophy, roles: STAFF },
       { name: "User Dossier", href: "/dossier", icon: Search, roles: ["management", "ownership", "administration", "internal_affairs"] },
     ]},
     { id: "management", label: "Management", items: [
