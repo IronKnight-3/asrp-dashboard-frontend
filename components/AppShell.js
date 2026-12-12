@@ -76,7 +76,7 @@ export default function AppShell({ children }) {
   const [webControl, setWebControl] = useState(null);
   const pathname = usePathname();
   // Public pages that work without Discord sign-in (status + ban check).
-  const isPublicPage = pathname === "/status" || pathname === "/ban-check" || pathname === "/changelog" || pathname === "/appeal-check";
+  const isPublicPage = pathname === "/status" || pathname === "/ban-check" || pathname === "/changelog" || pathname === "/appeal-check" || pathname === "/offline";
 
   // Desktop sidebar collapse (icon rail), remembered per browser.
   useEffect(() => {

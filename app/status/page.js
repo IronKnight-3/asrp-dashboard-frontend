@@ -43,7 +43,7 @@ export default function StatusPage() {
 
   const erlc = data?.erlc;
   return (
-    <main className="min-h-screen bg-[#09090b] text-white relative overflow-hidden">
+    <main className="text-white relative overflow-hidden">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-rose-600/10 rounded-full blur-[120px] pointer-events-none" />
       <div className="relative w-full max-w-xl mx-auto px-4 pt-12 pb-16 space-y-4">
         <div className="text-center">
