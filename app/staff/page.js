@@ -31,6 +31,23 @@ export default function StaffPage() {
   const [reportForm, setReportForm] = useState({ punishmentType: "warning", reason: "" });
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("punish");
+
+  // Deep-links (/staff#handbook etc.): Next.js swaps #hash via
+  // pushState (no hashchange event), so also poll.
+  useEffect(() => {
+    const VALID = ["punish", "bolo", "handbook"];
+    let last = null;
+    const applyHash = () => {
+      const h = (window.location.hash || "").replace("#", "");
+      if (h === last) return;
+      last = h;
+      if (h && VALID.includes(h)) setTab(h);
+    };
+    applyHash();
+    const iv = setInterval(applyHash, 300);
+    window.addEventListener("hashchange", applyHash);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+  }, []);
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
   const [boloForm, setBoloForm] = useState({ user: "", reason: "" });
   const [loading, setLoading] = useState(false);
@@ -400,7 +417,7 @@ export default function StaffPage() {
           )}
 
           {tab === "handbook" && (
-            <HandbookSection area="staff" heading="Staff Handbook" description="Staff handbooks — created and edited by Administration, readable by all staff." />
+            <HandbookSection area="staff" heading="Staff Handbook" description="Staff handbooks — created and edited by Administration, readable by all staff." flush />
           )}
         </div>
 

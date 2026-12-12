@@ -135,7 +135,7 @@ export default function ManagementPage() {
           {tab === "applications" && <ApplicationsTab />}
           {tab === "trainings" && <TrainingsTab />}
           {tab === "feedback" && <FeedbackTab />}
-          {tab === "handbook" && <HandbookSection area="management" heading="Management Handbook" description="Management-team handbooks — created and edited by Administration, readable by everyone with Management access." />}
+          {tab === "handbook" && <HandbookSection area="management" heading="Management Handbook" description="Management-team handbooks — created and edited by Administration, readable by everyone with Management access." flush />}
           {tab === "onboarding" && <OnboardingTab />}
           {tab === "auditcad" && <CadAuditTab />}
           </TabErrorBoundary>

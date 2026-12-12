@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -106,6 +106,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Funnel", href: "/management#funnel", icon: BarChart3 },
         { name: "LOA", href: "/management#loa", icon: CalendarOff },
         { name: "Staff Feedback", href: "/management#feedback", icon: Star },
+        { name: "Handbook", href: "/management#handbook", icon: BookOpen },
       ]},
       { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },
     ]},
@@ -119,6 +120,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Tickets", href: "/administration#tickets", icon: TicketCheck },
         { name: "Discord", href: "/administration#discord", icon: Server },
         { name: "Analytics", href: "/administration#analytics", icon: BarChart3 },
+        { name: "Handbook", href: "/administration#handbook", icon: BookOpen },
       ]},
     ]},
   ];

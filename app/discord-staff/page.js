@@ -52,6 +52,23 @@ export default function DiscordStaffPage() {
   const [appealSearch, setAppealSearch] = useState("");
   const [subTab, setSubTab] = useState("review");
 
+  // Sidebar deep-links (/discord-staff#handbook etc.): Next.js swaps
+  // #hash via pushState (no hashchange event), so also poll.
+  useEffect(() => {
+    const VALID = ["review", "infractions", "promotions", "banrequests", "handbook"];
+    let last = null;
+    const applyHash = () => {
+      const h = (window.location.hash || "").replace("#", "");
+      if (h === last) return;
+      last = h;
+      if (h && VALID.includes(h)) setSubTab(h);
+    };
+    applyHash();
+    const iv = setInterval(applyHash, 300);
+    window.addEventListener("hashchange", applyHash);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+  }, []);
+
   const doLookup = async (overrideId) => {
     const id = String(overrideId || lookupInput || "").trim();
     if (!id) return;
@@ -467,35 +484,51 @@ const DS_MODAL_WRAP = "fixed inset-0 bg-black/70 backdrop-blur-sm flex items-cen
 const DS_MODAL_BOX = "bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto";
 
 function DsMemberVerify({ memberId, setMemberId, memberInfo, setMemberInfo }) {
-  const [verifying, setVerifying] = useState(false);
-  const [verifyError, setVerifyError] = useState("");
-  const verify = async () => {
-    const id = String(memberId || "").trim();
-    if (!/^\d{17,20}$/.test(id)) { setVerifyError("Enter a valid Discord user ID first."); setMemberInfo(null); return; }
-    setVerifying(true); setVerifyError("");
-    try {
-      const r = await apiFetch(`/api/discord-staff/lookup?userId=${encodeURIComponent(id)}`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || d.error) { setVerifyError(d.error || "Lookup failed."); setMemberInfo(null); return; }
-      if (!d.member?.inGuild) { setVerifyError("That user is not in the server."); setMemberInfo(null); return; }
-      if (!d.isDiscordStaff) { setVerifyError("That user does not hold the Discord Staff role."); setMemberInfo(null); return; }
-      setMemberInfo(d);
-    } catch (e) { setVerifyError(e.message || "Lookup failed."); setMemberInfo(null); }
-    finally { setVerifying(false); }
+  const [roster, setRoster] = useState(null);
+  const [rosterError, setRosterError] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    let alive = true;
+    apiFetch("/api/discord-staff/roster")
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.error || `Request failed (${r.status})`); return d; })
+      .then((d) => { if (alive) setRoster(Array.isArray(d) ? d : (Array.isArray(d?.members) ? d.members : [])); })
+      .catch((e) => { if (!alive) return; setRoster([]); setRosterError(e.message || "Could not load the Discord Staff roster."); });
+    return () => { alive = false; };
+  }, []);
+  const byId = {};
+  for (const m of roster || []) byId[String(m.userId || m.id)] = m;
+  const selectedId = memberInfo ? String(memberInfo.userId || memberId || "") : String(memberId || "");
+  const q = search.trim().toLowerCase();
+  const visible = (roster || []).filter((m) => !q || [m.globalName, m.username, m.rankName, String(m.userId || m.id)].some((v) => String(v || "").toLowerCase().includes(q)) || (selectedId && String(m.userId || m.id) === selectedId));
+  const choose = (id) => {
+    setMemberId(id);
+    setRosterError("");
+    if (!id) { setMemberInfo(null); return; }
+    const entry = byId[id];
+    if (!entry) { setMemberInfo(null); return; }
+    const user = entry.user || { id: String(entry.userId || entry.id), username: entry.username || null, global_name: entry.globalName || null, globalName: entry.globalName || null, avatar: entry.avatar || null };
+    setMemberInfo({ ...entry, userId: String(entry.userId || entry.id), user, isDiscordStaff: true });
   };
-  const name = memberInfo?.user?.globalName || memberInfo?.user?.username || null;
+  const name = memberInfo?.user?.globalName || memberInfo?.user?.global_name || memberInfo?.globalName || memberInfo?.user?.username || memberInfo?.username || null;
+  const username = memberInfo?.user?.username || memberInfo?.username || null;
+  const rankName = memberInfo?.rankName || memberInfo?.dsRankName || null;
   return (
     <div>
-      <label className="text-zinc-400 text-xs font-bold block mb-2">Discord Staff member (Discord ID)</label>
-      <div className="flex gap-2">
-        <input value={memberId} onChange={(e) => { setMemberId(e.target.value); setMemberInfo(null); setVerifyError(""); }} placeholder="Discord user ID" className={`${INPUT} font-mono`} />
-        <button onClick={verify} disabled={verifying} className={`${BTN} bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 px-3.5 py-2 rounded-xl text-xs shrink-0`}>{verifying ? "Checking…" : "Verify"}</button>
-      </div>
-      {verifyError && <p className="text-rose-400 text-xs mt-2">{verifyError}</p>}
+      <label className="text-zinc-400 text-xs font-bold block mb-2">Discord Staff member (roster only)</label>
+      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search roster by name, rank or ID…" className={`${INPUT} mb-2`} disabled={roster === null} />
+      <select value={selectedId} onChange={(e) => choose(e.target.value)} className={INPUT} disabled={roster === null}>
+        <option value="">{roster === null ? "Loading Discord Staff roster…" : rosterError ? "Roster unavailable" : roster.length ? "Select a Discord Staff member…" : "No Discord Staff members found"}</option>
+        {visible.map((m) => {
+          const id = String(m.userId || m.id);
+          const labelName = m.globalName || m.username || id;
+          return <option key={id} value={id}>{m.rankName ? `${labelName} — ${m.rankName}` : labelName}</option>;
+        })}
+      </select>
+      {rosterError && <p className="text-rose-400 text-xs mt-2">{rosterError}</p>}
       {memberInfo && (
         <div className="flex items-center gap-2.5 mt-2.5 bg-emerald-500/[0.06] border border-emerald-500/20 rounded-xl px-3 py-2">
-          <span className="text-emerald-300 text-xs font-bold truncate">{name || memberInfo.userId}{name ? <span className="text-zinc-500 font-normal"> · @{memberInfo.user.username}</span> : null}</span>
-          <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider ml-auto shrink-0">Discord Staff ✓</span>
+          <span className="text-emerald-300 text-xs font-bold truncate">{name || memberInfo.userId}{name && username ? <span className="text-zinc-500 font-normal"> · @{username}</span> : null}</span>
+          <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider ml-auto shrink-0">{rankName ? `${rankName} ✓` : "Discord Staff ✓"}</span>
         </div>
       )}
     </div>

@@ -381,6 +381,23 @@ export default function HighRanksPage() {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setAccess(!!d.highRankAccess)).catch(() => setAccess(false));
   }, []);
 
+  // Sidebar/page deep-links (/high-ranks#handbook etc.): Next.js swaps
+  // #hash via pushState (no hashchange event), so also poll.
+  useEffect(() => {
+    const VALID = ["applications", "infractions", "tickets", "feedback", "handbook"];
+    let last = null;
+    const applyHash = () => {
+      const h = (window.location.hash || "").replace("#", "");
+      if (h === last) return;
+      last = h;
+      if (h && VALID.includes(h)) setSection(h);
+    };
+    applyHash();
+    const iv = setInterval(applyHash, 300);
+    window.addEventListener("hashchange", applyHash);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+  }, []);
+
   const load = useCallback(() => {
     setLoading(true);
     apiFetch(`/api/highranks/applications?view=${view}`)

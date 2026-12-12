@@ -4,10 +4,11 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import HandbookSection from "@/components/HandbookSection";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 // Ownership-only Administration panel, tabbed:
@@ -52,6 +53,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "partnerships", label: "Partnerships", icon: Handshake },
     { id: "hints", label: "ER:LC Hints", icon: Megaphone },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
+    { id: "handbook", label: "Handbook", icon: BookOpen },
     ...(isServerOwner ? [{ id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
@@ -86,7 +88,7 @@ export default function AdministrationPage() {
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "botcontrol"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
@@ -142,6 +144,7 @@ export default function AdministrationPage() {
       {tab === "partnerships" && <PartnershipsTab />}
       {tab === "hints" && <HintsTab />}
       {tab === "analytics" && <AnalyticsTab />}
+      {tab === "handbook" && <HandbookSection area="administration" heading="Administration Handbook" description="Administration handbooks — created and edited by Administration, readable by everyone with Administration access." />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
     </div>
   );
