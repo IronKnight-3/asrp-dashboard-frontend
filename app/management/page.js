@@ -993,7 +993,7 @@ function LoaTab() {
     apiFetch(`/api/management/loa/calendar?from=${from}&to=${to}`).then((r) => r.json()).then((d) => { if (Array.isArray(d)) setCalExtra(d); }).catch(() => {});
   }, [loaView, loaMonth]);
   const calLoas = (() => { const seen = new Set(loas.map((l) => l._id)); const out = [...loas]; for (const l of calExtra) if (!seen.has(l._id)) out.push(l); return out; })();
-  const abuseBadge = (l) => (l.loaStats && (l.loaStats.count90d >= 2 || l.loaStats.days90d >= 28)
+  const abuseBadge = (l) => (l.loaStats && l.loaStats.count90d >= 2
     ? <span className="ml-2 align-middle text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">{l.loaStats.count90d} LOAs · {l.loaStats.days90d}d in 90d</span>
     : null);
 

@@ -13,6 +13,7 @@ const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5
 const CARD = "bg-[#09090b] border border-zinc-800 rounded-xl p-4";
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleString() : "—");
+const fmtDay = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—");
 const fmtMins = (ms) => (ms ? `${Math.round(ms / 60000)}m` : "—");
 
 function Row({ title, sub, right }) {
@@ -165,8 +166,8 @@ export default function DossierPage() {
               {(dossier.appeals || []).map((a) => <Row key={a._id} title={`${a.type}${a.reportedUser ? ` → ${a.reportedUser}` : ""}`} sub={a.reason} right={`${a.status} · ${fmtDate(a.createdAt)}`} />)}
             </Section>
             <Section icon={CalendarOff} title="Leaves of absence" count={dossier.loas?.length || 0}>
-              {(() => { const recent = (dossier.loas || []).filter((l) => l.status === "approved" && new Date(l.requestedAt || l.createdAt) > Date.now() - 90 * 86400000); const days = recent.reduce((acc, l) => acc + (Number(l.days) || Math.max(0, Math.round((new Date(l.endsAt) - new Date(l.startsAt)) / 86400000)) || 0), 0); return recent.length >= 2 || days >= 28 ? <p className="text-amber-300 text-xs font-bold bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 mb-2">{recent.length} approved LOAs in the last 90 days · {days} days total — check for a pattern.</p> : null; })()}
-              {(dossier.loas || []).map((l, ix) => <Row key={l._id || ix} title={l.status || "LOA"} sub={`Requested ${fmtDate(l.createdAt)}`} right={fmtDate(l.endDate || l.endsAt)} />)}
+              {(() => { const recent = (dossier.loas || []).filter((l) => l.status === "approved" && new Date(l.requestedAt || l.createdAt) > Date.now() - 90 * 86400000); const days = recent.reduce((acc, l) => acc + (Number(l.days) || Math.max(0, Math.round((new Date(l.endsAt) - new Date(l.startsAt)) / 86400000)) || 0), 0); return recent.length >= 2 ? <p className="text-amber-300 text-xs font-bold bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 mb-2">{recent.length} approved LOAs in the last 90 days · {days} days total — worth a look.</p> : null; })()}
+              {(dossier.loas || []).map((l, ix) => { const dcount = Number(l.days) || Math.max(0, Math.round((new Date(l.endsAt) - new Date(l.startsAt)) / 86400000)) || 0; return <Row key={l._id || ix} title={`${l.status || "LOA"}${dcount ? ` · ${dcount}d` : ""}`} sub={[`Requested ${fmtDay(l.requestedAt || l.createdAt)}`, l.reason && String(l.reason).slice(0, 90)].filter(Boolean).join(" · ")} right={l.startsAt && l.endsAt ? `${fmtDay(l.startsAt)} → ${fmtDay(l.endsAt)}` : fmtDay(l.endsAt || l.endDate)} />; })}
             </Section>
           </div>
 
