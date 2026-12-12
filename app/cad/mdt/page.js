@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch } from "lucide-react";
+import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power } from "lucide-react";
 
-const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
+const INPUT = "w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-rose-500/60 placeholder:text-zinc-600 placeholder:font-sans";
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
 const DIV_ICONS = { le: Shield, fd: Flame, dot: Truck, civ: Radio };
-const P_LABELS = { 1: "P1 · Critical", 2: "P2 · High", 3: "P3 · Normal" };
-const P_STYLES = { 1: "bg-red-500/20 text-red-300 border-red-500/40", 2: "bg-amber-500/20 text-amber-300 border-amber-500/40", 3: "bg-zinc-700/40 text-zinc-300 border-zinc-600/60" };
+const P_LABELS = { 1: "P1 · CRITICAL", 2: "P2 · HIGH", 3: "P3 · NORMAL" };
+const P_STYLES = { 1: "bg-red-500/20 text-red-300 border-red-500/50", 2: "bg-amber-500/20 text-amber-300 border-amber-500/50", 3: "bg-zinc-700/40 text-zinc-300 border-zinc-600/60" };
+const P_BARS = { 1: "bg-red-500", 2: "bg-amber-400", 3: "bg-zinc-500" };
 const S_STYLES = {
   pending: "bg-yellow-500/20 text-yellow-300 border-yellow-500/40",
   dispatched: "bg-blue-500/20 text-blue-300 border-blue-500/40",
@@ -17,7 +18,8 @@ const S_STYLES = {
   onscene: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
   closed: "bg-zinc-700/40 text-zinc-400 border-zinc-600/60",
 };
-const S_LABELS = { pending: "Pending", dispatched: "Dispatched", enroute: "Enroute", onscene: "On Scene", closed: "Closed" };
+const S_LABELS = { pending: "PENDING", dispatched: "DISPATCHED", enroute: "ENROUTE", onscene: "ON SCENE", closed: "CLOSED" };
+const sectorLabel = (t) => "text-[10px] font-mono font-bold tracking-[0.2em] text-zinc-500 uppercase";
 
 async function j(path, opts = {}) {
   const r = await apiFetch(path, opts);
@@ -45,12 +47,17 @@ export default function MdtPage() {
   const [checkQ, setCheckQ] = useState("");
   const [checkRes, setCheckRes] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [sess, setSess] = useState(null); // ER:LC server info for the status strip
+  const [lastSync, setLastSync] = useState(null);
+  const [now, setNow] = useState(() => new Date());
   const sessionRef = useRef(null);
   useEffect(() => { sessionRef.current = session; }, [session]);
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
 
   const ch = session?.character || null;
   const div = ch?.division || null;
   const DivIcon = DIV_ICONS[div] || Radio;
+  const clock = now.toLocaleTimeString([], { hour12: false });
 
   const loadAccess = async () => {
     const d = await j("/api/cad/access").catch(() => ({}));
@@ -68,7 +75,11 @@ export default function MdtPage() {
   };
   const loadCalls = async (division) => {
     const d = await j(`/api/cad/calls?division=${division}`).catch(() => ({}));
-    if (d && !d.error && Array.isArray(d.calls)) setCalls(d.calls);
+    if (d && !d.error && Array.isArray(d.calls)) { setCalls(d.calls); setLastSync(new Date()); }
+  };
+  const loadSess = async () => {
+    const d = await j("/api/admin/session/status").catch(() => ({}));
+    if (d && !d.error && typeof d.players === "number") setSess(d);
   };
 
   useEffect(() => {
@@ -78,6 +89,7 @@ export default function MdtPage() {
         const chRaw = localStorage.getItem("aksrp-cad-character");
         if (tok && chRaw) { try { setSession({ token: tok, character: JSON.parse(chRaw) }); } catch {} }
         await loadAccess();
+        loadSess();
       } finally { setLoading(false); }
     })();
   }, []);
@@ -85,7 +97,7 @@ export default function MdtPage() {
   useEffect(() => {
     if (!ch || div === "civ") return;
     loadCalls(div);
-    const iv = setInterval(() => { loadCalls(div); loadAccess(); }, 15000);
+    const iv = setInterval(() => { loadCalls(div); loadAccess(); loadSess(); }, 15000);
     return () => clearInterval(iv);
   }, [ch?._id, div]);
 
@@ -158,216 +170,276 @@ export default function MdtPage() {
   const pendingCalls = calls.filter((c) => c.status === "pending" && !c.assignedCharacterId);
   const visibleCalls = calls.filter((c) => c.status !== "closed");
   const unitChars = (access?.characters || []).filter((c) => c.division !== "civ");
+  const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
 
   const callDetail = (c) => (
-    <div className="mt-2 space-y-1.5 text-[13px]">
+    <div className="mt-2 space-y-1.5 text-[13px] font-mono">
       {c.description && <p className="text-zinc-300">{c.description}</p>}
-      {c.subjectName && <p className="text-zinc-400"><span className="font-bold text-zinc-200">Subject:</span> {c.subjectName}</p>}
-      <p className="text-zinc-500 text-[11px]">Created {c.createdAt ? new Date(c.createdAt).toLocaleString() : ""} · {ago(c.createdAt)}{c.source === "erlc" ? " · ER:LC sync" : ""}</p>
+      {c.subjectName && <p className="text-zinc-400"><span className="font-bold text-zinc-100">SUBJECT:</span> {c.subjectName}</p>}
+      <p className="text-zinc-500 text-[11px]">CREATED {c.createdAt ? new Date(c.createdAt).toLocaleString() : ""} · {ago(c.createdAt).toUpperCase()}{c.source === "erlc" ? " · ER:LC SYNC" : ""}</p>
       {(c.timeline || []).length > 0 && (
-        <div className="border-t border-white/5 pt-1.5 space-y-1">
+        <div className="border-t border-dashed border-white/10 pt-1.5 space-y-1">
           {[...(c.timeline || [])].slice(-6).map((t, i) => (
-            <p key={i} className="text-[11px] text-zinc-400"><span className="text-zinc-600">{t.at ? new Date(t.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span> <span className="font-bold text-zinc-300">{t.by}</span> — {t.text}</p>
+            <p key={i} className="text-[11px] text-zinc-400"><span className="text-zinc-600">{t.at ? new Date(t.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span> <span className="font-bold text-emerald-300/90">{t.by}</span> — {t.text}</p>
           ))}
         </div>
       )}
     </div>
   );
   const callRow = (c, mine) => (
-    <div key={c._id} className={`rounded-xl border bg-black/30 px-3.5 py-3 ${mine ? "border-rose-500/40" : "border-white/5"}`}>
-      <button type="button" onClick={() => setExpanded(expanded === c._id ? null : c._id)} className="w-full flex items-center gap-2 text-left cursor-pointer">
-        <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border shrink-0 ${P_STYLES[c.priority] || P_STYLES[3]}`}>{P_LABELS[c.priority] || "P3"}</span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-white text-sm font-bold truncate">{c.type}</span>
-          <span className="block text-zinc-500 text-[11px] truncate"><MapPin className="w-3 h-3 inline -mt-0.5" /> {c.location || "No location"} · {ago(c.createdAt)}{c.assignedCallsign ? ` · ${c.assignedCallsign}` : ""}</span>
-        </span>
-        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border shrink-0 ${S_STYLES[c.status] || S_STYLES.pending}`}>{S_LABELS[c.status] || c.status}</span>
-        <ChevronDown className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform ${expanded === c._id ? "rotate-180" : ""}`} />
-      </button>
-      {expanded === c._id && callDetail(c)}
+    <div key={c._id} className={`flex rounded-lg border bg-black/50 overflow-hidden ${mine ? "border-rose-500/50" : "border-white/10"}`}>
+      <div className={`w-1.5 shrink-0 ${P_BARS[c.priority] || P_BARS[3]}`} />
+      <div className="flex-1 min-w-0 px-3 py-2.5">
+        <button type="button" onClick={() => setExpanded(expanded === c._id ? null : c._id)} className="w-full flex items-center gap-2 text-left cursor-pointer">
+          <span className={`text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded-sm border shrink-0 ${P_STYLES[c.priority] || P_STYLES[3]}`}>{P_LABELS[c.priority] || "P3"}</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-white text-sm font-extrabold truncate tracking-wide">{c.type}</span>
+            <span className="block text-zinc-500 text-[11px] font-mono truncate"><MapPin className="w-3 h-3 inline -mt-0.5" /> {(c.location || "NO LOCATION").toUpperCase()} · {ago(c.createdAt).toUpperCase()}{c.assignedCallsign ? ` · UNIT ${c.assignedCallsign}` : ""}</span>
+          </span>
+          <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-sm border shrink-0 ${S_STYLES[c.status] || S_STYLES.pending}`}>{S_LABELS[c.status] || c.status}</span>
+          <ChevronDown className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform ${expanded === c._id ? "rotate-180" : ""}`} />
+        </button>
+        {expanded === c._id && callDetail(c)}
+      </div>
     </div>
   );
-
-  if (loading) {
-    return (
-      <div className="min-h-[50vh] flex items-center justify-center text-zinc-400">
-        <Radio className="w-6 h-6 animate-pulse mr-2" /> Loading MDT…
-      </div>
-    );
-  }
+  const tile = (label, value, tone = "text-white") => (
+    <div className="border border-white/10 bg-black/50 rounded-lg py-2 px-1 text-center">
+      <p className="font-mono text-[8px] tracking-[0.18em] text-zinc-500 font-bold">{label}</p>
+      <p className={`font-mono text-base font-extrabold leading-tight ${tone}`}>{value}</p>
+    </div>
+  );
+  const screw = "absolute w-2.5 h-2.5 rounded-full bg-zinc-600 border border-zinc-500 shadow-inner z-30";
 
   return (
-    <div className="max-w-md mx-auto px-3 py-4 space-y-3 animate-fade-in">
-      {/* Header */}
-      <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4">
-        <div className="flex items-center gap-3">
-          <span className="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
-            <Radio className="w-5 h-5 text-rose-400" />
-          </span>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-extrabold text-white leading-tight">MDT</h1>
-            <p className="text-[11px] text-zinc-500 leading-tight">Mobile Data Terminal · {ch ? `${DIV_LABELS[div] || div} unit` : "sign in to your unit"}</p>
-          </div>
-          {ch && div !== "civ" && (
-            <button onClick={sendPanic} disabled={busy === "panic"} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.97] transition-all px-3.5 py-2.5 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer">
-              <Siren className="w-4 h-4" /> PANIC
-            </button>
-          )}
-        </div>
-        {ch && (
-          <div className="flex flex-wrap items-center gap-2 mt-3">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 border border-white/10 px-2.5 py-1.5 text-sm font-bold text-white">
-              <DivIcon className="w-4 h-4 text-rose-400" /> {ch.callsign} · {ch.name}
-            </span>
-            {div !== "civ" && (
-              <button onClick={toggleAvailability} disabled={busy === "avail"} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold border cursor-pointer disabled:opacity-50 ${ch.available ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" : "bg-white/5 border-white/10 text-zinc-400"}`} title="Toggle in/out of service (10-8 / 10-7)">
-                <span className={`w-2 h-2 rounded-full ${ch.available ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
-                {busy === "avail" ? "…" : ch.available ? `IN SERVICE${ch.availableSince ? ` · ${ago(ch.availableSince)}` : ""}` : "OFF DUTY — tap for 10-8"}
-              </button>
-            )}
-            <button onClick={logout} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-zinc-500 hover:text-rose-300 cursor-pointer ml-auto"><LogOut className="w-3.5 h-3.5" /> Sign out</button>
-          </div>
-        )}
-      </div>
-
-      {!session ? (
-        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
-          <h2 className="text-white font-extrabold flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Sign in to your unit</h2>
-          {access && unitChars.length === 0 ? (
-            <p className="text-zinc-400 text-sm">No LE / FD / DOT character on your account yet. Create one on the <Link href="/cad" className="text-rose-300 font-bold hover:underline">CAD Board</Link> first — MDT is for on-duty units.</p>
-          ) : (
-            <>
-              <select value={loginCharId} onChange={(e) => setLoginCharId(e.target.value)} className={INPUT}>
-                <option value="">Pick your unit character…</option>
-                {unitChars.map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division] || c.division})</option>)}
-              </select>
-              <input value={loginPin} onChange={(e) => setLoginPin(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} onKeyDown={(e) => { if (e.key === "Enter") loginCharacter(); }} type="password" inputMode="numeric" placeholder="4-8 digit PIN" className={INPUT} />
-              <button onClick={loginCharacter} disabled={loggingIn} className="w-full rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold py-3 text-sm disabled:opacity-50 cursor-pointer">{loggingIn ? "Signing in…" : "Sign in to MDT"}</button>
-              <p className="text-zinc-600 text-[11px] text-center">Same character + PIN as the CAD Board. Sessions last 12 hours.</p>
-            </>
-          )}
-        </div>
-      ) : div === "civ" ? (
-        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 text-zinc-400 text-sm">
-          You&apos;re signed in as a <span className="text-zinc-100 font-bold">Civilian</span> character. The MDT is for LE / FD / DOT units on duty — sign out and pick a unit character, or manage civilian life on the <Link href="/cad" className="text-rose-300 font-bold hover:underline">CAD Board</Link>.
-        </div>
-      ) : (
-        <>
-          {/* My active call */}
-          {myCall ? (
-            <div className="rounded-2xl border-2 border-rose-500/50 bg-rose-950/20 p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${P_STYLES[myCall.priority] || P_STYLES[3]}`}>{P_LABELS[myCall.priority] || "P3"}</span>
-                <h2 className="text-white font-extrabold flex-1 truncate">{myCall.type}</h2>
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${S_STYLES[myCall.status] || S_STYLES.pending}`}>{S_LABELS[myCall.status] || myCall.status}</span>
-              </div>
-              <p className="text-zinc-200 text-sm flex items-center gap-1.5"><MapPin className="w-4 h-4 text-rose-400 shrink-0" /> {myCall.location || "No location given"}</p>
-              {callDetail(myCall)}
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {myCall.status === "dispatched" && (
-                  <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "enroute" }, "10-19 — enroute to the call.")} className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold py-3.5 text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><Navigation className="w-5 h-5" /> EN ROUTE (10-19)</button>
-                )}
-                {myCall.status === "enroute" && (
-                  <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "onscene" }, "On scene.")} className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3.5 text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><MapPin className="w-5 h-5" /> ON SCENE (10-23)</button>
-                )}
-                {myCall.status === "onscene" && (
-                  <button disabled={busy === String(myCall._id)} onClick={async () => { if (await confirmAction({ title: "Clear this call?", message: `${myCall.type} at ${myCall.location || "no location"} will close and leave the board.`, confirmText: "Clear call" })) patchCall(myCall._id, { status: "closed" }, "Call cleared (10-8 available)."); }} className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white font-extrabold py-3.5 text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><Flag className="w-5 h-5" /> CLEAR CALL (10-8)</button>
-                )}
-                {myCall.status === "pending" && (
-                  <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "dispatched" }, "Dispatched to you.")} className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold py-3 text-sm disabled:opacity-50 cursor-pointer">MARK DISPATCHED</button>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && noteDraft.trim()) { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); } }} placeholder="Add a note to the timeline…" maxLength={300} className={`${INPUT} flex-1`} />
-                <button disabled={!noteDraft.trim() || busy === String(myCall._id)} onClick={() => { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); }} className="inline-flex items-center gap-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3 text-sm font-bold text-zinc-200 disabled:opacity-40 cursor-pointer shrink-0"><StickyNote className="w-4 h-4" /> Note</button>
-              </div>
+    <div className="min-h-[85vh] px-3 py-6" style={{ background: "radial-gradient(900px 480px at 50% -10%, rgba(244,63,94,0.14), transparent 60%), radial-gradient(700px 400px at 50% 115%, rgba(16,185,129,0.07), transparent 60%)" }}>
+      {/* ── TERMINAL BEZEL ── */}
+      <div className="relative max-w-md mx-auto rounded-[30px] border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)]">
+        <span className={`${screw} top-1.5 left-1.5`} /><span className={`${screw} top-1.5 right-1.5`} /><span className={`${screw} bottom-1.5 left-1.5`} /><span className={`${screw} bottom-1.5 right-1.5`} />
+        {/* ── SCREEN ── */}
+        <div className="relative overflow-hidden rounded-[18px] bg-[#05080a]">
+          <div className="pointer-events-none absolute inset-0 z-20 opacity-[0.55]" style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 3px)" }} />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-36 z-10 bg-gradient-to-b from-white/[0.07] to-transparent" />
+          <div className="relative z-0 p-4 space-y-3">
+            {/* Status bar */}
+            <div className="flex items-center gap-2 border-b border-white/10 pb-2.5 font-mono">
+              <span className="text-[10px] font-extrabold tracking-[0.22em] text-emerald-300/90">MDT-07</span>
+              <span className="text-[10px] tracking-widest text-zinc-500 hidden sm:inline">{ch ? (DIV_LABELS[div] || div || "").toUpperCase() : "NO UNIT"}</span>
+              <span className="flex-1 text-center text-[12px] font-bold tabular-nums text-zinc-200 tracking-widest">{clock}</span>
+              <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-widest text-zinc-400">
+                <span className={`w-1.5 h-1.5 rounded-full ${syncAge !== null && syncAge < 20 ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
+                {syncAge !== null ? (syncAge < 3 ? "LIVE" : `${syncAge}s`) : "—"}
+              </span>
+              <Signal className="w-3.5 h-3.5 text-zinc-400" />
+              <BatteryFull className="w-4 h-4 text-zinc-400" />
             </div>
-          ) : (
-            <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 text-zinc-500 text-sm italic">
-              {ch.available ? "No call assigned to you right now. Dispatch may auto-assign a pending call while you're in service." : "You're off duty. Tap the status pill above to go in service (10-8), or take a pending call below."}
-            </div>
-          )}
 
-          {/* Pending calls */}
-          {pendingCalls.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-white font-extrabold text-sm">Waiting for a unit ({pendingCalls.length})</h3>
-              {pendingCalls.map((c) => (
-                <div key={c._id} className="flex items-center gap-2 rounded-xl border border-yellow-500/25 bg-yellow-500/5 px-3.5 py-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-white text-sm font-bold truncate">{c.type} <span className={`text-[10px] font-extrabold px-1 py-0.5 rounded border align-middle ${P_STYLES[c.priority] || P_STYLES[3]}`}>{P_LABELS[c.priority] || "P3"}</span></p>
-                    <p className="text-zinc-500 text-[11px] truncate">{c.location || "No location"} · {ago(c.createdAt)}</p>
+            {loading ? (
+              <div className="py-16 flex flex-col items-center gap-3 text-zinc-400">
+                <Radio className="w-8 h-8 animate-pulse text-emerald-400" />
+                <p className="font-mono text-xs tracking-[0.3em]">BOOTING MDT…</p>
+              </div>
+            ) : !session ? (
+              <div className="space-y-3 pt-1">
+                <div className="text-center space-y-1.5 py-2">
+                  <div className="w-14 h-14 mx-auto rounded-xl bg-rose-500/10 border-2 border-rose-500/30 flex items-center justify-center">
+                    <Radio className="w-7 h-7 text-rose-400" />
                   </div>
-                  <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { assignedCharacterId: String(ch._id) }, "Call assigned to you — it's dispatched now.")} className="rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold px-3 py-2.5 shrink-0 disabled:opacity-50 cursor-pointer active:scale-[0.97] transition-all">TAKE CALL</button>
+                  <h1 className="text-white text-xl font-extrabold tracking-[0.18em] font-mono">MDT-07</h1>
+                  <p className={sectorLabel()}>Mobile Data Terminal · Unit Sign-In</p>
                 </div>
-              ))}
-            </div>
-          )}
+                {access && unitChars.length === 0 ? (
+                  <p className="font-mono text-zinc-400 text-[13px] leading-relaxed border border-white/10 bg-black/50 rounded-lg p-3">
+                    &gt; NO UNIT CHARACTER ON ACCOUNT.<br />Create an LE / FD / DOT character on the <Link href="/cad" className="text-rose-300 font-bold hover:underline">CAD Board</Link> first.
+                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <p className={sectorLabel()}>Select Unit</p>
+                      <select value={loginCharId} onChange={(e) => setLoginCharId(e.target.value)} className={`${INPUT} mt-1`}>
+                        <option value="">— PICK UNIT —</option>
+                        {unitChars.map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division] || c.division})</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <p className={sectorLabel()}>PIN Code</p>
+                      <input value={loginPin} onChange={(e) => setLoginPin(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} onKeyDown={(e) => { if (e.key === "Enter") loginCharacter(); }} type="password" inputMode="numeric" placeholder="••••" className={`${INPUT} mt-1 text-center text-lg tracking-[0.5em]`} />
+                    </div>
+                    <button onClick={loginCharacter} disabled={loggingIn} className="w-full h-12 rounded-lg border-2 border-emerald-400/60 bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-[0.98] transition-all text-emerald-200 font-mono font-extrabold tracking-[0.25em] text-sm disabled:opacity-50 cursor-pointer">{loggingIn ? "SIGNING IN…" : "SIGN IN ▸"}</button>
+                    <p className="text-zinc-600 text-[10px] font-mono text-center tracking-widest">SAME CHARACTER + PIN AS CAD · SESSION 12H</p>
+                  </>
+                )}
+              </div>
+            ) : div === "civ" ? (
+              <div className="font-mono text-zinc-400 text-[13px] leading-relaxed border border-white/10 bg-black/50 rounded-lg p-4">
+                &gt; CIVILIAN PROFILE LOADED.<br /><br />MDT is for LE / FD / DOT units on duty. Sign out and pick a unit character, or manage civilian life on the <Link href="/cad" className="text-rose-300 font-bold hover:underline">CAD Board</Link>.
+              </div>
+            ) : (
+              <>
+                {/* Unit header */}
+                <div>
+                  <div className="flex items-center gap-3">
+                    <span className="w-12 h-12 rounded-lg bg-rose-500/10 border-2 border-rose-500/40 flex items-center justify-center shrink-0">
+                      <DivIcon className="w-6 h-6 text-rose-400" />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <h1 className="text-white text-2xl font-extrabold font-mono leading-none tracking-wide truncate">{ch.callsign}</h1>
+                      <p className="text-zinc-400 text-[12px] font-mono truncate mt-1">{ch.name.toUpperCase()} · {(DIV_LABELS[div] || div || "").toUpperCase()}</p>
+                    </div>
+                    <button onClick={sendPanic} disabled={busy === "panic"} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-300/60 bg-red-600 hover:bg-red-500 active:scale-[0.96] transition-all px-3 py-2.5 font-mono text-sm font-extrabold tracking-widest text-white disabled:opacity-50 cursor-pointer shrink-0 shadow-[0_0_18px_rgba(220,38,38,0.35)]">
+                      <Siren className="w-4 h-4" /> PANIC
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 mt-3">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-widest">
+                      <span className={`w-2 h-2 rounded-full ${ch.available ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" : "bg-red-400"}`} />
+                      <span className={ch.available ? "text-emerald-300" : "text-red-300"}>{ch.available ? `IN SERVICE${ch.availableSince ? ` · ${ago(ch.availableSince).toUpperCase()}` : ""}` : "OFF DUTY"}</span>
+                    </span>
+                    <button onClick={logout} className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-widest text-zinc-500 hover:text-rose-300 cursor-pointer ml-auto"><LogOut className="w-3 h-3" /> SIGN OUT</button>
+                  </div>
+                  <button onClick={toggleAvailability} disabled={busy === "avail"} className={`w-full mt-2.5 h-11 rounded-lg border-2 font-mono font-extrabold tracking-[0.22em] text-[12px] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer ${ch.available ? "border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10" : "border-emerald-400/60 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"}`}>
+                    <Power className="w-4 h-4" /> {busy === "avail" ? "…" : ch.available ? "GO OFF DUTY · 10-7" : "GO IN SERVICE · 10-8"}
+                  </button>
+                </div>
 
-          {/* Board calls */}
-          <div className="space-y-2">
-            <h3 className="text-white font-extrabold text-sm">{DIV_LABELS[div]} board ({visibleCalls.length} active)</h3>
-            {visibleCalls.length === 0 ? <p className="text-zinc-600 text-xs italic">No active calls on the board.</p> : visibleCalls.map((c) => callRow(c, String(c.assignedCharacterId) === String(ch._id)))}
-          </div>
+                {/* Telemetry tiles */}
+                <div className="grid grid-cols-4 gap-2">
+                  {tile("BOARD", visibleCalls.length)}
+                  {tile("QUEUE", pendingCalls.length, pendingCalls.length > 0 ? "text-amber-300" : "text-white")}
+                  {tile("ASSIGNED", myCall ? "1" : "—", myCall ? "text-rose-300" : "text-white")}
+                  {tile("IN-GAME", sess ? sess.players : "—")}
+                </div>
 
-          {/* Lookup */}
-          <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
-            <h3 className="text-white font-extrabold text-sm flex items-center gap-1.5"><UserSearch className="w-4 h-4 text-rose-400" /> Record check</h3>
-            <div className="flex gap-2">
-              <input value={checkQ} onChange={(e) => setCheckQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runCheck(); }} placeholder="Name, callsign or Roblox username…" maxLength={80} className={`${INPUT} flex-1`} />
-              <button onClick={runCheck} disabled={checking || !checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-extrabold px-3.5 disabled:opacity-50 cursor-pointer shrink-0"><Search className="w-4 h-4" /> {checking ? "…" : "Check"}</button>
-            </div>
-            {checkRes && (
-              <div className="space-y-3 text-sm">
-                {(checkRes.warrants || []).length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-red-300 text-xs font-extrabold uppercase tracking-wider">Active warrants</p>
-                    {checkRes.warrants.map((w, i) => <p key={i} className="bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2 text-red-100 text-[13px] font-semibold">{w.subjectName}{w.reason ? ` — ${w.reason}` : ""}{w.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {w.issuedByName}</span> : null}</p>)}
+                {/* Active incident / assignment status */}
+                {myCall ? (
+                  <div className="rounded-xl border-2 border-rose-500/50 bg-rose-950/25 overflow-hidden">
+                    <div className="flex items-center gap-2 px-3.5 py-2 bg-rose-500/15 border-b border-rose-500/30">
+                      <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse" />
+                      <p className="font-mono text-[10px] font-extrabold tracking-[0.25em] text-rose-200 flex-1">ACTIVE INCIDENT</p>
+                      <span className={`text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded-sm border ${P_STYLES[myCall.priority] || P_STYLES[3]}`}>{P_LABELS[myCall.priority] || "P3"}</span>
+                      <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-sm border ${S_STYLES[myCall.status] || S_STYLES.pending}`}>{S_LABELS[myCall.status] || myCall.status}</span>
+                    </div>
+                    <div className="p-3.5 space-y-3">
+                      <div>
+                        <h2 className="text-white text-xl font-extrabold tracking-wide leading-tight">{myCall.type}</h2>
+                        <p className="text-zinc-200 text-sm font-mono mt-1 flex items-center gap-1.5"><MapPin className="w-4 h-4 text-rose-400 shrink-0" /> {(myCall.location || "NO LOCATION GIVEN").toUpperCase()}</p>
+                      </div>
+                      {callDetail(myCall)}
+                      <div className="pt-1">
+                        {myCall.status === "dispatched" && (
+                          <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "enroute" }, "10-19 — enroute to the call.")} className="w-full h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-purple-300/50 bg-purple-600 hover:bg-purple-500 text-white font-mono font-extrabold tracking-[0.2em] text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><Navigation className="w-5 h-5" /> EN ROUTE · 10-19</button>
+                        )}
+                        {myCall.status === "enroute" && (
+                          <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "onscene" }, "On scene.")} className="w-full h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-emerald-300/50 bg-emerald-600 hover:bg-emerald-500 text-white font-mono font-extrabold tracking-[0.2em] text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><MapPin className="w-5 h-5" /> ON SCENE · 10-23</button>
+                        )}
+                        {myCall.status === "onscene" && (
+                          <button disabled={busy === String(myCall._id)} onClick={async () => { if (await confirmAction({ title: "Clear this call?", message: `${myCall.type} at ${myCall.location || "no location"} will close and leave the board.`, confirmText: "Clear call" })) patchCall(myCall._id, { status: "closed" }, "Call cleared (10-8 available)."); }} className="w-full h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-white/25 bg-zinc-700 hover:bg-zinc-600 text-white font-mono font-extrabold tracking-[0.2em] text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><Flag className="w-5 h-5" /> CLEAR CALL · 10-8</button>
+                        )}
+                        {myCall.status === "pending" && (
+                          <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "dispatched" }, "Dispatched to you.")} className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-blue-300/50 bg-blue-600 hover:bg-blue-500 text-white font-mono font-extrabold tracking-[0.2em] text-sm disabled:opacity-50 cursor-pointer">MARK DISPATCHED</button>
+                        )}
+                      </div>
+                      <div className="flex gap-2">
+                        <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && noteDraft.trim()) { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); } }} placeholder="ADD TIMELINE NOTE…" maxLength={300} className={`${INPUT} flex-1 uppercase placeholder:normal-case`} />
+                        <button disabled={!noteDraft.trim() || busy === String(myCall._id)} onClick={() => { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-3 font-mono text-[11px] font-bold tracking-widest text-zinc-200 disabled:opacity-40 cursor-pointer shrink-0"><StickyNote className="w-4 h-4" /> LOG</button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-white/10 bg-black/50 px-3.5 py-3 font-mono text-[12px] leading-relaxed text-zinc-400">
+                    <p><span className="text-emerald-300">&gt;</span> {ch.available ? "AWAITING DISPATCH" : "UNIT OFF DUTY"} <span className="inline-block w-2 h-3.5 bg-emerald-400 animate-pulse align-middle ml-0.5" /></p>
+                    <p className="text-zinc-500 text-[11px] mt-1">{ch.available ? "DISPATCH WILL AUTO-ASSIGN PENDING CALLS WHILE YOU'RE IN SERVICE — OR TAKE ONE FROM THE QUEUE BELOW." : "TAP GO IN SERVICE (10-8) ABOVE TO START TAKING CALLS."}</p>
                   </div>
                 )}
-                {(checkRes.bolos || []).length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-red-300 text-xs font-extrabold uppercase tracking-wider">BOLOs</p>
-                    {checkRes.bolos.map((b, i) => <p key={i} className="bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2 text-red-100 text-[13px] font-semibold">{b.name}{b.reason ? ` — ${b.reason}` : ""}</p>)}
-                  </div>
-                )}
-                {(checkRes.characters || []).length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-zinc-400 text-xs font-extrabold uppercase tracking-wider">Characters</p>
-                    {checkRes.characters.map((c, i) => (
-                      <div key={i} className="bg-black/30 border border-white/5 rounded-lg px-3 py-2">
-                        <p className="text-white font-bold text-[13px]">{c.name} <span className="text-zinc-500 font-semibold">· {c.callsign} · {DIV_LABELS[c.division] || c.division}</span></p>
-                        <p className="text-[11px] text-zinc-500">{c.robloxUsername ? `Roblox: ${c.robloxUsername} · ` : ""}Licenses — Driver: <span className={c.licenses?.drivers ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.drivers ? "Valid" : "None"}</span> · Firearms: <span className={c.licenses?.firearms ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.firearms ? "Valid" : "None"}</span> · Business: <span className={c.licenses?.business ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.business ? "Valid" : "None"}</span> · Watercraft: <span className={c.licenses?.watercraft ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.watercraft ? "Valid" : "None"}</span></p>
+
+                {/* Pending queue */}
+                {pendingCalls.length > 0 && (
+                  <div className="space-y-2">
+                    <p className={`${sectorLabel()} !text-amber-300/90`}>Unassigned Queue ({pendingCalls.length})</p>
+                    {pendingCalls.map((c) => (
+                      <div key={c._id} className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 overflow-hidden">
+                        <div className={`w-1.5 self-stretch shrink-0 ${P_BARS[c.priority] || P_BARS[3]}`} />
+                        <div className="flex-1 min-w-0 py-2.5">
+                          <p className="text-white text-sm font-extrabold truncate tracking-wide">{c.type} <span className={`text-[9px] font-mono font-extrabold px-1 py-0.5 rounded-sm border align-middle ${P_STYLES[c.priority] || P_STYLES[3]}`}>{P_LABELS[c.priority] || "P3"}</span></p>
+                          <p className="text-zinc-500 text-[11px] font-mono truncate">{(c.location || "NO LOCATION").toUpperCase()} · {ago(c.createdAt).toUpperCase()}</p>
+                        </div>
+                        <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { assignedCharacterId: String(ch._id) }, "Call assigned to you — it's dispatched now.")} className="mr-2.5 rounded-md border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 shrink-0 disabled:opacity-50 cursor-pointer active:scale-[0.96] transition-all">TAKE CALL</button>
                       </div>
                     ))}
                   </div>
                 )}
-                {(checkRes.sentences || []).length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-zinc-400 text-xs font-extrabold uppercase tracking-wider">Court sentences</p>
-                    {checkRes.sentences.slice(0, 5).map((s, i) => <p key={i} className="bg-black/30 border border-white/5 rounded-lg px-3 py-2 text-[13px] text-zinc-200">{s.charge} <span className="text-zinc-500">· {s.status} · {s.durationMin} min</span></p>)}
-                  </div>
-                )}
-                {(checkRes.calls || []).length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-zinc-400 text-xs font-extrabold uppercase tracking-wider">Recent calls involving them</p>
-                    {checkRes.calls.slice(0, 5).map((c) => <p key={c._id} className="bg-black/30 border border-white/5 rounded-lg px-3 py-2 text-[13px] text-zinc-200">{c.type} <span className="text-zinc-500">· {c.location || ""} · {S_LABELS[c.status] || c.status} · {ago(c.createdAt)}</span></p>)}
-                  </div>
-                )}
-                {!(checkRes.warrants || []).length && !(checkRes.bolos || []).length && !(checkRes.characters || []).length && !(checkRes.sentences || []).length && !(checkRes.calls || []).length && (
-                  <p className="text-zinc-500 text-sm italic">No records found for “{checkQ.trim()}”.</p>
-                )}
-              </div>
-            )}
-          </div>
-        </>
-      )}
 
-      <div className="flex flex-wrap items-center justify-center gap-2 pb-2">
-        <Link href="/cad" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-zinc-200 hover:bg-white/10"><Radio className="w-3.5 h-3.5" /> CAD Board</Link>
-        <Link href="/licenses" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-zinc-200 hover:bg-white/10"><CreditCard className="w-3.5 h-3.5" /> Licenses</Link>
-        <Link href="/court" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-zinc-200 hover:bg-white/10"><Gavel className="w-3.5 h-3.5" /> Court</Link>
+                {/* Board */}
+                <div className="space-y-2">
+                  <p className={sectorLabel()}>{(DIV_LABELS[div] || div || "").toUpperCase()} Board ({visibleCalls.length} Active)</p>
+                  {visibleCalls.length === 0 ? (
+                    <p className="font-mono text-zinc-600 text-[12px] border border-dashed border-white/10 rounded-lg px-3.5 py-4 text-center tracking-widest">&gt; NO ACTIVE CALLS ON BOARD_</p>
+                  ) : visibleCalls.map((c) => callRow(c, String(c.assignedCharacterId) === String(ch._id)))}
+                </div>
+
+                {/* Record check */}
+                <div className="rounded-lg border border-white/10 bg-black/50 p-3.5 space-y-3">
+                  <h3 className="text-white font-extrabold font-mono text-sm tracking-[0.18em] flex items-center gap-1.5"><UserSearch className="w-4 h-4 text-rose-400" /> RECORD QUERY</h3>
+                  <div className="flex gap-2">
+                    <input value={checkQ} onChange={(e) => setCheckQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runCheck(); }} placeholder="Name, callsign or Roblox username…" maxLength={80} className={`${INPUT} flex-1`} />
+                    <button onClick={runCheck} disabled={checking || !checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 active:scale-[0.97] transition-all text-white font-mono text-sm font-extrabold tracking-widest px-4 disabled:opacity-50 cursor-pointer shrink-0"><Search className="w-4 h-4" /> {checking ? "…" : "RUN"}</button>
+                  </div>
+                  {checkRes && (
+                    <div className="space-y-3 text-sm font-mono">
+                      {(checkRes.warrants || []).length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-red-300 text-[10px] font-extrabold tracking-[0.2em]">ACTIVE WARRANTS</p>
+                          {checkRes.warrants.map((w, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{w.subjectName}{w.reason ? ` — ${w.reason}` : ""}{w.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {w.issuedByName}</span> : null}</p>)}
+                        </div>
+                      )}
+                      {(checkRes.bolos || []).length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-red-300 text-[10px] font-extrabold tracking-[0.2em]">BOLOS</p>
+                          {checkRes.bolos.map((b, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{b.name}{b.reason ? ` — ${b.reason}` : ""}</p>)}
+                        </div>
+                      )}
+                      {(checkRes.characters || []).length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">CHARACTERS</p>
+                          {checkRes.characters.map((c, i) => (
+                            <div key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2">
+                              <p className="text-white font-bold text-[13px]">{c.name} <span className="text-zinc-500 font-semibold">· {c.callsign} · {DIV_LABELS[c.division] || c.division}</span></p>
+                              <p className="text-[11px] text-zinc-500">{c.robloxUsername ? `Roblox: ${c.robloxUsername} · ` : ""}Licenses — Driver: <span className={c.licenses?.drivers ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.drivers ? "Valid" : "None"}</span> · Firearms: <span className={c.licenses?.firearms ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.firearms ? "Valid" : "None"}</span> · Business: <span className={c.licenses?.business ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.business ? "Valid" : "None"}</span> · Watercraft: <span className={c.licenses?.watercraft ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.watercraft ? "Valid" : "None"}</span></p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {(checkRes.sentences || []).length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">COURT SENTENCES</p>
+                          {checkRes.sentences.slice(0, 5).map((s, i) => <p key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{s.charge} <span className="text-zinc-500">· {s.status} · {s.durationMin} min</span></p>)}
+                        </div>
+                      )}
+                      {(checkRes.calls || []).length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">RECENT CALLS INVOLVING THEM</p>
+                          {checkRes.calls.slice(0, 5).map((c) => <p key={c._id} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{c.type} <span className="text-zinc-500">· {c.location || ""} · {S_LABELS[c.status] || c.status} · {ago(c.createdAt)}</span></p>)}
+                        </div>
+                      )}
+                      {!(checkRes.warrants || []).length && !(checkRes.bolos || []).length && !(checkRes.characters || []).length && !(checkRes.sentences || []).length && !(checkRes.calls || []).length && (
+                        <p className="text-zinc-500 text-sm italic">No records found for “{checkQ.trim()}”.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Footer function keys */}
+            <div className="flex items-center justify-center gap-2 pb-1 pt-1">
+              <Link href="/cad" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-3 py-2 font-mono text-[10px] font-bold tracking-widest text-zinc-200 hover:bg-white/10 active:scale-[0.97] transition-all"><Radio className="w-3.5 h-3.5" /> CAD BOARD</Link>
+              <Link href="/licenses" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-3 py-2 font-mono text-[10px] font-bold tracking-widest text-zinc-200 hover:bg-white/10 active:scale-[0.97] transition-all"><CreditCard className="w-3.5 h-3.5" /> LICENSES</Link>
+              <Link href="/court" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-3 py-2 font-mono text-[10px] font-bold tracking-widest text-zinc-200 hover:bg-white/10 active:scale-[0.97] transition-all"><Gavel className="w-3.5 h-3.5" /> COURT</Link>
+            </div>
+          </div>
+        </div>
       </div>
+      <p className="text-center font-mono text-[10px] tracking-[0.25em] text-zinc-600 mt-4">MDT-07 · AKSRP FIELD TERMINAL</p>
     </div>
   );
 }
