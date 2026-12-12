@@ -92,6 +92,7 @@ export default function AppealsPage() {
   const submit = async (e) => {
     e.preventDefault();
     const isReport = form.type === "other";
+    if (isReport && form.reportedUser.trim().length < 2) { notify("Please tell us who you're reporting — their Discord username or user ID.", "error"); return; }
     if (form.whyBanned.trim().length < 10) { notify(isReport ? "Please describe what happened (at least 10 characters)." : "Please tell us why you were banned (at least 10 characters).", "error"); return; }
     if (!isReport && form.whatWouldYouDo.trim().length < 10) { notify("Please tell us what you would do if somebody else did the same (at least 10 characters).", "error"); return; }
     setSubmitting(true);
@@ -175,7 +176,7 @@ export default function AppealsPage() {
           </div>
           {isReport ? (
             <div>
-              <label className="text-zinc-400 text-xs font-bold block mb-1.5">Reported Discord user <span className="text-zinc-600 font-normal">(optional)</span></label>
+              <label className="text-zinc-400 text-xs font-bold block mb-1.5">Reported Discord user</label>
               <input value={form.reportedUser} onChange={(e) => setForm({ ...form, reportedUser: e.target.value })} placeholder="@username or user ID" className={INPUT} />
             </div>
           ) : (
