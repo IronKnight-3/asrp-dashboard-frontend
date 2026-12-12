@@ -120,7 +120,7 @@ export default function AppealsPage() {
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
       <div>
-        <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Scale className="w-6 h-6 text-rose-400" /> Appeals</h1>
+        <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Scale className="w-6 h-6 text-rose-400" /> Appeals &amp; User Reports</h1>
         <p className="text-zinc-500 text-sm mt-1">
           Banned or blacklisted from tickets? File an appeal below — you don&apos;t need to be in the Discord
           anymore, signing in here is enough. It goes straight to the Discord Staff team&apos;s appeal log, and

@@ -43,6 +43,9 @@ export default function DiscordStaffPage() {
   const [selected, setSelected] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const [reportPunishment, setReportPunishment] = useState("warn");
+  const [reportDuration, setReportDuration] = useState("86400000");
+  useEffect(() => { if (selected) { setReportPunishment("warn"); setReportDuration("86400000"); } }, [selected?._id]);
   const [reviewError, setReviewError] = useState("");
   const [lookupInput, setLookupInput] = useState("");
   const [lookupData, setLookupData] = useState(null);
@@ -129,19 +132,23 @@ export default function DiscordStaffPage() {
 
   const review = async (status) => {
     if (!selected) return;
-    const verb = status === "approved" ? "Approve" : "Deny";
+    const isReport = selected.type === "other";
+    const verb = status === "approved" ? (isReport ? "Action report" : "Approve") : (isReport ? "Dismiss" : "Deny");
+    const punLabel = { warn: "warn", timeout: `timeout (${reportDuration === "3600000" ? "1 hour" : reportDuration === "21600000" ? "6 hours" : reportDuration === "604800000" ? "7 days" : "24 hours"})`, kick: "kick", ban: "ban" }[reportPunishment] || "warn";
     const effectNote = status === "approved" && selected.type === "ban"
       ? " Approving will unban this user from the Discord server."
       : status === "approved" && selected.type === "ticket_blacklist"
         ? " Approving will remove them from the ticket blacklist."
-        : "";
-    if (!(await confirmAction({ title: `${verb} this appeal?`, message: `The appellant will be DM'd the outcome.${effectNote}`, confirmText: verb, danger: status === "denied" }))) return;
+        : status === "approved" && isReport
+          ? ` Approving will ${punLabel} ${selected.reportedUser || "the reported user"}, DM them, and write it to the real punishment logs.`
+          : "";
+    if (!(await confirmAction({ title: `${verb} this ${isReport ? "report" : "appeal"}?`, message: `${isReport ? "The reporter" : "The appellant"} will be DM'd the outcome.${effectNote}`, confirmText: verb, danger: status === "denied" }))) return;
     setReviewing(true); setReviewError("");
     try {
-      const res = await apiFetch(`/api/discord-staff/appeals/${selected._id}`, { method: "PATCH", body: JSON.stringify({ status, note: reviewNote }) });
+      const res = await apiFetch(`/api/discord-staff/appeals/${selected._id}`, { method: "PATCH", body: JSON.stringify({ status, note: reviewNote, ...(isReport && status === "approved" ? { punishment: reportPunishment, durationMs: Number(reportDuration) } : {}) }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
-        notify(`Appeal ${status}${d.effects && d.effects.length ? ` — ${d.effects.join(", ")}` : ""}.`, "success");
+        notify(`${isReport ? (status === "approved" ? "Report actioned" : "Report dismissed") : `Appeal ${status}`}${d.effects && d.effects.length ? ` — ${d.effects.join(", ")}` : ""}.`, "success");
         // Update the list immediately (and re-fetch to confirm), so a
         // decided appeal never lingers in the Pending view looking stuck.
         setAppeals((prev) => statusFilter === "pending" ? prev.filter((a) => a._id !== selected._id) : prev.map((a) => a._id === selected._id ? { ...a, status } : a));
@@ -187,7 +194,7 @@ export default function DiscordStaffPage() {
       </div>
 
       <div className="flex gap-1.5 flex-wrap">
-        <button onClick={() => setSubTab("review")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "review" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><Gavel className="w-3.5 h-3.5" /> Appeals &amp; lookup</button>
+        <button onClick={() => setSubTab("review")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "review" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><Gavel className="w-3.5 h-3.5" /> Appeals &amp; user reports</button>
         <button onClick={() => setSubTab("infractions")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "infractions" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><FileWarning className="w-3.5 h-3.5" /> Infractions</button>
         <button onClick={() => setSubTab("promotions")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "promotions" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><TrendingUp className="w-3.5 h-3.5" /> Promotions</button>
         {canReview && <button onClick={() => setSubTab("banrequests")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "banrequests" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ShieldAlert className="w-3.5 h-3.5" /> Ban requests{banReqCount > 0 && <span className="bg-amber-400 text-black text-[10px] font-black px-1.5 py-px rounded-full leading-none">{banReqCount}</span>}</button>}
@@ -435,6 +442,28 @@ export default function DiscordStaffPage() {
             ) : (canReview || (selected.type === "erlc_ban" && canReviewErlc)) ? (
               <div className="space-y-3">
                 {reviewError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">{reviewError}</p>}
+                {selected.type === "other" && (
+                  <div className="bg-amber-500/[0.06] border border-amber-500/20 rounded-xl p-3 space-y-2">
+                    <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest">Punishment if approved</p>
+                    <div className="flex gap-2 flex-wrap">
+                      <select value={reportPunishment} onChange={(e) => setReportPunishment(e.target.value)} className="flex-1 min-w-[140px] bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/50">
+                        <option value="warn">Warn</option>
+                        <option value="timeout">Timeout</option>
+                        <option value="kick">Kick</option>
+                        <option value="ban">Ban</option>
+                      </select>
+                      {reportPunishment === "timeout" && (
+                        <select value={reportDuration} onChange={(e) => setReportDuration(e.target.value)} className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/50">
+                          <option value="3600000">1 hour</option>
+                          <option value="21600000">6 hours</option>
+                          <option value="86400000">24 hours</option>
+                          <option value="604800000">7 days</option>
+                        </select>
+                      )}
+                    </div>
+                    <p className="text-zinc-500 text-[11px]">Approving applies this punishment to {selected.reportedUser || "the reported user"}, DMs them, and writes it to the real punishment/mod logs.</p>
+                  </div>
+                )}
                 <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
                 <div className="flex gap-2">
                   <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : selected.type === "other" ? "Action report" : "Approve"}</button>

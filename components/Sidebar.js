@@ -11,8 +11,10 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   const pathname = usePathname();
   const role = user?.role || null;
   const isMgmtSidebar = role === "management" || role === "ownership";
+  const canDsSidebar = role === "administration" || role === "ownership" || !!user?.canViewDiscordStaff;
   const [pendingCounts, setPendingCounts] = useState(null);
   const prevPendingRef = useRef(null);
+  const prevReportsRef = useRef(null);
   const mutedRef = useRef(false);
   const [notifState, setNotifState] = useState("unsupported");
   const [notifMuted, setNotifMuted] = useState(false);
@@ -54,9 +56,11 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     window.addEventListener("hashchange", read);
     return () => { clearInterval(iv); window.removeEventListener("hashchange", read); };
   }, []);
-  // Pending-review badge on Management (licenses/jobs/LOA/appeals/businesses/expungements)
+  // Pending-review badges: Management queue (mgmt) + user-report count
+  // for Discord Staff viewers. User reports are DS-owned — they never
+  // count toward Management's badge, and DS gets its own badge/notify.
   useEffect(() => {
-    if (!isMgmtSidebar) return;
+    if (!isMgmtSidebar && !canDsSidebar) return;
     let alive = true;
     const load = () => apiFetch("/api/management/pending-counts").then((r) => r.json()).then((d) => {
       if (!alive || !d || d.error) return;
@@ -65,14 +69,20 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       const prev = prevPendingRef.current;
       prevPendingRef.current = total;
       if (prev !== null && total > prev && typeof Notification !== "undefined" && Notification.permission === "granted" && !mutedRef.current) {
-        const lines = Object.entries(d).filter(([k, v]) => k !== "total" && Number.isFinite(Number(v)) && Number(v) > 0).slice(0, 4).map(([k, v]) => `${v} ${k}`).join(" · ");
+        const lines = Object.entries(d).filter(([k, v]) => k !== "total" && k !== "userReports" && Number.isFinite(Number(v)) && Number(v) > 0).slice(0, 4).map(([k, v]) => `${v} ${k}`).join(" · ");
         try { new Notification(`AKSRP — ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, { body: lines || `${total} total pending`, tag: "aksrp-pending" }); } catch {}
+      }
+      const reports = Number(d.userReports ?? 0);
+      const prevReports = prevReportsRef.current;
+      prevReportsRef.current = reports;
+      if (prevReports !== null && reports > prevReports && typeof Notification !== "undefined" && Notification.permission === "granted" && !mutedRef.current) {
+        try { new Notification(`AKSRP — ${reports - prevReports} new user report${reports - prevReports === 1 ? "" : "s"} awaiting review`, { body: "Review them on the Discord Staff page.", tag: "aksrp-user-report" }); } catch {}
       }
     }).catch(() => {});
     load();
     const iv = setInterval(load, 30000);
     return () => { alive = false; clearInterval(iv); };
-  }, [isMgmtSidebar, pathname]);
+  }, [isMgmtSidebar, canDsSidebar, pathname]);
 
   const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
   const EVERYONE = [...STAFF, "member"];
@@ -97,7 +107,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     ]},
     { id: "community", label: "Community", items: [
       { name: "Suggestions", href: "/suggestions", icon: Lightbulb, roles: EVERYONE },
-      { name: "Appeals", href: "/appeals", icon: Scale, roles: EVERYONE },
+      { name: "Appeals & User Reports", href: "/appeals", icon: Scale, roles: EVERYONE },
       { name: "Report Player", href: "/report", icon: Flag, roles: EVERYONE },
     ]},
     { id: "staff", label: "Staff", items: [
@@ -152,7 +162,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
 
   // Non-staff members see ONLY Play, CAD, Suggestions, Appeals, Report Player
   // — hard allowlist, so no flag-based items (High Ranks/Trainings/etc.) leak in.
-  const MEMBER_ALLOWED = new Set(["Play", "CAD", "Suggestions", "Appeals", "Report Player"]);
+  const MEMBER_ALLOWED = new Set(["Play", "CAD", "Suggestions", "Appeals & User Reports", "Report Player"]);
   const itemVisible = (t) => (role === "member" ? MEMBER_ALLOWED.has(t.name) : (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user)));
   const childActive = (c) => {
     const idx = c.href.indexOf("#");
@@ -178,6 +188,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
             <Link href={t.children[0].href} title={t.name} className={`${linkCls(active)} relative`}>
               <t.icon className={`w-4 h-4 shrink-0 ${active ? "text-rose-400" : "text-zinc-500"}`} />
               {t.name === "Management" && pendingCounts?.total > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
+              {t.name === "Discord Staff" && pendingCounts?.userReports > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`${pendingCounts.userReports} user reports awaiting review`}>{pendingCounts.userReports > 99 ? "99+" : pendingCounts.userReports}</span>}
             </Link>
             {t.children.map((c) => (
               <Link key={c.name} href={c.href} title={c.name} onClick={() => setHash(c.href.includes("#") ? c.href.slice(c.href.indexOf("#")) : "")} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
@@ -198,7 +209,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
             <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
             <span className="truncate">{t.name}</span>
             {t.name === "Management" && pendingCounts?.total > 0 && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-extrabold flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.55)] shrink-0" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
-            <ChevronDown className={`w-4 h-4 shrink-0 text-zinc-500 transition-transform duration-200 ${open ? "" : "-rotate-90"} ${t.name === "Management" && pendingCounts?.total > 0 ? "" : "ml-auto"}`} />
+            {t.name === "Discord Staff" && pendingCounts?.userReports > 0 && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-extrabold flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.55)] shrink-0" title={`${pendingCounts.userReports} user reports awaiting review`}>{pendingCounts.userReports > 99 ? "99+" : pendingCounts.userReports}</span>}
+            <ChevronDown className={`w-4 h-4 shrink-0 text-zinc-500 transition-transform duration-200 ${open ? "" : "-rotate-90"} ${(t.name === "Management" && pendingCounts?.total > 0) || (t.name === "Discord Staff" && pendingCounts?.userReports > 0) ? "" : "ml-auto"}`} />
           </button>
           {open && (
             <div className="ml-4 mt-1 space-y-0.5 border-l border-white/10 pl-2">
