@@ -9,20 +9,44 @@ const fmtResp = (m) => (m === null || m === undefined ? "—" : m >= 60 ? `${(m 
 export default function WatchdogStats() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const r = await apiFetch("/api/admin/watchdog-stats");
       const d = await r.json().catch(() => ({}));
-      if (!d.error) setData(d);
-    } catch {}
+      if (d.error) throw new Error(d.error);
+      setData(d);
+    } catch (e) { setError(e?.message || "Request failed"); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  if (!data && loading) return null;
-  if (!data) return null;
+  if (!data && !error) {
+    return (
+      <section className="mt-5">
+        <div className={`${CARD} flex items-center gap-2 text-zinc-400 text-sm`}>
+          <Dog className="w-4 h-4 text-rose-400" /> {loading ? "Loading watchdog stats…" : "Watchdog stats unavailable."}
+        </div>
+      </section>
+    );
+  }
+  if (error && !data) {
+    return (
+      <section className="mt-5">
+        <div className={`${CARD} flex items-center gap-2 text-sm flex-wrap`}>
+          <Dog className="w-4 h-4 text-rose-400 shrink-0" />
+          <span className="text-amber-300 font-semibold">Watchdog stats couldn&apos;t load:</span>
+          <span className="text-zinc-400 break-all">{error}</span>
+          <button onClick={load} disabled={loading} className="ml-auto inline-flex items-center gap-1.5 text-xs font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-50">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Retry
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   const maxDay = Math.max(1, ...(data.byDay || [0]));
   const maxType = Math.max(1, ...(data.byType || []).map((t) => t.count));

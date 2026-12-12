@@ -141,7 +141,7 @@ export default function AdministrationPage() {
         <p className="text-zinc-400 mt-1">Server, staff, marketplace, quota, Discord and bot management — Ownership tier{isServerOwner ? ", Bot Control for the server owner" : ""}.</p>
       </div>
       <TabBar tab={tab} setTab={(t) => { setTab(t); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} />
-      {tab === "overview" && (<><OverviewTab /><WatchdogStats /></>)}
+      {tab === "overview" && (<><WatchdogStats /><OverviewTab /></>)}
       {tab === "activity" && <StaffActivityTab />}
       {tab === "marketplace" && <MarketplaceTab />}
       {tab === "quotas" && <QuotasAdminTab />}
@@ -1723,7 +1723,7 @@ function EmbedEditorTab() {
       <div className="card p-5 space-y-4">
         <div className="flex items-center gap-2">
           <h3 className="text-white font-extrabold flex items-center gap-2 flex-1"><LayoutTemplate className="w-5 h-5 text-rose-400" /> Embed Editor</h3>
-          <button onClick={() => { setEmbeds([{ ...blank, fields: blank.fields.map((f) => ({ ...f })) }]); setActiveEmb(0); setMsgContent(""); setClassicRows([]); try { localStorage.removeItem("aksrp-embed-draft"); } catch {} }} className={`${BTN_GHOST}`}><Trash2 className="w-3.5 h-3.5" /> Clear draft</button>
+          <button onClick={() => { setEmbeds([{ ...blank, fields: blank.fields.map((f) => ({ ...f })) }]); setActiveEmb(0); setMsgContent(""); setClassicRows([]); const c = _blankNode('container'); c.children[0].texts[0].content = '## Components V2\nThis whole message is one container — its accent colour is the sidebar bar. Edit or delete anything and add new components below.'; setV2comps([c]); try { localStorage.removeItem("aksrp-embed-draft"); } catch {} notify("Draft cleared.", "success"); }} className={`${BTN_GHOST}`}><Trash2 className="w-3.5 h-3.5" /> Clear draft</button>
         </div>
         <p className="text-zinc-500 text-xs">Build a Components V2 container (same style as the bot) or a classic embed, Discohook-style, and send it through the bot to any text or announcement channel. Drafts autosave in this browser.</p>
         <div>
