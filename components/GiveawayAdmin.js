@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Gift, PartyPopper, Users, Clock, Plus, Square, ExternalLink } from "lucide-react";
+import { Gift, PartyPopper, Users, Clock, Plus, Square, ExternalLink, Megaphone } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
@@ -9,6 +9,8 @@ import { notify, confirmAction } from "@/lib/dialog";
 // announces, website entries click Enter in Discord), and can end any
 // giveaway early. Duration is entered in hours or days.
 const GUILD_ID = "1459609014475166024";
+// Role the bot's /giveaway "Role Ping" uses — the default ping role here too.
+const GIVEAWAY_PING_ROLE_ID = "1482023429719724225";
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const CARD = "border border-white/10 bg-white/[0.02] rounded-xl p-4";
 const BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -37,7 +39,8 @@ export function endsIn(endTime) {
 export default function GiveawayAdminTab() {
   const [list, setList] = useState(null);
   const [channels, setChannels] = useState([]);
-  const [form, setForm] = useState({ channelId: "", prize: "", winnerCount: 1, amount: 1, unit: "days" });
+  const [form, setForm] = useState({ channelId: "", prize: "", winnerCount: 1, amount: 1, unit: "days", ping: "none", pingRoleId: GIVEAWAY_PING_ROLE_ID });
+  const [pingRoles, setPingRoles] = useState([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
@@ -48,6 +51,7 @@ export default function GiveawayAdminTab() {
     load();
     const t = setInterval(load, 30000);
     apiFetch("/api/giveaways/channels").then(r => r.json()).then(d => setChannels(Array.isArray(d.channels) ? d.channels : [])).catch(() => {});
+    apiFetch("/api/roles").then(r => r.json()).then(d => { const arr = Array.isArray(d) ? d : (d?.roles || []); setPingRoles(arr.filter(r => String(r.id) !== GUILD_ID).sort((a, b) => (b.position || 0) - (a.position || 0)).slice(0, 200)); }).catch(() => {});
     return () => clearInterval(t);
   }, [load]);
 
@@ -60,11 +64,11 @@ export default function GiveawayAdminTab() {
     if (durationMinutes > 60 * 24 * 30) return notify("Maximum duration is 30 days.", "error");
     setBusy(true);
     try {
-      const r = await apiFetch("/api/giveaways", { method: "POST", body: JSON.stringify({ channelId: form.channelId, prize: form.prize.trim(), winnerCount: form.winnerCount, durationMinutes }) });
+      const r = await apiFetch("/api/giveaways", { method: "POST", body: JSON.stringify({ channelId: form.channelId, prize: form.prize.trim(), winnerCount: form.winnerCount, durationMinutes, ping: form.ping, pingRoleId: form.ping === "role" ? form.pingRoleId : undefined }) });
       const d = await r.json();
       if (d.error) throw new Error(d.error);
       notify("Giveaway posted in Discord!", "success");
-      setForm({ channelId: "", prize: "", winnerCount: 1, amount: 1, unit: "days" });
+      setForm({ channelId: "", prize: "", winnerCount: 1, amount: 1, unit: "days", ping: "none", pingRoleId: GIVEAWAY_PING_ROLE_ID });
       load();
     } catch (e) { notify(e.message, "error"); }
     finally { setBusy(false); }
@@ -107,6 +111,20 @@ export default function GiveawayAdminTab() {
               </select>
             </div>
           </div>
+          <label className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Ping
+            <select value={form.ping} onChange={e => setForm(f => ({ ...f, ping: e.target.value }))} className={`${INPUT} mt-1`}>
+              <option value="none">No ping</option>
+              <option value="everyone">@everyone</option>
+              <option value="here">@here</option>
+              <option value="role">Role ping</option>
+            </select>
+            {form.ping === "role" && (
+              <select value={form.pingRoleId} onChange={e => setForm(f => ({ ...f, pingRoleId: e.target.value }))} className={`${INPUT} mt-2`}>
+                {!pingRoles.some(r => String(r.id) === GIVEAWAY_PING_ROLE_ID) && <option value={GIVEAWAY_PING_ROLE_ID}>@role (default giveaway role)</option>}
+                {pingRoles.map(r => <option key={r.id} value={r.id}>@{r.name}</option>)}
+              </select>
+            )}
+          </label>
         </div>
         <button onClick={create} disabled={busy} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white text-sm px-4 py-2.5 rounded-xl hover:scale-[1.02]`}>
           <PartyPopper className="w-4 h-4" /> {busy ? "Posting…" : "Post giveaway"}
@@ -132,6 +150,7 @@ export default function GiveawayAdminTab() {
                   <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5 text-zinc-500" /> {g.entries} entered</span>
                   <span className="inline-flex items-center gap-1"><PartyPopper className="w-3.5 h-3.5 text-zinc-500" /> {g.winnerCount} winner{g.winnerCount === 1 ? "" : "s"}</span>
                   {!g.ended && g.endTime && <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-zinc-500" /> {endsIn(g.endTime)}</span>}
+                  {g.pingContent && <span className="inline-flex items-center gap-1"><Megaphone className="w-3.5 h-3.5 text-zinc-500" /> Pinged {cleanPrize(g.pingContent)}</span>}
                 </p>
                 {g.ended && Array.isArray(g.winners) && g.winners.length > 0 && (
                   <p className="text-zinc-400 text-sm mt-1">🏆 Winner{g.winners.length === 1 ? "" : "s"}: {g.winners.map(w => `<@${w}>`).join(", ")}</p>
