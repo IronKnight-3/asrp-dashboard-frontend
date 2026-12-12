@@ -93,7 +93,7 @@ export default function AdministrationPage() {
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
@@ -136,7 +136,7 @@ export default function AdministrationPage() {
         </h1>
         <p className="text-zinc-400 mt-1">Server, staff, marketplace, quota, Discord and bot management — Ownership tier{isServerOwner ? ", Bot Control for the server owner" : ""}.</p>
       </div>
-      <TabBar tab={tab} setTab={setTab} isServerOwner={isServerOwner} />
+      <TabBar tab={tab} setTab={(t) => { setTab(t); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} />
       {tab === "overview" && <OverviewTab />}
       {tab === "activity" && <StaffActivityTab />}
       {tab === "marketplace" && <MarketplaceTab />}
