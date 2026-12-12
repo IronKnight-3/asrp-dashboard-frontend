@@ -16,7 +16,6 @@ import { notify } from "@/lib/dialog";
 const APPEAL_TYPES = [
   { value: "ban", label: "Ban appeal" },
   { value: "erlc_ban", label: "ER:LC ban appeal" },
-  { value: "kick", label: "Kick appeal" },
   { value: "ticket_blacklist", label: "Ticket blacklist appeal" },
   { value: "other", label: "Something else" },
 ];
@@ -120,7 +119,7 @@ export default function AppealsPage() {
       <div>
         <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Scale className="w-6 h-6 text-rose-400" /> Appeals</h1>
         <p className="text-zinc-500 text-sm mt-1">
-          Banned, kicked, or blacklisted from tickets? File an appeal below — you don&apos;t need to be in the Discord
+          Banned or blacklisted from tickets? File an appeal below — you don&apos;t need to be in the Discord
           anymore, signing in here is enough. It goes straight to the Discord Staff team&apos;s appeal log, and
           you&apos;ll be DM&apos;d when it&apos;s reviewed. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
         </p>
@@ -164,7 +163,7 @@ export default function AppealsPage() {
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>
               {APPEAL_TYPES.map((t) => {
                 const ineligible = context?.eligibility && context.eligibility[t.value] === false;
-                const suffix = t.value === "ban" ? " (no ban on record)" : t.value === "erlc_ban" ? " (no ER:LC ban on record)" : t.value === "kick" ? " (no kick on record)" : t.value === "ticket_blacklist" ? " (not blacklisted)" : "";
+                const suffix = t.value === "ban" ? " (no ban on record)" : t.value === "erlc_ban" ? " (no ER:LC ban on record)" : t.value === "ticket_blacklist" ? " (not blacklisted)" : "";
                 return <option key={t.value} value={t.value} disabled={ineligible}>{t.label}{ineligible ? suffix : ""}</option>;
               })}
             </select>
