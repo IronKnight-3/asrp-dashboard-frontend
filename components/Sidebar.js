@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
+import { moduleForPath } from "@/lib/webControl";
 
 export default function Sidebar({ user, collapsed = false, onToggleCollapse = null }) {
   const pathname = usePathname();
@@ -183,6 +184,15 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     ]},
   ];
 
+  // Web Control: hide nav entries for modules the server owner locked
+  // (the server owner always sees everything — API reports no locks).
+  const lockedModules = user?.isServerOwner ? [] : (user?.webControl?.lockedModules || []);
+  const pathModuleLocked = (href) => { if (!href || !lockedModules.length) return false; const m = moduleForPath(href.split("#")[0] || "/"); return !!m && lockedModules.includes(m); };
+  for (const s of sections) {
+    s.items = s.items.filter((t) => !pathModuleLocked(t.href));
+    for (const t of s.items) if (t.children) t.children = t.children.filter((c) => !pathModuleLocked(c.href));
+  }
+
   // Non-staff members see ONLY Play, CAD, Suggestions, Appeals, Report Player
   // — hard allowlist, so no flag-based items (High Ranks/Trainings/etc.) leak in.
   const MEMBER_ALLOWED = new Set(["Play", "CAD", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways"]);
@@ -204,6 +214,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
 
   const renderItem = (t) => {
     if (t.kind === "group") {
+      if (!t.children?.length) return null;
       const active = groupActive(t);
       if (collapsed) {
         return (

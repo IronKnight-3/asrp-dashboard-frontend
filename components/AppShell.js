@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Shield, Menu, X, Eye } from "lucide-react";
+import { Shield, Menu, X, Eye, Lock } from "lucide-react";
+import { moduleForPath, moduleLabel } from "@/lib/webControl";
 import { ROLE_LABELS } from "@/lib/roles";
 import Sidebar from "./Sidebar";
 import DialogHost from "./DialogHost";
@@ -37,6 +38,7 @@ export default function AppShell({ children }) {
   const [isOpen, setIsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [previewRole, setPreviewRole] = useState(null);
+  const [webControl, setWebControl] = useState(null);
   const pathname = usePathname();
   // Public pages that work without Discord sign-in (status + ban check).
   const isPublicPage = pathname === "/status" || pathname === "/ban-check";
@@ -76,9 +78,10 @@ export default function AppShell({ children }) {
       // /api/auth/me now returns the staff tier too — carry it on the user
       // object so Sidebar/page gating can use user.role everywhere.
       .then((data) => {
+        setWebControl(data.webControl || { siteLocked: false, lockedModules: [] });
         if (!data.user) { setUser(null); setLoading(false); return; }
         const actualRole = data.role || null;
-        let merged = { ...data.user, role: actualRole, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess };
+        let merged = { ...data.user, role: actualRole, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, webControl: data.webControl || null };
         // Role preview (Administration → Role Preview): Administration /
         // Ownership can visually preview the site as another tier. Visual
         // only — the API still enforces the real role server-side.
@@ -97,11 +100,32 @@ export default function AppShell({ children }) {
 
   const exitPreview = () => { try { sessionStorage.removeItem("aksrp-role-preview"); } catch {} window.location.reload(); };
 
+  // Web Control: the server owner can lock the whole site or modules.
+  // The API enforces this server-side; these screens mirror it. The
+  // owner always bypasses (API reports unlocked state for them).
+  const lockedModules = user?.isServerOwner ? [] : (webControl?.lockedModules || []);
+  const currentModule = moduleForPath(pathname);
+  const moduleLocked = !!(currentModule && lockedModules.includes(currentModule));
+
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#09090b] text-zinc-500 gap-4">
         <Shield className="w-10 h-10 text-rose-500 animate-pulse" />
         <p className="text-sm font-bold tracking-widest uppercase">Loading AKSRP...</p>
+      </div>
+    );
+  }
+
+  if (webControl?.siteLocked && !user?.isServerOwner) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#09090b] relative overflow-hidden">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-rose-600/10 rounded-full blur-[120px] pointer-events-none" />
+        <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full relative z-10">
+          <div className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-rose-600/15 border border-rose-500/30 flex items-center justify-center"><Lock className="w-8 h-8 text-rose-400" /></div>
+          <h1 className="text-2xl font-extrabold text-white">Website Locked</h1>
+          <p className="text-zinc-400 mt-2 text-sm">The server owner has locked the website. Only they can access it right now — please check back later.</p>
+          {user && <a href="/api/auth/logout" className="inline-block mt-6 text-sm font-bold text-zinc-400 hover:text-rose-300 transition-colors">Sign out</a>}
+        </div>
       </div>
     );
   }
@@ -174,7 +198,15 @@ export default function AppShell({ children }) {
               <button onClick={exitPreview} className="ml-auto inline-flex items-center gap-1 bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 rounded-lg px-2.5 py-1 cursor-pointer"><X className="w-3.5 h-3.5" /> Exit preview</button>
             </div>
           )}
-          {children}
+          {moduleLocked ? (
+            <div className="min-h-[50vh] flex items-center justify-center">
+              <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full">
+                <div className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-rose-600/15 border border-rose-500/30 flex items-center justify-center"><Lock className="w-8 h-8 text-rose-400" /></div>
+                <h1 className="text-2xl font-extrabold text-white">{moduleLabel(currentModule)} Locked</h1>
+                <p className="text-zinc-400 mt-2 text-sm">The server owner has locked this module. Use another section from the sidebar, or check back later.</p>
+              </div>
+            </div>
+          ) : children}
         </div>
       </main>
     </div>

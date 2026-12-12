@@ -10,7 +10,17 @@ export const dynamic = 'force-dynamic';
 // on first use after this deploy, then deleted.
 export async function GET(request) {
   const userCookie = request.cookies.get('discord_user');
-  if (!userCookie) return NextResponse.json({ user: null, role: null });
+  if (!userCookie) {
+    // Signed-out visitors (public pages) still need Web Control lock
+    // state so the shell can show the lock screen when the site is locked.
+    let webControl = { siteLocked: false, lockedModules: [] };
+    try {
+      const API0 = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
+      const r = await fetch(`${API0}/api/webcontrol/status`, { cache: 'no-store' });
+      if (r.ok) { const d = await r.json(); webControl = { siteLocked: !!d.siteLocked, lockedModules: Array.isArray(d.lockedModules) ? d.lockedModules : [] }; }
+    } catch {}
+    return NextResponse.json({ user: null, role: null, webControl });
+  }
   let user;
   try {
     user = JSON.parse(userCookie.value);
@@ -26,6 +36,7 @@ export async function GET(request) {
   let canManageDiscordStaff = false;
   let highRankAccess = false;
   let canAccessTrainings = false;
+  let webControl = { siteLocked: false, lockedModules: [] };
 
   let sessionToken = request.cookies.get('aksrp_session')?.value || null;
   const legacyToken = request.cookies.get('discord_token')?.value || null;
@@ -54,6 +65,7 @@ export async function GET(request) {
         canManageDiscordStaff = !!data.canManageDiscordStaff;
         highRankAccess = !!data.highRankAccess;
         canAccessTrainings = !!data.canAccessTrainings;
+        webControl = data.webControl || webControl;
         if (!sessionToken && legacyToken) {
           const jwt = await exchangeDiscordToken(legacyToken);
           if (jwt) migrated = jwt;
@@ -64,7 +76,7 @@ export async function GET(request) {
     }
   }
 
-  const resp = touchSessionCookies(NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, canManageDiscordStaff, highRankAccess, canAccessTrainings }), request);
+  const resp = touchSessionCookies(NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, canManageDiscordStaff, highRankAccess, canAccessTrainings, webControl }), request);
   if (migrated) {
     resp.cookies.set('aksrp_session', migrated, cookieOptsFor(request));
     resp.cookies.delete('discord_token');

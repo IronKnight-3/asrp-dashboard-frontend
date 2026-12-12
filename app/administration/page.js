@@ -4,12 +4,13 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown, Globe,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import HandbookSection from "@/components/HandbookSection";
 import GiveawayAdminTab from "@/components/GiveawayAdmin";
+import WebControlAdminTab from "@/components/WebControlAdmin";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
@@ -59,7 +60,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "analytics", label: "Analytics", icon: BarChart3 },
     { id: "handbook", label: "Handbook", icon: BookOpen },
     { id: "preview", label: "Role Preview", icon: Eye },
-    ...(isServerOwner ? [{ id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
+    ...(isServerOwner ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
     <div className="flex gap-1.5 flex-wrap">
@@ -93,7 +94,7 @@ export default function AdministrationPage() {
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview", "webcontrol"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
@@ -152,6 +153,7 @@ export default function AdministrationPage() {
       {tab === "hints" && <HintsTab />}
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "handbook" && <HandbookSection area="administration" heading="Administration Handbook" description="Administration handbooks — created and edited by Administration, readable by everyone with Administration access." />}
+      {tab === "webcontrol" && isServerOwner && <WebControlAdminTab />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
       {tab === "preview" && <RolePreviewTab />}
     </div>
