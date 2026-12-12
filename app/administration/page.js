@@ -2727,6 +2727,13 @@ const APPLICATION_TYPE_OPTIONS = [
         <div className="flex items-start justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-white font-extrabold flex items-center gap-2"><Crown className="w-5 h-5 text-amber-400" /> Bot Control — server owner only</h2>
+            {meta?.bot && (
+              <p className="text-zinc-400 text-xs mt-1">
+                Running bot: <b className="text-zinc-200">{meta.bot.version ? <code className="font-mono">{meta.bot.version}</code> : "version unknown"}</b>
+                {meta.bot.startedAt && <> · started {new Date(meta.bot.startedAt).toLocaleString()}</>}
+                {meta.bot.heartbeatAt && <> · last heartbeat {new Date(meta.bot.heartbeatAt).toLocaleTimeString()}</>}
+              </p>
+            )}
             <p className="text-zinc-500 text-xs mt-1 max-w-2xl">
               Everything here is enforced by the bot itself (checked on every interaction, refreshed every ~30 seconds). <b className="text-zinc-300">You, as server owner, bypass maintenance and all disables.</b> Turning maintenance on makes the bot answer commands/buttons with a maintenance embed instead of running them.
             </p>

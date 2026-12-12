@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Search, FolderSearch, ShieldAlert, FileWarning, Ticket, Scale, CalendarOff, Clock, Gavel, UserX, Eye, Gamepad2 } from "lucide-react";
+import { Search, FolderSearch, ShieldAlert, FileWarning, Ticket, Scale, CalendarOff, Clock, Gavel, UserX, Eye, Gamepad2, History } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
@@ -45,6 +45,7 @@ export default function DossierPage() {
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
   const [dossier, setDossier] = useState(null);
+  const [timeline, setTimeline] = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -64,12 +65,13 @@ export default function DossierPage() {
   };
 
   const loadDossier = async (id) => {
-    setLoading(true);
+    setLoading(true); setTimeline(null);
     try {
       const r = await apiFetch(`/api/management/dossier/${id}`);
       const d = await r.json();
       if (d.error) throw new Error(d.error);
       setDossier(d);
+      apiFetch(`/api/management/dossier/${id}/timeline`).then(r2 => r2.json()).then(t => setTimeline(Array.isArray(t.events) ? t.events : [])).catch(() => setTimeline([]));
     } catch (e) { notify(e.message, "error"); }
     finally { setLoading(false); }
   };
@@ -173,6 +175,10 @@ export default function DossierPage() {
 
           <Section icon={Clock} title="Recent shifts" count={(dossier.recentShifts || []).length}>
             {(dossier.recentShifts || []).map((s, ix) => <Row key={ix} title={fmtMins(s.durationMs)} sub={`Started ${fmtDate(s.startedAt)}`} right={s.status} />)}
+          </Section>
+
+          <Section icon={History} title="Timeline" count={timeline?.length || 0} empty={timeline === null ? "Loading timeline…" : "No events on record."}>
+            {(timeline || []).map((e, ix) => <Row key={ix} title={`${e.kind}${e.title ? ` — ${e.title}` : ""}`} sub={e.detail} right={fmtDate(e.at)} />)}
           </Section>
         </div>
       )}

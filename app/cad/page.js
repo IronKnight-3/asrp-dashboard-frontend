@@ -731,12 +731,27 @@ export default function CadPage() {
   const hasCiv = chars.some((c) => c.division === "civ");
   const canAdmin = !!(access?.isMgmt || (access?.headOf || []).length);
 
-  // Default tab
+  // Default tab: last board used (server-side CAD preference) first
   useEffect(() => {
     if (tab) return;
-    if (boardDivs.length) setTab(boardDivs[0]);
+    if (access?.lastBoard && boardDivs.includes(access.lastBoard)) setTab(access.lastBoard);
+    else if (boardDivs.length) setTab(boardDivs[0]);
     else if (hasCiv) setTab("civmine");
-  }, [tab, boardDivs, hasCiv]);
+  }, [tab, boardDivs, hasCiv, access?.lastBoard]);
+
+  // Remember the board so CAD reopens on it next visit.
+  useEffect(() => {
+    if (tab && DIVS.includes(tab)) {
+      j("/api/cad/me/preferences", { method: "PATCH", body: JSON.stringify({ lastBoard: tab }) }).catch(() => {});
+    }
+  }, [tab]);
+
+  // Preselect the character signed into last time (PIN still required).
+  useEffect(() => {
+    if (!loginCharId && access?.lastCharacterId && chars.some((c) => String(c._id) === String(access.lastCharacterId))) {
+      setLoginCharId(String(access.lastCharacterId));
+    }
+  }, [access, chars, loginCharId]);
 
   const loadPanics = useCallback(async () => {
     try {
@@ -832,6 +847,7 @@ export default function CadPage() {
       localStorage.setItem("aksrp-cad-token", d.token);
       localStorage.setItem("aksrp-cad-character", JSON.stringify(d.character));
       setSession(sess);
+      j("/api/cad/me/preferences", { method: "PATCH", body: JSON.stringify({ lastCharacterId: String(d.character._id || loginCharId), lastBoard: d.character.division !== "civ" ? d.character.division : undefined }) }).catch(() => {});
       setLoginPin("");
       notify(`Logged in as ${d.character.callsign} · ${d.character.name}`);
       loadAccess();
