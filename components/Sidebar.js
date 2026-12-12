@@ -121,7 +121,6 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "Appeals & User Reports", href: "/appeals", icon: Scale, roles: EVERYONE },
       { name: "Report Player", href: "/report", icon: Flag, roles: EVERYONE },
       { name: "Giveaways", href: "/giveaways", icon: Gift, roles: EVERYONE },
-      { name: "Server Status", href: "/status", icon: Activity, roles: STAFF },
     ]},
     { id: "staff", label: "Staff", items: [
       { name: "Staff Panel", kind: "group", icon: Users, roles: STAFF, children: [

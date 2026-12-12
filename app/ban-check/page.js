@@ -42,9 +42,9 @@ export default function BanCheckPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#09090b] text-white flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-rose-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="relative w-full max-w-md space-y-4">
+    <main className="min-h-screen bg-[#09090b] text-white relative overflow-hidden">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-rose-600/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="relative w-full max-w-xl mx-auto px-4 pt-12 pb-16 space-y-4">
         <div className="text-center">
           <img src="/logo.svg" alt="Arkansas State Roleplay" className="w-16 h-16 mx-auto mb-3 rounded-2xl" />
           <h1 className="text-2xl font-extrabold tracking-tight flex items-center justify-center gap-2"><ShieldCheck className="w-6 h-6 text-rose-500" /> Ban Status Check</h1>

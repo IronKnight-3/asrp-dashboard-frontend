@@ -1,12 +1,19 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Gamepad2, Users, Clock, Shield, RefreshCw, Lock, Globe,
-  TriangleAlert, KeyRound, UserCheck, Coffee, Check, Pencil,
+  TriangleAlert, KeyRound, UserCheck, Coffee, Check, Pencil, Activity, Server, Database,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 import { isMemberRole } from "@/lib/roles";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
+function fmtUptime(sec) {
+  if (typeof sec !== "number") return "—";
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
 
 // Community-facing page (Discord Member role — staff can view it too):
 // live ER:LC session status, quick-join link, a bit about the server, and
@@ -15,6 +22,8 @@ export default function PlayPage() {
   const [role, setRole] = useState(null);
   const [roleChecked, setRoleChecked] = useState(false);
   const [status, setStatus] = useState(null);
+  const [sys, setSys] = useState(null);
+  const [sysChecked, setSysChecked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [tzOptions, setTzOptions] = useState([]);
   const [form, setForm] = useState({ timezone: "", activeStart: 10, activeEnd: 22 });
@@ -36,6 +45,19 @@ export default function PlayPage() {
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
   }, []);
+
+  const loadSys = useCallback(() => {
+    fetch(`${API_URL}/api/status`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setSys(d); })
+      .catch(() => {})
+      .finally(() => setSysChecked(true));
+  }, []);
+  useEffect(() => {
+    loadSys();
+    const t = setInterval(loadSys, 30000);
+    return () => clearInterval(t);
+  }, [loadSys]);
 
   useEffect(() => {
     try { setTzOptions(Intl.supportedValuesOf("timeZone")); } catch { setTzOptions([]); }
@@ -128,7 +150,7 @@ export default function PlayPage() {
               <span className={`w-2 h-2 rounded-full ${online ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
               {loading && !status ? "Checking…" : online ? "Session Online" : "No Session"}
             </span>
-            <button onClick={() => { setLoading(true); load(); }} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white p-2 rounded-lg transition-all active:scale-[0.95]" title="Refresh status">
+            <button onClick={() => { setLoading(true); load(); loadSys(); }} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white p-2 rounded-lg transition-all active:scale-[0.95]" title="Refresh status">
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>
@@ -247,6 +269,30 @@ export default function PlayPage() {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* System status — same service as the public /status page, in-flow here */}
+      <div className="card p-6">
+        <h2 className="text-white font-bold flex items-center gap-2 mb-1"><Activity className="w-5 h-5 text-rose-400" /> System status</h2>
+        <p className="text-zinc-500 text-xs mb-4">Dashboard + database health{sys?.at ? ` · checked ${new Date(sys.at).toLocaleString()}` : ""} · auto-refreshes every 30 seconds.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
+            <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Server className="w-3.5 h-3.5" /> Dashboard API</p>
+            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys ? "text-emerald-400" : sysChecked ? "text-rose-400" : "text-zinc-400"}`}>{sys ? "Online" : sysChecked ? "Unreachable" : "Checking…"}</p>
+          </div>
+          <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
+            <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> API uptime</p>
+            <p className="text-sm font-extrabold mt-1.5 text-white truncate">{fmtUptime(sys?.apiUptimeSec)}</p>
+          </div>
+          <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
+            <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Database className="w-3.5 h-3.5" /> Database</p>
+            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys?.mongoConnected ? "text-emerald-400" : sys ? "text-rose-400" : "text-zinc-400"}`}>{sys ? (sys.mongoConnected ? "Connected" : "Disconnected") : "—"}</p>
+          </div>
+          <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
+            <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Gamepad2 className="w-3.5 h-3.5" /> ER:LC server</p>
+            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys?.erlc ? "text-emerald-400" : "text-zinc-400"}`} title={sys?.erlc?.name || ""}>{sys?.erlc?.name || (sys ? "Offline / no session" : "—")}</p>
           </div>
         </div>
       </div>
