@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -1229,6 +1229,79 @@ const _mdLite = (s) => _escHtml(s)
   .replace(/\n/g, "<br/>");
 const _embedLimit = (used, max) => Math.max(0, max - used);
 
+function _hexToHsv(hex) {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || "").trim());
+  if (!m) return { h: 345, s: 83, v: 96 };
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) { if (max === r) h = ((g - b) / d) % 6; else if (max === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  return { h, s: max ? (d / max) * 100 : 0, v: max * 100 };
+}
+function _hsvToHex(h, s, v) {
+  s /= 100; v /= 100;
+  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+  const to = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+const EMBED_COLOR_PRESETS = ["#f43f5e", "#e11d48", "#f59e0b", "#fee75c", "#57f287", "#1abc9c", "#38bdf8", "#5865f2", "#8b5cf6", "#eb459e", "#ffffff", "#9ca3af", "#4b5563", "#111827", "#000000", "#7c2d12"];
+function EmbedColorPicker({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [hexText, setHexText] = useState(value || "#f43f5e");
+  const valid = /^#[0-9a-fA-F]{6}$/.test(String(value || ""));
+  const hsv = _hexToHsv(valid ? value : "#f43f5e");
+  useEffect(() => { setHexText(value || ""); }, [value]);
+  const apply = (h, s, v) => onChange(_hsvToHex(Math.max(0, Math.min(360, h)), Math.max(0, Math.min(100, s)), Math.max(0, Math.min(100, v))));
+  const startDrag = (mode) => (e) => {
+    e.preventDefault();
+    const el = e.currentTarget;
+    const move = (ev) => {
+      const rect = el.getBoundingClientRect();
+      const px = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      const py = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+      if (mode === "sv") apply(hsv.h, px * 100, (1 - py) * 100); else apply(px * 360, hsv.s, hsv.v);
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    move(e);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 bg-[#09090b] border border-zinc-800 hover:border-zinc-600 rounded-xl pl-1.5 pr-3 py-1.5 transition-all cursor-pointer">
+        <span className="w-8 h-8 rounded-lg border border-white/15 shrink-0" style={{ backgroundColor: valid ? value : "#f43f5e" }} />
+        <span className="text-white text-xs font-mono font-bold">{valid ? value.toLowerCase() : "#f43f5e"}</span>
+        <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute left-0 top-full mt-2 z-50 w-[252px] rounded-2xl border border-white/10 bg-[#121214] p-3 shadow-2xl shadow-black/70">
+            <div className="relative h-[150px] rounded-lg cursor-crosshair touch-none border border-white/10" onPointerDown={startDrag("sv")} style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h}, 100%, 50%)` }}>
+              <div className="absolute w-3.5 h-3.5 rounded-full border-2 border-white shadow-md shadow-black/50 pointer-events-none" style={{ left: `calc(${hsv.s}% - 7px)`, top: `calc(${100 - hsv.v}% - 7px)` }} />
+            </div>
+            <div className="relative h-3.5 rounded-full mt-3 cursor-pointer touch-none border border-white/10" onPointerDown={startDrag("hue")} style={{ background: "linear-gradient(to right,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%)" }}>
+              <div className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border-2 border-white shadow-md shadow-black/50 pointer-events-none" style={{ left: `calc(${(hsv.h / 360) * 100}% - 7px)` }} />
+            </div>
+            <div className="flex items-center gap-2 mt-3">
+              <span className="w-8 h-8 rounded-lg border border-white/15 shrink-0" style={{ backgroundColor: valid ? value : "#f43f5e" }} />
+              <input value={hexText} onChange={(e) => { const t = e.target.value; if (/^#?[0-9a-fA-F]{0,6}$/.test(t)) { setHexText(t); if (/^#?[0-9a-fA-F]{6}$/.test(t)) onChange(t.startsWith("#") ? t.toLowerCase() : `#${t.toLowerCase()}`); } }} onKeyDown={(e) => { if (e.key === "Enter") setOpen(false); }} placeholder="#f43f5e" spellCheck={false} className="flex-1 min-w-0 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono focus:outline-none focus:border-rose-500/50" />
+              <button type="button" onClick={() => setOpen(false)} className="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer shrink-0">Done</button>
+            </div>
+            <div className="grid grid-cols-8 gap-1.5 mt-3">
+              {EMBED_COLOR_PRESETS.map((c) => (
+                <button key={c} type="button" title={c} onClick={() => onChange(c)} className={`h-6 rounded-md border cursor-pointer transition-all ${valid && value.toLowerCase() === c ? "border-white ring-1 ring-white/60" : "border-white/15 hover:border-white/40"}`} style={{ backgroundColor: c }} />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 function EmbedEditorTab() {
   const blank = { content: "", title: "", description: "", color: "#f43f5e", url: "", authorName: "", authorUrl: "", authorIconUrl: "", footerText: "", footerIconUrl: "", thumbnailUrl: "", imageUrl: "", timestamp: false, fields: [{ name: "", value: "", inline: false }] };
   const [form, setForm] = useState(blank);
@@ -1361,15 +1434,7 @@ function EmbedEditorTab() {
         <div className="flex flex-wrap items-center gap-4">
           <div>
             {lbl("Sidebar / accent colour")}
-            <div className="flex items-center gap-2">
-              <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e"} onChange={(e) => set("color", e.target.value)} className="w-10 h-9 rounded-lg bg-black/40 border border-white/10 cursor-pointer" />
-              <input value={form.color} onChange={(e) => set("color", e.target.value)} placeholder="#f43f5e" className={`${INPUT} !w-28 font-mono`} />
-            </div>
-            <div className="flex items-center gap-1.5 mt-2">
-              {["#f43f5e", "#f59e0b", "#38bdf8", "#10b981", "#8b5cf6", "#ffffff", "#111827"].map((c) => (
-                <button key={c} onClick={() => set("color", c)} title={c} className={`w-6 h-6 rounded-md border cursor-pointer transition-all ${String(form.color).toLowerCase() === c ? "border-white ring-1 ring-white/50" : "border-white/15 hover:border-white/40"}`} style={{ backgroundColor: c }} />
-              ))}
-            </div>
+            <EmbedColorPicker value={form.color} onChange={(c) => set("color", c)} />
           </div>
           <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer mt-4">
             <input type="checkbox" checked={form.timestamp} onChange={(e) => set("timestamp", e.target.checked)} className="accent-rose-500 w-4 h-4" /> Add timestamp
