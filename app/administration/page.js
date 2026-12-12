@@ -9,6 +9,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import HandbookSection from "@/components/HandbookSection";
+import DiscordMarkdown from "@/components/DiscordMarkdown";
 import GiveawayAdminTab from "@/components/GiveawayAdmin";
 import WebControlAdminTab from "@/components/WebControlAdmin";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
@@ -2317,7 +2318,13 @@ function ChangelogAdminTab() {
               <option value="update">Update</option><option value="event">Event</option><option value="fix">Fix</option><option value="announcement">Announcement</option>
             </select>
           </div>
-          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder="What changed? Plain text, line breaks are kept." className={`${INPUT} min-h-[110px]`} required />
+          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"What changed? Discord markdown works here: **bold**, *italic*, > quote, - lists, `code`, ||spoiler||, <:emoji:id>."} className={`${INPUT} min-h-[110px] font-mono text-[13px]`} required />
+          {form.body.trim() && (
+            <div className="bg-black/40 border border-white/10 rounded-xl p-4">
+              <p className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-500 mb-2">Live preview (Discord styling)</p>
+              <DiscordMarkdown text={form.body} />
+            </div>
+          )}
           <div className="flex items-center gap-4 flex-wrap">
             <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer"><input type="checkbox" checked={form.pinned} onChange={(e) => setForm({ ...form, pinned: e.target.checked })} className="accent-rose-600 w-4 h-4" /> Pinned</label>
             <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} className="accent-rose-600 w-4 h-4" /> Published (visible now)</label>

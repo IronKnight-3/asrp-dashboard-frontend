@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ScrollText, Pin, Megaphone, CalendarClock, Wrench, Sparkles, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import DiscordMarkdown from "@/components/DiscordMarkdown";
 
 // Public changelog — no login required. Lists published entries from
 // GET /api/public/changelog (managed in Administration → Changelog).
@@ -50,7 +51,7 @@ export default function ChangelogPage() {
                 <span className="text-zinc-500 text-xs ml-auto">{e.createdAt ? new Date(e.createdAt).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : ""}</span>
               </div>
               <h2 className="text-white font-extrabold text-lg mt-2.5">{e.title}</h2>
-              <div className="text-zinc-300 text-sm leading-relaxed mt-1.5 whitespace-pre-wrap break-words">{e.body}</div>
+              <div className="mt-1.5"><DiscordMarkdown text={e.body} /></div>
             </article>
           );
         })}
