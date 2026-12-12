@@ -1,38 +1,51 @@
 import { NextResponse } from 'next/server';
-import { touchSessionCookies } from '@/lib/sessionCookies';
+import { touchSessionCookies, cookieOptsFor } from '@/lib/sessionCookies';
+import { nearExpiry, refreshSessionToken, exchangeDiscordToken } from '@/lib/sessionToken';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function POST(req) {
-  const accessToken = req.cookies.get('discord_token')?.value;
-  if (!accessToken) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-
   const { path, method, body, cadToken } = await req.json().catch(() => ({}));
   // Only ever proxy to our own API surface — never an arbitrary URL/path.
   if (!path || typeof path !== 'string' || !/^\/api\/[A-Za-z0-9\/_\-.]+$/.test(path) || path.includes('..') || /%2e/i.test(path)) {
     return touchSessionCookies(NextResponse.json({ error: 'Invalid API path' }, { status: 400 }), req);
   }
+
+  // Credential: our own aksrp_session JWT. Legacy browsers still carrying a
+  // raw `discord_token` cookie are exchanged once here, the JWT overwrites
+  // the cookie, and the Discord token cookie is deleted (migration).
+  let sessionToken = req.cookies.get('aksrp_session')?.value || null;
+  const legacyToken = req.cookies.get('discord_token')?.value || null;
+  if (!sessionToken && !legacyToken) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+
   const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
+  let migrated = null;
+
+  const finish = (resp) => {
+    const out = touchSessionCookies(resp, req);
+    if (migrated) {
+      out.cookies.set('aksrp_session', migrated, cookieOptsFor(req));
+      out.cookies.delete('discord_token');
+    }
+    return out;
+  };
 
   try {
-    const authRes = await fetch(`${API}/api/auth/exchange`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-
-    if (!authRes.ok) {
-      const errText = await authRes.text();
-      return touchSessionCookies(NextResponse.json({ error: `Backend Auth Error: ${errText}` }, { status: 403 }), req);
+    if (!sessionToken) {
+      sessionToken = await exchangeDiscordToken(legacyToken);
+      if (!sessionToken) return finish(NextResponse.json({ error: 'Backend Auth Error: session exchange failed' }, { status: 403 }));
+      migrated = sessionToken;
+    } else if (nearExpiry(sessionToken)) {
+      const fresh = await refreshSessionToken(sessionToken);
+      if (fresh) { sessionToken = fresh; migrated = fresh; }
     }
-    
-    const { token } = await authRes.json();
 
     const backendRes = await fetch(`${API}${path}`, {
       method: method || 'GET',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${sessionToken}`,
         ...(cadToken ? { 'x-cad-token': String(cadToken) } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -43,12 +56,12 @@ export async function POST(req) {
     try {
       data = JSON.parse(text);
     } catch {
-      return touchSessionCookies(NextResponse.json({ error: `Backend Error: ${text.slice(0, 50) || 'Empty Response'}` }, { status: backendRes.status }), req);
+      return finish(NextResponse.json({ error: `Backend Error: ${text.slice(0, 50) || 'Empty Response'}` }, { status: backendRes.status }));
     }
 
-    return touchSessionCookies(NextResponse.json(data, { status: backendRes.status }), req);
+    return finish(NextResponse.json(data, { status: backendRes.status }));
 
   } catch (error) {
-    return touchSessionCookies(NextResponse.json({ error: `Proxy Error: ${error.message}` }, { status: 500 }), req);
+    return finish(NextResponse.json({ error: `Proxy Error: ${error.message}` }, { status: 500 }));
   }
 }

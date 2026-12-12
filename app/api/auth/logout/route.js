@@ -9,6 +9,7 @@ export async function GET(request) {
   
   response.cookies.delete('discord_user');
   response.cookies.delete('discord_token');
+  response.cookies.delete('aksrp_session');
   response.cookies.delete('discord_role');
   
   return response;
