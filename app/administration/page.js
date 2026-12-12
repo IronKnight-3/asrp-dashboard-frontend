@@ -1940,8 +1940,14 @@ function DiscordTab({ isServerOwner }) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="card p-5">
           <h3 className="text-white font-extrabold flex items-center gap-2"><Lock className="w-5 h-5 text-rose-400" /> Lockdown</h3>
-          <p className="text-zinc-500 text-xs mt-1 mb-3">Stops everyone sending messages in all text channels (except staff-log channels). Unlocking restores the exact permissions from before.</p>
-          <p className="text-zinc-300 text-xs mb-3">Snapshots saved: <b className="text-white tabular-nums">{status?.lockedChannels ?? "—"}</b> channels</p>
+          <p className="text-zinc-500 text-xs mt-1 mb-3">Stops everyone sending messages in all text channels (except ticket-category channels). Before locking, each channel's exact permissions are backed up as a snapshot; unlocking restores them.</p>
+          {(status?.lockedChannels ?? 0) > 0 ? (
+            <p className="text-amber-300 text-xs mb-3">Snapshots saved: <b className="text-white tabular-nums">{status.lockedChannels}</b> {status.lockedChannels === 1 ? "channel" : "channels"} — a lockdown is active or was left unfinished. Press Unlock to restore exactly those channels and clear the snapshots.
+              {status.snapshotChannelIds?.length > 0 && <span className="block mt-1 font-mono text-[11px] text-amber-200/70 break-all">Channel IDs: {status.snapshotChannelIds.join(", ")}</span>}
+            </p>
+          ) : (
+            <p className="text-zinc-300 text-xs mb-3">No lockdown active — 0 snapshots saved. Locking is safe: original permissions are backed up first and can never be overwritten by re-locking.</p>
+          )}
           <div className="flex gap-1.5 flex-wrap">
             <button disabled={!!busy} onClick={async () => { if (await confirmAction({ title: "Put the whole Discord on lockdown?", message: "Nobody will be able to send messages until you unlock. Ticket channels in the excluded category stay usable.", confirmText: "Lock down", danger: true })) actuator("lockdown-lock", "/api/admin/discord/lockdown", { action: "lock" }, (d) => `Locked ${d.modified} channels.`); }} className={BTN_RED}>Lock server</button>
             <button disabled={!!busy} onClick={async () => { if (await confirmAction({ title: "Unlock the server?", message: "Channel permissions will be restored to what they were before the lockdown.", confirmText: "Unlock", danger: true })) actuator("lockdown-unlock", "/api/admin/discord/lockdown", { action: "unlock" }, (d) => `Unlocked ${d.modified} channels.`); }} className={BTN_GREEN}>Unlock</button>
