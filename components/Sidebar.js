@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText, Download } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText, Download, Megaphone, TimerReset, Handshake, Zap, Bot, Globe, Clock, Target, FileText, TrendingUp, History, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -130,6 +130,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Licenses", href: "/licenses", icon: CreditCard },
         { name: "Businesses", href: "/businesses", icon: Store },
         { name: "Court", href: "/court", icon: Gavel },
+        { name: "CAD Admin", href: "/cad/admin", icon: Settings },
       ]},
     ]},
     { id: "community", label: "Community", items: [
@@ -164,17 +165,29 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     ]},
     { id: "management", label: "Management", items: [
       { name: "Management", kind: "group", icon: BarChart3, roles: MGMT, children: [
-        { name: "Overview", href: "/management", icon: BarChart3 },
-        { name: "Applications", href: "/management#applications", icon: ClipboardList },
+        { name: "Overview", href: "/management", icon: LayoutDashboard },
+        { name: "Tickets", href: "/management#tickets", icon: TicketCheck },
+        { name: "Duty", href: "/management#duty", icon: Clock },
+        { name: "Sessions", href: "/management#sessions", icon: Server },
+        { name: "Staff", href: "/management#staff", icon: Users },
         { name: "Infractions", href: "/management#infractions", icon: FileWarning },
-        { name: "Call Analytics", href: "/management#calls", icon: MapIcon },
-        { name: "Funnel", href: "/management#funnel", icon: BarChart3 },
+        { name: "Promotions", href: "/management#promotions", icon: TrendingUp },
+        { name: "Quotas", href: "/management#quotas", icon: Target },
         { name: "LOA", href: "/management#loa", icon: CalendarOff },
+        { name: "Audit", href: "/management#audit", icon: FileText },
+        { name: "Activity Heatmap", href: "/management#heatmap", icon: Activity },
+        { name: "Member Timeline", href: "/management#timeline", icon: Search },
+        { name: "Application Funnel", href: "/management#funnel", icon: BarChart3 },
+        { name: "Call Analytics", href: "/management#calls", icon: MapIcon },
+        { name: "Applications", href: "/management#applications", icon: ClipboardList },
+        { name: "Trainings", href: "/management#trainings", icon: GraduationCap },
         { name: "Staff Feedback", href: "/management#feedback", icon: Star },
         { name: "Handbook", href: "/management#handbook", icon: BookOpen },
+        { name: "Onboarding", href: "/management#onboarding", icon: UserCheck },
+        { name: "CAD Audit", href: "/management#auditcad", icon: History },
       ]},
       { name: "Discord Staff", kind: "group", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff, children: [
-        { name: "Overview", href: "/discord-staff", icon: Gavel },
+        { name: "Appeals & Reports", href: "/discord-staff#review", icon: Gavel },
         { name: "Infractions", href: "/discord-staff#infractions", icon: FileWarning },
         { name: "Promotions", href: "/discord-staff#promotions", icon: Medal },
         { name: "Ban Requests", href: "/discord-staff#banrequests", icon: ShieldAlert },
@@ -184,17 +197,24 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     { id: "administration", label: "Administration", items: [
       { name: "Administration", kind: "group", icon: Crown, roles: ["administration", "ownership"], children: [
         { name: "Overview", href: "/administration#overview", icon: Gauge },
-        { name: "Member Profiles", href: "/administration#members360", icon: Users },
-        { name: "Role Audit", href: "/administration#roleaudit", icon: ShieldAlert },
         { name: "Staff Activity", href: "/administration#activity", icon: Activity },
-        { name: "Verified Members", href: "/administration#verified", icon: BadgeCheck },
-        { name: "Tickets", href: "/administration#tickets", icon: TicketCheck },
+        { name: "Marketplace", href: "/administration#marketplace", icon: Megaphone },
+        { name: "Quotas", href: "/administration#quotas", icon: TimerReset },
         { name: "Discord", href: "/administration#discord", icon: Server },
         { name: "Embed Editor", href: "/administration#embed", icon: LayoutTemplate },
         { name: "Giveaways", href: "/administration#giveaways", icon: Gift },
+        { name: "Tickets", href: "/administration#tickets", icon: TicketCheck },
+        { name: "Verified Members", href: "/administration#verified", icon: BadgeCheck },
+        { name: "Member Profiles", href: "/administration#members360", icon: Users },
+        { name: "Role Audit", href: "/administration#roleaudit", icon: ShieldAlert },
+        { name: "Partnerships", href: "/administration#partnerships", icon: Handshake },
+        { name: "ER:LC Hints", href: "/administration#hints", icon: Zap },
         { name: "Analytics", href: "/administration#analytics", icon: BarChart3 },
+        { name: "Changelog", href: "/administration#changelog", icon: ScrollText },
         { name: "Handbook", href: "/administration#handbook", icon: BookOpen },
         { name: "Role Preview", href: "/administration#preview", icon: Eye },
+        { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner },
+        { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner },
       ]},
     ]},
   ];
@@ -205,7 +225,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   const pathModuleLocked = (href) => { if (!href || !lockedModules.length) return false; const m = moduleForPath(href.split("#")[0] || "/"); return !!m && lockedModules.includes(m); };
   for (const s of sections) {
     s.items = s.items.filter((t) => !pathModuleLocked(t.href));
-    for (const t of s.items) if (t.children) t.children = t.children.filter((c) => !pathModuleLocked(c.href));
+    for (const t of s.items) if (t.children) t.children = t.children.filter((c) => !pathModuleLocked(c.href) && (!c.flag || c.flag(user)));
   }
 
   // Non-staff members see ONLY Play, CAD, Suggestions, Appeals, Report Player
