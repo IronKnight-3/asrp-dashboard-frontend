@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Lightbulb, Lock, ThumbsUp, ThumbsDown, Send } from "lucide-react";
+import { Lightbulb, Lock, ThumbsUp, ThumbsDown, Send, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { notify } from "@/lib/dialog";
+import { notify, confirmAction } from "@/lib/dialog";
 import { isMemberRole } from "@/lib/roles";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -84,7 +84,23 @@ export default function SuggestionsPage() {
     finally { setBusyId(null); }
   };
 
+  const removeSuggestion = async (sg) => {
+    if (!(await confirmAction({ title: "Delete this suggestion?", message: `Delete ${sg.suggestionId} (${String(sg.content || "").slice(0, 80)}${String(sg.content || "").length > 80 ? "…" : ""})? It will be removed from the dashboard and the Discord suggestions board. This can't be undone.`, confirmText: "Delete", danger: true }))) return;
+    setBusyId(sg.suggestionId);
+    try {
+      const r = await apiFetch(`/api/suggestions/${encodeURIComponent(sg.suggestionId)}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.success !== false) {
+        setItems((prev) => prev.filter((x) => x.suggestionId !== sg.suggestionId));
+        if (denyFor === sg.suggestionId) { setDenyFor(null); setDenyReason(""); }
+        notify("Suggestion deleted.", "success");
+      } else notify(d.error || "Delete failed.", "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusyId(null); }
+  };
+
   const isOwnership = role === "ownership";
+  const canDeleteSuggestions = role === "administration" || role === "ownership";
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -124,6 +140,9 @@ export default function SuggestionsPage() {
                       <button disabled={busyId === sg.suggestionId} onClick={() => decide(sg, "approved")} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600/25 transition-all disabled:opacity-50 cursor-pointer">Approve</button>
                       <button disabled={busyId === sg.suggestionId} onClick={() => { setDenyFor(denyFor === sg.suggestionId ? null : sg.suggestionId); setDenyReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer">Deny</button>
                     </>
+                  )}
+                  {canDeleteSuggestions && (
+                    <button disabled={busyId === sg.suggestionId} onClick={() => removeSuggestion(sg)} className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/10 text-rose-300 border border-rose-600/25 hover:bg-rose-600 hover:text-white transition-all disabled:opacity-50 cursor-pointer ml-auto"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
                   )}
                 </div>
                 {denyFor === sg.suggestionId && (
