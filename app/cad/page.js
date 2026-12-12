@@ -266,6 +266,10 @@ export default function CadPage() {
 
   // ── Bodycam (screen-share recording; segments upload to the private channel) ──
   const [bcState, setBcState] = useState(null);
+  const [bcQueue, setBcQueue] = useState(null);
+  const [bcQueueFilter, setBcQueueFilter] = useState("unreviewed");
+  const [bcNoteDrafts, setBcNoteDrafts] = useState({});
+  const bcFilterRef = useRef("unreviewed");
   const [flags, setFlags] = useState({ warrants: [], bolos: [] });
   const [checkQ, setCheckQ] = useState("");
   const [checkRes, setCheckRes] = useState(null);
@@ -297,8 +301,22 @@ export default function CadPage() {
   async function loadBodycam(div) {
     if (!div || div === "civmine") { setBcState(null); return; }
     const d = await j(`/api/cad/bodycam?division=${div}`).catch(() => ({}));
-    if (d && !d.error) setBcState(d);
+    if (d && !d.error) { setBcState(d); if (d.canView) loadBcQueue(div); }
   }
+  async function loadBcQueue(div) {
+    if (!div || div === "civmine") return;
+    const d = await j(`/api/cad/bodycam/queue?division=${div}&status=${bcFilterRef.current}`).catch(() => ({}));
+    if (d && !d.error && d.canView) setBcQueue(d);
+  }
+  async function reviewBc(rec, status) {
+    const note = (bcNoteDrafts[rec._id] || "").trim();
+    const d = await j(`/api/cad/bodycam/${rec._id}/review`, { method: "PATCH", body: JSON.stringify({ status, note }) });
+    if (d.error) return notify(d.error, "error");
+    notify(status === "flagged" ? "Footage flagged for follow-up." : status === "reviewed" ? "Marked reviewed." : "Review reset.");
+    loadBcQueue(tabRef.current);
+    loadBodycam(tabRef.current);
+  }
+  useEffect(() => { bcFilterRef.current = bcQueueFilter; if (tabRef.current && tabRef.current !== "civmine") loadBcQueue(tabRef.current); }, [bcQueueFilter]);
   async function uploadBodycamBlob(blob, title) {
     const sess = sessionRef.current;
     if (!sess?.token) { notify("Log your character in to record bodycam."); return false; }
@@ -1153,7 +1171,7 @@ export default function CadPage() {
                   <div key={rec._id} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-white text-sm font-bold truncate">{rec.title}</p>
-                      <p className="text-zinc-500 text-[11px]">{rec.callsign} · {new Date(rec.createdAt).toLocaleString()} · {((rec.sizeBytes || 0) / 1048576).toFixed(1)} MB</p>
+                      <p className="text-zinc-500 text-[11px]">{rec.callsign} · {new Date(rec.createdAt).toLocaleString()} · {((rec.sizeBytes || 0) / 1048576).toFixed(1)} MB{rec.reviewStatus === 'flagged' && <span className="ml-1.5 text-red-300 font-bold">Flagged</span>}{rec.reviewStatus === 'reviewed' && <span className="ml-1.5 text-emerald-300 font-bold">Reviewed{rec.reviewedByName ? ` by ${rec.reviewedByName}` : ""}</span>}</p>
                     </div>
                     {(rec.urls || []).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/30 border border-white/10 text-[11px] font-bold text-zinc-200 shrink-0">Play{rec.urls.length > 1 ? ` part ${i + 1}` : ""}</a>))}
                   </div>
@@ -1163,6 +1181,37 @@ export default function CadPage() {
           ) : (
             <p className="text-zinc-500 text-xs">Restricted — footage is only visible to {bcState.minLevel != null ? `ranks level ${bcState.minLevel}+ in this division` : "department heads and management"}.{bcState.recordings?.length ? ` ${bcState.recordings.length} recording(s) on file.` : ""}</p>
           ))}
+          {bcState?.canView && bcQueue && (
+            <div className="border-t border-white/10 pt-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-white text-sm font-extrabold flex items-center gap-1.5 flex-1"><Eye className="w-4 h-4 text-rose-400" /> Review queue</p>
+                <select value={bcQueueFilter} onChange={(e) => setBcQueueFilter(e.target.value)} className={`${INPUT} !w-auto !py-1.5 text-xs`}>
+                  <option value="unreviewed">Unreviewed ({bcQueue.counts?.unreviewed ?? 0})</option>
+                  <option value="flagged">Flagged ({bcQueue.counts?.flagged ?? 0})</option>
+                  <option value="reviewed">Reviewed ({bcQueue.counts?.reviewed ?? 0})</option>
+                  <option value="all">All ({bcQueue.counts?.total ?? 0})</option>
+                </select>
+              </div>
+              {(bcQueue.recordings || []).length === 0 ? (
+                <p className="text-zinc-600 text-xs italic">{bcQueueFilter === 'unreviewed' ? 'Queue clear \u2014 everything has been reviewed.' : 'Nothing here.'}</p>
+              ) : (bcQueue.recordings || []).map((rec) => (
+                <div key={rec._id} className={`flex flex-wrap items-center gap-2 bg-black/40 border rounded-xl px-3.5 py-2.5 ${rec.reviewStatus === 'flagged' ? 'border-red-500/40' : 'border-white/5'}`}>
+                  <div className="flex-1 min-w-[200px]">
+                    <p className="text-white text-sm font-bold truncate">{rec.title}{rec.partCount > 1 && <span className="text-zinc-500 text-[11px] font-semibold"> · {rec.partCount} parts</span>}</p>
+                    <p className="text-zinc-500 text-[11px]">{rec.callsign} · {rec.characterName} · {new Date(rec.createdAt).toLocaleString()} · {((rec.sizeBytes || 0) / 1048576).toFixed(1)} MB{rec.reviewStatus === 'flagged' && <span className="ml-1.5 text-red-300 font-bold">Flagged{rec.reviewedByName ? ` by ${rec.reviewedByName}` : ""}</span>}{rec.reviewStatus === 'reviewed' && <span className="ml-1.5 text-emerald-300 font-bold">Reviewed{rec.reviewedByName ? ` by ${rec.reviewedByName}` : ""}{rec.reviewedAt ? ` \u00b7 ${new Date(rec.reviewedAt).toLocaleDateString()}` : ""}</span>}</p>
+                    {rec.reviewNote && <p className="text-zinc-400 text-[11px] italic truncate">“{rec.reviewNote}”</p>}
+                  </div>
+                  {(rec.urls || []).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/30 border border-white/10 text-[11px] font-bold text-zinc-200 shrink-0">Play{rec.urls.length > 1 ? ` part ${i + 1}` : ""}</a>))}
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <input value={bcNoteDrafts[rec._id] || ""} onChange={(e) => setBcNoteDrafts((p) => ({ ...p, [rec._id]: e.target.value }))} placeholder="Review note (optional)" maxLength={500} className={`${INPUT} !w-44 !py-1.5 text-xs`} />
+                    {rec.reviewStatus !== 'reviewed' && <button onClick={() => reviewBc(rec, 'reviewed')} className="px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold">Reviewed ✓</button>}
+                    {rec.reviewStatus !== 'flagged' && <button onClick={() => reviewBc(rec, 'flagged')} className="px-2.5 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[11px] font-bold">Flag</button>}
+                    {rec.reviewStatus !== 'unreviewed' && <button onClick={() => reviewBc(rec, 'unreviewed')} className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-bold">Reset</button>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {bcState && !bcState.configured && <p className="text-amber-400 text-[11px]">Bodycam storage channel isn&apos;t configured yet — management can set it in CAD Admin (or via CAD_BODYCAM_CHANNEL_ID on the API).</p>}
         </div>
       )}

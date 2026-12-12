@@ -13,20 +13,23 @@ export default function CourtPage() {
   const [notJudge, setNotJudge] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState({}); // warrantId -> {charge, minutes}
+  const [division, setDivision] = useState("le");
+  const [backlog, setBacklog] = useState(null);
 
-  const load = async () => {
+  const load = async (div = division) => {
     setLoading(true);
     try {
-      const [p, h] = await Promise.all([
-        apiFetch("/api/cad/warrants/pending?division=le").then((r) => r.json()).catch(() => ({})),
-        apiFetch("/api/cad/warrants?division=le&status=history").then((r) => r.json()).catch(() => ({})),
+      const [p, h, b] = await Promise.all([
+        apiFetch(`/api/cad/warrants/pending?division=${div}`).then((r) => r.json()).catch(() => ({})),
+        apiFetch(`/api/cad/warrants?division=${div}&status=history`).then((r) => r.json()).catch(() => ({})),
+        apiFetch(`/api/cad/court/backlog?division=${div}`).then((r) => r.json()).catch(() => ({})),
       ]);
-      if (p.error) { setNotJudge(true); setPending([]); }
-      else { setNotJudge(false); setPending(p.warrants || []); }
+      if (p.error || b.error) { setNotJudge(true); setPending([]); setBacklog(null); }
+      else { setNotJudge(false); setPending(p.warrants || []); setBacklog(b); }
       setHistory(h.warrants || []);
     } finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [division]);
 
   async function decide(w, decision) {
     const charge = sel[w._id]?.charge || "";
@@ -56,6 +59,36 @@ export default function CourtPage() {
     load();
   }
 
+  async function clearHearing(w) {
+    const res = await apiFetch(`/api/cad/warrants/${w._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: null }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.error) return notify(d.error, "error");
+    notify(`Hearing cleared for ${w.subjectName}.`);
+    load();
+  }
+
+  const backlogRow = (w, tone) => (
+    <div key={w._id} className={`flex flex-wrap items-center gap-2 bg-black/40 rounded-xl px-3.5 py-2.5 border ${tone}`}>
+      <div className="flex-1 min-w-[190px]">
+        <p className="text-white text-sm font-extrabold">{w.subjectName}</p>
+        <p className="text-zinc-500 text-[11px]">{w.issuedByName ? `Requested by ${w.issuedByName} \u00b7 ` : ""}{w.createdAt ? new Date(w.createdAt).toLocaleDateString() : ""}{w.reason ? ` \u00b7 ${w.reason}` : ""}</p>
+      </div>
+      {w.hearingAt ? <span className="text-[11px] font-bold text-violet-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> {new Date(w.hearingAt).toLocaleString()}</span> : <span className="text-[11px] font-bold text-zinc-500">No hearing scheduled</span>}
+      {w.expiresAt && <span className="text-[11px] text-zinc-500">expires {new Date(w.expiresAt).toLocaleDateString()}</span>}
+      <span className="flex items-center gap-1.5 ml-auto">
+        <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className="bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1 text-zinc-100 text-xs" />
+        <button onClick={() => setHearing(w)} className="px-2 py-1 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold">Set hearing</button>
+        {w.hearingAt && <button onClick={() => clearHearing(w)} className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-bold">Clear</button>}
+      </span>
+    </div>
+  );
+  const backlogSection = (title, list, tone, empty) => (
+    <div className="space-y-2">
+      <h3 className="text-white text-sm font-extrabold">{title} ({list.length})</h3>
+      {list.length === 0 ? <p className="text-zinc-600 text-xs italic">{empty}</p> : list.map((w) => backlogRow(w, tone))}
+    </div>
+  );
+
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl">
       <div className="flex items-start justify-between flex-wrap gap-3">
@@ -63,7 +96,14 @@ export default function CourtPage() {
           <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3"><Gavel className="w-8 h-8 text-rose-400" /> Court</h1>
           <p className="text-zinc-400 mt-1">Warrant requests from LEO land here for a judge&apos;s signature. Signing can include charges and an immediate jail sentence.</p>
         </div>
-        <button onClick={load} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-bold"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        <div className="flex items-center gap-2">
+          <select value={division} onChange={(e) => setDivision(e.target.value)} className={`${INPUT} max-w-[190px]`}>
+            <option value="le">Law Enforcement court</option>
+            <option value="fd">Fire / EMS court</option>
+            <option value="dot">DOT court</option>
+          </select>
+          <button onClick={() => load()} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-bold"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        </div>
       </div>
 
       {notJudge ? (
@@ -91,6 +131,26 @@ export default function CourtPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {!notJudge && backlog && (
+        <div className="card p-5 space-y-4">
+          <div>
+            <h2 className="text-white font-extrabold">Court backlog</h2>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-200">Pending signature {backlog.counts?.pending ?? 0}</span>
+              <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-violet-500/15 border border-violet-500/30 text-violet-200">Upcoming hearings {backlog.counts?.upcoming ?? 0}</span>
+              <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-200">Overdue hearings {backlog.counts?.overdue ?? 0}</span>
+              <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-300">No hearing {backlog.counts?.noHearing ?? 0}</span>
+              <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200">Expiring ≤72h {backlog.counts?.expiring ?? 0}</span>
+              <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-300">Active warrants {backlog.counts?.active ?? 0}</span>
+            </div>
+          </div>
+          {backlogSection("Overdue hearings", backlog.overdueHearings || [], "border-rose-500/30", "Nothing overdue — every scheduled hearing is upcoming or cleared.")}
+          {backlogSection("Upcoming hearings", backlog.upcomingHearings || [], "border-violet-500/25", "No hearings scheduled.")}
+          {backlogSection("Active warrants without a hearing", backlog.activeNoHearing || [], "border-white/10", "Every active warrant has a hearing date.")}
+          {backlogSection("Expiring within 72 hours", backlog.expiringSoon || [], "border-amber-500/30", "No warrants expire soon.")}
         </div>
       )}
 
