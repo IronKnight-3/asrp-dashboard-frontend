@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -123,6 +123,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "Appeals & User Reports", href: "/appeals", icon: Scale, roles: EVERYONE },
       { name: "Report Player", href: "/report", icon: Flag, roles: EVERYONE },
       { name: "Giveaways", href: "/giveaways", icon: Gift, roles: EVERYONE },
+      { name: "Changelog", href: "/changelog", icon: ScrollText, roles: EVERYONE },
     ]},
     { id: "staff", label: "Staff", items: [
       { name: "Staff Panel", kind: "group", icon: Users, roles: STAFF, children: [
@@ -195,7 +196,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
 
   // Non-staff members see ONLY Play, CAD, Suggestions, Appeals, Report Player
   // — hard allowlist, so no flag-based items (High Ranks/Trainings/etc.) leak in.
-  const MEMBER_ALLOWED = new Set(["Play", "CAD", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways"]);
+  const MEMBER_ALLOWED = new Set(["Play", "CAD", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways", "Changelog"]);
   const itemVisible = (t) => (role === "member" ? MEMBER_ALLOWED.has(t.name) : (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user)));
   const childActive = (c) => {
     const idx = c.href.indexOf("#");
