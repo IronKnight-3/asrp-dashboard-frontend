@@ -111,7 +111,10 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "Report Player", href: "/report", icon: Flag, roles: EVERYONE },
     ]},
     { id: "staff", label: "Staff", items: [
-      { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
+      { name: "Staff Panel", kind: "group", icon: Users, roles: STAFF, children: [
+        { name: "Overview", href: "/staff", icon: Users },
+        { name: "Handbook", href: "/staff#handbook", icon: BookOpen },
+      ]},
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
       { name: "High Ranks", kind: "group", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess, children: [
         { name: "Overview", href: "/high-ranks", icon: Medal },
@@ -126,7 +129,6 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Handbook", href: "/trainings#handbook", icon: BookOpen },
       ]},
       { name: "Leaderboards", href: "/leaderboard", icon: Trophy, roles: STAFF },
-      { name: "Handbook", href: "/staff#handbook", icon: BookOpen, roles: STAFF },
     ]},
     { id: "management", label: "Management", items: [
       { name: "Management", kind: "group", icon: BarChart3, roles: MGMT, children: [
