@@ -213,8 +213,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Changelog", href: "/administration#changelog", icon: ScrollText },
         { name: "Handbook", href: "/administration#handbook", icon: BookOpen },
         { name: "Role Preview", href: "/administration#preview", icon: Eye },
-        { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner },
-        { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner },
+        { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
+        { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
       ]},
     ]},
   ];

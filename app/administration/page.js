@@ -44,7 +44,7 @@ const fmtDur = (mins) => {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 };
 
-function TabBar({ tab, setTab, isServerOwner }) {
+function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
   const tabs = [
     { id: "overview", label: "Overview", icon: Gauge },
     { id: "activity", label: "Staff Activity", icon: Activity },
@@ -63,7 +63,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "changelog", label: "Changelog", icon: ScrollText },
     { id: "handbook", label: "Handbook", icon: BookOpen },
     { id: "preview", label: "Role Preview", icon: Eye },
-    ...(isServerOwner ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
+    ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
     <div className="flex gap-1.5 flex-wrap">
@@ -91,6 +91,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
 export default function AdministrationPage() {
   const [role, setRole] = useState(null);
   const [isServerOwner, setIsServerOwner] = useState(false);
+  const [isDeveloper, setIsDeveloper] = useState(false);
   const [roleChecked, setRoleChecked] = useState(false);
   const [tab, setTab] = useState("overview");
 
@@ -117,6 +118,7 @@ export default function AdministrationPage() {
       .then((d) => {
         setRole(d.role || null);
         setIsServerOwner(!!d.isServerOwner);
+        setIsDeveloper(!!d.isDeveloper);
       })
       .catch(() => {})
       .finally(() => setRoleChecked(true));
@@ -140,7 +142,7 @@ export default function AdministrationPage() {
         </h1>
         <p className="text-zinc-400 mt-1">Server, staff, marketplace, quota, Discord and bot management — Ownership tier{isServerOwner ? ", Bot Control for the server owner" : ""}.</p>
       </div>
-      <TabBar tab={tab} setTab={(t) => { setTab(t); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} />
+      <TabBar tab={tab} setTab={(t) => { setTab(t); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} isDeveloper={isDeveloper} />
       {tab === "overview" && (<><WatchdogStats /><OverviewTab /></>)}
       {tab === "activity" && <StaffActivityTab />}
       {tab === "marketplace" && <MarketplaceTab />}
@@ -157,8 +159,8 @@ export default function AdministrationPage() {
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "changelog" && <ChangelogAdminTab />}
       {tab === "handbook" && <HandbookSection area="administration" heading="Administration Handbook" description="Administration handbooks — created and edited by Administration, readable by everyone with Administration access." />}
-      {tab === "webcontrol" && isServerOwner && <WebControlAdminTab />}
-      {tab === "botcontrol" && isServerOwner && <BotControlTab />}
+      {tab === "webcontrol" && (isServerOwner || isDeveloper) && <WebControlAdminTab isServerOwner={isServerOwner} />}
+      {tab === "botcontrol" && (isServerOwner || isDeveloper) && <BotControlTab />}
       {tab === "preview" && <RolePreviewTab />}
     </div>
   );

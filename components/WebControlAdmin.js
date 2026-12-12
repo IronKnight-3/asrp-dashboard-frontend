@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Globe, Lock, History, ShieldAlert, RefreshCw } from "lucide-react";
+import { Globe, Lock, History, ShieldAlert, RefreshCw, UserPlus, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 import { WEB_MODULES } from "@/lib/webControl";
@@ -39,7 +39,84 @@ const ACTION_LABEL = {
   modules_changed: "Modules Changed",
 };
 
-export default function WebControlAdminTab() {
+// Add another developer (physical server owner only — rendered only for
+// them): grants full website access like the owner (Web Control locks,
+// Bot Control, every page). Add/remove require the owner password; the
+// API verifies it server-side.
+function DevelopersSection() {
+  const [list, setList] = useState([]);
+  const [discordId, setDiscordId] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const inputCls = "rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/60";
+
+  const load = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/webcontrol/developers");
+      const d = await r.json().catch(() => ({}));
+      if (Array.isArray(d.developers)) setList(d.developers);
+    } catch {}
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const add = async () => {
+    const id = discordId.trim();
+    if (!/^\d{17,20}$/.test(id)) return notify("Enter a valid Discord user ID (17–20 digits).", "error");
+    if (!password) return notify("Enter the owner password to authorize.", "error");
+    setBusy(true);
+    try {
+      const r = await apiFetch("/api/webcontrol/developers", { method: "POST", body: JSON.stringify({ discordId: id, password }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      notify(`Developer added — ${id} now has full website access.`, "success");
+      setDiscordId("");
+      setPassword("");
+      load();
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusy(false); }
+  };
+
+  const remove = async (id) => {
+    if (!password) return notify("Enter the owner password first — it's required to remove a developer.", "error");
+    if (!(await confirmAction({ title: "Remove this developer?", message: `They will immediately lose full website access. Their Discord ID: ${id}`, confirmText: "Remove", danger: true }))) return;
+    setBusy(true);
+    try {
+      const r = await apiFetch(`/api/webcontrol/developers/${id}`, { method: "DELETE", body: JSON.stringify({ password }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      notify("Developer removed.", "success");
+      setPassword("");
+      load();
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className={CARD}>
+      <h3 className="text-white font-bold text-sm flex items-center gap-2"><UserPlus className="w-4 h-4 text-rose-400" /> Add another developer</h3>
+      <p className="text-zinc-500 text-xs mt-1">A developer gets the same website access as you: locking/unlocking the site and modules here, Bot Control, and every staff page. Only you — the Discord server owner — can add or remove developers, and the owner password is required either way.</p>
+      <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-2 mt-4">
+        <input value={discordId} onChange={(e) => setDiscordId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} placeholder="Discord user ID" inputMode="numeric" className={`${inputCls} font-mono`} />
+        <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" placeholder="Owner password" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+        <button onClick={add} disabled={busy} className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold rounded-lg px-4 py-2 cursor-pointer disabled:opacity-50"><UserPlus className="w-4 h-4" /> Add developer</button>
+      </div>
+      <div className="mt-4 space-y-1.5">
+        {list.length === 0 ? (
+          <p className="text-zinc-500 text-sm italic">No developers granted yet — only you have full access.</p>
+        ) : list.map((d) => (
+          <div key={d.discordId} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
+            <span className="font-mono text-sm text-zinc-100">{d.discordId}</span>
+            <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/30">Developer</span>
+            {d.createdAt && <span className="text-zinc-500 text-xs">added {new Date(d.createdAt).toLocaleString()}</span>}
+            <button onClick={() => remove(d.discordId)} disabled={busy} className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600/30 border border-rose-500/30 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-50"><Trash2 className="w-3.5 h-3.5" /> Remove</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function WebControlAdminTab({ isServerOwner = false }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -179,6 +256,7 @@ export default function WebControlAdminTab() {
           </div>
         )}
       </div>
+      {isServerOwner && <DevelopersSection />}
     </div>
   );
 }
