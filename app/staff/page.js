@@ -233,13 +233,28 @@ export default function StaffPage() {
     setLoading(false);
   };
 
-  const handleVoid = async (id) => {
-    if (!(await confirmAction({ title: "Void this punishment?", message: "This cannot be undone — the record will be permanently voided.", confirmText: "Void", danger: true }))) return;
+  const handleVoid = async (log) => {
+    const isActiveBan = log?.type === 'ban' && log?.status === 'active';
+    const who = log?.robloxUsername || log?.targetUsername || 'this player';
+    if (!(await confirmAction({
+      title: "Void this punishment?",
+      message: isActiveBan
+        ? `This cannot be undone. The record will be permanently voided AND ${who} will be unbanned in ER:LC.`
+        : "This cannot be undone — the record will be permanently voided.",
+      confirmText: isActiveBan ? "Void & unban" : "Void",
+      danger: true,
+    }))) return;
     setLoading(true);
     try {
-      const res = await apiFetch(`/api/erlc/punishments/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/erlc/punishments/${log._id}`, { method: 'DELETE' });
       const data = await res.json();
-      if (data.success) { fetchLogs(); notify("Punishment voided."); } else notify(data.error, "error");
+      if (data.success) {
+        fetchLogs();
+        if (data.unbanned) notify(`Punishment voided — ${who} unbanned in ER:LC.`, "success");
+        else if (data.otherActiveBan) notify(`Punishment voided — ${who} stays banned: another active ban remains.`);
+        else if (data.unbanError) notify(`Punishment voided, but the ER:LC unban failed: ${data.unbanError}`, "error");
+        else notify("Punishment voided.");
+      } else notify(data.error, "error");
     } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
@@ -613,7 +628,7 @@ export default function StaffPage() {
                       <button onClick={() => { setEditingLog(l); setEditReason(l.reason); }} disabled={l.status === 'voided'} className={`flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed ${hasAdminAccess ? "" : "hidden"}`}>
                         <Pencil className="w-3 h-3" /> Edit
                       </button>
-                      <button onClick={() => handleVoid(l._id)} disabled={l.status === 'voided'} className={`flex-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white py-1.5 rounded-lg text-xs font-bold transition-colors border border-rose-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${hasAdminAccess ? "" : "hidden"}`}>
+                      <button onClick={() => handleVoid(l)} disabled={l.status === 'voided'} className={`flex-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white py-1.5 rounded-lg text-xs font-bold transition-colors border border-rose-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${hasAdminAccess ? "" : "hidden"}`}>
                         <Trash2 className="w-3 h-3" /> Void
                       </button>
                       <button onClick={() => setViewingLog(l)} title="Case details" className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 p-1.5 rounded-lg transition-colors ml-auto">
