@@ -3,12 +3,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video } from "lucide-react";
+import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
 const ROSTER_STATUSES = ["active", "leave", "suspended", "terminated"];
 const STATUS_LABELS = { active: "Active", leave: "On Leave", suspended: "Suspended", terminated: "Terminated" };
+const CAD_PERMS = [
+  { key: "readReports", label: "Read reports", desc: "Can read all call reports on this board" },
+  { key: "viewBodycam", label: "View bodycam", desc: "Can watch bodycam footage even below the level floor" },
+  { key: "manageDeployments", label: "Manage deployments", desc: "Can send deployments (ping the team in Discord)" },
+];
 
 async function j(path, opts = {}) {
   const r = await apiFetch(path, opts);
@@ -22,7 +27,8 @@ export default function CadAdminPage() {
   const [ranks, setRanks] = useState([]);
   const [roster, setRoster] = useState([]);
   const [headInputs, setHeadInputs] = useState({});
-  const [rankForm, setRankForm] = useState({ name: "", level: "" });
+  const [rankForm, setRankForm] = useState({ name: "", level: "", permissions: [] });
+  const [depRoleInputs, setDepRoleInputs] = useState({ le: "", fd: "", dot: "" });
   const [rankEdits, setRankEdits] = useState({});
   const [rosterForm, setRosterForm] = useState({ discordId: "", rankId: "", status: "active", notes: "" });
   const [dispId, setDispId] = useState("");
@@ -37,6 +43,15 @@ export default function CadAdminPage() {
   useEffect(() => {
     if (state?.bodycamChannelId) setBcChannelInput(String(state.bodycamChannelId));
   }, [state?.bodycamChannelId]);
+  useEffect(() => {
+    if (state?.deploymentPingRoles) {
+      setDepRoleInputs({
+        le: (state.deploymentPingRoles.le || []).join(", "),
+        fd: (state.deploymentPingRoles.fd || []).join(", "),
+        dot: (state.deploymentPingRoles.dot || []).join(", "),
+      });
+    }
+  }, [state?.deploymentPingRoles]);
 
   const manageable = useMemo(() => {
     if (!state) return [];
@@ -109,12 +124,12 @@ export default function CadAdminPage() {
     if (!rankForm.name.trim()) return notify("Rank name is required.");
     setBusy("rank-add");
     try {
-      const body = { division: tab, name: rankForm.name.trim() };
+      const body = { division: tab, name: rankForm.name.trim(), permissions: rankForm.permissions };
       if (rankForm.level !== "") body.level = Number(rankForm.level);
       const d = await j("/api/cad/ranks", { method: "POST", body: JSON.stringify(body) });
       if (d.error) return notify(d.error);
       notify("Rank created.");
-      setRankForm({ name: "", level: "" });
+      setRankForm({ name: "", level: "", permissions: [] });
       loadTab(tab);
     } catch (e) { notify(e.message || "Could not create rank."); }
     finally { setBusy(""); }
@@ -177,6 +192,7 @@ export default function CadAdminPage() {
       const body = { name };
       const lvl = edit.level ?? rank.level;
       if (lvl !== "" && lvl != null) body.level = Number(lvl);
+      body.permissions = edit.perms ?? (Array.isArray(rank.permissions) ? rank.permissions : ["readReports"]);
       const d = await j(`/api/cad/ranks/${rank._id}`, { method: "PATCH", body: JSON.stringify(body) });
       if (d.error) return notify(d.error);
       notify("Rank updated.");
@@ -201,6 +217,18 @@ export default function CadAdminPage() {
       loadTab(tab);
     } catch (e) { notify(e.message || "Could not delete rank."); }
     finally { setBusy(""); }
+  }
+
+  async function saveDepRoles(div) {
+    const roleIds = String(depRoleInputs[div] || "").split(/[\s,]+/).map((s) => s.trim().replace(/<@&|>/g, "")).filter(Boolean);
+    if (!roleIds.length || roleIds.some((r) => !/^\d{17,20}$/.test(r))) return notify("Enter one or more valid role IDs (comma-separated), or leave the division defaults by re-saving them.", "error");
+    setBusy(`dep-${div}`);
+    try {
+      const d = await j("/api/cad/admin/deployment-roles", { method: "PATCH", body: JSON.stringify({ division: div, roleIds }) });
+      if (d.error) return notify(d.error, "error");
+      notify(`${DIV_LABELS[div]} deployment ping roles saved.`);
+      loadState();
+    } finally { setBusy(""); }
   }
 
   async function addRosterEntry() {
@@ -314,15 +342,29 @@ export default function CadAdminPage() {
           {/* Ranks */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <h2 className="font-semibold text-white flex items-center gap-2"><GraduationCap className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Ranks</h2>
+            <p className="text-xs text-zinc-400 mt-1">Tick each rank&apos;s permissions — roster members holding the rank get them in CAD. Department head &amp; management always have every permission. Ranks saved before permissions existed default to Read reports only until you re-save them.</p>
             <div className="mt-3 space-y-2">
               {ranks.length === 0 && <p className="text-sm text-zinc-400">No ranks yet — add the first one below (lowest level first).</p>}
               {ranks.map((r) => {
                 const edit = rankEdits[r._id] || {};
+                const rowPerms = edit.perms ?? (Array.isArray(r.permissions) ? r.permissions : ["readReports"]);
+                const togglePerm = (key, on) => {
+                  const next = on ? [...new Set([...rowPerms, key])] : rowPerms.filter((p) => p !== key);
+                  setRankEdits({ ...rankEdits, [r._id]: { ...edit, perms: next } });
+                };
                 return (
                   <div key={r._id} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
                     <span className="text-[11px] font-semibold rounded-full border border-zinc-700 bg-zinc-800/70 text-zinc-300 px-2 py-0.5 w-16 text-center shrink-0">LVL {r.level}</span>
                     <input value={edit.name ?? r.name} onChange={(e) => setRankEdits({ ...rankEdits, [r._id]: { ...edit, name: e.target.value } })} className={`${inpCls} flex-1 min-w-[140px]`} />
                     <input value={edit.level ?? r.level} onChange={(e) => setRankEdits({ ...rankEdits, [r._id]: { ...edit, level: e.target.value.replace(/[^\d]/g, "").slice(0, 3) } })} inputMode="numeric" className={`${inpCls} w-20`} title="Level (order)" />
+                    <div className="w-full flex flex-wrap gap-x-4 gap-y-1 pl-1">
+                      {CAD_PERMS.map((p) => (
+                        <label key={p.key} className="inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer" title={p.desc}>
+                          <input type="checkbox" checked={rowPerms.includes(p.key)} onChange={(e) => togglePerm(p.key, e.target.checked)} className="accent-rose-500 w-3.5 h-3.5" />
+                          {p.label}
+                        </label>
+                      ))}
+                    </div>
                     <button disabled={busy === `rank-${r._id}`} onClick={() => saveRank(r)} className="rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50">Save</button>
                     <button disabled={busy === `rank-${r._id}`} onClick={() => deleteRank(r)} className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 disabled:opacity-50" title="Delete rank"><Trash2 className="w-4 h-4" /></button>
                   </div>
@@ -333,6 +375,15 @@ export default function CadAdminPage() {
               <input value={rankForm.name} onChange={(e) => setRankForm({ ...rankForm, name: e.target.value })} placeholder="New rank name (e.g. Sergeant)" className={`${inpCls} flex-1 min-w-[160px]`} />
               <input value={rankForm.level} onChange={(e) => setRankForm({ ...rankForm, level: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} inputMode="numeric" placeholder="Level (optional)" className={`${inpCls} w-36`} />
               <button disabled={busy === "rank-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add rank</button>
+              <div className="w-full flex flex-wrap gap-x-4 gap-y-1 items-center">
+                <span className="text-xs text-zinc-500 font-semibold">Permissions for new rank:</span>
+                {CAD_PERMS.map((p) => (
+                  <label key={p.key} className="inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer" title={p.desc}>
+                    <input type="checkbox" checked={rankForm.permissions.includes(p.key)} onChange={(e) => setRankForm({ ...rankForm, permissions: e.target.checked ? [...rankForm.permissions, p.key] : rankForm.permissions.filter((x) => x !== p.key) })} className="accent-rose-500 w-3.5 h-3.5" />
+                    {p.label}
+                  </label>
+                ))}
+              </div>
             </form>
           </div>
 
@@ -381,6 +432,23 @@ export default function CadAdminPage() {
               </span>
             </div>
           </div>
+
+          {/* Deployment ping roles (management) */}
+          {state.isMgmt && (
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+              <h2 className="font-semibold text-white flex items-center gap-2"><Megaphone className="w-4 h-4 text-rose-400" /> Deployment ping roles</h2>
+              <p className="text-xs text-zinc-400 mt-1">Deployments post to the Discord channel <span className="font-mono text-zinc-300">{state.deploymentChannelId}</span> and ping these roles. Defaults are each team&apos;s CAD access roles — change them if the team that should be pinged differs (comma-separated role IDs, right-click a role in Discord → Copy Role ID).</p>
+              <div className="mt-3 space-y-2">
+                {["le", "fd", "dot"].map((d) => (
+                  <div key={d} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
+                    <span className="text-sm font-medium text-white w-40">{DIV_LABELS[d]}</span>
+                    <input value={depRoleInputs[d] || ""} onChange={(e) => setDepRoleInputs({ ...depRoleInputs, [d]: e.target.value })} placeholder="Role ID(s), comma-separated" className={`${inpCls} flex-1 min-w-[220px] font-mono`} />
+                    <button disabled={busy === `dep-${d}`} onClick={() => saveDepRoles(d)} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">Save</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Roster */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">

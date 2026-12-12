@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car } from "lucide-react";
+import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car, FileText, Link2, Megaphone, Trash2 } from "lucide-react";
 
 const INPUT = "w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-rose-500/60 placeholder:text-zinc-600 placeholder:font-sans";
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -20,6 +20,7 @@ const S_STYLES = {
 };
 const S_LABELS = { pending: "PENDING", dispatched: "DISPATCHED", enroute: "ENROUTE", onscene: "ON SCENE", closed: "CLOSED" };
 const sectorLabel = (t) => `text-[10px] font-mono font-bold tracking-[0.2em] uppercase ${t || "text-zinc-500"}`;
+const REPORT_OUTCOMES = ["Cleared", "Arrest", "Citation", "Warning", "Medical aid", "Vehicle tow", "No action", "Other"];
 
 async function j(path, opts = {}) {
   const r = await apiFetch(path, opts);
@@ -49,6 +50,10 @@ export default function MdtPage() {
   const [checkRes, setCheckRes] = useState(null);
   const [checking, setChecking] = useState(false);
   const [sess, setSess] = useState(null);
+  const [depList, setDepList] = useState([]);
+  const [reportOpen, setReportOpen] = useState(null);
+  const [reportDrafts, setReportDrafts] = useState({});
+  const [reportsByCall, setReportsByCall] = useState({});
   const [lastSync, setLastSync] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const sessionRef = useRef(null);
@@ -78,6 +83,14 @@ export default function MdtPage() {
     const d = await j(`/api/cad/calls?division=${division}`).catch(() => ({}));
     if (d && !d.error && Array.isArray(d.calls)) { setCalls(d.calls); setLastSync(new Date()); }
   };
+  const loadDeployments = async (division) => {
+    const d = await j(`/api/cad/deployments?division=${division}`).catch(() => ({}));
+    if (d && !d.error && Array.isArray(d.deployments)) setDepList(d.deployments);
+  };
+  const loadCallReports = async (id) => {
+    const d = await j(`/api/cad/calls/${id}/reports`, { cadToken: sessionRef.current?.token }).catch(() => ({}));
+    if (d && !d.error) setReportsByCall((p) => ({ ...p, [id]: d.reports || [] }));
+  };
   const loadSess = async () => {
     const d = await j("/api/admin/session/status").catch(() => ({}));
     if (d && !d.error && typeof d.players === "number") setSess(d);
@@ -98,7 +111,8 @@ export default function MdtPage() {
   useEffect(() => {
     if (!ch || div === "civ") return;
     loadCalls(div);
-    const iv = setInterval(() => { loadCalls(div); loadAccess(); loadSess(); }, 15000);
+    loadDeployments(div);
+    const iv = setInterval(() => { loadCalls(div); loadDeployments(div); loadAccess(); loadSess(); }, 15000);
     return () => clearInterval(iv);
   }, [ch?._id, div]);
 
@@ -157,6 +171,34 @@ export default function MdtPage() {
       if (div) loadCalls(div);
     } finally { setBusy(""); }
   }
+  async function submitReport(call) {
+    const draft = reportDrafts[call._id] || { title: "", outcome: "Cleared", body: "" };
+    if (!draft.body.trim()) return notify("Write the report first.");
+    setBusy(`rep-${call._id}`);
+    try {
+      const d = await j(`/api/cad/calls/${call._id}/reports`, { method: "POST", body: JSON.stringify({ title: draft.title.trim() || undefined, outcome: draft.outcome || undefined, body: draft.body.trim() }), cadToken: sessionRef.current?.token });
+      if (d.error) return notify(d.error, "error");
+      notify("Report filed on this call.");
+      setReportDrafts((p) => ({ ...p, [call._id]: { title: "", outcome: "Cleared", body: "" } }));
+      loadCallReports(call._id);
+    } finally { setBusy(""); }
+  }
+  async function deleteReport(call, r) {
+    if (!(await confirmAction({ title: "Delete this report?", message: "This permanently deletes the report.", confirmText: "Delete", danger: true }))) return;
+    const d = await j(`/api/cad/reports/${r._id}`, { method: "DELETE", cadToken: sessionRef.current?.token });
+    if (d.error) return notify(d.error, "error");
+    notify("Report deleted.");
+    loadCallReports(call._id);
+  }
+  async function ackDeployment(dep) {
+    setBusy(`ack-${dep._id}`);
+    try {
+      const d = await j(`/api/cad/deployments/${dep._id}/acknowledge`, { method: "POST", body: "{}", cadToken: sessionRef.current?.token });
+      if (d.error) return notify(d.error, "error");
+      notify("Marked as responding to this deployment.");
+      loadDeployments(dep.division);
+    } finally { setBusy(""); }
+  }
   async function runCheck(value) {
     const query = String(value ?? checkQ).trim();
     if (!query) return;
@@ -178,6 +220,7 @@ export default function MdtPage() {
   }
 
   const myCall = ch ? calls.find((c) => String(c.assignedCharacterId) === String(ch._id) && c.status !== "closed") : null;
+  const attachedCalls = ch ? calls.filter((c) => c.status !== "closed" && (c.attachedUnits || []).some((u) => String(u.characterId) === String(ch._id))) : [];
   const pendingCalls = calls.filter((c) => c.status === "pending" && !c.assignedCharacterId);
   const visibleCalls = calls.filter((c) => c.status !== "closed");
   const unitChars = (access?.characters || []).filter((c) => c.division !== "civ");
@@ -187,6 +230,7 @@ export default function MdtPage() {
     <div className="mt-2 space-y-1.5 text-[13px] font-mono">
       {c.description && <p className="text-zinc-300">{c.description}</p>}
       {c.subjectName && <p className="text-zinc-400"><span className="font-bold text-zinc-100">SUBJECT:</span> {c.subjectName}</p>}
+      {(c.attachedUnits || []).length > 0 && <p className="text-sky-300 text-[12px] font-bold">ATTACHED: {c.attachedUnits.map((u) => `${u.callsign}`).join(" · ")}</p>}
       <p className="text-zinc-500 text-[11px]">CREATED {c.createdAt ? new Date(c.createdAt).toLocaleString() : ""} · {ago(c.createdAt).toUpperCase()}{c.source === "erlc" ? " · ER:LC SYNC" : ""}</p>
       {(c.timeline || []).length > 0 && (
         <div className="border-t border-dashed border-white/10 pt-1.5 space-y-1">
@@ -210,6 +254,19 @@ export default function MdtPage() {
           <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-sm border shrink-0 ${S_STYLES[c.status] || S_STYLES.pending}`}>{S_LABELS[c.status] || c.status}</span>
           <ChevronDown className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform ${expanded === c._id ? "rotate-180" : ""}`} />
         </button>
+        {!mine && c.status !== "closed" && String(c.assignedCharacterId || "") !== String(ch._id) && (
+          (c.attachedUnits || []).some((u) => String(u.characterId) === String(ch._id)) ? (
+            <div className="flex items-center gap-2 mt-2">
+              <span className="text-[9px] font-mono font-extrabold tracking-widest px-1.5 py-1 rounded-sm border border-sky-500/50 bg-sky-500/15 text-sky-200">ATTACHED</span>
+              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { detach: true }, "Detached from call.")} className="rounded-md border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-zinc-200 disabled:opacity-50 cursor-pointer">DETACH</button>
+              <button onClick={() => { const open = reportOpen !== c._id; setReportOpen(open ? c._id : null); if (open) loadCallReports(c._id); }} className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-600/20 hover:bg-rose-600/30 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-rose-100 cursor-pointer"><FileText className="w-3 h-3" /> REPORT</button>
+            </div>
+          ) : (
+            <div className="mt-2">
+              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { attach: true }, "Attached to this call — see ATTACHED TO in the unit column.")} className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/40 bg-sky-600/20 hover:bg-sky-600/30 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-sky-100 disabled:opacity-50 cursor-pointer"><Link2 className="w-3 h-3" /> ATTACH TO CALL</button>
+            </div>
+          )
+        )}
         {expanded === c._id && callDetail(c)}
       </div>
     </div>
@@ -269,6 +326,42 @@ export default function MdtPage() {
                 {r.calls.slice(0, 5).map((call) => <p key={call._id} className="bg-black/40 border border-white/10 rounded-md px-2.5 py-1.5 text-[12px] text-zinc-200">{call.type} <span className="text-zinc-500">· {call.location || ""} · {S_LABELS[call.status] || call.status} · {ago(call.createdAt)}</span></p>)}
               </div>
             )}
+          </div>
+        )}
+      </div>
+    );
+  };
+  const renderReportBlock = (call) => {
+    const draft = reportDrafts[call._id] || { title: "", outcome: "Cleared", body: "" };
+    const reports = reportsByCall[call._id];
+    const upd = (patch) => setReportDrafts((p) => ({ ...p, [call._id]: { ...draft, ...patch } }));
+    return (
+      <div className="mt-2.5">
+        <button onClick={() => { const open = reportOpen !== call._id; setReportOpen(open ? call._id : null); if (open) loadCallReports(call._id); }} className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.98] transition-all font-mono text-[11px] font-extrabold tracking-[0.2em] text-zinc-100 cursor-pointer">
+          <FileText className="w-4 h-4 text-rose-400" /> {reportOpen === call._id ? "HIDE REPORTS" : "REPORTS / WRITE REPORT"}
+        </button>
+        {reportOpen === call._id && (
+          <div className="mt-2 space-y-2 rounded-lg border border-white/10 bg-black/50 p-3">
+            <div className="flex gap-2">
+              <input value={draft.title} onChange={(e) => upd({ title: e.target.value })} maxLength={120} placeholder="TITLE (OPTIONAL)" className={`${INPUT} flex-1 min-w-0 uppercase placeholder:normal-case`} />
+              <select value={draft.outcome} onChange={(e) => upd({ outcome: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-2 text-white text-sm font-mono shrink-0 cursor-pointer">
+                {REPORT_OUTCOMES.map((o) => <option key={o} value={o}>{o.toUpperCase()}</option>)}
+              </select>
+            </div>
+            <textarea value={draft.body} onChange={(e) => upd({ body: e.target.value })} rows={4} maxLength={4000} placeholder="WRITE THE REPORT — what happened, who, what you did…" className={`${INPUT} resize-y uppercase placeholder:normal-case`} />
+            <button disabled={busy === `rep-${call._id}` || !draft.body.trim()} onClick={() => submitReport(call)} className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 active:scale-[0.98] transition-all text-white font-mono font-extrabold tracking-[0.2em] text-[12px] disabled:opacity-50 cursor-pointer"><FileText className="w-4 h-4" /> {busy === `rep-${call._id}` ? "FILING…" : "FILE REPORT"}</button>
+            {reports === undefined ? (
+              <p className="font-mono text-zinc-600 text-[11px] tracking-widest pt-1">LOADING REPORTS…</p>
+            ) : reports.length === 0 ? (
+              <p className="text-zinc-500 text-[12px] italic pt-1">No reports on this call yet — yours will show here.</p>
+            ) : reports.map((r) => (
+              <div key={r._id} className="rounded-md border border-white/10 bg-black/40 px-3 py-2">
+                <p className="text-white font-bold text-[13px]">{r.title}{r.outcome ? <span className="ml-2 text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded-sm border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 align-middle">{r.outcome.toUpperCase()}</span> : null}</p>
+                <p className="text-zinc-500 text-[10px] font-mono">{r.callsign} · {r.name} · {r.createdAt ? new Date(r.createdAt).toLocaleString() : ""}</p>
+                <p className="text-zinc-300 text-[12px] whitespace-pre-wrap mt-1 leading-relaxed">{r.body}</p>
+                {r.canDelete && <button onClick={() => deleteReport(call, r)} className="inline-flex items-center gap-1 mt-1.5 text-[10px] font-bold tracking-widest text-red-300 hover:text-red-200 cursor-pointer"><Trash2 className="w-3 h-3" /> DELETE</button>}
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -345,6 +438,29 @@ export default function MdtPage() {
               </div>
             ) : (
               <>
+                {depList.filter((d) => d.status === "active").length > 0 && (
+                  <div className="space-y-2">
+                    <p className={sectorLabel("!text-red-300/90")}>Active {(DIV_LABELS[div] || div || "").toUpperCase()} Deployment</p>
+                    {depList.filter((d) => d.status === "active").map((dep) => {
+                      const acked = (dep.acknowledgedBy || []).some((a) => String(a.characterId) === String(ch._id));
+                      return (
+                        <div key={dep._id} className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-red-500/40 bg-red-950/30 px-3.5 py-2.5">
+                          <Megaphone className="w-5 h-5 text-red-300 shrink-0" />
+                          <div className="flex-1 min-w-[180px]">
+                            <p className="text-white font-extrabold tracking-wide">{dep.title}{dep.location ? <span className="text-zinc-300 font-semibold"> — {dep.location}</span> : null}</p>
+                            <p className="text-zinc-400 text-[11px] font-mono">BY {(dep.issuedByCallsign ? `${dep.issuedByCallsign} · ` : "")}{String(dep.issuedByName || "").toUpperCase()} · {ago(dep.createdAt).toUpperCase()} · RESPONDING: {(dep.acknowledgedBy || []).length}{dep.requestedCount ? ` / ${dep.requestedCount} REQUESTED` : ""}</p>
+                            {dep.details && <p className="text-zinc-300 text-[12px] mt-0.5">{dep.details}</p>}
+                          </div>
+                          {acked ? (
+                            <span className="font-mono text-[10px] font-extrabold tracking-widest px-2.5 py-2 rounded-md border border-emerald-500/50 bg-emerald-500/15 text-emerald-200 shrink-0">RESPONDING</span>
+                          ) : (
+                            <button disabled={busy === `ack-${dep._id}`} onClick={() => ackDeployment(dep)} className="rounded-md border-2 border-red-300/50 bg-red-600 hover:bg-red-500 active:scale-[0.96] transition-all px-3.5 py-2.5 font-mono text-[11px] font-extrabold tracking-widest text-white disabled:opacity-50 cursor-pointer shrink-0">RESPOND</button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_340px] gap-3 items-start">
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
@@ -379,6 +495,23 @@ export default function MdtPage() {
                       <div className="rounded-lg border border-white/10 bg-black/50 px-3.5 py-3 font-mono text-[12px] leading-relaxed text-zinc-400">
                         <p><span className="text-emerald-300">&gt;</span> {ch.available ? "AWAITING DISPATCH" : "UNIT OFF DUTY"} <span className="inline-block w-2 h-3.5 bg-emerald-400 animate-pulse align-middle ml-0.5" /></p>
                         <p className="text-zinc-500 text-[11px] mt-1">{ch.available ? "DISPATCH AUTO-ASSIGNS PENDING CALLS WHILE YOU'RE IN SERVICE — OR TAKE ONE FROM THE QUEUE." : "TAP GO IN SERVICE (10-8) TO START TAKING CALLS."}</p>
+                      </div>
+                    )}
+                    {attachedCalls.length > 0 && (
+                      <div className="space-y-2">
+                        <p className={sectorLabel("!text-sky-300/90")}>Attached To ({attachedCalls.length})</p>
+                        {attachedCalls.map((c) => (
+                          <div key={c._id} className="rounded-lg border border-sky-500/30 bg-sky-950/20 px-3 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-white font-bold text-sm truncate tracking-wide">{c.type}</p>
+                                <p className="text-zinc-500 text-[11px] font-mono truncate">{(c.location || "NO LOCATION").toUpperCase()} · {S_LABELS[c.status] || c.status}{c.assignedCallsign ? ` · PRIMARY ${c.assignedCallsign}` : ""}</p>
+                              </div>
+                              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { detach: true }, "Detached from call.")} className="rounded-md border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-zinc-200 disabled:opacity-50 cursor-pointer shrink-0">DETACH</button>
+                            </div>
+                            {renderReportBlock(c)}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -416,6 +549,7 @@ export default function MdtPage() {
                             <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && noteDraft.trim()) { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); } }} placeholder="ADD TIMELINE NOTE…" maxLength={300} className={`${INPUT} flex-1 uppercase placeholder:normal-case`} />
                             <button disabled={!noteDraft.trim() || busy === String(myCall._id)} onClick={() => { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-3 font-mono text-[11px] font-bold tracking-widest text-zinc-200 disabled:opacity-40 cursor-pointer shrink-0"><StickyNote className="w-4 h-4" /> LOG</button>
                           </div>
+                          {renderReportBlock(myCall)}
                         </div>
                       </div>
                     )}

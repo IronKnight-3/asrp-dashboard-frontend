@@ -4,6 +4,8 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale } from "lucide-react";
+import { CallReportsModal, ReportsSection } from "@/components/CadCallReports";
+import { DeploymentsPanel } from "@/components/CadDeployments";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
 
@@ -275,6 +277,7 @@ export default function CadPage() {
   const [checkRes, setCheckRes] = useState(null);
   const [judgeReqs, setJudgeReqs] = useState([]);
   const [timelineCall, setTimelineCall] = useState(null);
+  const [reportCall, setReportCall] = useState(null);
   const [civLedger, setCivLedger] = useState(null);
   const [expungeReason, setExpungeReason] = useState("");
   const [myExpungements, setMyExpungements] = useState([]);
@@ -1492,6 +1495,7 @@ export default function CadPage() {
               <div className="mt-1.5 text-sm text-zinc-300">{call.location}{call.description ? <span className="text-zinc-400"> — {call.description}</span> : null}</div>
               <div className="mt-1 text-xs text-zinc-500">
                 {call.assignedCallsign ? <>Unit: <span className="text-zinc-300">{call.assignedCallsign} · {call.assignedName}</span></> : <span className="text-amber-400">Unassigned</span>}
+                {Array.isArray(call.attachedUnits) && call.attachedUnits.length > 0 && <>{" · "}<span className="text-sky-300 font-semibold">Attached: {call.attachedUnits.map((u) => `${u.callsign} · ${u.name}`).join(", ")}</span></>}
                 {" · "}Reported by {call.createdByName || "—"}
               </div>
 
@@ -1529,10 +1533,27 @@ export default function CadPage() {
                   </button>
                   <button
                     onClick={() => setTimelineCall(call)}
-                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-sm text-rose-200 font-bold hover:bg-rose-500/20"
+                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-sm text-rose-200 font-bold hover:bg-rose-500/20 cursor-pointer"
                   >
                     Timeline / Print
                   </button>
+                  <button
+                    onClick={() => setReportCall(call)}
+                    className="rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-1.5 text-sm text-zinc-200 font-bold hover:bg-zinc-700 cursor-pointer"
+                  >
+                    Reports
+                  </button>
+                  {session?.character && session.character.division === call.division && String(call.assignedCharacterId || "") !== String(session.character._id) && (
+                    (call.attachedUnits || []).some((u) => String(u.characterId) === String(session.character._id)) ? (
+                      <button disabled={busyCall === call._id} onClick={() => patchCall(call, { detach: true }, "Detached from this call.")} className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-sm text-sky-200 font-bold hover:bg-sky-500/20 disabled:opacity-50 cursor-pointer">
+                        Detach
+                      </button>
+                    ) : (
+                      <button disabled={busyCall === call._id} onClick={() => patchCall(call, { attach: true }, "Attached to this call — you can write a report on it from Reports or the MDT.")} className="rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-1.5 text-sm text-zinc-200 font-bold hover:bg-zinc-700 disabled:opacity-50 cursor-pointer">
+                        Attach to call
+                      </button>
+                    )
+                  )}
                 </div>
               )}
 
@@ -1549,6 +1570,15 @@ export default function CadPage() {
           ))}
         </div>
       )}
+
+      {tab && ["le", "fd", "dot"].includes(tab) && (
+        <div className="space-y-5">
+          <DeploymentsPanel key={`dep-${tab}`} division={tab} permissionsByDiv={access?.myPermissions} cadToken={session?.token || undefined} myCharDivision={session?.character?.division} />
+          <ReportsSection division={tab} cadToken={session?.token || undefined} />
+        </div>
+      )}
+
+      {reportCall && <CallReportsModal call={reportCall} cadToken={session?.token || undefined} onClose={() => setReportCall(null)} />}
 
       {timelineCall && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setTimelineCall(null)}>
