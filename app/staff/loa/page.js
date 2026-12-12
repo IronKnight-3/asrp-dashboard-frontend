@@ -10,9 +10,11 @@ export default function LOAPage() {
   const [days, setDays] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loaTemplate, setLoaTemplate] = useState("");
 
   const fetchLoas = () => { apiFetch('/api/staff/loa/me').then(r => r.json()).then(setLoas).catch(() => {}); };
   useEffect(() => { fetchLoas(); }, []);
+  useEffect(() => { apiFetch('/api/me/preferences').then((r) => r.json()).then((p) => setLoaTemplate(p?.loaTemplate || "")).catch(() => {}); }, []);
 
   const submitLOA = async (e) => {
     e.preventDefault(); setLoading(true);
@@ -46,6 +48,11 @@ export default function LOAPage() {
             </div>
             <div>
               <label className="text-zinc-400 text-sm font-bold mb-2 block">Detailed Reason</label>
+              {loaTemplate && (
+                <button type="button" onClick={() => setReason((r) => (r ? `${r}\n${loaTemplate}` : loaTemplate))} className="mb-2 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 transition-colors cursor-pointer">
+                  Insert my LOA template
+                </button>
+              )}
               <textarea value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="Please provide a detailed reason..." className={`${inputClass} h-32`} />
             </div>
             <button type="submit" disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-emerald-900/20 disabled:opacity-50">

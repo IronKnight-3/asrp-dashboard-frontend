@@ -2,6 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Accent palette vars — Tailwind `rose` utilities resolve through these
+   (see tailwind.config.js). `html[data-accent]` swaps the whole palette. */
+:root {
+  --rose-50: 255 241 242; --rose-100: 255 228 230; --rose-200: 254 205 211;
+  --rose-300: 253 164 175; --rose-400: 251 113 133; --rose-500: 244 63 94;
+  --rose-600: 225 29 72; --rose-700: 190 18 60; --rose-800: 159 18 57;
+  --rose-900: 136 19 55; --rose-950: 76 5 25;
+}
+html[data-accent="amber"] {
+  --rose-50: 255 251 235; --rose-100: 254 243 199; --rose-200: 253 230 138;
+  --rose-300: 252 211 77; --rose-400: 251 191 36; --rose-500: 245 158 11;
+  --rose-600: 217 119 6; --rose-700: 180 83 9; --rose-800: 146 64 14;
+  --rose-900: 120 53 15; --rose-950: 69 26 3;
+}
+html[data-accent="sky"] {
+  --rose-50: 240 249 255; --rose-100: 224 242 254; --rose-200: 186 230 253;
+  --rose-300: 125 211 252; --rose-400: 56 189 248; --rose-500: 14 165 233;
+  --rose-600: 2 132 199; --rose-700: 3 105 161; --rose-800: 7 89 133;
+  --rose-900: 12 74 110; --rose-950: 8 47 73;
+}
+html[data-accent="emerald"] {
+  --rose-50: 236 253 245; --rose-100: 209 250 229; --rose-200: 167 243 208;
+  --rose-300: 110 231 183; --rose-400: 52 211 153; --rose-500: 16 185 129;
+  --rose-600: 5 150 105; --rose-700: 4 120 87; --rose-800: 6 95 70;
+  --rose-900: 6 78 59; --rose-950: 2 44 34;
+}
+html[data-accent="violet"] {
+  --rose-50: 245 243 255; --rose-100: 237 233 254; --rose-200: 221 214 254;
+  --rose-300: 196 181 253; --rose-400: 167 139 250; --rose-500: 139 92 246;
+  --rose-600: 124 58 237; --rose-700: 109 40 217; --rose-800: 91 33 182;
+  --rose-900: 76 29 149; --rose-950: 46 16 101;
+}
+
+/* Compact density (Personal Settings): shrink the rem base + card padding */
+html.aksrp-compact { font-size: 14.5px; }
+.aksrp-compact .card { padding: 1rem !important; }
+
 * {
   box-sizing: border-box;
 }

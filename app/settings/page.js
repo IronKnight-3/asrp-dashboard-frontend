@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
-import { Settings, Clock, User, Zap, Save, Globe, Shield, Home, Sparkles, Bell, PanelLeft } from "lucide-react";
+import { Settings, Clock, User, Zap, Save, Globe, Shield, Home, Sparkles, Bell, PanelLeft, Palette, Gauge, MessageCircle, FileText } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -38,6 +38,14 @@ export default function SettingsPage() {
   const [notifOn, setNotifOn] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifPerm, setNotifPerm] = useState("unsupported");
+  const [accent, setAccent] = useState("rose");
+  const [clockPref, setClockPref] = useState("auto");
+  const [density, setDensity] = useState("comfortable");
+  const [dmOnOutcome, setDmOnOutcome] = useState(true);
+  const [dmShiftReminders, setDmShiftReminders] = useState(true);
+  const [loaTemplate, setLoaTemplate] = useState("");
+  const [sessionNoteTemplate, setSessionNoteTemplate] = useState("");
+  const [savingExtras, setSavingExtras] = useState(false);
 
   useEffect(() => {
     try {
@@ -46,6 +54,9 @@ export default function SettingsPage() {
       setNotifOn(localStorage.getItem("aksrp-notif-muted") !== "1");
       setSidebarCollapsed(localStorage.getItem("aksrp-sidebar-collapsed") === "1");
       setNotifPerm(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
+      setAccent(localStorage.getItem("aksrp-pref-accent") || "rose");
+      setClockPref(localStorage.getItem("aksrp-pref-clock") || "auto");
+      setDensity(localStorage.getItem("aksrp-pref-density") === "compact" ? "compact" : "comfortable");
     } catch {}
   }, []);
 
@@ -53,6 +64,18 @@ export default function SettingsPage() {
     try { localStorage.setItem(key, val); } catch {}
     try { window.dispatchEvent(new Event("aksrp-prefs-changed")); } catch {}
     if (msg) notify(msg);
+  };
+
+  const saveExtras = async (e) => {
+    e.preventDefault();
+    setSavingExtras(true);
+    try {
+      const res = await apiFetch("/api/me/preferences", { method: "PUT", body: JSON.stringify({ dmOnOutcome, dmShiftReminders, loaTemplate, sessionNoteTemplate }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && !d.error) notify("DM preferences and templates saved!");
+      else notify(d.error || "Failed to save", "error");
+    } catch (err) { notify(err.message || "Failed to save", "error"); }
+    setSavingExtras(false);
   };
 
   const timezones = useMemo(() => {
@@ -80,6 +103,10 @@ export default function SettingsPage() {
           setAfkDefault(p.afkDefault || "");
           if (Number.isFinite(p.activeStart)) setActiveStart(p.activeStart);
           if (Number.isFinite(p.activeEnd)) setActiveEnd(p.activeEnd);
+          if (p.dmOnOutcome !== undefined) setDmOnOutcome(p.dmOnOutcome !== false);
+          if (p.dmShiftReminders !== undefined) setDmShiftReminders(p.dmShiftReminders !== false);
+          setLoaTemplate(p.loaTemplate || "");
+          setSessionNoteTemplate(p.sessionNoteTemplate || "");
         } else {
           setTimezone(detectTimezone());
         }
@@ -262,7 +289,71 @@ export default function SettingsPage() {
           </select>
           <p className="text-zinc-500 text-xs mt-2">Default sidebar state on this browser. Same as the collapse button in the sidebar.</p>
         </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Palette className="w-4 h-4 text-rose-400" /> Accent colour</label>
+          <select value={accent} onChange={(e) => { setAccent(e.target.value); writePref("aksrp-pref-accent", e.target.value, "Accent colour saved."); }} className={INPUT}>
+            <option value="rose">Rose (default)</option>
+            <option value="amber">Amber</option>
+            <option value="sky">Sky</option>
+            <option value="emerald">Emerald</option>
+            <option value="violet">Violet</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">Recolours buttons, highlights, badges and glows across the whole site (this browser only).</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Clock className="w-4 h-4 text-rose-400" /> Clock format</label>
+          <select value={clockPref} onChange={(e) => { setClockPref(e.target.value); writePref("aksrp-pref-clock", e.target.value, "Clock format saved — applies site-wide on next navigation."); }} className={INPUT}>
+            <option value="auto">Auto (browser default)</option>
+            <option value="h12">12-hour (AM/PM)</option>
+            <option value="h23">24-hour</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">Every timestamp on the dashboard — lists, logs, infractions, chat — in your preferred format.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Gauge className="w-4 h-4 text-rose-400" /> Density</label>
+          <select value={density} onChange={(e) => { setDensity(e.target.value); writePref("aksrp-pref-density", e.target.value, "Density saved."); }} className={INPUT}>
+            <option value="comfortable">Comfortable (default)</option>
+            <option value="compact">Compact</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">Compact tightens spacing and card padding so more fits on screen.</p>
+        </div>
       </div>
+
+      {/* Account: bot DM preferences + quick-insert templates */}
+      <form onSubmit={saveExtras} className="card p-6 space-y-6">
+        <div>
+          <h2 className="text-white font-extrabold flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> Bot DMs &amp; templates</h2>
+          <p className="text-zinc-500 text-xs mt-1">Saved to your account — used by the dashboard and the bot.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> DM me appeal/report outcomes</label>
+          <select value={dmOnOutcome ? "on" : "off"} onChange={(e) => setDmOnOutcome(e.target.value === "on")} className={INPUT}>
+            <option value="on">On — DM me when my appeals/reports are decided</option>
+            <option value="off">Off — no outcome DMs</option>
+          </select>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> DM me weekly shift quota reminders</label>
+          <select value={dmShiftReminders ? "on" : "off"} onChange={(e) => setDmShiftReminders(e.target.value === "on")} className={INPUT}>
+            <option value="on">On — Friday quota reminder DM from the bot</option>
+            <option value="off">Off — never DM me quota reminders</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">The bot checks this before sending your weekly quota reminder.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><FileText className="w-4 h-4 text-rose-400" /> LOA reason template</label>
+          <textarea value={loaTemplate} onChange={(e) => setLoaTemplate(e.target.value)} placeholder="e.g. Family emergency — will be mostly inactive, checking in when I can." maxLength={500} rows={3} className={`${INPUT} resize-y`} />
+          <p className="text-zinc-500 text-xs mt-2">One-click insert on the Request LOA form (Staff Panel → LOA). Max 500 characters.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><FileText className="w-4 h-4 text-rose-400" /> Trainer notes template</label>
+          <textarea value={sessionNoteTemplate} onChange={(e) => setSessionNoteTemplate(e.target.value)} placeholder="e.g. Good comms, needs work on call priority. Passed with minor notes." maxLength={500} rows={3} className={`${INPUT} resize-y`} />
+          <p className="text-zinc-500 text-xs mt-2">One-click insert on training attendee notes (Trainings page). Max 500 characters.</p>
+        </div>
+        <button type="submit" disabled={savingExtras} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-rose-900/30">
+          <Save className="w-4 h-4" /> {savingExtras ? "Saving…" : "Save DM prefs & templates"}
+        </button>
+      </form>
     </div>
   );
 }

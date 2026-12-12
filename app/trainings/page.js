@@ -25,6 +25,13 @@ const STATUS_CHIP = {
   expired: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
 };
 
+// Personal Settings trainer-notes template, fetched once per page load.
+let _notesTemplateCache = null;
+function loadNotesTemplate() {
+  if (!_notesTemplateCache) _notesTemplateCache = apiFetch("/api/me/preferences").then((r) => r.json()).then((p) => p?.sessionNoteTemplate || "").catch(() => "");
+  return _notesTemplateCache;
+}
+
 function AttendeeRow({ training, attendee, canManage, onSaved }) {
   const [result, setResult] = useState(attendee.result || "");
   const [scores, setScores] = useState({
@@ -32,6 +39,8 @@ function AttendeeRow({ training, attendee, canManage, onSaved }) {
     modcallHandling: attendee.scores?.modcallHandling ?? "", professionalism: attendee.scores?.professionalism ?? "",
   });
   const [notes, setNotes] = useState(attendee.notes || "");
+  const [notesTemplate, setNotesTemplate] = useState("");
+  useEffect(() => { loadNotesTemplate().then(setNotesTemplate).catch(() => {}); }, []);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
 
@@ -84,6 +93,7 @@ function AttendeeRow({ training, attendee, canManage, onSaved }) {
             </label>
           ))}
           <input value={notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} placeholder="Trainer notes…" className="flex-1 min-w-[160px] bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-rose-500/50" />
+          {notesTemplate && <button type="button" title="Insert my notes template (Personal Settings)" onClick={() => { setNotes((n) => (n ? `${n} ${notesTemplate}` : notesTemplate)); setDirty(true); }} className={`${BTN_GHOST} px-2.5 py-1.5 text-xs`}>Template</button>}
           <button onClick={save} disabled={busy || !dirty} className={`${BTN_PRIMARY} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> {busy ? "Saving…" : "Save result"}</button>
         </div>
       ) : (

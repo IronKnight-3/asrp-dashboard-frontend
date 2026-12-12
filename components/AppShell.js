@@ -6,6 +6,30 @@ import Sidebar from "./Sidebar";
 import DialogHost from "./DialogHost";
 import SupportChat from "./SupportChat";
 
+// 12h/24h clock preference (Personal Settings, aksrp-pref-clock): wrap
+// Intl.DateTimeFormat once at module load so EVERY toLocaleString/
+// toLocaleTimeString/date format site-wide honours it. Checked live per
+// call, so changing the setting applies on the next render/navigation.
+if (typeof window !== "undefined") {
+  try {
+    const _OrigDTF = Intl.DateTimeFormat;
+    const _WrappedDTF = function (locale, options) {
+      let opts = options;
+      try {
+        const pref = window.localStorage.getItem("aksrp-pref-clock");
+        if (pref === "h12" || pref === "h23") {
+          opts = { ...(options || {}), hourCycle: pref };
+          delete opts.hour12;
+        }
+      } catch {}
+      return new _OrigDTF(locale, opts);
+    };
+    _WrappedDTF.prototype = _OrigDTF.prototype;
+    _WrappedDTF.supportedLocalesOf = _OrigDTF.supportedLocalesOf.bind(_OrigDTF);
+    Intl.DateTimeFormat = _WrappedDTF;
+  } catch {}
+}
+
 export default function AppShell({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -24,6 +48,10 @@ export default function AppShell({ children }) {
     const apply = () => {
       try {
         document.documentElement.classList.toggle("aksrp-reduced-motion", localStorage.getItem("aksrp-pref-motion") === "reduced");
+        document.documentElement.classList.toggle("aksrp-compact", localStorage.getItem("aksrp-pref-density") === "compact");
+        const accent = localStorage.getItem("aksrp-pref-accent") || "";
+        if (["amber", "sky", "emerald", "violet"].includes(accent)) document.documentElement.dataset.accent = accent;
+        else delete document.documentElement.dataset.accent;
         setCollapsed(localStorage.getItem("aksrp-sidebar-collapsed") === "1");
       } catch {}
     };
