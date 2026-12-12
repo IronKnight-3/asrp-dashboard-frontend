@@ -900,6 +900,11 @@ export default function CadPage() {
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {session?.character && session.character.division !== "civ" && (
+            <Link href="/cad/mdt" title="Open the Mobile Data Terminal (phone-friendly unit view)" className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-200 hover:bg-rose-500/20">
+              <Radio className="w-4 h-4" /> MDT
+            </Link>
+          )}
           {canAdmin && (
             <Link href="/cad/admin" className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">
               <Settings2 className="w-4 h-4" /> CAD Admin
