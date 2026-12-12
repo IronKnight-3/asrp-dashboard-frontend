@@ -22,6 +22,10 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     if (typeof Notification === "undefined") return;
     setNotifState(Notification.permission);
     try { if (localStorage.getItem("aksrp-notif-muted") === "1") { setNotifMuted(true); mutedRef.current = true; } } catch {}
+    // Personal Settings can flip this too — stay in sync live.
+    const applyNotifPref = () => { try { const m = localStorage.getItem("aksrp-notif-muted") === "1"; setNotifMuted(m); mutedRef.current = m; } catch {} };
+    window.addEventListener("aksrp-prefs-changed", applyNotifPref);
+    return () => window.removeEventListener("aksrp-prefs-changed", applyNotifPref);
   }, []);
   const toggleNotifications = async () => {
     if (typeof Notification === "undefined") { notify("Browser notifications are not supported in this browser.", "error"); return; }

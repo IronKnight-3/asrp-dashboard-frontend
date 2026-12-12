@@ -135,6 +135,9 @@ textarea {
   .animate-pulse-ring { animation: none; }
 }
 
+/* Manual toggle from Personal Settings (aksrp-pref-motion=reduced) */
+.aksrp-reduced-motion .aurora-bg::before, .aksrp-reduced-motion .aurora-bg::after, .aksrp-reduced-motion .animate-pulse-ring { animation: none !important; }
+
 @layer components {
   /* Shared Melonly-style surface: soft dark card, hairline border, lift on hover */
   .card {

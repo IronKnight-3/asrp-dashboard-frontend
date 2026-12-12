@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
-import { Settings, Clock, User, Zap, Save, Globe, Shield } from "lucide-react";
+import { Settings, Clock, User, Zap, Save, Globe, Shield, Home, Sparkles, Bell, PanelLeft } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -32,6 +32,28 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [nowTick, setNowTick] = useState(Date.now());
+  // Site preferences — saved in this browser only (localStorage), applied live.
+  const [landing, setLanding] = useState("");
+  const [motion, setMotion] = useState("full");
+  const [notifOn, setNotifOn] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [notifPerm, setNotifPerm] = useState("unsupported");
+
+  useEffect(() => {
+    try {
+      setLanding(localStorage.getItem("aksrp-pref-landing") || "");
+      setMotion(localStorage.getItem("aksrp-pref-motion") === "reduced" ? "reduced" : "full");
+      setNotifOn(localStorage.getItem("aksrp-notif-muted") !== "1");
+      setSidebarCollapsed(localStorage.getItem("aksrp-sidebar-collapsed") === "1");
+      setNotifPerm(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
+    } catch {}
+  }, []);
+
+  const writePref = (key, val, msg) => {
+    try { localStorage.setItem(key, val); } catch {}
+    try { window.dispatchEvent(new Event("aksrp-prefs-changed")); } catch {}
+    if (msg) notify(msg);
+  };
 
   const timezones = useMemo(() => {
     try {
@@ -197,6 +219,50 @@ export default function SettingsPage() {
           <Save className="w-4 h-4" /> {saving ? "Saving…" : "Save settings"}
         </button>
       </form>
+
+      {/* Site preferences (this browser only) */}
+      <div className="card p-6 space-y-6">
+        <div>
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Sparkles className="w-4 h-4 text-rose-400" /> Site preferences</h2>
+          <p className="text-zinc-500 text-xs mt-1">Saved in this browser only — they don&apos;t change your account or anything for the bot, and they apply immediately.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Home className="w-4 h-4 text-rose-400" /> Landing page</label>
+          <select value={landing} onChange={(e) => { setLanding(e.target.value); writePref("aksrp-pref-landing", e.target.value, "Landing page saved — applies next time you open the dashboard home."); }} className={INPUT}>
+            <option value="">Dashboard home (default)</option>
+            <option value="/play">Play</option>
+            <option value="/my-staff">My Staff</option>
+            <option value="/staff">Staff Panel</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">Where you land when you open the dashboard home.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Sparkles className="w-4 h-4 text-rose-400" /> Animations</label>
+          <select value={motion} onChange={(e) => { setMotion(e.target.value); writePref("aksrp-pref-motion", e.target.value, e.target.value === "reduced" ? "Animations reduced." : "Animations back on."); }} className={INPUT}>
+            <option value="full">Full (drifting background)</option>
+            <option value="reduced">Reduced (still background)</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">Turns the animated background and pulsing button effects off for a calmer, still site.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Bell className="w-4 h-4 text-rose-400" /> Review notifications</label>
+          <select value={notifOn ? "on" : "off"} onChange={(e) => { const on = e.target.value === "on"; setNotifOn(on); writePref("aksrp-notif-muted", on ? "0" : "1", on ? "Review notifications on." : "Review notifications muted."); }} className={INPUT}>
+            <option value="on">On</option>
+            <option value="off">Off (muted)</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">
+            {notifPerm === "granted" ? "Browser ping when the Management queue or user reports grow. Same switch as the sidebar bell." : notifPerm === "denied" ? "Your browser has notifications blocked for this site — allow them in browser settings, then use the sidebar bell to enable." : "Use the sidebar bell to grant notification permission first, then this switch controls muting."}
+          </p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><PanelLeft className="w-4 h-4 text-rose-400" /> Sidebar</label>
+          <select value={sidebarCollapsed ? "collapsed" : "expanded"} onChange={(e) => { const c = e.target.value === "collapsed"; setSidebarCollapsed(c); writePref("aksrp-sidebar-collapsed", c ? "1" : "0", c ? "Sidebar collapsed." : "Sidebar expanded."); }} className={INPUT}>
+            <option value="expanded">Expanded</option>
+            <option value="collapsed">Collapsed (icon rail)</option>
+          </select>
+          <p className="text-zinc-500 text-xs mt-2">Default sidebar state on this browser. Same as the collapse button in the sidebar.</p>
+        </div>
+      </div>
     </div>
   );
 }

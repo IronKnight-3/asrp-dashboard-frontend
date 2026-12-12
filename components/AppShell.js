@@ -17,6 +17,20 @@ export default function AppShell({ children }) {
   useEffect(() => {
     try { if (localStorage.getItem("aksrp-sidebar-collapsed") === "1") setCollapsed(true); } catch {}
   }, []);
+
+  // Personal Settings site prefs (this browser): reduced-motion toggle +
+  // sidebar default, applied live when settings change them.
+  useEffect(() => {
+    const apply = () => {
+      try {
+        document.documentElement.classList.toggle("aksrp-reduced-motion", localStorage.getItem("aksrp-pref-motion") === "reduced");
+        setCollapsed(localStorage.getItem("aksrp-sidebar-collapsed") === "1");
+      } catch {}
+    };
+    apply();
+    window.addEventListener("aksrp-prefs-changed", apply);
+    return () => window.removeEventListener("aksrp-prefs-changed", apply);
+  }, []);
   const toggleCollapsed = () => {
     setCollapsed((v) => {
       try { localStorage.setItem("aksrp-sidebar-collapsed", v ? "0" : "1"); } catch {}

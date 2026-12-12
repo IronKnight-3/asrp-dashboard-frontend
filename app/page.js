@@ -40,6 +40,8 @@ export default function Home() {
         if (data.user) {
           // Non-staff members don't get the staff dashboard landing — Play only.
           if (data.role === "member") { router.replace("/play"); return; }
+          // Personal Settings landing page (this browser)
+          try { const lp = localStorage.getItem("aksrp-pref-landing"); if (lp && ["/play", "/my-staff", "/staff"].includes(lp)) { router.replace(lp); return; } } catch {}
           setUser(data.user);
           setRole(data.role || null);
           Promise.all([
