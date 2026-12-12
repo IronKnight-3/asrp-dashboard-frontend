@@ -79,6 +79,7 @@ export default function CadPage() {
   const [codes, setCodes] = useState(null);
   const [tab, setTab] = useState(null);
   const [calls, setCalls] = useState([]);
+  const [serverUp, setServerUp] = useState(null);
   const [panics, setPanics] = useState([]);
   const [panicSound, setPanicSound] = useState(() => { try { return localStorage.getItem("cad-panic-sound") === "1"; } catch { return false; } });
   const panicSoundRef = useRef(false);
@@ -760,6 +761,7 @@ export default function CadPage() {
   }, []);
 
   async function sendPanic() {
+    if (serverUp === false) return notify("ER:LC server is offline — CAD is paused until it is back.", "error");
     const ok = await confirmAction({ title: "Send panic button?", message: "This alerts dispatchers in the CAD with your callsign and location. Use only in a real emergency (your character is hurt / in danger).", confirmText: "Send panic", danger: true });
     if (!ok) return;
     const me = livePlayers.find((p) => (p.username || "").toLowerCase() === (session?.character?.robloxUsername || "").toLowerCase());
@@ -786,6 +788,7 @@ export default function CadPage() {
           j(`/api/cad/units?division=${t}`).catch(() => ({})),
         ]);
         if (Array.isArray(cd.calls)) { announceCalls(cd.calls); setCalls(cd.calls); }
+        if (typeof cd.serverUp === "boolean") setServerUp(cd.serverUp);
         if (Array.isArray(ud.units)) setUnits(ud.units);
       }
     } catch {}
@@ -895,6 +898,7 @@ export default function CadPage() {
   }
 
   async function createCall() {
+    if (serverUp === false) return notify("ER:LC server is offline — CAD is paused until it is back.", "error");
     if (!session) return notify("Log your CAD character in first.");
     if (!newCall.callType) return notify("Pick a call type.");
     setCreatingCall(true);
@@ -1106,6 +1110,12 @@ export default function CadPage() {
           <label className="ml-auto inline-flex items-center gap-2 text-xs text-zinc-400">
             <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="accent-rose-500" /> Show closed
           </label>
+        </div>
+      )}
+
+      {serverUp === false && (
+        <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
+          <span className="font-semibold text-red-300">ER:LC server is offline.</span> The CAD is paused — active calls were reset when the server went down, and dispatch resumes automatically when it is back.
         </div>
       )}
 

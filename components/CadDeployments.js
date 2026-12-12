@@ -66,7 +66,7 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
 
   async function setStatus(dep, status) {
     const label = status === "stood-down" ? "stand down" : status === "completed" ? "complete" : "reactivate";
-    if (!(await confirmAction({ title: `${label[0].toUpperCase()}${label.slice(1)} this deployment?`, message: `“${dep.title}” (${DIV_LABELS[dep.division]}) will be marked ${status} and the Discord embed updates too.`, confirmText: label[0].toUpperCase() + label.slice(1) }))) return;
+    if (!(await confirmAction({ title: `${label[0].toUpperCase()}${label.slice(1)} this deployment?`, message: `“${dep.title}” (${DIV_LABELS[dep.division]}) will be marked ${status} and the Discord message updates too.`, confirmText: label[0].toUpperCase() + label.slice(1) }))) return;
     setBusy(`status-${dep._id}`);
     try {
       const d = await j(`/api/cad/deployments/${dep._id}`, { method: "PATCH", body: JSON.stringify({ status }), cadToken });
@@ -77,7 +77,7 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
 
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-      <h2 className="font-semibold text-white flex items-center gap-2"><Megaphone className="w-4 h-4 text-rose-400" /> Deployments — {DIV_LABELS[division]}</h2>
+      <h2 className="font-semibold text-white flex items-center gap-2"><Megaphone className="w-4 h-4 text-rose-400" /> Deployments — {DIV_LABELS[team]}</h2>
       <p className="text-xs text-zinc-500 mt-1">Sending a deployment posts in the Discord deployments channel and pings that team&apos;s role. You need the <span className="text-zinc-300 font-semibold">Manage Deployments</span> permission on your rank for the team you pick (heads &amp; management always can).</p>
 
       <form onSubmit={send} className="mt-3 flex flex-wrap gap-2 items-start">
@@ -96,7 +96,7 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
         {list === null ? (
           <p className="text-zinc-500 text-sm italic">Loading deployments…</p>
         ) : list.length === 0 ? (
-          <p className="text-zinc-400 text-sm">No deployments for {DIV_LABELS[division]} yet.</p>
+          <p className="text-zinc-400 text-sm">No deployments for {DIV_LABELS[team]} yet.</p>
         ) : list.map((dep) => (
           <div key={dep._id} className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3.5 py-2.5">
             <div className="flex flex-wrap items-center gap-2">

@@ -50,6 +50,7 @@ export default function MdtPage() {
   const [checkRes, setCheckRes] = useState(null);
   const [checking, setChecking] = useState(false);
   const [sess, setSess] = useState(null);
+  const [serverUp, setServerUp] = useState(null);
   const [depList, setDepList] = useState([]);
   const [reportOpen, setReportOpen] = useState(null);
   const [reportDrafts, setReportDrafts] = useState({});
@@ -82,6 +83,7 @@ export default function MdtPage() {
   const loadCalls = async (division) => {
     const d = await j(`/api/cad/calls?division=${division}`).catch(() => ({}));
     if (d && !d.error && Array.isArray(d.calls)) { setCalls(d.calls); setLastSync(new Date()); }
+    if (d && typeof d.serverUp === "boolean") setServerUp(d.serverUp);
   };
   const loadDeployments = async (division) => {
     const d = await j(`/api/cad/deployments?division=${division}`).catch(() => ({}));
@@ -139,6 +141,7 @@ export default function MdtPage() {
   }
   async function toggleAvailability() {
     if (!session) return;
+    if (serverUp === false) return notify("ER:LC server is offline — CAD is paused until it is back.", "error");
     const next = !ch.available;
     setBusy("avail");
     try {
@@ -162,7 +165,8 @@ export default function MdtPage() {
     } finally { setBusy(""); }
   }
   async function sendPanic() {
-    if (!(await confirmAction({ title: "Send panic alert?", message: "Dispatchers and nearby units get alerted immediately, and a P1 call is created on your board.", confirmText: "Send panic", danger: true }))) return;
+    if (serverUp === false) return notify("ER:LC server is offline — CAD is paused until it is back.", "error");
+    if (!(await confirmAction({ title: "Send panic alert?", message: "Dispatchers and nearby units see it in the CAD immediately, and a P1 call is created on your board. Nothing is posted to Discord.", confirmText: "Send panic", danger: true }))) return;
     setBusy("panic");
     try {
       const d = await j("/api/cad/panic", { method: "POST", body: JSON.stringify({ location: myCall?.location || "" }), cadToken: sessionRef.current?.token });
@@ -378,11 +382,13 @@ export default function MdtPage() {
   };
   const screw = "absolute w-2.5 h-2.5 rounded-full bg-zinc-600 border border-zinc-500 shadow-inner z-30";
 
+  const serverDown = serverUp === false;
+
   const statusBar = (
     <div className="flex items-center gap-2 border-b border-white/10 pb-2.5 font-mono">
       <span className="text-[11px] font-extrabold tracking-[0.22em] text-emerald-300/90">MDT-07</span>
       <span className="text-[10px] tracking-widest text-zinc-500 hidden md:inline">{ch ? (DIV_LABELS[div] || div || "").toUpperCase() : "FIELD TERMINAL"}</span>
-      {sess && <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold tracking-widest text-zinc-400 border border-white/10 rounded-sm px-1.5 py-0.5">{sess.players} IN-GAME · {sess.queue} QUEUE</span>}
+      {sess && <span className={`hidden sm:inline-flex items-center gap-1 text-[9px] font-bold tracking-widest border rounded-sm px-1.5 py-0.5 ${serverDown ? "text-red-300 border-red-500/50 bg-red-500/10" : "text-zinc-400 border-white/10"}`}>{serverDown ? "ER:LC OFFLINE" : `${sess.players} IN-GAME · ${sess.queue} QUEUE`}</span>}
       <span className="flex-1 text-center text-[13px] font-bold tabular-nums text-zinc-200 tracking-[0.25em]">{clock}</span>
       <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-widest text-zinc-400">
         <span className={`w-1.5 h-1.5 rounded-full ${syncAge !== null && syncAge < 20 ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
@@ -400,6 +406,16 @@ export default function MdtPage() {
         <div className="relative overflow-hidden rounded-[17px] bg-[#05080a] flex flex-col flex-1 min-h-0">
           <div className="pointer-events-none absolute inset-0 z-20 opacity-[0.55]" style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 3px)" }} />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-40 z-10 bg-gradient-to-b from-white/[0.07] to-transparent" />
+          {serverDown && session && (
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-[2px] p-4">
+              <div className="max-w-md text-center space-y-3">
+                <span className="inline-block w-3 h-3 rounded-full bg-red-500 animate-pulse" />
+                <p className="font-mono text-red-300 text-lg font-extrabold tracking-[0.3em]">ER:LC SERVER OFFLINE</p>
+                <p className="text-zinc-300 text-sm leading-relaxed">The CAD is paused while the in-game server is down. All active calls have been reset — dispatch resumes automatically when the server is back.</p>
+                <button onClick={logout} className="rounded-lg border border-white/25 bg-white/5 hover:bg-white/10 px-4 py-2 font-mono text-[11px] font-extrabold tracking-[0.25em] text-zinc-200 cursor-pointer">SIGN OUT</button>
+              </div>
+            </div>
+          )}
           <div className="relative z-0 p-4 space-y-3 flex flex-col flex-1 min-h-0">
             {statusBar}
 
