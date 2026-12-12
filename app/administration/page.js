@@ -4,11 +4,12 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import HandbookSection from "@/components/HandbookSection";
+import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 // Ownership-only Administration panel, tabbed:
@@ -1697,6 +1698,7 @@ function TicketsAdminTab() {
 // Management tab's recent open/claimed list). Supports close-from-here.
 const ADMIN_GUILD_ID = "1459609014475166024";
 function AllTicketsBrowser() {
+  const [transcriptTicket, setTranscriptTicket] = useState(null);
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState("");
@@ -1779,6 +1781,9 @@ function AllTicketsBrowser() {
                   {t.closedAt ? ` · closed ${fmtDate(t.closedAt)}` : ""}
                 </p>
               </div>
+              {t.status === "closed" && (
+                <button onClick={() => setTranscriptTicket(t)} title="View transcript" className={`${BTN_RED} px-2.5 py-1.5`}><FileText className="w-3.5 h-3.5" /> Transcript</button>
+              )}
               {t.channelId && t.status !== "closed" && (
                 <a href={`https://discord.com/channels/${ADMIN_GUILD_ID}/${t.channelId}`} target="_blank" rel="noopener noreferrer" title="Jump to ticket channel" className={`${BTN_GHOST} px-2.5 py-1.5`}><ExternalLink className="w-3.5 h-3.5" /></a>
               )}
@@ -1792,6 +1797,7 @@ function AllTicketsBrowser() {
       {rows.length > 0 && rows.length < total && (
         <button onClick={() => load(true)} disabled={loading} className={`${BTN_GHOST} w-full mt-4`}>{loading ? "Loading…" : `Load more (${rows.length}/${total})`}</button>
       )}
+      {transcriptTicket && <TicketTranscriptModal ticket={transcriptTicket} onClose={() => setTranscriptTicket(null)} />}
     </div>
   );
 }

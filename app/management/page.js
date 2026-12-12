@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
+import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
@@ -310,6 +311,20 @@ function OverviewTab() {
 function TicketsTab() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showClosed, setShowClosed] = useState(false);
+  const [closedQ, setClosedQ] = useState("");
+  const [closedTickets, setClosedTickets] = useState([]);
+  const [closedLoading, setClosedLoading] = useState(false);
+  const [transcriptTicket, setTranscriptTicket] = useState(null);
+
+  const loadClosed = () => {
+    setClosedLoading(true);
+    apiFetch(`/api/management/tickets?status=closed&q=${encodeURIComponent(closedQ.trim())}`)
+      .then(r => r.json())
+      .then(d => setClosedTickets(Array.isArray(d) ? d : []))
+      .catch(e => notify(e.message, "error"))
+      .finally(() => setClosedLoading(false));
+  };
 
   const load = () => {
     setLoading(true);
@@ -386,6 +401,42 @@ function TicketsTab() {
           ))}
         </div>
       )}
+
+      <div className="card p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-white font-bold text-base flex items-center gap-2 flex-1"><FileText className="w-4 h-4 text-rose-400" /> Closed tickets &amp; transcripts</h3>
+          <button onClick={() => { setShowClosed((s) => !s); if (!showClosed && closedTickets.length === 0) loadClosed(); }} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}>{showClosed ? "Hide" : "Browse closed tickets"}</button>
+        </div>
+        {showClosed && (
+          <div className="mt-4">
+            <div className="flex flex-wrap gap-2 mb-3">
+              <input value={closedQ} onChange={(e) => setClosedQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") loadClosed(); }} placeholder="Search closed tickets by #, opener name or ID…" className="flex-1 min-w-[220px] bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600" />
+              <button onClick={loadClosed} disabled={closedLoading} className={`${BTN_PRIMARY} px-4 py-2.5 rounded-xl text-xs`}>{closedLoading ? "Searching…" : "Search"}</button>
+            </div>
+            {closedLoading ? <p className="text-zinc-500 text-sm italic py-6 text-center">Loading closed tickets…</p>
+              : closedTickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-6 text-center">No closed tickets match.</p>
+              : (
+                <div className="space-y-2">
+                  {closedTickets.map((t) => (
+                    <div key={t._id} className="flex flex-wrap items-center gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3 hover:border-zinc-700 transition-colors">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-zinc-200 truncate">
+                          <span className="font-mono text-zinc-500">#{t.ticketNumber ?? "—"}</span>{" "}
+                          <span className="font-bold">{t.typeKey || "Ticket"}</span>{" "}
+                          <span className="text-zinc-500">· {t.openerUsername || t.openerId || "Unknown"}</span>
+                          {t.rating != null && <span className="text-amber-300 text-xs font-bold ml-2">★ {t.rating}/5</span>}
+                        </p>
+                        <p className="text-zinc-600 text-[11px] mt-0.5">Closed {t.closedAt ? new Date(t.closedAt).toLocaleString() : "—"}{t.closeReason ? ` · ${t.closeReason}` : ""}</p>
+                      </div>
+                      <button onClick={() => setTranscriptTicket(t)} title="View transcript" className={`${BTN_PRIMARY} px-3 py-2 rounded-lg text-xs`}><FileText className="w-3.5 h-3.5" /> Transcript</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </div>
+        )}
+      </div>
+      {transcriptTicket && <TicketTranscriptModal ticket={transcriptTicket} onClose={() => setTranscriptTicket(null)} />}
     </div>
   );
 }

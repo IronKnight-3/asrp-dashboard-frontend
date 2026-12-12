@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload, BookOpen } from "lucide-react";
+import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload, BookOpen, FileText } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
+import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -259,6 +260,7 @@ function TicketsPanel() {
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
+  const [transcriptTicket, setTranscriptTicket] = useState(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -309,6 +311,9 @@ function TicketsPanel() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md border ${TICKET_STATUS_STYLE[t.status] || TICKET_STATUS_STYLE.open}`}>{t.status}</span>
+                  {t.status === "closed" && (
+                    <button onClick={() => setTranscriptTicket(t)} title="View transcript" className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 transition-all cursor-pointer"><FileText className="w-3.5 h-3.5" /> Transcript</button>
+                  )}
                   {t.channelId && (
                     <a href={`https://discord.com/channels/${GUILD_ID}/${t.channelId}`} target="_blank" rel="noreferrer" title="Open ticket channel in Discord" className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 transition-all"><ExternalLink className="w-3 h-3" /> Discord</a>
                   )}
@@ -318,6 +323,7 @@ function TicketsPanel() {
           </div>
         )}
       <p className="text-zinc-600 text-[11px]">Read-only overview for High Ranks — claim, reply and close tickets in Discord (Management can also close from the web). Directive tickets are Management-only and hidden here.</p>
+      {transcriptTicket && <TicketTranscriptModal ticket={transcriptTicket} onClose={() => setTranscriptTicket(null)} />}
     </div>
   );
 }
