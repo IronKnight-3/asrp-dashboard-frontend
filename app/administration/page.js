@@ -54,6 +54,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "hints", label: "ER:LC Hints", icon: Megaphone },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
     { id: "handbook", label: "Handbook", icon: BookOpen },
+    { id: "preview", label: "Role Preview", icon: Eye },
     ...(isServerOwner ? [{ id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
@@ -88,7 +89,7 @@ export default function AdministrationPage() {
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
@@ -146,6 +147,55 @@ export default function AdministrationPage() {
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "handbook" && <HandbookSection area="administration" heading="Administration Handbook" description="Administration handbooks — created and edited by Administration, readable by everyone with Administration access." />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
+      {tab === "preview" && <RolePreviewTab />}
+    </div>
+  );
+}
+
+// ───────────────────── ROLE PREVIEW ─────────────────────
+// Visual-only preview: stamps a tier into sessionStorage; AppShell then
+// renders the sidebar/nav as that tier (with a banner + exit). The API
+// still enforces the real role server-side on every request.
+function RolePreviewTab() {
+  const [current, setCurrent] = useState(null);
+  useEffect(() => { try { setCurrent(sessionStorage.getItem("aksrp-role-preview")); } catch {} }, []);
+  const TIERS = [
+    { role: "member", sees: "Play, CAD, Suggestions, Appeals, Report Player only" },
+    { role: "moderation", sees: "Staff Panel, My Staff, Leaderboards + member items" },
+    { role: "internal_affairs", sees: "Staff-tier items (same sidebar as Moderation)" },
+    { role: "administration", sees: "Staff items + Discord Staff page + Administration" },
+    { role: "management", sees: "Staff items + Management hub" },
+    { role: "ownership", sees: "Everything, including Administration + Bot Control" },
+  ];
+  const start = (r) => {
+    try { sessionStorage.setItem("aksrp-role-preview", r); } catch {}
+    notify(`Previewing the site as ${ROLE_LABELS[r] || r}…`, "success");
+    window.location.href = r === "member" ? "/play" : "/";
+  };
+  const stop = () => { try { sessionStorage.removeItem("aksrp-role-preview"); } catch {} window.location.reload(); };
+  return (
+    <div className="card p-5 space-y-4">
+      <div>
+        <h2 className="text-white font-extrabold flex items-center gap-2"><Eye className="w-5 h-5 text-amber-400" /> Preview the website as a role</h2>
+        <p className="text-zinc-400 text-sm mt-1">See exactly what each tier sees in the sidebar and navigation. This is <span className="text-amber-300 font-bold">visual only</span> — your real permissions don&apos;t change, and the API still checks your real role on every action. A banner stays up while previewing, with an Exit button.</p>
+      </div>
+      {current && (
+        <div className="flex items-center gap-2 flex-wrap bg-amber-500/15 border border-amber-400/30 text-amber-200 rounded-xl px-4 py-2.5 text-xs font-bold">
+          <Eye className="w-4 h-4 shrink-0" /> You are currently previewing as {ROLE_LABELS[current] || current}.
+          <button onClick={stop} className="ml-auto inline-flex items-center gap-1 bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 rounded-lg px-2.5 py-1 cursor-pointer"><X className="w-3.5 h-3.5" /> Stop preview</button>
+        </div>
+      )}
+      <div className="space-y-2">
+        {TIERS.map((t) => (
+          <div key={t.role} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <p className="text-white text-sm font-bold">{ROLE_LABELS[t.role] || t.role}{current === t.role && <span className="text-amber-300 text-[10px] font-bold uppercase tracking-wider ml-2">Previewing</span>}</p>
+              <p className="text-zinc-500 text-xs mt-0.5">{t.sees}</p>
+            </div>
+            <button onClick={() => start(t.role)} className={`${BTN} bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 hover:text-white border border-amber-400/30 px-3 py-1.5 rounded-lg cursor-pointer`}><Eye className="w-3.5 h-3.5" /> Preview</button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

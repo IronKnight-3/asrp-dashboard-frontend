@@ -88,10 +88,61 @@ textarea {
   input, select, textarea { font-size: 16px !important; }
 }
 
+/* Living backdrop: two slow-drifting color blobs behind everything so
+   pages don't feel flat/dead. Sits at -z inside the app shell. */
+@keyframes auroraDrift {
+  from { transform: translate3d(-4%, -2%, 0) scale(1); }
+  to { transform: translate3d(4%, 3%, 0) scale(1.12); }
+}
+.aurora-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  overflow: hidden;
+}
+.aurora-bg::before, .aurora-bg::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  animation: auroraDrift 26s ease-in-out infinite alternate;
+}
+.aurora-bg::before {
+  width: 52vmax; height: 52vmax;
+  top: -18vmax; right: -12vmax;
+  background: radial-gradient(circle, rgba(225, 29, 72, 0.16), transparent 65%);
+}
+.aurora-bg::after {
+  width: 46vmax; height: 46vmax;
+  bottom: -16vmax; left: -10vmax;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.13), transparent 65%);
+  animation-duration: 32s;
+  animation-delay: -12s;
+}
+
+/* Pulsing halo for the floating support button */
+@keyframes pulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45), 0 10px 25px rgba(136, 19, 55, 0.4); }
+  70% { box-shadow: 0 0 0 14px rgba(244, 63, 94, 0), 0 10px 25px rgba(136, 19, 55, 0.4); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0), 0 10px 25px rgba(136, 19, 55, 0.4); }
+}
+.animate-pulse-ring { animation: pulseRing 2.4s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-bg::before, .aurora-bg::after { animation: none; }
+  .animate-pulse-ring { animation: none; }
+}
+
 @layer components {
   /* Shared Melonly-style surface: soft dark card, hairline border, lift on hover */
   .card {
     @apply bg-zinc-900/60 border border-white/5 rounded-2xl shadow-lg shadow-black/20;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card:hover {
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(244, 63, 94, 0.05);
   }
   .card-hover {
     @apply transition-all duration-200 hover:border-white/10 hover:-translate-y-0.5;

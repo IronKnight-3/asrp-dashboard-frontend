@@ -10,7 +10,7 @@ import { notify, confirmAction, promptAction } from "@/lib/dialog";
 // reviewer roles (1482018691439923374 / 1482018254158565416 /
 // 1482018777347395766) can approve/deny appeals; everyone else with access
 // is read-only here. The API enforces both gates server-side.
-const TYPE_LABELS = { ban: "Ban appeal", kick: "Kick appeal", ticket_blacklist: "Ticket blacklist appeal", other: "Other appeal" };
+const TYPE_LABELS = { ban: "Ban appeal", kick: "Kick appeal", ticket_blacklist: "Ticket blacklist appeal", other: "User report" };
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 const BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 
@@ -163,7 +163,7 @@ export default function DiscordStaffPage() {
   const visibleAppeals = (() => {
     const q = appealSearch.trim().toLowerCase();
     if (!q) return appeals;
-    return appeals.filter((a) => [a.discordUsername, a.robloxUsername, a.discordId, a.caseNumber ? `#${a.caseNumber}` : "", String(a.caseNumber || ""), TYPE_LABELS[a.type] || a.type, a.status].some((v) => String(v || "").toLowerCase().includes(q)));
+    return appeals.filter((a) => [a.discordUsername, a.robloxUsername, a.reportedUser, a.discordId, a.caseNumber ? `#${a.caseNumber}` : "", String(a.caseNumber || ""), TYPE_LABELS[a.type] || a.type, a.status].some((v) => String(v || "").toLowerCase().includes(q)));
   })();
   if (!checked) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking access…</p>;
   if (!canView) {
@@ -274,7 +274,7 @@ export default function DiscordStaffPage() {
 
       <div className="card p-5">
         <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-          <h2 className="text-white font-extrabold flex items-center gap-2"><Scale2 /> Appeals</h2>
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Scale2 /> Appeals &amp; user reports</h2>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex gap-1 bg-black/40 border border-white/5 rounded-xl p-1">
               {["pending", "approved", "denied", "all"].map((s) => (
@@ -366,7 +366,8 @@ export default function DiscordStaffPage() {
               <StatusBadge status={selected.status} />
             </div>
             <div className="space-y-1.5 text-sm mb-4">
-              <p className="text-zinc-400">Appellant: <span className="text-zinc-100 font-bold">&lt;@{selected.discordId}&gt;</span> <span className="font-mono text-zinc-500">@{selected.discordUsername} · {selected.discordId}</span></p>
+              <p className="text-zinc-400">{selected.type === "other" ? "Reported by" : "Appellant"}: <span className="text-zinc-100 font-bold">&lt;@{selected.discordId}&gt;</span> <span className="font-mono text-zinc-500">@{selected.discordUsername} · {selected.discordId}</span></p>
+              {selected.reportedUser && <p className="text-zinc-400">Reported user: <span className="text-zinc-100 font-bold">{selected.reportedUser}</span></p>}
               {selected.robloxUsername && <p className="text-zinc-400">Roblox: <span className="text-zinc-100 font-bold">{selected.robloxUsername}</span></p>}
               {selected.caseNumber && <p className="text-zinc-400">Case: <span className="font-mono text-zinc-100">#{selected.caseNumber}</span></p>}
               <p className="text-zinc-500 text-xs">Submitted {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : ""}</p>
@@ -388,17 +389,19 @@ export default function DiscordStaffPage() {
             {selected.whyBanned ? (
               <div className="space-y-3 mb-4">
                 <div>
-                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Why were you banned?</p>
+                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">{selected.type === "other" ? "What happened?" : "Why were you banned?"}</p>
                   <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.whyBanned}</p></div>
                 </div>
                 <div>
-                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">When were you banned?</p>
+                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">{selected.type === "other" ? "When did it happen?" : "When were you banned?"}</p>
                   <p className="text-zinc-200 text-sm">{selected.bannedWhen || "Not specified"}</p>
                 </div>
-                <div>
-                  <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">What would you do if somebody else does it?</p>
-                  <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.whatWouldYouDo}</p></div>
-                </div>
+                {selected.type !== "other" && selected.whatWouldYouDo && (
+                  <div>
+                    <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">What would you do if somebody else does it?</p>
+                    <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.whatWouldYouDo}</p></div>
+                  </div>
+                )}
                 {selected.statement && (
                   <div>
                     <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Anything else</p>
@@ -434,8 +437,8 @@ export default function DiscordStaffPage() {
                 {reviewError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">{reviewError}</p>}
                 <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
                 <div className="flex gap-2">
-                  <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : "Approve"}</button>
-                  <button onClick={() => review("denied")} disabled={reviewing} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><XCircle className="w-4 h-4" /> Deny</button>
+                  <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : selected.type === "other" ? "Action report" : "Approve"}</button>
+                  <button onClick={() => review("denied")} disabled={reviewing} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><XCircle className="w-4 h-4" /> {selected.type === "other" ? "Dismiss" : "Deny"}</button>
                 </div>
                 {selected.type === "ban" && <p className="text-zinc-600 text-[11px]">Approving unbans this user from the Discord server and removes the ban record.</p>}
                 {selected.type === "erlc_ban" && <p className="text-zinc-600 text-[11px]">Approving lifts the in-game ER:LC ban automatically and removes the ban record.</p>}

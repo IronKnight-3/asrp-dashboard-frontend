@@ -17,7 +17,7 @@ const APPEAL_TYPES = [
   { value: "ban", label: "Ban appeal" },
   { value: "erlc_ban", label: "ER:LC ban appeal" },
   { value: "ticket_blacklist", label: "Ticket blacklist appeal" },
-  { value: "other", label: "Something else" },
+  { value: "other", label: "Report a Discord user" },
 ];
 const TYPE_LABELS = Object.fromEntries(APPEAL_TYPES.map((t) => [t.value, t.label]));
 
@@ -35,7 +35,7 @@ export default function AppealsPage() {
   const [context, setContext] = useState(null);
   const [mine, setMine] = useState([]);
   const [loadingMine, setLoadingMine] = useState(true);
-  const [form, setForm] = useState({ type: "ban", robloxUsername: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
+  const [form, setForm] = useState({ type: "ban", robloxUsername: "", reportedUser: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
   const [submitting, setSubmitting] = useState(false);
   const [evidenceFiles, setEvidenceFiles] = useState([]);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
@@ -91,15 +91,16 @@ export default function AppealsPage() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (form.whyBanned.trim().length < 10) { notify("Please tell us why you were banned (at least 10 characters).", "error"); return; }
-    if (form.whatWouldYouDo.trim().length < 10) { notify("Please tell us what you would do if somebody else did the same (at least 10 characters).", "error"); return; }
+    const isReport = form.type === "other";
+    if (form.whyBanned.trim().length < 10) { notify(isReport ? "Please describe what happened (at least 10 characters)." : "Please tell us why you were banned (at least 10 characters).", "error"); return; }
+    if (!isReport && form.whatWouldYouDo.trim().length < 10) { notify("Please tell us what you would do if somebody else did the same (at least 10 characters).", "error"); return; }
     setSubmitting(true);
     try {
       const res = await apiFetch("/api/appeals", { method: "POST", body: JSON.stringify({ ...form, evidenceUrls: evidenceFiles.map((f) => f.url) }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
-        notify("Appeal submitted! Discord Staff will review it and DM you the outcome.", "success");
-        setForm({ type: "ban", robloxUsername: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
+        notify(isReport ? "Report submitted! Discord Staff will review it and DM you the outcome." : "Appeal submitted! Discord Staff will review it and DM you the outcome.", "success");
+        setForm({ type: "ban", robloxUsername: "", reportedUser: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
         setEvidenceFiles([]);
         loadMine();
       } else {
@@ -113,6 +114,7 @@ export default function AppealsPage() {
   };
 
   const mc = context?.latestCase;
+  const isReport = form.type === "other";
 
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
@@ -121,7 +123,7 @@ export default function AppealsPage() {
         <p className="text-zinc-500 text-sm mt-1">
           Banned or blacklisted from tickets? File an appeal below — you don&apos;t need to be in the Discord
           anymore, signing in here is enough. It goes straight to the Discord Staff team&apos;s appeal log, and
-          you&apos;ll be DM&apos;d when it&apos;s reviewed. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
+          you&apos;ll be DM&apos;d when it&apos;s reviewed. Need to report a Discord user instead? Choose &quot;Report a Discord user&quot; in the form — it goes to the Discord Staff team too. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
         </p>
       </div>
 
@@ -159,7 +161,7 @@ export default function AppealsPage() {
       <form onSubmit={submit} className="card p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="text-zinc-400 text-xs font-bold block mb-1.5">Appeal type</label>
+            <label className="text-zinc-400 text-xs font-bold block mb-1.5">{isReport ? "What is this?" : "Appeal type"}</label>
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>
               {APPEAL_TYPES.map((t) => {
                 const ineligible = context?.eligibility && context.eligibility[t.value] === false;
@@ -168,38 +170,49 @@ export default function AppealsPage() {
               })}
             </select>
             {form.type !== "other" && context?.eligibility && context.eligibility[form.type] === false && (
-              <p className="text-amber-300/90 text-[11px] mt-1.5">No matching record for this type — choose &quot;Something else&quot; and explain what happened.</p>
+              <p className="text-amber-300/90 text-[11px] mt-1.5">No matching record for this type — if someone broke the rules, use &quot;Report a Discord user&quot; below.</p>
             )}
           </div>
-          <div>
-            <label className="text-zinc-400 text-xs font-bold block mb-1.5">Roblox username <span className="text-zinc-600 font-normal">(optional)</span></label>
-            <input value={form.robloxUsername} onChange={(e) => setForm({ ...form, robloxUsername: e.target.value })} placeholder="Your in-game name" className={INPUT} />
-          </div>
-          <div>
-            <label className="text-zinc-400 text-xs font-bold block mb-1.5">Case # <span className="text-zinc-600 font-normal">(optional)</span></label>
-            <input value={form.caseNumber} onChange={(e) => setForm({ ...form, caseNumber: form.type === "erlc_ban" ? e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 64) : e.target.value.replace(/[^\d]/g, "") })} placeholder={form.type === "erlc_ban" ? "e.g. PUN-BAN-XXXX" : "e.g. 128"} className={INPUT} />
-          </div>
+          {isReport ? (
+            <div>
+              <label className="text-zinc-400 text-xs font-bold block mb-1.5">Reported Discord user <span className="text-zinc-600 font-normal">(optional)</span></label>
+              <input value={form.reportedUser} onChange={(e) => setForm({ ...form, reportedUser: e.target.value })} placeholder="@username or user ID" className={INPUT} />
+            </div>
+          ) : (
+            <div>
+              <label className="text-zinc-400 text-xs font-bold block mb-1.5">Roblox username <span className="text-zinc-600 font-normal">(optional)</span></label>
+              <input value={form.robloxUsername} onChange={(e) => setForm({ ...form, robloxUsername: e.target.value })} placeholder="Your in-game name" className={INPUT} />
+            </div>
+          )}
+          {!isReport && (
+            <div>
+              <label className="text-zinc-400 text-xs font-bold block mb-1.5">Case # <span className="text-zinc-600 font-normal">(optional)</span></label>
+              <input value={form.caseNumber} onChange={(e) => setForm({ ...form, caseNumber: form.type === "erlc_ban" ? e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 64) : e.target.value.replace(/[^\d]/g, "") })} placeholder={form.type === "erlc_ban" ? "e.g. PUN-BAN-XXXX" : "e.g. 128"} className={INPUT} />
+            </div>
+          )}
         </div>
 
         <div>
-          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Why were you banned?</label>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">{isReport ? "What did they do?" : "Why were you banned?"}</label>
           <textarea value={form.whyBanned} onChange={(e) => setForm({ ...form, whyBanned: e.target.value })} rows={4} maxLength={2000}
-            placeholder="In your own words: what happened, and why do you believe you were banned (or why it was a mistake)?"
+            placeholder={isReport ? "Describe what the reported user did wrong — what happened, where, and why staff should look at it." : "In your own words: what happened, and why do you believe you were banned (or why it was a mistake)?"}
             className={`${INPUT} resize-y`} />
         </div>
 
         <div>
-          <label className="text-zinc-400 text-xs font-bold block mb-1.5">When were you banned?</label>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">{isReport ? "When did it happen?" : "When were you banned?"}</label>
           <input type="date" value={form.bannedWhen} onChange={(e) => setForm({ ...form, bannedWhen: e.target.value })} className={INPUT} />
           <p className="text-zinc-600 text-[11px] mt-1">Roughly is fine if you don&apos;t remember the exact day.</p>
         </div>
 
-        <div>
-          <label className="text-zinc-400 text-xs font-bold block mb-1.5">What would you do if somebody else does it?</label>
-          <textarea value={form.whatWouldYouDo} onChange={(e) => setForm({ ...form, whatWouldYouDo: e.target.value })} rows={4} maxLength={2000}
-            placeholder="If another user did the same thing you're appealing, how would you handle it? What would you tell them or do differently in their place?"
-            className={`${INPUT} resize-y`} />
-        </div>
+        {!isReport && (
+          <div>
+            <label className="text-zinc-400 text-xs font-bold block mb-1.5">What would you do if somebody else does it?</label>
+            <textarea value={form.whatWouldYouDo} onChange={(e) => setForm({ ...form, whatWouldYouDo: e.target.value })} rows={4} maxLength={2000}
+              placeholder="If another user did the same thing you're appealing, how would you handle it? What would you tell them or do differently in their place?"
+              className={`${INPUT} resize-y`} />
+          </div>
+        )}
 
         <div>
           <label className="text-zinc-400 text-xs font-bold block mb-1.5">Anything else? <span className="text-zinc-600 font-normal">(optional)</span></label>
@@ -209,7 +222,7 @@ export default function AppealsPage() {
         </div>
 
         <div>
-          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Evidence <span className="text-zinc-600 font-normal">(optional — screenshots or clips that support your appeal)</span></label>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Evidence <span className="text-zinc-600 font-normal">(optional — screenshots or clips that support your {isReport ? "report" : "appeal"})</span></label>
           <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
             <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
             <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={(e) => { uploadEvidence(e.target.files); e.target.value = ""; }} />
@@ -229,20 +242,20 @@ export default function AppealsPage() {
         </div>
 
         <button type="submit" disabled={submitting || uploadingEvidence} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02] px-5 py-2.5 rounded-xl text-sm w-full sm:w-auto`}>
-          <Send className="w-4 h-4" /> {submitting ? "Submitting…" : "Submit appeal"}
+          <Send className="w-4 h-4" /> {submitting ? "Submitting…" : isReport ? "Submit report" : "Submit appeal"}
         </button>
-        <p className="text-zinc-600 text-[11px]">One pending appeal at a time. After a denial there&apos;s a 7-day wait before you can appeal again.</p>
+        <p className="text-zinc-600 text-[11px]">{isReport ? "One pending report at a time. Reports go to the Discord Staff team, who will DM you the outcome." : "One pending appeal at a time. After a denial there's a 7-day wait before you can appeal again."}</p>
       </form>
 
       <div className="card p-5">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-white font-extrabold">Your appeals</h2>
+          <h2 className="text-white font-extrabold">Your appeals and reports</h2>
           <button onClick={loadMine} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300" title="Refresh"><RefreshCw className="w-4 h-4" /></button>
         </div>
         {loadingMine ? (
           <p className="text-zinc-500 text-sm italic py-4 text-center">Loading your appeals…</p>
         ) : mine.length === 0 ? (
-          <p className="text-zinc-500 text-sm italic py-4 text-center">You haven&apos;t submitted any appeals yet.</p>
+          <p className="text-zinc-500 text-sm italic py-4 text-center">You haven&apos;t submitted any appeals or reports yet.</p>
         ) : (
           <div className="space-y-2.5">
             {mine.map((a) => (
@@ -253,9 +266,10 @@ export default function AppealsPage() {
                 </div>
                 {a.whyBanned ? (
                   <div className="text-sm space-y-1.5">
-                    <p className="text-zinc-300"><span className="text-zinc-500 font-bold">Why banned:</span> <span className="whitespace-pre-wrap break-words">{a.whyBanned}</span></p>
+                    {a.reportedUser && <p className="text-zinc-300"><span className="text-zinc-500 font-bold">Reported user:</span> {a.reportedUser}</p>}
+                    <p className="text-zinc-300"><span className="text-zinc-500 font-bold">{a.type === "other" ? "What happened:" : "Why banned:"}</span> <span className="whitespace-pre-wrap break-words">{a.whyBanned}</span></p>
                     {a.bannedWhen && <p className="text-zinc-400 text-xs"><span className="text-zinc-500 font-bold">When:</span> {a.bannedWhen}</p>}
-                    <p className="text-zinc-300"><span className="text-zinc-500 font-bold">If somebody else does it:</span> <span className="whitespace-pre-wrap break-words">{a.whatWouldYouDo}</span></p>
+                    {a.type !== "other" && a.whatWouldYouDo && <p className="text-zinc-300"><span className="text-zinc-500 font-bold">If somebody else does it:</span> <span className="whitespace-pre-wrap break-words">{a.whatWouldYouDo}</span></p>}
                     {a.statement && <p className="text-zinc-400 whitespace-pre-wrap break-words line-clamp-3">{a.statement}</p>}
                   </div>
                 ) : (

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -36,6 +36,16 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     if (perm === "granted") { setNotifMuted(false); mutedRef.current = false; try { localStorage.setItem("aksrp-notif-muted", "0"); } catch {} notify("Browser notifications enabled — you'll be pinged when the review queue grows.", "success"); }
   };
   const [openGroups, setOpenGroups] = useState({});
+  const [clock, setClock] = useState(() => new Date());
+  const [erlcStatus, setErlcStatus] = useState(null);
+  useEffect(() => { const t = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    if (!role) return;
+    const load = () => apiFetch("/api/member/server-status").then((r) => r.json()).then((d) => { if (d && !d.error) setErlcStatus(d); }).catch(() => {});
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, [role]);
   const [hash, setHash] = useState("");
   useEffect(() => {
     const read = () => setHash(window.location.hash || "");
@@ -121,6 +131,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Discord", href: "/administration#discord", icon: Server },
         { name: "Analytics", href: "/administration#analytics", icon: BarChart3 },
         { name: "Handbook", href: "/administration#handbook", icon: BookOpen },
+        { name: "Role Preview", href: "/administration#preview", icon: Eye },
       ]},
     ]},
   ];
@@ -233,6 +244,15 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         <button onClick={onToggleCollapse} title="Expand sidebar" aria-label="Expand sidebar" className="mx-3 mt-3 shrink-0 flex items-center justify-center p-2 rounded-lg text-zinc-500 hover:text-white hover:bg-white/5 transition-colors cursor-pointer">
           <PanelLeftOpen className="w-4 h-4" />
         </button>
+      )}
+
+      {/* Live strip: ER:LC player count + local clock */}
+      {!collapsed && role && (
+        <div className="px-5 py-2 border-b border-white/5 flex items-center gap-2 text-[11px] shrink-0" title="ER:LC server status">
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${erlcStatus?.isOnline ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
+          <span className="text-zinc-400 font-semibold truncate">{erlcStatus && erlcStatus.isOnline ? `${erlcStatus.players}/${erlcStatus.maxPlayers} in-game` : erlcStatus ? "ER:LC offline" : "ER:LC status…"}</span>
+          <span className="ml-auto font-mono text-zinc-500 shrink-0">{clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
+        </div>
       )}
 
       {/* Nav */}

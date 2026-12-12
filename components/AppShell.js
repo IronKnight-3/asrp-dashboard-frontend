@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Shield, Menu, X } from "lucide-react";
+import { Shield, Menu, X, Eye } from "lucide-react";
+import { ROLE_LABELS } from "@/lib/roles";
 import Sidebar from "./Sidebar";
 import DialogHost from "./DialogHost";
 import SupportChat from "./SupportChat";
@@ -10,6 +11,7 @@ export default function AppShell({ children }) {
   const [loading, setLoading] = useState(true);
   const [isOpen, setIsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [previewRole, setPreviewRole] = useState(null);
 
   // Desktop sidebar collapse (icon rail), remembered per browser.
   useEffect(() => {
@@ -27,9 +29,27 @@ export default function AppShell({ children }) {
       .then((r) => r.json())
       // /api/auth/me now returns the staff tier too — carry it on the user
       // object so Sidebar/page gating can use user.role everywhere.
-      .then((data) => { setUser(data.user ? { ...data.user, role: data.role, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess } : null); setLoading(false); })
+      .then((data) => {
+        if (!data.user) { setUser(null); setLoading(false); return; }
+        const actualRole = data.role || null;
+        let merged = { ...data.user, role: actualRole, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess };
+        // Role preview (Administration → Role Preview): Administration /
+        // Ownership can visually preview the site as another tier. Visual
+        // only — the API still enforces the real role server-side.
+        try {
+          const stored = sessionStorage.getItem("aksrp-role-preview");
+          const canPreview = actualRole === "administration" || actualRole === "ownership" || !!data.isServerOwner;
+          if (stored && canPreview && stored !== actualRole) {
+            merged = { ...merged, role: stored, isMember: stored === "member", isServerOwner: false, canViewDiscordStaff: stored === "administration" || stored === "ownership", canReviewAppeals: false, highRankAccess: false };
+            setPreviewRole(stored);
+          }
+        } catch {}
+        setUser(merged); setLoading(false);
+      })
       .catch(() => setLoading(false));
   }, []);
+
+  const exitPreview = () => { try { sessionStorage.removeItem("aksrp-role-preview"); } catch {} window.location.reload(); };
 
   if (loading) {
     return (
@@ -60,6 +80,7 @@ export default function AppShell({ children }) {
 
   return (
     <div className="flex h-screen w-full bg-[#09090b] overflow-hidden text-zinc-200">
+      <div className="aurora-bg" aria-hidden="true" />
       {/* Mobile Header */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-16 bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-800 flex items-center justify-between px-4 z-40">
         <div className="flex items-center gap-2 font-extrabold text-white tracking-tight">
@@ -97,6 +118,12 @@ export default function AppShell({ children }) {
         <div className="absolute top-0 inset-x-0 h-64 bg-gradient-to-b from-zinc-800/20 to-transparent pointer-events-none -z-10" />
         
         <div className="p-4 md:p-6 lg:p-8 w-full max-w-[1600px] mx-auto animate-fade-in pb-20">
+          {previewRole && (
+            <div className="sticky top-0 z-30 mb-4 flex items-center gap-2 flex-wrap bg-amber-500/15 border border-amber-400/30 text-amber-200 rounded-xl px-4 py-2.5 text-xs font-bold backdrop-blur-md">
+              <Eye className="w-4 h-4 shrink-0" /> Previewing the site as {ROLE_LABELS[previewRole] || previewRole} — visual only, your real permissions are unchanged.
+              <button onClick={exitPreview} className="ml-auto inline-flex items-center gap-1 bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 rounded-lg px-2.5 py-1 cursor-pointer"><X className="w-3.5 h-3.5" /> Exit preview</button>
+            </div>
+          )}
           {children}
         </div>
       </main>

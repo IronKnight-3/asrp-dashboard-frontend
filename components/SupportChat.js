@@ -94,7 +94,7 @@ export default function SupportChat() {
       <button
         onClick={() => setOpen((v) => !v)}
         title="Website help chat"
-        className="fixed bottom-4 right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+        className="fixed bottom-4 right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95 animate-pulse-ring"
       >
         {open ? <X className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
       </button>
