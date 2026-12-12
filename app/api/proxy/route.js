@@ -8,7 +8,15 @@ export const maxDuration = 60;
 export async function POST(req) {
   const { path, method, body, cadToken } = await req.json().catch(() => ({}));
   // Only ever proxy to our own API surface — never an arbitrary URL/path.
-  if (!path || typeof path !== 'string' || !/^\/api\/[A-Za-z0-9\/_\-.]+$/.test(path) || path.includes('..') || /%2e/i.test(path)) {
+  const qIdx = typeof path === 'string' ? path.indexOf('?') : -1;
+  const pathname = qIdx === -1 ? path : path.slice(0, qIdx);
+  const badChar = (str) => [...str].some((c) => { const n = c.charCodeAt(0); return n <= 32 || n === 127 || n === 92 || c === '#'; });
+  const pathOk = typeof path === 'string'
+    && /^\/api\/[A-Za-z0-9\/_\-.]+$/.test(pathname)
+    && !pathname.includes('..')
+    && !/%2e|%2f|%5c/i.test(pathname)
+    && !badChar(path);
+  if (!pathOk) {
     return touchSessionCookies(NextResponse.json({ error: 'Invalid API path' }, { status: 400 }), req);
   }
 
