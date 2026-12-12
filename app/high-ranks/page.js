@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload } from "lucide-react";
+import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload, BookOpen } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -441,11 +442,13 @@ export default function HighRanksPage() {
         {sectionBtn("infractions", "Infractions", FileWarning)}
         {sectionBtn("tickets", "Tickets", TicketIcon)}
         {sectionBtn("feedback", "Feedback", Star)}
+        {sectionBtn("handbook", "Handbook", BookOpen)}
       </div>
 
       {section === "infractions" && <InfractionsPanel />}
       {section === "tickets" && <TicketsPanel />}
       {section === "feedback" && <FeedbackPanel />}
+      {section === "handbook" && <HandbookSection area="highranks" heading="High Ranks Handbook" description="High Rank handbooks — created and edited by Administration, readable by everyone with High Rank access." />}
 
       {section === "applications" && (
         <>

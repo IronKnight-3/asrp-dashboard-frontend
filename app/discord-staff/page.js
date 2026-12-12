@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert } from "lucide-react";
+import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert, BookOpen, Paperclip } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction } from "@/lib/dialog";
 
 // Discord Staff page — visible to the Administration tier + holders of the
@@ -47,6 +48,7 @@ export default function DiscordStaffPage() {
   const [lookupError, setLookupError] = useState("");
   const [appealCounts, setAppealCounts] = useState(null);
   const [appealSearch, setAppealSearch] = useState("");
+  const [subTab, setSubTab] = useState("review");
 
   const doLookup = async (overrideId) => {
     const id = String(overrideId || lookupInput || "").trim();
@@ -158,6 +160,13 @@ export default function DiscordStaffPage() {
         </p>
       </div>
 
+      <div className="flex gap-1.5 flex-wrap">
+        <button onClick={() => setSubTab("review")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "review" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><Gavel className="w-3.5 h-3.5" /> Appeals &amp; lookup</button>
+        <button onClick={() => setSubTab("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${subTab === "handbook" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
+      </div>
+
+      {subTab === "review" && (
+      <>
       <div className="card p-5">
         <h2 className="text-white font-extrabold flex items-center gap-2 mb-1"><Search className="w-4 h-4 text-rose-400" /> User lookup</h2>
         <p className="text-zinc-500 text-xs mb-3">Check a user before you decide: account age, server membership + roles, bot mod-case history, prior appeals, ticket blacklist and any active ER:LC ban. Paste an ID or a mention.</p>
@@ -312,6 +321,11 @@ export default function DiscordStaffPage() {
       </div>
 
 
+      </>
+      )}
+
+      {subTab === "handbook" && <HandbookSection area="discordstaff" heading="Discord Staff Handbook" description="Discord Staff handbooks — created and edited by Administration, readable by everyone with Discord Staff access." />}
+
       {selected && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50" onClick={() => setSelected(null)}>
           <div className="card p-6 w-full max-w-2xl shadow-2xl max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -367,6 +381,16 @@ export default function DiscordStaffPage() {
                   <p className="text-zinc-200 text-sm whitespace-pre-wrap break-words">{selected.statement}</p>
                 </div>
               </>
+            )}
+            {Array.isArray(selected.evidenceUrls) && selected.evidenceUrls.length > 0 && (
+              <div className="mb-4">
+                <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest mb-1.5">Evidence (proof)</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {selected.evidenceUrls.map((u, i) => (
+                    <a key={i} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-sky-300 hover:bg-white/10 transition-colors"><Paperclip className="w-3 h-3" /> Proof {i + 1}</a>
+                  ))}
+                </div>
+              </div>
             )}
             {selected.status !== "pending" ? (
               <p className="text-zinc-500 text-xs">

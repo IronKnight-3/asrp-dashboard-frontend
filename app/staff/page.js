@@ -1,8 +1,9 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, Paperclip } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
 
@@ -353,6 +354,7 @@ export default function StaffPage() {
           <div className="flex gap-2 mb-6 bg-[#09090b] p-1.5 rounded-xl w-fit border border-zinc-800/50">
             <button onClick={() => setTab("punish")} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${tab === "punish" ? "bg-rose-600 text-white shadow-lg shadow-rose-900/30" : "text-zinc-400 hover:text-white"}`}>Punishment</button>
             <button onClick={() => setTab("bolo")} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${tab === "bolo" ? "bg-amber-600 text-white shadow-lg shadow-amber-900/30" : "text-zinc-400 hover:text-white"}`}>BOLO</button>
+            <button onClick={() => setTab("handbook")} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${tab === "handbook" ? "bg-rose-600 text-white shadow-lg shadow-rose-900/30" : "text-zinc-400 hover:text-white"}`}>Handbook</button>
           </div>
 
           {tab === "punish" && (
@@ -395,6 +397,10 @@ export default function StaffPage() {
                 {loading ? "Submitting..." : "Create BOLO"}
               </button>
             </form>
+          )}
+
+          {tab === "handbook" && (
+            <HandbookSection area="staff" heading="Staff Handbook" description="Staff handbooks — created and edited by Administration, readable by all staff." />
           )}
         </div>
 
@@ -450,9 +456,7 @@ export default function StaffPage() {
                   </div>
                   <p className="text-zinc-300 text-xs line-clamp-3 mb-2">{r.reason}</p>
                   <p className="text-zinc-500 text-[11px] mb-1">
-                    Proof: {r.evidence && /^https?:\/\//i.test(r.evidence) ? (
-                      <a href={r.evidence} target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:underline font-bold">View evidence</a>
-                    ) : (<span className="text-zinc-400">{r.evidence || "None provided"}</span>)}
+                    Proof: {(() => { const urls = [...new Set([...(Array.isArray(r.evidenceUrls) ? r.evidenceUrls : []), ...(/^https?:\/\//i.test(r.evidence || "") ? [r.evidence] : [])])]; return urls.length ? (<span className="inline-flex flex-wrap gap-1 align-middle ml-1">{urls.map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-white/5 border border-white/10 text-sky-300 hover:bg-white/10 transition-colors"><Paperclip className="w-3 h-3" /> {i + 1}</a>))}</span>) : (<span className="text-zinc-400">{r.evidence || "None provided"}</span>); })()}
                   </p>
                   <p className="text-zinc-600 text-[11px] mb-3">By {r.submitterName || r.submitterId}{r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}</p>
                   <div className="flex gap-2">

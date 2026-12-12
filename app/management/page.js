@@ -3,9 +3,10 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, UserCheck, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag, Paperclip, Upload
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
@@ -33,6 +34,7 @@ const TABS = [
   { id: "applications", label: "Applications", icon: ClipboardList },
   { id: "trainings", label: "Trainings", icon: GraduationCap },
   { id: "feedback", label: "Staff Feedback", icon: Star },
+  { id: "handbook", label: "Handbook", icon: BookOpen },
   { id: "onboarding", label: "Onboarding", icon: UserCheck },
   { id: "auditcad", label: "CAD Audit", icon: History },
 ];
@@ -133,6 +135,7 @@ export default function ManagementPage() {
           {tab === "applications" && <ApplicationsTab />}
           {tab === "trainings" && <TrainingsTab />}
           {tab === "feedback" && <FeedbackTab />}
+          {tab === "handbook" && <HandbookSection area="management" heading="Management Handbook" description="Management-team handbooks — created and edited by Administration, readable by everyone with Management access." />}
           {tab === "onboarding" && <OnboardingTab />}
           {tab === "auditcad" && <CadAuditTab />}
           </TabErrorBoundary>

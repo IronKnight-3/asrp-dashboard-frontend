@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Scale, Send, RefreshCw, Clock, CheckCircle2, XCircle, FolderOpen, Search } from "lucide-react";
+import { Scale, Send, RefreshCw, Clock, CheckCircle2, XCircle, FolderOpen, Search, Paperclip, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
@@ -38,6 +38,8 @@ export default function AppealsPage() {
   const [loadingMine, setLoadingMine] = useState(true);
   const [form, setForm] = useState({ type: "ban", robloxUsername: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
   const [submitting, setSubmitting] = useState(false);
+  const [evidenceFiles, setEvidenceFiles] = useState([]);
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
 
   const loadMine = (silent = false) => {
     if (!silent) setLoadingMine(true);
@@ -68,17 +70,38 @@ export default function AppealsPage() {
     return () => { clearInterval(interval); window.removeEventListener("focus", onFocus); };
   }, []);
 
+  const uploadEvidence = async (fileList) => {
+    const files = [...(fileList || [])].filter(Boolean).slice(0, 5 - evidenceFiles.length);
+    if (!files.length) return;
+    setUploadingEvidence(true);
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        if (!/^(image|video)\//.test(file.type || "")) { notify(`"${file.name}" is not an image or video.`, "error"); continue; }
+        if (file.size > 25 * 1024 * 1024) { notify(`"${file.name}" is over the 25MB limit.`, "error"); continue; }
+        const dataBase64 = await new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "").split(",")[1] || ""); rd.onerror = reject; rd.readAsDataURL(file); });
+        const r = await apiFetch("/api/evidence/upload", { method: "POST", body: JSON.stringify({ name: file.name, mime: file.type, dataBase64 }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.url) { notify(d.error || `Upload failed for ${file.name}`, "error"); continue; }
+        uploaded.push({ name: d.filename || file.name, url: d.url });
+      }
+      if (uploaded.length) setEvidenceFiles((prev) => [...prev, ...uploaded].slice(0, 5));
+    } catch (err) { notify(err.message, "error"); }
+    setUploadingEvidence(false);
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     if (form.whyBanned.trim().length < 10) { notify("Please tell us why you were banned (at least 10 characters).", "error"); return; }
     if (form.whatWouldYouDo.trim().length < 10) { notify("Please tell us what you would do if somebody else did the same (at least 10 characters).", "error"); return; }
     setSubmitting(true);
     try {
-      const res = await apiFetch("/api/appeals", { method: "POST", body: JSON.stringify(form) });
+      const res = await apiFetch("/api/appeals", { method: "POST", body: JSON.stringify({ ...form, evidenceUrls: evidenceFiles.map((f) => f.url) }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
         notify("Appeal submitted! Discord Staff will review it and DM you the outcome.", "success");
         setForm({ type: "ban", robloxUsername: "", caseNumber: "", whyBanned: "", bannedWhen: "", whatWouldYouDo: "", statement: "" });
+        setEvidenceFiles([]);
         loadMine();
       } else {
         notify(d.error || "Failed to submit appeal", "error");
@@ -186,7 +209,27 @@ export default function AppealsPage() {
             className={`${INPUT} resize-y`} />
         </div>
 
-        <button type="submit" disabled={submitting} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02] px-5 py-2.5 rounded-xl text-sm w-full sm:w-auto`}>
+        <div>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Evidence <span className="text-zinc-600 font-normal">(optional — screenshots or clips that support your appeal)</span></label>
+          <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
+            <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
+            <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={(e) => { uploadEvidence(e.target.files); e.target.value = ""; }} />
+          </label>
+          {evidenceFiles.length > 0 && (
+            <div className="mt-2 space-y-1">
+              {evidenceFiles.map((f) => (
+                <div key={f.url} className="flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs">
+                  <Paperclip className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-zinc-200 truncate flex-1 hover:underline">{f.name}</a>
+                  <button type="button" onClick={() => setEvidenceFiles(evidenceFiles.filter((x) => x.url !== f.url))} className="text-zinc-500 hover:text-rose-300 shrink-0" title="Remove"><X className="w-3.5 h-3.5" /></button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered in the staff appeal log (up to 5 files, 25MB each).</p>
+        </div>
+
+        <button type="submit" disabled={submitting || uploadingEvidence} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02] px-5 py-2.5 rounded-xl text-sm w-full sm:w-auto`}>
           <Send className="w-4 h-4" /> {submitting ? "Submitting…" : "Submit appeal"}
         </button>
         <p className="text-zinc-600 text-[11px]">One pending appeal at a time. After a denial there&apos;s a 7-day wait before you can appeal again.</p>

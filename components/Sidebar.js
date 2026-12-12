@@ -1,16 +1,40 @@
 "use client";
-import { useState, useEffect } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
 import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/dialog";
 
 export default function Sidebar({ user, collapsed = false, onToggleCollapse = null }) {
   const pathname = usePathname();
   const role = user?.role || null;
   const isMgmtSidebar = role === "management" || role === "ownership";
   const [pendingCounts, setPendingCounts] = useState(null);
+  const prevPendingRef = useRef(null);
+  const mutedRef = useRef(false);
+  const [notifState, setNotifState] = useState("unsupported");
+  const [notifMuted, setNotifMuted] = useState(false);
+  useEffect(() => {
+    if (typeof Notification === "undefined") return;
+    setNotifState(Notification.permission);
+    try { if (localStorage.getItem("aksrp-notif-muted") === "1") { setNotifMuted(true); mutedRef.current = true; } } catch {}
+  }, []);
+  const toggleNotifications = async () => {
+    if (typeof Notification === "undefined") { notify("Browser notifications are not supported in this browser.", "error"); return; }
+    if (Notification.permission === "granted") {
+      const next = !notifMuted;
+      setNotifMuted(next); mutedRef.current = next;
+      try { localStorage.setItem("aksrp-notif-muted", next ? "1" : "0"); } catch {}
+      if (!next) { try { new Notification("AKSRP notifications on", { body: "You'll be pinged here when new items arrive for review.", tag: "aksrp-pending-test" }); } catch {} }
+      return;
+    }
+    if (Notification.permission === "denied") { notify("Notifications are blocked for this site in your browser settings — allow them there first.", "error"); return; }
+    const perm = await Notification.requestPermission();
+    setNotifState(perm);
+    if (perm === "granted") { setNotifMuted(false); mutedRef.current = false; try { localStorage.setItem("aksrp-notif-muted", "0"); } catch {} notify("Browser notifications enabled — you'll be pinged when the review queue grows.", "success"); }
+  };
   const [openGroups, setOpenGroups] = useState({});
   const [hash, setHash] = useState("");
   useEffect(() => {
@@ -24,7 +48,17 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   useEffect(() => {
     if (!isMgmtSidebar) return;
     let alive = true;
-    const load = () => apiFetch("/api/management/pending-counts").then((r) => r.json()).then((d) => { if (alive && !d.error) setPendingCounts(d); }).catch(() => {});
+    const load = () => apiFetch("/api/management/pending-counts").then((r) => r.json()).then((d) => {
+      if (!alive || !d || d.error) return;
+      setPendingCounts(d);
+      const total = Number(d.total ?? 0);
+      const prev = prevPendingRef.current;
+      prevPendingRef.current = total;
+      if (prev !== null && total > prev && typeof Notification !== "undefined" && Notification.permission === "granted" && !mutedRef.current) {
+        const lines = Object.entries(d).filter(([k, v]) => k !== "total" && Number.isFinite(Number(v)) && Number(v) > 0).slice(0, 4).map(([k, v]) => `${v} ${k}`).join(" · ");
+        try { new Notification(`AKSRP — ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, { body: lines || `${total} total pending`, tag: "aksrp-pending" }); } catch {}
+      }
+    }).catch(() => {});
     load();
     const iv = setInterval(load, 30000);
     return () => { alive = false; clearInterval(iv); };
@@ -247,6 +281,11 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
           )}
         </div>
 
+        {isMgmtSidebar && (
+          <button onClick={toggleNotifications} title={notifState === "granted" ? (notifMuted ? "Unmute review notifications" : "Mute review notifications") : "Get a browser notification when new items need review"} className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/25 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 cursor-pointer">
+            {notifState === "granted" && !notifMuted ? <Bell className="w-4 h-4 shrink-0" /> : <BellOff className="w-4 h-4 shrink-0" />} {!collapsed && (notifState === "granted" ? (notifMuted ? "Notifications muted" : "Notifications on") : notifState === "denied" ? "Notifications blocked" : "Enable notifications")}
+          </button>
+        )}
         <a href="/api/auth/logout" title="Sign Out" className="flex items-center justify-center gap-2 text-zinc-400 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/5 hover:border-rose-500/25 px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200">
           <LogOut className="w-4 h-4 shrink-0" /> {!collapsed && "Sign Out"}
         </a>

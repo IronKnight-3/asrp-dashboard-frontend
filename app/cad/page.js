@@ -998,7 +998,7 @@ export default function CadPage() {
                 <input value={newChar.pin2} onChange={(e) => setNewChar({ ...newChar, pin2: e.target.value.replace(/[^\d]/g, "").slice(0, 8) })} inputMode="numeric" type="password" placeholder="Repeat PIN" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               </div>
               <button disabled={creating} className="w-full rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">{creating ? "Creating…" : "Create character"}</button>
-              <p className="text-[11px] text-zinc-500">Callsigns are unique per division. You need this PIN every time you log a character into CAD.</p>
+              <p className="text-[11px] text-zinc-500">Character names and callsigns must be unique per division — no two characters can share a name or callsign. You need this PIN every time you log a character into CAD.</p>
             </form>
           )}
         </div>
