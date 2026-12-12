@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, Paperclip } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, Paperclip, BookOpen, Wrench } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -34,14 +34,18 @@ export default function StaffPage() {
 
   // Deep-links (/staff#handbook etc.): Next.js swaps #hash via
   // pushState (no hashchange event), so also poll.
+  const [showHandbook, setShowHandbook] = useState(false);
   useEffect(() => {
-    const VALID = ["punish", "bolo", "handbook"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
       if (h === last) return;
       last = h;
-      if (h && VALID.includes(h)) setTab(h);
+      // Handbook lives in its own page-level sub-tab (Staff Tools |
+      // Handbook), NOT in the Create Log tabs. #punish/#bolo pick the
+      // Create Log tab; any other/no hash returns to the tools view.
+      setShowHandbook(h === "handbook");
+      if (h === "punish" || h === "bolo") setTab(h);
     };
     applyHash();
     const iv = setInterval(applyHash, 300);
@@ -256,6 +260,16 @@ export default function StaffPage() {
         </div>
       )}
 
+      {/* Page sub-tabs */}
+      <div className="flex gap-1.5 flex-wrap">
+        <Link href="/staff" onClick={() => setShowHandbook(false)} className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all active:scale-[0.97] inline-flex items-center gap-1.5 cursor-pointer ${!showHandbook ? "bg-rose-600 text-white border-rose-600 shadow-lg shadow-rose-900/30" : "bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10"}`}><Wrench className="w-3.5 h-3.5" /> Staff Tools</Link>
+        <Link href="/staff#handbook" onClick={() => setShowHandbook(true)} className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all active:scale-[0.97] inline-flex items-center gap-1.5 cursor-pointer ${showHandbook ? "bg-rose-600 text-white border-rose-600 shadow-lg shadow-rose-900/30" : "bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</Link>
+      </div>
+
+      {showHandbook ? (
+        <HandbookSection area="staff" heading="Staff Handbook" description="Staff handbooks — created and edited by Administration, readable by all staff." flush />
+      ) : (
+      <>
       <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr_340px] gap-6 items-start">
         {/* LEFT COLUMN */}
         <div className="space-y-6">
@@ -371,7 +385,6 @@ export default function StaffPage() {
           <div className="flex gap-2 mb-6 bg-[#09090b] p-1.5 rounded-xl w-fit border border-zinc-800/50">
             <button onClick={() => setTab("punish")} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${tab === "punish" ? "bg-rose-600 text-white shadow-lg shadow-rose-900/30" : "text-zinc-400 hover:text-white"}`}>Punishment</button>
             <button onClick={() => setTab("bolo")} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${tab === "bolo" ? "bg-amber-600 text-white shadow-lg shadow-amber-900/30" : "text-zinc-400 hover:text-white"}`}>BOLO</button>
-            <button onClick={() => setTab("handbook")} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${tab === "handbook" ? "bg-rose-600 text-white shadow-lg shadow-rose-900/30" : "text-zinc-400 hover:text-white"}`}>Handbook</button>
           </div>
 
           {tab === "punish" && (
@@ -416,9 +429,6 @@ export default function StaffPage() {
             </form>
           )}
 
-          {tab === "handbook" && (
-            <HandbookSection area="staff" heading="Staff Handbook" description="Staff handbooks — created and edited by Administration, readable by all staff." flush />
-          )}
         </div>
 
         {/* RIGHT COLUMN */}
@@ -576,6 +586,8 @@ export default function StaffPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
 
       {/* ─── PLAYER QUICK MENU (right-click / ⋯ on Players In-Game) ─── */}
       {playerMenu && (

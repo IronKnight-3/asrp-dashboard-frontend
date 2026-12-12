@@ -103,9 +103,17 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     { id: "staff", label: "Staff", items: [
       { name: "Staff Panel", href: "/staff", icon: Users, roles: STAFF },
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
-      { name: "High Ranks", href: "/high-ranks", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess },
+      { name: "High Ranks", kind: "group", icon: Medal, roles: [], flag: (u) => !!u?.highRankAccess, children: [
+        { name: "Overview", href: "/high-ranks", icon: Medal },
+        { name: "Applications", href: "/high-ranks#applications", icon: ClipboardList },
+        { name: "Infractions", href: "/high-ranks#infractions", icon: FileWarning },
+        { name: "Tickets", href: "/high-ranks#tickets", icon: TicketCheck },
+        { name: "Staff Feedback", href: "/high-ranks#feedback", icon: Star },
+        { name: "Handbook", href: "/high-ranks#handbook", icon: BookOpen },
+      ]},
       { name: "Trainings", href: "/trainings", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership" },
       { name: "Leaderboards", href: "/leaderboard", icon: Trophy, roles: STAFF },
+      { name: "Handbook", href: "/staff#handbook", icon: BookOpen, roles: STAFF },
     ]},
     { id: "management", label: "Management", items: [
       { name: "Management", kind: "group", icon: BarChart3, roles: MGMT, children: [
@@ -118,7 +126,13 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Staff Feedback", href: "/management#feedback", icon: Star },
         { name: "Handbook", href: "/management#handbook", icon: BookOpen },
       ]},
-      { name: "Discord Staff", href: "/discord-staff", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff },
+      { name: "Discord Staff", kind: "group", icon: Gavel, roles: ["administration", "ownership"], flag: (u) => !!u?.canViewDiscordStaff, children: [
+        { name: "Overview", href: "/discord-staff", icon: Gavel },
+        { name: "Infractions", href: "/discord-staff#infractions", icon: FileWarning },
+        { name: "Promotions", href: "/discord-staff#promotions", icon: Medal },
+        { name: "Ban Requests", href: "/discord-staff#banrequests", icon: ShieldAlert },
+        { name: "Handbook", href: "/discord-staff#handbook", icon: BookOpen },
+      ]},
     ]},
     { id: "administration", label: "Administration", items: [
       { name: "Administration", kind: "group", icon: Crown, roles: ["administration", "ownership"], children: [
