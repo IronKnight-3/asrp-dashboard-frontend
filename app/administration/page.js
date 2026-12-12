@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -1248,6 +1248,59 @@ function _hsvToHex(h, s, v) {
   return `#${to(r)}${to(g)}${to(b)}`;
 }
 const EMBED_COLOR_PRESETS = ["#f43f5e", "#e11d48", "#f59e0b", "#fee75c", "#57f287", "#1abc9c", "#38bdf8", "#5865f2", "#8b5cf6", "#eb459e", "#ffffff", "#9ca3af", "#4b5563", "#111827", "#000000", "#7c2d12"];
+let _v2uidc = 0;
+const _uid = () => `n${Date.now().toString(36)}${(++_v2uidc).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+function _blankNode(type) {
+  const id = _uid();
+  switch (type) {
+    case 'container': return { id, type: 'container', accent: '#f43f5e', spoiler: false, children: [_blankNode('section')] };
+    case 'section': return { id, type: 'section', texts: [{ id: _uid(), content: '' }], accessory: { kind: 'none', url: '', items: [], button: { label: '', style: 2, url: '', customId: '' } } };
+    case 'gallery': return { id, type: 'gallery', items: [{ id: _uid(), url: '', spoiler: false }] };
+    case 'file': return { id, type: 'file', url: '', spoiler: false };
+    case 'separator': return { id, type: 'separator', divider: true, spacing: 'small' };
+    case 'row': return { id, type: 'row', buttons: [{ id: _uid(), label: '', style: 2, url: '', customId: '' }] };
+    default: return { id, type: 'text', content: '' };
+  }
+}
+const V2_BTN_STYLES = [{ v: 1, l: 'Primary' }, { v: 2, l: 'Secondary' }, { v: 3, l: 'Success' }, { v: 4, l: 'Danger' }];
+const V2_TOP_OPTIONS = [
+  { type: 'text', label: 'Text Display', icon: Type },
+  { type: 'container', label: 'Container', icon: Box },
+  { type: 'gallery', label: 'Media Gallery', icon: ImageIcon },
+  { type: 'file', label: 'File', icon: FileIcon },
+  { type: 'separator', label: 'Separator', icon: Minus },
+  { type: 'row', label: 'Action Row', icon: LayoutList },
+];
+const V2_CHILD_OPTIONS = [
+  { type: 'text', label: 'Text Display', icon: Type },
+  { type: 'section', label: 'Section', icon: LayoutList },
+  { type: 'gallery', label: 'Media Gallery', icon: ImageIcon },
+  { type: 'file', label: 'File', icon: FileIcon },
+  { type: 'separator', label: 'Separator', icon: Minus },
+  { type: 'row', label: 'Action Row', icon: LayoutList },
+];
+function V2AddMenu({ label, options, onAdd }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-2.5 text-xs font-bold text-zinc-300 transition-colors cursor-pointer">
+        <Plus className="w-4 h-4 text-rose-400" /> {label.replace(/^\+ /, '')} <ChevronDown className="w-3.5 h-3.5 text-zinc-500" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute left-0 top-full mt-1 z-50 w-56 rounded-xl border border-white/10 bg-[#121214] p-1.5 shadow-2xl shadow-black/70">
+            {options.map((o) => (
+              <button key={o.type} type="button" onClick={() => { onAdd(o.type); setOpen(false); }} className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-white/5 text-left text-sm text-zinc-200 cursor-pointer">
+                <o.icon className="w-4 h-4 text-zinc-400 shrink-0" /> {o.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 function EmbedColorPicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
   const [hexText, setHexText] = useState(value || "#f43f5e");
@@ -1312,6 +1365,7 @@ function EmbedEditorTab() {
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState("v2");
   const [bot, setBot] = useState(null);
+  const [v2comps, setV2comps] = useState(() => { const c = _blankNode('container'); c.children[0].texts[0].content = '## Components V2\nThis whole message is one container — its accent colour is the sidebar bar. Edit or delete anything and add new components below.'; return [c]; });
 
   useEffect(() => { apiFetch("/api/admin/discord/bot-identity").then((r) => r.json()).then((d) => { if (d?.username) setBot(d); }).catch(() => {}); }, []);
   useEffect(() => {
@@ -1321,24 +1375,174 @@ function EmbedEditorTab() {
       if (saved?.form) setForm({ ...blank, ...saved.form, fields: Array.isArray(saved.form.fields) && saved.form.fields.length ? saved.form.fields : blank.fields });
       if (saved?.channelId) setChannelId(saved.channelId);
       if (saved?.format === "embed" || saved?.format === "v2") setFormat(saved.format);
+      if (Array.isArray(saved?.v2comps) && saved.v2comps.length) setV2comps(saved.v2comps);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ form, channelId, format })); } catch {} }, [form, channelId, format]);
+  useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ form, channelId, format, v2comps })); } catch {} }, [form, channelId, format, v2comps]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const updField = (i, k, v) => setForm((f) => ({ ...f, fields: f.fields.map((fld, j) => (j === i ? { ...fld, [k]: v } : fld)) }));
   const totalChars = (form.content || "").length + (form.title || "").length + (form.description || "").length + (form.authorName || "").length + (form.footerText || "").length + (form.fields || []).reduce((a, f) => a + (f.name || "").length + (f.value || "").length, 0);
   const hasContent = Object.values(form).some((v) => (typeof v === "string" && v.trim()) || (Array.isArray(v) && v.some((f) => (f.name || "").trim() && (f.value || "").trim())));
 
+  const patchDeep = (list, id, fn) => (list || []).map((n) => { if (n.id === id) return fn(n); if (n.type === 'container' && Array.isArray(n.children)) return { ...n, children: patchDeep(n.children, id, fn) }; return n; });
+  const v2Patch = (id, fn) => setV2comps((prev) => patchDeep(prev, id, fn));
+  const v2Set = (id, patch) => v2Patch(id, (n) => ({ ...n, ...patch }));
+  const v2Remove = (id) => setV2comps((prev) => prev.filter((n) => n.id !== id).map((n) => (n.type === 'container' ? { ...n, children: (n.children || []).filter((c) => c.id !== id) } : n)));
+  const v2Move = (id, dir) => setV2comps((prev) => {
+    const swapIn = (list) => { const i = (list || []).findIndex((x) => x.id === id); if (i < 0) return null; const j = i + dir; if (j < 0 || j >= list.length) return list; const arr = [...list]; [arr[i], arr[j]] = [arr[j], arr[i]]; return arr; };
+    const top = swapIn(prev);
+    if (top && top !== prev) return top;
+    return prev.map((n) => { if (n.type !== 'container') return n; const kids = swapIn(n.children || []); return kids ? { ...n, children: kids } : n; });
+  });
+  const v2TextLen = (ns) => (ns || []).reduce((a, n) => a + (n.type === 'text' ? (n.content || '').length : 0) + (n.type === 'section' ? (n.texts || []).reduce((x, t) => x + (t.content || '').length, 0) : 0) + (n.type === 'container' ? v2TextLen(n.children) : 0), 0);
+  const nodeHead = (icon, label, id) => (
+    <div className="flex items-center gap-2">
+      <span className="text-white text-sm font-bold flex items-center gap-1.5 flex-1 min-w-0">{icon}{label}</span>
+      <button type="button" onClick={() => v2Move(id, -1)} className="text-zinc-500 hover:text-zinc-200 cursor-pointer" title="Move up"><ChevronUp className="w-4 h-4" /></button>
+      <button type="button" onClick={() => v2Move(id, 1)} className="text-zinc-500 hover:text-zinc-200 cursor-pointer" title="Move down"><ChevronDown className="w-4 h-4" /></button>
+      <button type="button" onClick={() => v2Remove(id)} className="text-zinc-500 hover:text-rose-300 cursor-pointer" title="Remove component"><Trash2 className="w-4 h-4" /></button>
+    </div>
+  );
+  const renderButtonFields = (b, patch) => (
+    <div className="flex flex-wrap gap-2">
+      <input value={b.label || ''} onChange={(e) => patch({ label: e.target.value })} placeholder="Button label" maxLength={80} className={`${INPUT} flex-1 min-w-[110px]`} />
+      <select value={b.style || 2} onChange={(e) => patch({ style: Number(e.target.value) })} className={`${INPUT} !w-auto`}>
+        {V2_BTN_STYLES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+      </select>
+      <input value={b.url || ''} onChange={(e) => patch({ url: e.target.value })} placeholder="Link URL — makes it a link button" className={`${INPUT} flex-1 min-w-[150px]`} />
+      <input value={b.customId || ''} onChange={(e) => patch({ customId: e.target.value })} placeholder="Custom ID (only if no URL)" className={`${INPUT} flex-1 min-w-[130px]`} />
+    </div>
+  );
+  const renderGalleryItems = (items, setItems) => (
+    <div className="space-y-2">
+      {items.map((it, i) => (
+        <div key={it.id} className="flex items-center gap-2">
+          <input value={it.url} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} placeholder="https://… image URL" className={`${INPUT} flex-1`} />
+          <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!it.spoiler} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, spoiler: e.target.checked } : x)))} className="accent-rose-500 w-4 h-4" /> Spoiler</label>
+          <button type="button" onClick={() => setItems(items.filter((_, j) => j !== i))} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer" title="Remove image"><Trash2 className="w-4 h-4" /></button>
+        </div>
+      ))}
+      {items.length < 10 && <button type="button" onClick={() => setItems([...items, { id: _uid(), url: '', spoiler: false }])} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add image</button>}
+    </div>
+  );
+  const renderNodeEditor = (node) => {
+    const wrap = (head, body) => (<div key={node.id} className="border border-white/10 bg-white/[0.02] rounded-xl p-3 space-y-2.5">{head}{body}</div>);
+    switch (node.type) {
+      case 'text':
+        return wrap(nodeHead(<Type className="w-4 h-4 text-rose-400" />, 'Text Display', node.id),
+          <textarea value={node.content} onChange={(e) => v2Set(node.id, { content: e.target.value })} rows={3} maxLength={4000} placeholder={"Text — **bold**, ## headings, lists, -# small text…"} className={`${INPUT} resize-y`} />);
+      case 'separator':
+        return wrap(nodeHead(<Minus className="w-4 h-4 text-rose-400" />, 'Separator', node.id), (
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer"><input type="checkbox" checked={node.divider !== false} onChange={(e) => v2Set(node.id, { divider: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Show divider line</label>
+            <select value={node.spacing} onChange={(e) => v2Set(node.id, { spacing: e.target.value })} className={`${INPUT} !w-auto`}><option value="small">Small spacing</option><option value="large">Large spacing</option></select>
+          </div>));
+      case 'file':
+        return wrap(nodeHead(<FileIcon className="w-4 h-4 text-rose-400" />, 'File', node.id), (
+          <div className="flex items-center gap-2">
+            <input value={node.url} onChange={(e) => v2Set(node.id, { url: e.target.value })} placeholder="https://… file URL" className={`${INPUT} flex-1`} />
+            <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!node.spoiler} onChange={(e) => v2Set(node.id, { spoiler: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Spoiler</label>
+          </div>));
+      case 'gallery':
+        return wrap(nodeHead(<ImageIcon className="w-4 h-4 text-rose-400" />, 'Media Gallery', node.id),
+          renderGalleryItems(node.items || [], (items) => v2Set(node.id, { items })));
+      case 'row':
+        return wrap(nodeHead(<LayoutList className="w-4 h-4 text-rose-400" />, 'Action Row (buttons)', node.id), (
+          <div className="space-y-2">
+            {(node.buttons || []).map((b, i) => (
+              <div key={b.id} className="flex items-start gap-2 bg-black/20 border border-white/5 rounded-lg p-2">
+                <div className="flex-1 min-w-0">{renderButtonFields(b, (p) => v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, ...p } : x)) }))}</div>
+                <button type="button" onClick={() => v2Set(node.id, { buttons: (node.buttons || []).filter((_, j) => j !== i) })} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer mt-2" title="Remove button"><Trash2 className="w-4 h-4" /></button>
+              </div>))}
+            {(node.buttons || []).length < 5 && <button type="button" onClick={() => v2Set(node.id, { buttons: [...(node.buttons || []), { id: _uid(), label: '', style: 2, url: '', customId: '' }] })} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add button</button>}
+          </div>));
+      case 'section': {
+        const acc = node.accessory || { kind: 'none', url: '', items: [], button: { label: '', style: 2, url: '', customId: '' } };
+        const setAcc = (p) => v2Set(node.id, { accessory: { ...acc, ...p } });
+        return wrap(nodeHead(<LayoutList className="w-4 h-4 text-rose-400" />, 'Section', node.id), (
+          <div className="space-y-2.5">
+            {(node.texts || []).map((t, i) => (
+              <div key={t.id} className="flex items-start gap-2">
+                <textarea value={t.content} onChange={(e) => v2Set(node.id, { texts: (node.texts || []).map((x, j) => (j === i ? { ...x, content: e.target.value } : x)) })} rows={2} maxLength={4000} placeholder="Section text…" className={`${INPUT} resize-y flex-1`} />
+                {(node.texts || []).length > 1 && <button type="button" onClick={() => v2Set(node.id, { texts: (node.texts || []).filter((_, j) => j !== i) })} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer mt-2" title="Remove text"><Trash2 className="w-4 h-4" /></button>}
+              </div>))}
+            {(node.texts || []).length < 3 && <button type="button" onClick={() => v2Set(node.id, { texts: [...(node.texts || []), { id: _uid(), content: '' }] })} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add text (max 3)</button>}
+            <div>
+              {lbl('Accessory (side element)')}
+              <select value={acc.kind} onChange={(e) => setAcc({ kind: e.target.value })} className={`${INPUT} !w-auto`}>
+                <option value="none">None</option><option value="thumbnail">Thumbnail</option><option value="gallery">Media Gallery</option><option value="button">Button</option>
+              </select>
+            </div>
+            {acc.kind === 'thumbnail' && <input value={acc.url} onChange={(e) => setAcc({ url: e.target.value })} placeholder="Thumbnail image URL https://…" className={INPUT} />}
+            {acc.kind === 'gallery' && renderGalleryItems(acc.items || [], (items) => setAcc({ items }))}
+            {acc.kind === 'button' && renderButtonFields(acc.button || { label: '', style: 2, url: '', customId: '' }, (p) => setAcc({ button: { ...(acc.button || {}), ...p } }))}
+          </div>));
+      }
+      case 'container':
+        return wrap(nodeHead(<Box className="w-4 h-4 text-rose-400" />, 'Container', node.id), (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-4">
+              <div>{lbl('Sidebar / accent colour')}<EmbedColorPicker value={node.accent} onChange={(c) => v2Set(node.id, { accent: c })} /></div>
+              <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer mt-4"><input type="checkbox" checked={!!node.spoiler} onChange={(e) => v2Set(node.id, { spoiler: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Spoiler container</label>
+            </div>
+            <div className="space-y-2.5 border-l-2 border-white/5 pl-3">
+              {(node.children || []).map((c) => renderNodeEditor(c))}
+              <V2AddMenu label="Add component inside container" options={V2_CHILD_OPTIONS} onAdd={(t) => v2Patch(node.id, (c) => ({ ...c, children: [...(c.children || []), _blankNode(t)] }))} />
+            </div>
+          </div>));
+      default:
+        return null;
+    }
+  };
+  const btnChipStyle = { 1: 'bg-[#5865f2] text-white', 2: 'bg-[#2b2d31] border border-white/15 text-zinc-100', 3: 'bg-[#248046] text-white', 4: 'bg-[#da373c] text-white', 5: 'bg-[#2b2d31] border border-white/15 text-zinc-100' };
+  const renderV2Preview = (node) => {
+    switch (node.type) {
+      case 'text':
+        return node.content?.trim() ? <div key={node.id} className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(node.content) }} /> : <p key={node.id} className="text-zinc-600 text-xs italic">Empty text display</p>;
+      case 'separator':
+        return <hr key={node.id} className={`border-t ${node.divider !== false ? 'border-white/10' : 'border-transparent'} ${node.spacing === 'large' ? 'my-3' : 'my-1'}`} />;
+      case 'gallery': {
+        const imgs = (node.items || []).filter((i) => /^https?:\/\//i.test(i.url || ''));
+        return imgs.length ? <div key={node.id} className="flex flex-wrap gap-1.5">{imgs.map((i, j) => <img key={j} src={i.url} alt="" className="h-28 rounded-lg object-cover" />)}</div> : <p key={node.id} className="text-zinc-600 text-xs italic">Media gallery — no image URLs yet</p>;
+      }
+      case 'file':
+        return <div key={node.id}><a href={node.url || undefined} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm text-[#00a8fc] hover:underline break-all"><FileIcon className="w-4 h-4 shrink-0" />{node.url ? node.url.split('/').pop().split('?')[0] : 'file attachment'}</a></div>;
+      case 'row':
+        return <div key={node.id} className="flex flex-wrap gap-1.5">{(node.buttons || []).map((b, i) => <span key={b.id || i} className={`px-3 py-1.5 rounded-md text-sm font-medium ${btnChipStyle[b.url ? 5 : b.style] || btnChipStyle[2]}`}>{b.label || '(button)'}</span>)}</div>;
+      case 'section': {
+        const acc = node.accessory || {};
+        const galImgs = (acc.items || []).filter((i) => /^https?:\/\//i.test(i.url || ''));
+        return (
+          <div key={node.id} className="flex gap-3">
+            <div className="flex-1 min-w-0 space-y-1.5">
+              {(node.texts || []).map((t) => (t.content?.trim() ? <div key={t.id} className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(t.content) }} /> : <p key={t.id} className="text-zinc-600 text-xs italic">Empty section text</p>))}
+            </div>
+            {acc.kind === 'thumbnail' && /^https?:\/\//i.test(acc.url || '') && <img src={acc.url} alt="" className="w-16 h-16 rounded-lg object-cover shrink-0" />}
+            {acc.kind === 'gallery' && galImgs.length > 0 && <div className="flex flex-wrap gap-1.5 shrink-0 max-w-[180px]">{galImgs.map((i, j) => <img key={j} src={i.url} alt="" className="h-16 rounded-lg object-cover" />)}</div>}
+            {acc.kind === 'button' && <span className={`px-3 py-1.5 rounded-md text-sm font-medium self-start shrink-0 ${btnChipStyle[acc.button?.url ? 5 : acc.button?.style] || btnChipStyle[2]}`}>{acc.button?.label || '(button)'}</span>}
+          </div>);
+      }
+      case 'container':
+        return (
+          <div key={node.id} className="rounded-lg border border-white/10 border-l-4 bg-[#2b2d31] p-3 space-y-2" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(node.accent || '') ? node.accent : '#f43f5e' }}>
+            {node.spoiler && <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 px-1.5 py-0.5 rounded">Spoiler</span>}
+            {(node.children || []).map((c) => renderV2Preview(c))}
+            {!(node.children || []).length && <p className="text-zinc-600 text-xs italic">Empty container</p>}
+          </div>);
+      default:
+        return null;
+    }
+  };
   const send = async () => {
     if (!channelId) { notify("Pick a channel first.", "error"); return; }
-    if (!hasContent) { notify("Add some embed content first.", "error"); return; }
+    if (format === "v2" ? (!v2comps.length && !form.content?.trim()) : !hasContent) { notify("Add some content first.", "error"); return; }
     const chName = channels.find((c) => c.id === channelId)?.name || "channel";
     if (!(await confirmAction({ title: "Send embed?", message: `This posts the ${format === "v2" ? "Components V2 container" : "embed"} via the bot to #${chName} right now.`, confirmText: "Send embed" }))) return;
     setBusy(true);
     try {
-      const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify({ channelId, content: form.content, embed: form, format }) });
+      const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify(format === "v2" ? { channelId, content: form.content, format, components: v2comps } : { channelId, content: form.content, embed: form, format }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
         notify("Embed sent!", "success");
@@ -1381,6 +1585,18 @@ function EmbedEditorTab() {
           {lbl("Message content (above embed, optional)", `${2000 - (form.content || "").length}`)}
           <textarea value={form.content} onChange={(e) => set("content", e.target.value)} rows={2} maxLength={2000} placeholder="Optional plain message sent with the embed…" className={`${INPUT} resize-y`} />
         </div>
+        {format === "v2" ? (
+          <div className="space-y-3">
+            <div>
+              {lbl("Message components", `${v2TextLen(v2comps)}/4000 text chars`)}
+              <p className="text-zinc-600 text-[11px]">Real Components V2 building blocks, like Discohook — containers hold sections, text, media galleries, files, separators and button rows. The container accent colour is the sidebar bar. Max 40 components counting nested ones.</p>
+            </div>
+            {v2comps.map((n) => renderNodeEditor(n))}
+            {v2comps.length === 0 && <p className="text-zinc-500 text-sm italic text-center py-4">No components yet — add one below.</p>}
+            <V2AddMenu label="Add component" options={V2_TOP_OPTIONS} onAdd={(t) => setV2comps((prev) => [...prev, _blankNode(t)])} />
+          </div>
+        ) : (
+        <>
         <div>
           {lbl("Author name", `${_embedLimit((form.authorName || "").length, 256)} left`)}
           <input value={form.authorName} onChange={(e) => set("authorName", e.target.value)} maxLength={256} placeholder="Author name" className={INPUT} />
@@ -1443,6 +1659,8 @@ function EmbedEditorTab() {
           </label>
           <span className={`text-xs font-mono ml-auto ${totalChars > 6000 ? "text-rose-400" : "text-zinc-500"}`}>{totalChars}/6000</span>
         </div>
+        </>
+        )}
         <button onClick={send} disabled={busy} className={`${BTN_RED} w-full justify-center !py-2.5 !text-sm`}><MessagesSquare className="w-4 h-4" /> {busy ? "Sending…" : format === "v2" ? "Send V2 container via bot" : "Send embed via bot"}</button>
       </div>
 
@@ -1455,36 +1673,8 @@ function EmbedEditorTab() {
               <p className="text-white text-sm font-bold">{bot?.username || "Arkansas Bot"} <span className="bg-[#5865f2] text-white text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">APP</span> <span className="text-zinc-500 font-normal text-[11px] ml-1">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></p>
               {form.content?.trim() && <p className="text-[#dbdee1] text-sm mt-1 whitespace-pre-wrap break-words">{form.content}</p>}
               {format === "v2" ? (
-                <div className="mt-2 max-w-md rounded-lg border border-white/10 border-l-4 bg-[#2b2d31] p-3 space-y-2" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e" }}>
-                  {form.authorName?.trim() && (
-                    <p className="flex items-center gap-2 text-white text-sm font-bold">
-                      {form.authorIconUrl && /^https?:\/\//i.test(form.authorIconUrl) && <img src={form.authorIconUrl} alt="" className="w-6 h-6 rounded-full object-cover" />}
-                      {form.authorUrl ? <a href={form.authorUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{form.authorName}</a> : form.authorName}
-                    </p>
-                  )}
-                  {form.title?.trim() && (
-                    <div className="flex gap-3">
-                      <p className="text-white font-extrabold text-base leading-snug flex-1 min-w-0">
-                        {form.url ? <a href={form.url} target="_blank" rel="noopener noreferrer" className="text-white hover:underline">{form.title}</a> : form.title}
-                      </p>
-                      {form.thumbnailUrl && /^https?:\/\//i.test(form.thumbnailUrl) && <img src={form.thumbnailUrl} alt="" className="w-16 h-16 rounded-lg object-cover shrink-0" />}
-                    </div>
-                  )}
-                  {!form.title?.trim() && form.thumbnailUrl && /^https?:\/\//i.test(form.thumbnailUrl) && <img src={form.thumbnailUrl} alt="" className="w-16 h-16 rounded-lg object-cover" />}
-                  {form.description?.trim() && <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(form.description) }} />}
-                  {form.fields.filter((f) => f.name.trim() && f.value.trim()).map((f, i) => (
-                    <div key={i}>
-                      <p className="text-white text-sm font-bold">{f.name}</p>
-                      <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(f.value) }} />
-                    </div>
-                  ))}
-                  {form.imageUrl && /^https?:\/\//i.test(form.imageUrl) && <img src={form.imageUrl} alt="" className="w-full rounded-lg object-cover" />}
-                  {(form.footerText?.trim() || form.timestamp) && (
-                    <p className="text-[#b5bac1] text-[11px] border-t border-white/10 pt-1.5">
-                      {form.footerIconUrl && /^https?:\/\//i.test(form.footerIconUrl) && <img src={form.footerIconUrl} alt="" className="w-4 h-4 rounded-full object-cover inline mr-1.5 -mt-0.5" />}
-                      {form.footerText?.trim()}{form.timestamp ? `${form.footerText?.trim() ? " • " : ""}${new Date().toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}` : ""}
-                    </p>
-                  )}
+                <div className="mt-2 max-w-md space-y-2">
+                  {v2comps.length ? v2comps.map((n) => renderV2Preview(n)) : <p className="text-zinc-500 text-sm italic">No components yet — add one on the left.</p>}
                 </div>
               ) : (
               <div className="mt-2 bg-[#2b2d31] rounded-md border-l-4 max-w-md overflow-hidden" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e" }}>
