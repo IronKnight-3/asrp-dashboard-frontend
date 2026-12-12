@@ -85,8 +85,8 @@ export default function DiscordStaffPage() {
     finally { setLookupLoading(false); }
   };
 
-  const loadAppeals = () => {
-    setLoading(true);
+  const loadAppeals = (silent = false) => {
+    if (!silent) setLoading(true);
     apiFetch(`/api/discord-staff/appeals?status=${statusFilter}`)
       .then((r) => r.json())
       .then((d) => {
@@ -96,7 +96,7 @@ export default function DiscordStaffPage() {
         if (typeof d.canReviewErlcAppeals === "boolean") setCanReviewErlc(d.canReviewErlcAppeals);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { if (!silent) setLoading(false); });
   };
   const loadModerations = () => {
     apiFetch("/api/discord-staff/moderations")
@@ -129,6 +129,15 @@ export default function DiscordStaffPage() {
     if (canView) { loadAppeals(); loadModerations(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canView, statusFilter]);
+
+  // Live-refresh the appeals/reports queue so new user reports appear
+  // without a manual reload (skipped while a report modal is open).
+  useEffect(() => {
+    if (!canView) return;
+    const iv = setInterval(() => { if (!selected) loadAppeals(true); }, 30000);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canView, statusFilter, selected?._id]);
 
   const review = async (status) => {
     if (!selected) return;

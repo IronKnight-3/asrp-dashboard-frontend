@@ -72,15 +72,22 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       const total = Number(d.total ?? 0);
       const prev = prevPendingRef.current;
       prevPendingRef.current = total;
-      if (prev !== null && total > prev && typeof Notification !== "undefined" && Notification.permission === "granted" && !mutedRef.current) {
+      if (prev !== null && total > prev && !mutedRef.current) {
         const lines = Object.entries(d).filter(([k, v]) => k !== "total" && k !== "userReports" && Number.isFinite(Number(v)) && Number(v) > 0).slice(0, 4).map(([k, v]) => `${v} ${k}`).join(" · ");
-        try { new Notification(`AKSRP — ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, { body: lines || `${total} total pending`, tag: "aksrp-pending" }); } catch {}
+        // In-site toast always fires (browser Notification only if permission granted)
+        notify(`AKSRP — ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, "success");
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try { new Notification(`AKSRP — ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, { body: lines || `${total} total pending`, tag: "aksrp-pending" }); } catch {}
+        }
       }
       const reports = Number(d.userReports ?? 0);
       const prevReports = prevReportsRef.current;
       prevReportsRef.current = reports;
-      if (prevReports !== null && reports > prevReports && typeof Notification !== "undefined" && Notification.permission === "granted" && !mutedRef.current) {
-        try { new Notification(`AKSRP — ${reports - prevReports} new user report${reports - prevReports === 1 ? "" : "s"} awaiting review`, { body: "Review them on the Discord Staff page.", tag: "aksrp-user-report" }); } catch {}
+      if (prevReports !== null && reports > prevReports && !mutedRef.current) {
+        notify(`AKSRP — ${reports - prevReports} new user report${reports - prevReports === 1 ? "" : "s"} awaiting review`, "success");
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try { new Notification(`AKSRP — ${reports - prevReports} new user report${reports - prevReports === 1 ? "" : "s"} awaiting review`, { body: "Review them on the Discord Staff page.", tag: "aksrp-user-report" }); } catch {}
+        }
       }
     }).catch(() => {});
     load();
