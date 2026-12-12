@@ -5,6 +5,7 @@ import { ROLE_LABELS } from "@/lib/roles";
 import Sidebar from "./Sidebar";
 import DialogHost from "./DialogHost";
 import SupportChat from "./SupportChat";
+import { usePathname } from "next/navigation";
 
 // 12h/24h clock preference (Personal Settings, aksrp-pref-clock): wrap
 // Intl.DateTimeFormat once at module load so EVERY toLocaleString/
@@ -36,6 +37,9 @@ export default function AppShell({ children }) {
   const [isOpen, setIsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [previewRole, setPreviewRole] = useState(null);
+  const pathname = usePathname();
+  // Public pages that work without Discord sign-in (status + ban check).
+  const isPublicPage = pathname === "/status" || pathname === "/ban-check";
 
   // Desktop sidebar collapse (icon rail), remembered per browser.
   useEffect(() => {
@@ -102,7 +106,7 @@ export default function AppShell({ children }) {
     );
   }
 
-  if (!user) {
+  if (!user && !isPublicPage) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#09090b] relative overflow-hidden">
         {/* Background Glow */}
@@ -118,6 +122,10 @@ export default function AppShell({ children }) {
         </div>
       </div>
     );
+  }
+
+  if (!user && isPublicPage) {
+    return <>{children}</>;
   }
 
   return (

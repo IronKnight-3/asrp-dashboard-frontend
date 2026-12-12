@@ -10,7 +10,7 @@ export async function POST(req) {
 
   const { path, method, body, cadToken } = await req.json().catch(() => ({}));
   // Only ever proxy to our own API surface — never an arbitrary URL/path.
-  if (!path || typeof path !== 'string' || !path.startsWith('/api/')) {
+  if (!path || typeof path !== 'string' || !/^\/api\/[A-Za-z0-9\/_\-.]+$/.test(path) || path.includes('..') || /%2e/i.test(path)) {
     return touchSessionCookies(NextResponse.json({ error: 'Invalid API path' }, { status: 400 }), req);
   }
   const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';

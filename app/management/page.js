@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, UserCheck, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen, TriangleAlert
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
@@ -1714,13 +1714,30 @@ function QuotasTab() {
         <h2 className="text-white font-bold text-lg flex items-center gap-2"><Target className="w-5 h-5 text-emerald-400" /> Quotas</h2>
         <div className="flex gap-1 bg-[#09090b] p-1 rounded-xl border border-zinc-800">{[ "daily", "weekly", "monthly" ].map(p => (<button key={p} onClick={() => setPeriod(p)} className={`text-xs px-4 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all ${period === p ? "bg-rose-600 text-white shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-800"}`}>{p}</button>))}</div>
       </div>
+      {Array.isArray(data?.quotas) && data.quotas.some(q => q.atRisk) && (
+        <div className="border border-rose-500/40 bg-rose-500/5 rounded-xl p-4">
+          <h3 className="text-rose-300 font-bold text-sm flex items-center gap-2"><TriangleAlert className="w-4 h-4" /> At quota risk this {period} ({data.quotas.filter(q => q.atRisk).length})</h3>
+          <p className="text-zinc-400 text-xs mt-1">Behind the pace needed to hit target by the end of the {period}. Consider a nudge before it turns into an auto-infraction.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
+            {data.quotas.filter(q => q.atRisk).map(q => (
+              <div key={q.discordId} className="bg-[#09090b] border border-zinc-800 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-white text-sm font-bold truncate">{q.username || q.discordId}</p>
+                  <p className="text-zinc-500 text-xs">{q.completedMinutes}m / {q.targetMinutes}m · last shift {q.lastShiftAt ? new Date(q.lastShiftAt).toLocaleDateString() : "never this period"}</p>
+                </div>
+                <span className="text-rose-400 font-bold text-sm shrink-0">{q.percent}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {!data || !Array.isArray(data.quotas) ? <p className="text-zinc-500 text-sm text-center py-10">Loading…</p> : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {data.quotas.length === 0 && <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No completed shifts this period.</p>}
           {data.quotas.map(q => (
             <div key={q.discordId} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4">
               <div className="flex items-center justify-between gap-2 mb-3">
-                <p className="text-white text-sm font-bold font-mono">{q.discordId}</p>
+                <div className="min-w-0"><p className="text-white text-sm font-bold truncate">{q.username || q.discordId}</p>{q.username && <p className="text-zinc-600 text-[10px] font-mono truncate">{q.discordId}</p>}</div>
                 {editingId === q.discordId ? (
                   <div className="flex gap-2"><input value={editingTarget} onChange={e => setEditingTarget(e.target.value)} type="number" className="bg-[#18181b] border border-zinc-700 rounded-lg px-2 py-1 text-white text-xs w-20 focus:outline-none focus:border-rose-500" /><button onClick={() => saveTarget(q.discordId)} className={`${BTN_PRIMARY} text-xs px-3 py-1 rounded-md`}>Save</button><button onClick={() => setEditingId(null)} className={`${BTN_GHOST} text-xs px-3 py-1 rounded-md`}>Cancel</button></div>
                 ) : <button onClick={() => { setEditingId(q.discordId); setEditingTarget(String(q.targetMinutes)); }} className="text-xs text-zinc-400 hover:text-white flex items-center gap-1.5 transition-colors">Target: {q.targetMinutes}m <Pencil className="w-3 h-3" /></button>}
