@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/roles";
 import Sidebar from "./Sidebar";
 import DialogHost from "./DialogHost";
+import CommandPalette from "./CommandPalette";
 import SupportChat from "./SupportChat";
 import { usePathname } from "next/navigation";
 
@@ -220,6 +221,7 @@ export default function AppShell({ children }) {
       )}
 
       <DialogHost />
+      <CommandPalette user={user} />
       <SupportChat />
 
       {/* Main Content Area */}

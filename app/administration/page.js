@@ -13,6 +13,7 @@ import DiscordMarkdown from "@/components/DiscordMarkdown";
 import GiveawayAdminTab from "@/components/GiveawayAdmin";
 import WebControlAdminTab from "@/components/WebControlAdmin";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
+import WatchdogStats from "@/components/WatchdogStats";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 // Ownership-only Administration panel, tabbed:
@@ -140,7 +141,7 @@ export default function AdministrationPage() {
         <p className="text-zinc-400 mt-1">Server, staff, marketplace, quota, Discord and bot management — Ownership tier{isServerOwner ? ", Bot Control for the server owner" : ""}.</p>
       </div>
       <TabBar tab={tab} setTab={(t) => { setTab(t); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} />
-      {tab === "overview" && <OverviewTab />}
+      {tab === "overview" && (<><OverviewTab /><WatchdogStats /></>)}
       {tab === "activity" && <StaffActivityTab />}
       {tab === "marketplace" && <MarketplaceTab />}
       {tab === "quotas" && <QuotasAdminTab />}

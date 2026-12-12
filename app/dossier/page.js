@@ -73,6 +73,13 @@ export default function DossierPage() {
     finally { setLoading(false); }
   };
 
+  // Deep link from the Ctrl+K palette / member links: /dossier?id=<discordId>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id && /^\d{17,20}$/.test(id)) loadDossier(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (roleChecked && !DOSSIER_ROLES.includes(role)) {
     return (
       <div className="max-w-xl mx-auto py-16 text-center">
