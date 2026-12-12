@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
-import { notify, confirmAction } from "@/lib/dialog";
-import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car, FileText, Link2, Megaphone, Trash2 } from "lucide-react";
+import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car, FileText, Link2, Megaphone, Trash2, Eye } from "lucide-react";
 
 const INPUT = "w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-rose-500/60 placeholder:text-zinc-600 placeholder:font-sans";
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -190,6 +190,15 @@ export default function MdtPage() {
     notify("Report deleted.");
     loadCallReports(call._id);
   }
+  async function issueBoloMdt() {
+    if (div !== "le" || !checkQ.trim()) return;
+    const reason = await promptAction({ title: `Issue BOLO — ${checkQ.trim()}`, message: "Flags this player on LEO boards and MDT record checks until cleared.", placeholder: "Reason (e.g. Wanted for questioning)", confirmText: "Issue BOLO", required: true });
+    if (!reason) return;
+    const d = await j("/api/cad/bolos", { method: "POST", body: JSON.stringify({ subjectName: checkQ.trim(), reason: String(reason).trim() }), cadToken: sessionRef.current?.token });
+    if (d.error) return notify(d.error, "error");
+    notify(`BOLO issued for ${checkQ.trim()} — active on all LEO boards now.`);
+    runCheck(checkQ.trim());
+  }
   async function ackDeployment(dep) {
     setBusy(`ack-${dep._id}`);
     try {
@@ -309,7 +318,7 @@ export default function MdtPage() {
               </p>
             ))}
             {(r.bolos || []).map((b, ix) => (
-              <p key={`b${ix}`} className="bg-red-500/10 border border-red-500/30 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">BOLO — {b.name}{b.reason ? `: ${b.reason}` : ""}</p>
+              <p key={`b${ix}`} className="bg-red-500/10 border border-red-500/30 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">BOLO — {b.name}{b.reason ? `: ${b.reason}` : ""}{b.issuedByName ? <span className="block text-[10px] text-red-300/80 font-normal">by {b.issuedByName}</span> : null}</p>
             ))}
             {(r.bans || []).map((b, ix) => (
               <p key={`ban${ix}`} className="bg-red-500/10 border border-red-500/40 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">ER:LC BAN — {b.name}{b.reason ? `: ${b.reason}` : ""}</p>
@@ -642,8 +651,11 @@ export default function MdtPage() {
                           {(checkRes.bolos || []).length > 0 && (
                             <div className="space-y-1.5">
                               <p className="text-red-300 text-[10px] font-extrabold tracking-[0.2em]">BOLOS</p>
-                              {checkRes.bolos.map((b, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{b.name}{b.reason ? ` — ${b.reason}` : ""}</p>)}
+                              {checkRes.bolos.map((b, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{b.name}{b.reason ? ` — ${b.reason}` : ""}{b.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {b.issuedByName}</span> : null}</p>)}
                             </div>
+                          )}
+                          {div === "le" && !Array.isArray(checkRes.vehicles) && (
+                            <button onClick={issueBoloMdt} className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-orange-400/50 bg-orange-600/80 hover:bg-orange-500 active:scale-[0.98] transition-all text-white font-mono font-extrabold tracking-[0.18em] text-[11px] cursor-pointer"><Eye className="w-4 h-4" /> ISSUE BOLO FOR “{checkQ.trim().toUpperCase()}”</button>
                           )}
                           {(checkRes.characters || []).length > 0 && (
                             <div className="space-y-1.5">

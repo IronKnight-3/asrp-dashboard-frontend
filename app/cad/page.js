@@ -292,6 +292,7 @@ export default function CadPage() {
   const [fineAmt, setFineAmt] = useState("");
   const [fineReason, setFineReason] = useState("");
   const [warrantReason, setWarrantReason] = useState("");
+  const [boloReason, setBoloReason] = useState("");
   const [bcRecording, setBcRecording] = useState(false);
   const [bcElapsed, setBcElapsed] = useState(0);
   const bcStreamRef = useRef(null);
@@ -405,6 +406,20 @@ export default function CadPage() {
     const d = await j(`/api/cad/check?division=${div}&q=${encodeURIComponent(checkQ.trim())}`);
     if (d.error) return notify(d.error);
     setCheckRes(d);
+  }
+  async function issueBolo() {
+    if (tabRef.current !== "le") return notify("BOLOs are issued from the Law Enforcement board.");
+    if (!checkQ.trim()) return notify("Search a name first — the BOLO uses it as the subject.");
+    if (!boloReason.trim()) return notify("Give a reason for the BOLO (e.g. Wanted for questioning).");
+    const d = await j("/api/cad/bolos", { method: "POST", body: JSON.stringify({ subjectName: checkQ.trim(), reason: boloReason.trim() }), cadToken: sessionRef.current?.token });
+    if (d.error) return notify(d.error);
+    notify(`BOLO active for ${checkQ.trim()} — it flags on LEO boards and MDT record checks until cleared.`);
+    setBoloReason(""); loadFlags(tabRef.current); runCheck();
+  }
+  async function clearBolo(id) {
+    const d = await j(`/api/cad/bolos/${id}`, { method: "PATCH", body: JSON.stringify({ status: "cleared" }), cadToken: sessionRef.current?.token });
+    if (d.error) return notify(d.error);
+    notify("BOLO cleared."); loadFlags(tabRef.current); runCheck();
   }
   async function issueWarrant() {
     const div = tabRef.current;
@@ -1421,7 +1436,7 @@ export default function CadPage() {
           {checkRes && (
             <div className="space-y-2 text-sm">
               {(checkRes.warrants || []).map((w, i) => <p key={`w${i}`} className="text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"><b>WARRANT</b> — {w.subjectName}{w.reason ? `: ${w.reason}` : ""} <span className="text-zinc-500 text-xs">(issued by {w.issuedByName || "—"})</span></p>)}
-              {(checkRes.bolos || []).map((b, i) => <p key={`b${i}`} className="text-orange-300 bg-orange-500/10 border border-orange-500/30 rounded-lg px-3 py-2"><b>BOLO</b> — {b.name}{b.reason ? `: ${b.reason}` : ""} <span className="text-zinc-500 text-xs">({b.status})</span></p>)}
+              {(checkRes.bolos || []).map((b, i) => <p key={`b${i}`} className="text-orange-300 bg-orange-500/10 border border-orange-500/30 rounded-lg px-3 py-2"><b>BOLO</b> — {b.name}{b.reason ? `: ${b.reason}` : ""} <span className="text-zinc-500 text-xs">({b.status}{b.issuedByName ? ` · issued by ${b.issuedByName}` : ""})</span></p>)}
               {(checkRes.characters || []).map((ch, i) => (
                 <p key={`c${i}`} className="text-zinc-300 bg-black/40 border border-white/5 rounded-lg px-3 py-2">
                   <b className="text-white">{ch.callsign} · {ch.name}</b> <span className="text-zinc-500 text-xs">({DIV_LABELS[ch.division] || ch.division}{ch.robloxUsername ? ` · ${ch.robloxUsername}` : ""})</span>
@@ -1447,6 +1462,13 @@ export default function CadPage() {
             <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} max-w-xs`} />
             <button onClick={issueWarrant} className="px-3 py-2 rounded-lg bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 text-xs font-bold">Issue warrant</button>
           </div>
+          {tab === "le" && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/5">
+              <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-orange-400" /> Issue BOLO for “{checkQ || "…"}”</span>
+              <input value={boloReason} onChange={(e) => setBoloReason(e.target.value)} placeholder="Reason (e.g. Wanted for questioning)" className={`${INPUT} max-w-xs`} />
+              <button onClick={issueBolo} className="px-3 py-2 rounded-lg bg-orange-600/20 hover:bg-orange-600/40 border border-orange-500/40 text-orange-300 text-xs font-bold">Issue BOLO</button>
+            </div>
+          )}
           {(flags.warrants || []).length > 0 && (
             <div className="space-y-1.5">
               <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5"><Trophy className="w-4 h-4" /> Most Wanted — longest outstanding:</p>
@@ -1467,6 +1489,17 @@ export default function CadPage() {
                   <span className="flex-1 text-red-200 truncate">{w.subjectName}{w.reason ? <span className="text-zinc-400"> — {w.reason}</span> : null}{w.hearingAt ? <span className="inline-flex items-center gap-1 text-violet-300 font-semibold"> · <Scale className="w-3.5 h-3.5" /> Hearing {new Date(w.hearingAt).toLocaleDateString()}</span> : null}</span>
                   {w.expiresAt && <span className={`text-[11px] font-bold shrink-0 ${new Date(w.expiresAt) < new Date() ? "text-red-400" : "text-zinc-500"}`}>{new Date(w.expiresAt) < new Date() ? "EXPIRED" : `expires ${new Date(w.expiresAt).toLocaleDateString()}`}</span>}
                   <button onClick={() => clearWarrant(w._id)} className="text-[11px] font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-red-600/40 border border-white/10 rounded-lg px-2 py-1 rounded">Clear</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {(flags.bolos || []).length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-orange-300">Active LEO BOLOs:</p>
+              {flags.bolos.map((b) => (
+                <div key={b._id} className="flex items-center gap-2 text-sm bg-orange-500/5 border border-orange-500/20 rounded-lg px-3 py-1.5">
+                  <span className="flex-1 text-orange-200 truncate"><b>BOLO</b> — {b.name}{b.reason ? <span className="text-zinc-400"> — {b.reason}</span> : null}{b.issuedByName ? <span className="text-zinc-500 text-xs"> · by {b.issuedByName}</span> : null}</span>
+                  <button onClick={() => clearBolo(b._id)} className="text-[11px] font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-orange-600/40 border border-white/10 rounded-lg px-2 py-1 rounded">Clear</button>
                 </div>
               ))}
             </div>
