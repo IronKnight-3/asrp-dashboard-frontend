@@ -25,7 +25,12 @@ export async function POST(req) {
   // the cookie, and the Discord token cookie is deleted (migration).
   let sessionToken = req.cookies.get('aksrp_session')?.value || null;
   const legacyToken = req.cookies.get('discord_token')?.value || null;
-  if (!sessionToken && !legacyToken) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  // The emergency owner-password unlock must work signed-out — that is its
+  // entire purpose (owner locked out by their own site lock, possibly with
+  // no/expired session). The API endpoint itself is password-gated and
+  // rate-limited, so forwarding this one path without a session is safe.
+  const isEmergencyUnlock = pathname === '/api/webcontrol/emergency-unlock';
+  if (!sessionToken && !legacyToken && !isEmergencyUnlock) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
   const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
   let migrated = null;
@@ -40,11 +45,11 @@ export async function POST(req) {
   };
 
   try {
-    if (!sessionToken) {
+    if (!sessionToken && legacyToken) {
       sessionToken = await exchangeDiscordToken(legacyToken);
       if (!sessionToken) return finish(NextResponse.json({ error: 'Backend Auth Error: session exchange failed' }, { status: 403 }));
       migrated = sessionToken;
-    } else if (nearExpiry(sessionToken)) {
+    } else if (sessionToken && nearExpiry(sessionToken)) {
       const fresh = await refreshSessionToken(sessionToken);
       if (fresh) { sessionToken = fresh; migrated = fresh; }
     }
@@ -53,7 +58,7 @@ export async function POST(req) {
       method: method || 'GET',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${sessionToken}`,
+        ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
         ...(cadToken ? { 'x-cad-token': String(cadToken) } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
