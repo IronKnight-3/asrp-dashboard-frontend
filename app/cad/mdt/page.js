@@ -48,6 +48,10 @@ export default function MdtPage() {
   const [checkQ, setCheckQ] = useState("");
   const [plateQ, setPlateQ] = useState("");
   const [checkRes, setCheckRes] = useState(null);
+  const [fineAmt, setFineAmt] = useState("");
+  const [fineReason, setFineReason] = useState("");
+  const [warrantReason, setWarrantReason] = useState("");
+  const [boloReason, setBoloReason] = useState("");
   const [checking, setChecking] = useState(false);
   const [sess, setSess] = useState(null);
   const [serverUp, setServerUp] = useState(null);
@@ -195,12 +199,33 @@ export default function MdtPage() {
     loadCallReports(call._id);
   }
   async function issueBoloMdt() {
-    if (div !== "le" || !checkQ.trim()) return;
-    const reason = await promptAction({ title: `Issue BOLO — ${checkQ.trim()}`, message: "Flags this player on LEO boards and MDT record checks until cleared.", placeholder: "Reason (e.g. Wanted for questioning)", confirmText: "Issue BOLO", required: true });
-    if (!reason) return;
-    const d = await j("/api/cad/bolos", { method: "POST", body: JSON.stringify({ subjectName: checkQ.trim(), reason: String(reason).trim() }), cadToken: sessionRef.current?.token });
+    if (div !== "le") return notify("BOLOs are issued from Law Enforcement.", "error");
+    if (!checkQ.trim()) return notify("Run a record check first — the BOLO uses that name.", "error");
+    if (!boloReason.trim()) return notify("Give a reason for the BOLO (e.g. Wanted for questioning).", "error");
+    const d = await j("/api/cad/bolos", { method: "POST", body: JSON.stringify({ subjectName: checkQ.trim(), reason: boloReason.trim() }), cadToken: sessionRef.current?.token });
     if (d.error) return notify(d.error, "error");
-    notify(`BOLO issued for ${checkQ.trim()} — active on all LEO boards now.`);
+    notify(`BOLO active for ${checkQ.trim()} — it flags on LEO boards and MDT record checks until cleared.`);
+    setBoloReason("");
+    runCheck(checkQ.trim());
+  }
+  async function issueFineMdt() {
+    const subject = checkQ.trim();
+    const amount = Number(fineAmt);
+    if (!subject) return notify("Run a record check first — the fine uses that name.", "error");
+    if (!(amount >= 1)) return notify("Enter a fine amount.", "error");
+    const targetDiscordId = checkRes?.characters?.[0]?.discordId || null;
+    const d = await j("/api/civ-ledger", { method: "POST", body: JSON.stringify({ kind: "fine", robloxName: subject, amount, reason: fineReason.trim(), targetDiscordId }) });
+    if (d.error) return notify(d.error, "error");
+    notify(`Fine of $${amount.toLocaleString()} issued to ${subject}${targetDiscordId ? " — player DM'd" : ""}.`);
+    setFineAmt(""); setFineReason("");
+    runCheck(subject);
+  }
+  async function issueWarrantMdt() {
+    if (!checkQ.trim()) return notify("Run a record check first — the warrant uses that name.", "error");
+    const d = await j("/api/cad/warrants", { method: "POST", body: JSON.stringify({ division: div, subjectName: checkQ.trim(), reason: warrantReason.trim() }) });
+    if (d.error) return notify(d.error, "error");
+    notify(d.warrant?.status === "requested" ? `Warrant requested for ${checkQ.trim()} — a judge must sign it (Civilian CAD) before it flags.` : `Warrant active for ${checkQ.trim()}.`);
+    setWarrantReason("");
     runCheck(checkQ.trim());
   }
   async function ackDeployment(dep) {
@@ -670,8 +695,28 @@ export default function MdtPage() {
                               {checkRes.bolos.map((b, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{b.name}{b.reason ? ` — ${b.reason}` : ""}{b.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {b.issuedByName}</span> : null}</p>)}
                             </div>
                           )}
-                          {div === "le" && !Array.isArray(checkRes.vehicles) && (
-                            <button onClick={issueBoloMdt} className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-orange-400/50 bg-orange-600/80 hover:bg-orange-500 active:scale-[0.98] transition-all text-white font-mono font-extrabold tracking-[0.18em] text-[11px] cursor-pointer"><Eye className="w-4 h-4" /> ISSUE BOLO FOR “{checkQ.trim().toUpperCase()}”</button>
+                          {!Array.isArray(checkRes.vehicles) && (
+                            <div className="space-y-2.5 border-t border-white/10 pt-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-extrabold tracking-widest text-zinc-300">ISSUE FINE TO “{(checkQ.trim() || "…").toUpperCase()}”</span>
+                                <input value={fineAmt} onChange={(e) => setFineAmt(e.target.value.replace(/[^\d]/g, "").slice(0, 9))} inputMode="numeric" placeholder="$ amount" className={`${INPUT} !w-[110px]`} />
+                                <input value={fineReason} onChange={(e) => setFineReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueFineMdt(); }} placeholder="Reason (e.g. Speeding)" className={`${INPUT} flex-1 min-w-[140px]`} />
+                                <button onClick={issueFineMdt} disabled={!checkQ.trim() || !(Number(fineAmt) >= 1)} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-amber-400/50 bg-amber-600/80 hover:bg-amber-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE FINE</button>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> WARRANT FOR “{(checkQ.trim() || "…").toUpperCase()}”</span>
+                                <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueWarrantMdt(); }} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} flex-1 min-w-[140px]`} />
+                                <button onClick={issueWarrantMdt} disabled={!checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-400/50 bg-red-600/80 hover:bg-red-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE WARRANT</button>
+                              </div>
+                              <p className="text-zinc-500 text-[11px] leading-relaxed">Officer-issued warrants go to a <span className="text-zinc-200 font-bold">judge</span> (Civilian CAD) for signature before they flag. Heads &amp; management sign instantly.</p>
+                              {div === "le" && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-orange-400" /> BOLO FOR “{(checkQ.trim() || "…").toUpperCase()}”</span>
+                                  <input value={boloReason} onChange={(e) => setBoloReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueBoloMdt(); }} placeholder="Reason (e.g. Wanted for questioning)" className={`${INPUT} flex-1 min-w-[140px]`} />
+                                  <button onClick={issueBoloMdt} disabled={!checkQ.trim() || !boloReason.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-orange-400/50 bg-orange-600/80 hover:bg-orange-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE BOLO</button>
+                                </div>
+                              )}
+                            </div>
                           )}
                           {(checkRes.characters || []).length > 0 && (
                             <div className="space-y-1.5">
