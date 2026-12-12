@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -46,6 +46,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "marketplace", label: "Marketplace", icon: Megaphone },
     { id: "quotas", label: "Quotas", icon: TimerReset },
     { id: "discord", label: "Discord", icon: Server },
+    { id: "embed", label: "Embed Editor", icon: LayoutTemplate },
     { id: "tickets", label: "Tickets", icon: TicketCheck },
     { id: "verified", label: "Verified Members", icon: BadgeCheck },
     { id: "members360", label: "Member Profiles", icon: Users },
@@ -89,7 +90,7 @@ export default function AdministrationPage() {
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
@@ -138,6 +139,7 @@ export default function AdministrationPage() {
       {tab === "marketplace" && <MarketplaceTab />}
       {tab === "quotas" && <QuotasAdminTab />}
       {tab === "discord" && <DiscordTab isServerOwner={isServerOwner} />}
+      {tab === "embed" && <EmbedEditorTab />}
       {tab === "tickets" && <TicketsAdminTab />}
       {tab === "verified" && <VerifiedTab />}
       {tab === "members360" && <MemberProfilesTab />}
@@ -1217,6 +1219,205 @@ function QuotasAdminTab() {
   );
 }
 
+// ───────────────────────── EMBED EDITOR ─────────────────────────
+const _escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const _mdLite = (s) => _escHtml(s)
+  .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+  .replace(/\*([^\s*][^*]*)\*/g, "<i>$1</i>")
+  .replace(/`([^`]+)`/g, '<code class="bg-black/40 px-1 rounded">$1</code>')
+  .replace(/\n/g, "<br/>");
+const _embedLimit = (used, max) => Math.max(0, max - used);
+
+function EmbedEditorTab() {
+  const blank = { content: "", title: "", description: "", color: "#f43f5e", url: "", authorName: "", authorUrl: "", authorIconUrl: "", footerText: "", footerIconUrl: "", thumbnailUrl: "", imageUrl: "", timestamp: false, fields: [{ name: "", value: "", inline: false }] };
+  const [form, setForm] = useState(blank);
+  const [channels, setChannels] = useState([]);
+  const [channelId, setChannelId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    apiFetch("/api/admin/discord/channels").then((r) => r.json()).then((d) => setChannels(Array.isArray(d.channels) ? d.channels : [])).catch(() => {});
+    try {
+      const saved = JSON.parse(localStorage.getItem("aksrp-embed-draft") || "null");
+      if (saved?.form) setForm({ ...blank, ...saved.form, fields: Array.isArray(saved.form.fields) && saved.form.fields.length ? saved.form.fields : blank.fields });
+      if (saved?.channelId) setChannelId(saved.channelId);
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ form, channelId })); } catch {} }, [form, channelId]);
+
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const updField = (i, k, v) => setForm((f) => ({ ...f, fields: f.fields.map((fld, j) => (j === i ? { ...fld, [k]: v } : fld)) }));
+  const totalChars = (form.content || "").length + (form.title || "").length + (form.description || "").length + (form.authorName || "").length + (form.footerText || "").length + (form.fields || []).reduce((a, f) => a + (f.name || "").length + (f.value || "").length, 0);
+  const hasContent = Object.values(form).some((v) => (typeof v === "string" && v.trim()) || (Array.isArray(v) && v.some((f) => (f.name || "").trim() && (f.value || "").trim())));
+
+  const send = async () => {
+    if (!channelId) { notify("Pick a channel first.", "error"); return; }
+    if (!hasContent) { notify("Add some embed content first.", "error"); return; }
+    const chName = channels.find((c) => c.id === channelId)?.name || "channel";
+    if (!(await confirmAction({ title: "Send embed?", message: `This posts the embed via the bot to #${chName} right now.`, confirmText: "Send embed" }))) return;
+    setBusy(true);
+    try {
+      const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify({ channelId, content: form.content, embed: form }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.success) {
+        notify("Embed sent!", "success");
+        if (d.url) window.open(d.url, "_blank");
+      } else notify(d.error || "Failed to send embed", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setBusy(false);
+  };
+
+  const lbl = (txt, right) => (
+    <div className="flex items-center justify-between mb-1.5">
+      <span className="text-zinc-400 text-[11px] font-bold uppercase tracking-wider">{txt}</span>
+      {right != null && <span className="text-zinc-600 text-[10px] font-mono">{right}</span>}
+    </div>
+  );
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+      <div className="card p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <h3 className="text-white font-extrabold flex items-center gap-2 flex-1"><LayoutTemplate className="w-5 h-5 text-rose-400" /> Embed Editor</h3>
+          <button onClick={() => { setForm(blank); try { localStorage.removeItem("aksrp-embed-draft"); } catch {} }} className={`${BTN_GHOST}`}><Trash2 className="w-3.5 h-3.5" /> Clear draft</button>
+        </div>
+        <p className="text-zinc-500 text-xs">Build an embed Discohook-style and send it through the bot to any text or announcement channel. Drafts autosave in this browser.</p>
+        <div>
+          {lbl("Target channel")}
+          <select value={channelId} onChange={(e) => setChannelId(e.target.value)} className={INPUT}>
+            <option value="">Pick a channel…</option>
+            {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "📢" : "#"} {c.name}</option>)}
+          </select>
+        </div>
+        <div>
+          {lbl("Message content (above embed, optional)", `${2000 - (form.content || "").length}`)}
+          <textarea value={form.content} onChange={(e) => set("content", e.target.value)} rows={2} maxLength={2000} placeholder="Optional plain message sent with the embed…" className={`${INPUT} resize-y`} />
+        </div>
+        <div>
+          {lbl("Author name", `${_embedLimit((form.authorName || "").length, 256)} left`)}
+          <input value={form.authorName} onChange={(e) => set("authorName", e.target.value)} maxLength={256} placeholder="Author name" className={INPUT} />
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <input value={form.authorUrl} onChange={(e) => set("authorUrl", e.target.value)} placeholder="Author link URL (optional)" className={INPUT} />
+            <input value={form.authorIconUrl} onChange={(e) => set("authorIconUrl", e.target.value)} placeholder="Author icon URL (optional)" className={INPUT} />
+          </div>
+        </div>
+        <div>
+          {lbl("Title", `${_embedLimit((form.title || "").length, 256)} left`)}
+          <input value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={256} placeholder="Embed title" className={INPUT} />
+          <input value={form.url} onChange={(e) => set("url", e.target.value)} placeholder="Title link URL (optional)" className={`${INPUT} mt-2`} />
+        </div>
+        <div>
+          {lbl("Description", `${_embedLimit((form.description || "").length, 4096)} left`)}
+          <textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={5} maxLength={4096} placeholder={"Embed description…\n\n**bold**, *italic*, `code` all work."} className={`${INPUT} resize-y`} />
+        </div>
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-zinc-400 text-[11px] font-bold uppercase tracking-wider">Fields ({form.fields.filter((f) => f.name.trim() && f.value.trim()).length}/25)</span>
+            <button onClick={() => setForm((f) => ({ ...f, fields: [...f.fields, { name: "", value: "", inline: false }] }))} disabled={form.fields.length >= 25} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add field</button>
+          </div>
+          <div className="space-y-2">
+            {form.fields.map((fld, i) => (
+              <div key={i} className="bg-white/[0.03] border border-white/10 rounded-xl p-2.5 space-y-2">
+                <div className="flex gap-2">
+                  <input value={fld.name} onChange={(e) => updField(i, "name", e.target.value)} maxLength={256} placeholder="Field name" className={`${INPUT} flex-1`} />
+                  <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold shrink-0 cursor-pointer">
+                    <input type="checkbox" checked={fld.inline} onChange={(e) => updField(i, "inline", e.target.checked)} className="accent-rose-500 w-4 h-4" /> Inline
+                  </label>
+                  <button onClick={() => setForm((f) => ({ ...f, fields: f.fields.filter((_, j) => j !== i) }))} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer" title="Remove field"><Trash2 className="w-4 h-4" /></button>
+                </div>
+                <textarea value={fld.value} onChange={(e) => updField(i, "value", e.target.value)} rows={2} maxLength={1024} placeholder="Field value" className={`${INPUT} resize-y`} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            {lbl("Thumbnail URL")}
+            <input value={form.thumbnailUrl} onChange={(e) => set("thumbnailUrl", e.target.value)} placeholder="https://…" className={INPUT} />
+          </div>
+          <div>
+            {lbl("Image URL")}
+            <input value={form.imageUrl} onChange={(e) => set("imageUrl", e.target.value)} placeholder="https://…" className={INPUT} />
+          </div>
+        </div>
+        <div>
+          {lbl("Footer text", `${_embedLimit((form.footerText || "").length, 2048)} left`)}
+          <input value={form.footerText} onChange={(e) => set("footerText", e.target.value)} maxLength={2048} placeholder="Footer text" className={INPUT} />
+          <input value={form.footerIconUrl} onChange={(e) => set("footerIconUrl", e.target.value)} placeholder="Footer icon URL (optional)" className={`${INPUT} mt-2`} />
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <div>
+            {lbl("Colour")}
+            <div className="flex items-center gap-2">
+              <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e"} onChange={(e) => set("color", e.target.value)} className="w-10 h-9 rounded-lg bg-black/40 border border-white/10 cursor-pointer" />
+              <input value={form.color} onChange={(e) => set("color", e.target.value)} placeholder="#f43f5e" className={`${INPUT} !w-28 font-mono`} />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer mt-4">
+            <input type="checkbox" checked={form.timestamp} onChange={(e) => set("timestamp", e.target.checked)} className="accent-rose-500 w-4 h-4" /> Add timestamp
+          </label>
+          <span className={`text-xs font-mono ml-auto ${totalChars > 6000 ? "text-rose-400" : "text-zinc-500"}`}>{totalChars}/6000</span>
+        </div>
+        <button onClick={send} disabled={busy} className={`${BTN_RED} w-full justify-center !py-2.5 !text-sm`}><MessagesSquare className="w-4 h-4" /> {busy ? "Sending…" : "Send embed via bot"}</button>
+      </div>
+
+      <div className="card p-5 xl:sticky xl:top-4">
+        <h3 className="text-white font-extrabold text-sm mb-3">Preview</h3>
+        <div className="bg-[#313338] rounded-xl p-4">
+          <div className="flex gap-3">
+            <div className="w-10 h-10 rounded-full bg-[#5865f2] shrink-0 flex items-center justify-center text-white font-extrabold text-sm">B</div>
+            <div className="min-w-0 flex-1">
+              <p className="text-white text-sm font-bold">Arkansas Bot <span className="bg-[#5865f2] text-white text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">APP</span> <span className="text-zinc-500 font-normal text-[11px] ml-1">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></p>
+              {form.content?.trim() && <p className="text-[#dbdee1] text-sm mt-1 whitespace-pre-wrap break-words">{form.content}</p>}
+              <div className="mt-2 bg-[#2b2d31] rounded-md border-l-4 max-w-md overflow-hidden" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e" }}>
+                <div className="p-3">
+                  <div className="flex gap-3">
+                    <div className="min-w-0 flex-1">
+                      {form.authorName?.trim() && (
+                        <p className="flex items-center gap-2 text-white text-xs font-bold mb-1">
+                          {form.authorIconUrl && /^https?:\/\//i.test(form.authorIconUrl) && <img src={form.authorIconUrl} alt="" className="w-6 h-6 rounded-full object-cover" />}
+                          {form.authorUrl ? <a href={form.authorUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{form.authorName}</a> : form.authorName}
+                        </p>
+                      )}
+                      {form.title?.trim() && (
+                        <p className="text-white font-bold text-[15px] leading-snug">
+                          {form.url ? <a href={form.url} target="_blank" rel="noopener noreferrer" className="text-white hover:underline">{form.title}</a> : form.title}
+                        </p>
+                      )}
+                      {form.description?.trim() && <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words mt-1" dangerouslySetInnerHTML={{ __html: _mdLite(form.description) }} />}
+                      {form.fields.filter((f) => f.name.trim() && f.value.trim()).length > 0 && (
+                        <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-2">
+                          {form.fields.filter((f) => f.name.trim() && f.value.trim()).map((f, i) => (
+                            <div key={i} className={f.inline ? "" : "col-span-3"}>
+                              <p className="text-white text-xs font-bold">{f.name}</p>
+                              <div className="text-[#dbdee1] text-xs whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(f.value) }} />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {form.footerText?.trim() && (
+                        <p className="text-[#b5bac1] text-[11px] mt-2 flex items-center gap-1.5">
+                          {form.footerIconUrl && /^https?:\/\//i.test(form.footerIconUrl) && <img src={form.footerIconUrl} alt="" className="w-4 h-4 rounded-full object-cover" />}
+                          {form.footerText}{form.timestamp ? ` • Today at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}
+                        </p>
+                      )}
+                      {!form.footerText?.trim() && form.timestamp && <p className="text-[#b5bac1] text-[11px] mt-2">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>}
+                    </div>
+                    {form.thumbnailUrl && /^https?:\/\//i.test(form.thumbnailUrl) && <img src={form.thumbnailUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0" />}
+                  </div>
+                  {form.imageUrl && /^https?:\/\//i.test(form.imageUrl) && <img src={form.imageUrl} alt="" className="w-full rounded-lg object-cover mt-2" />}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p className="text-zinc-500 text-xs mt-3">Live preview approximates Discord&apos;s embed rendering. Mentions in content/embeds are not pinged (allowed_mentions off).</p>
+      </div>
+    </div>
+  );
+}
+
 // ───────────────────────── DISCORD ─────────────────────────
 function DiscordTab({ isServerOwner }) {
   const [status, setStatus] = useState(null);
@@ -1280,7 +1481,7 @@ function DiscordTab({ isServerOwner }) {
           <div className="space-y-2">
             <select value={annChannel} onChange={(e) => setAnnChannel(e.target.value)} className={`${INPUT}`}>
               <option value="">Pick a channel…</option>
-              {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
+              {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "📢" : "#"} {c.name}</option>)}
             </select>
             <textarea value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} rows={3} maxLength={2000} placeholder="Announcement text…" className={`${INPUT} resize-y`} />
             <div className="flex gap-2 items-center flex-wrap">
@@ -1325,7 +1526,7 @@ function DiscordTab({ isServerOwner }) {
           <div className="flex gap-2 flex-wrap mb-3">
             <select className="flex-1 min-w-40 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white" value={msgChannel} onChange={(e) => setMsgChannel(e.target.value)}>
               <option value="">All channels</option>
-              {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
+              {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "📢" : "#"} {c.name}</option>)}
             </select>
             <input className={`${INPUT} flex-1 min-w-40 w-auto`} placeholder="Search message text…" value={msgQuery} onChange={(e) => setMsgQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadLogs()} />
             <button onClick={loadLogs} className={`${BTN_GHOST} py-2`}><Search className="w-3.5 h-3.5" /> Search</button>
