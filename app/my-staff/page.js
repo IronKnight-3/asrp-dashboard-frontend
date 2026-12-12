@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { UserCheck, Lock, Clock, CalendarOff, Gavel, Medal, Timer } from "lucide-react";
+import { UserCheck, Lock, Clock, CalendarOff, Gavel, Medal, Timer, History, Users, Flag, Trophy, TrendingUp } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { isStaff } from "@/lib/roles";
 
@@ -22,6 +22,10 @@ export default function MyStaffPage() {
   const [roleChecked, setRoleChecked] = useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [onDuty, setOnDuty] = useState([]);
+  useEffect(() => {
+    apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setRole(d.role || null)).catch(() => {}).finally(() => setRoleChecked(true));
@@ -56,6 +60,7 @@ export default function MyStaffPage() {
       {loading || !data ? (
         <p className="text-zinc-500 text-sm italic py-10 text-center">Loading your staff summary…</p>
       ) : (
+        <>
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           <StatCard icon={Timer} label="Weekly quota">
             <p className="text-white font-extrabold text-xl">{fmtHours(data.completedMinutes)} <span className="text-zinc-500 text-sm font-bold">/ {fmtHours(data.targetMinutes)}</span></p>
@@ -105,6 +110,99 @@ export default function MyStaffPage() {
             </StatCard>
           )}
         </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          {[
+            { href: "/staff", icon: Clock, label: "Staff Panel", sub: "Clock in, log actions" },
+            { href: "/staff/loa", icon: CalendarOff, label: "Manage LOA", sub: "Request time off" },
+            { href: "/report", icon: Flag, label: "Report Player", sub: "In-game rule breaks" },
+            { href: "/leaderboard", icon: Trophy, label: "Leaderboards", sub: "Top staff this week" },
+          ].map((q) => (
+            <Link key={q.href} href={q.href} className="card card-hover p-4 flex items-center gap-3 group">
+              <span className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center shrink-0"><q.icon className="w-4 h-4 text-rose-400" /></span>
+              <span className="min-w-0">
+                <span className="block text-white text-sm font-bold truncate group-hover:text-rose-200 transition-colors">{q.label}</span>
+                <span className="block text-zinc-500 text-[11px] truncate">{q.sub}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-4 mt-6">
+          <div className="card p-5">
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 mb-3"><History className="w-3.5 h-3.5 text-rose-400" /> Recent shifts</p>
+            {(data.recentShifts || []).length === 0 ? (
+              <p className="text-zinc-500 text-sm italic py-3 text-center">No shifts logged yet — clock in from the Staff Panel.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {data.recentShifts.map((s, i) => (
+                  <div key={i} className="flex items-center gap-2.5 bg-black/40 border border-white/5 rounded-lg px-3 py-2 text-xs">
+                    <span className="text-zinc-300 font-bold">{fmtD(s.startedAt)}</span>
+                    <span className="text-zinc-500">{s.startTime || ""}{s.endTime ? ` → ${s.endTime}` : ""}</span>
+                    <span className="ml-auto text-zinc-300 font-bold">{s.status === "active" || s.status === "break" ? "In progress" : fmtHours(Math.round((s.durationMs || 0) / 60000))}</span>
+                    <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${s.status === "ended" ? "bg-white/5 text-zinc-400 border-white/10" : "bg-emerald-500/15 text-emerald-300 border-emerald-500/25"}`}>{s.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 mb-3"><TrendingUp className="w-3.5 h-3.5 text-rose-400" /> Quota — last 4 weeks</p>
+            <div className="flex items-end gap-3 h-28 px-1">
+              {(data.weeklyHistory || []).map((w, i) => {
+                const pct = data.targetMinutes > 0 ? Math.min(100, Math.round((w.minutes / data.targetMinutes) * 100)) : 0;
+                return (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end" title={`${fmtHours(w.minutes)} worked (${pct}% of quota)`}>
+                    <span className="text-[10px] font-bold text-zinc-400">{fmtHours(w.minutes)}</span>
+                    <div className="w-full max-w-[44px] rounded-t-lg transition-all duration-500" style={{ height: `${Math.max(4, pct)}%`, background: w.current ? "linear-gradient(to top, #065f46, #34d399)" : "linear-gradient(to top, #881337, #f43f5e)" }} />
+                    <span className="text-[10px] text-zinc-500 font-semibold">{w.current ? "This week" : fmtD(w.weekStart)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-zinc-600 text-[11px] mt-3">Target {fmtHours(data.targetMinutes)}/week · bar height = % of quota reached.</p>
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-4 mt-6">
+          <div className="card p-5">
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 mb-3"><Users className="w-3.5 h-3.5 text-rose-400" /> On duty now ({onDuty.length})</p>
+            {onDuty.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic py-3 text-center">Nobody is on duty right now.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {onDuty.map((p) => (
+                  <span key={p.discordId} className="inline-flex items-center gap-1.5 bg-black/40 border border-white/10 rounded-full px-2.5 py-1 text-[11px] font-bold text-zinc-200" title={p.since ? `Since ${new Date(p.since).toLocaleString()}` : ""}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    {p.name}
+                    {p.division && <span className="text-zinc-500 font-semibold">{({ le: "LEO", fd: "FD", dot: "DOT" })[p.division] || p.division}</span>}
+                    {p.callsign && <span className="text-rose-300 font-mono">{p.callsign}</span>}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 mb-3"><Gavel className="w-3.5 h-3.5 text-rose-400" /> Recently issued by you</p>
+            {(data.recentIssued || []).length === 0 ? (
+              <p className="text-zinc-500 text-sm italic py-3 text-center">No infractions issued yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {data.recentIssued.map((r, i) => (
+                  <div key={i} className="flex items-center gap-2.5 bg-black/40 border border-white/5 rounded-lg px-3 py-2 text-xs min-w-0">
+                    <span className="text-white font-bold truncate">{r.targetName}</span>
+                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border bg-rose-500/10 text-rose-300 border-rose-500/25 shrink-0">{r.type}</span>
+                    <span className="text-zinc-500 truncate flex-1">{r.reason}</span>
+                    <span className="text-zinc-600 shrink-0">{fmtD(r.timestamp)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        </>
       )}
     </div>
   );

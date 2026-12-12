@@ -79,7 +79,7 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="flex h-screen w-full bg-[#09090b] overflow-hidden text-zinc-200">
+    <div className="relative z-0 flex h-screen w-full bg-[#09090b] overflow-hidden text-zinc-200">
       <div className="aurora-bg" aria-hidden="true" />
       {/* Mobile Header */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-16 bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-800 flex items-center justify-between px-4 z-40">

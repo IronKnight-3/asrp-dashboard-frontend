@@ -111,12 +111,12 @@ textarea {
 .aurora-bg::before {
   width: 52vmax; height: 52vmax;
   top: -18vmax; right: -12vmax;
-  background: radial-gradient(circle, rgba(225, 29, 72, 0.16), transparent 65%);
+  background: radial-gradient(circle, rgba(225, 29, 72, 0.24), transparent 65%);
 }
 .aurora-bg::after {
   width: 46vmax; height: 46vmax;
   bottom: -16vmax; left: -10vmax;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.13), transparent 65%);
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.18), transparent 65%);
   animation-duration: 32s;
   animation-delay: -12s;
 }
