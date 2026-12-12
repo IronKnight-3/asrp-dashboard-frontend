@@ -68,7 +68,7 @@ function DevelopersSection() {
       const r = await apiFetch("/api/webcontrol/developers", { method: "POST", body: JSON.stringify({ discordId: id, password }) });
       const d = await r.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
-      notify(`Developer added — ${id} now has full website access.`, "success");
+      notify(d.botRoleSync && d.botRoleSync.ok === false ? `Developer added with full website access, but the bot Manager role could not be assigned (${d.botRoleSync.error || "Discord error"}).` : `Developer added — ${id} now has full website access${d.botRoleSync && d.botRoleSync.ok ? " and the bot Manager role" : ""}.`, d.botRoleSync && d.botRoleSync.ok === false ? "error" : "success");
       setDiscordId("");
       setPassword("");
       load();
@@ -94,7 +94,7 @@ function DevelopersSection() {
   return (
     <div className={CARD}>
       <h3 className="text-white font-bold text-sm flex items-center gap-2"><UserPlus className="w-4 h-4 text-rose-400" /> Add another developer</h3>
-      <p className="text-zinc-500 text-xs mt-1">A developer gets the same website access as you: locking/unlocking the site and modules here, Bot Control, and every staff page. Only you — the Discord server owner — can add or remove developers, and the owner password is required either way.</p>
+      <p className="text-zinc-500 text-xs mt-1">A developer gets the same website access as you: locking/unlocking the site and modules here, Bot Control, and every staff page. Only you — the Discord server owner — can add or remove developers, and the owner password is required either way. They also receive the bot’s Manager role in Discord, so manager-gated bot commands (like /botconfig) work for them too — no bot changes needed. Removing a developer removes that role again.</p>
       <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-2 mt-4">
         <input value={discordId} onChange={(e) => setDiscordId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} placeholder="Discord user ID" inputMode="numeric" className={`${inputCls} font-mono`} />
         <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" placeholder="Owner password" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
