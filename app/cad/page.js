@@ -760,7 +760,7 @@ export default function CadPage() {
   }, []);
 
   async function sendPanic() {
-    const ok = await confirmAction({ title: "Send panic button?", message: "This alerts dispatchers in CAD and posts to the panic channel with your callsign. Use only in a real emergency (your character is hurt / in danger).", confirmText: "Send panic", danger: true });
+    const ok = await confirmAction({ title: "Send panic button?", message: "This alerts dispatchers in the CAD with your callsign and location. Use only in a real emergency (your character is hurt / in danger).", confirmText: "Send panic", danger: true });
     if (!ok) return;
     const me = livePlayers.find((p) => (p.username || "").toLowerCase() === (session?.character?.robloxUsername || "").toLowerCase());
     const d = await j("/api/cad/panic", { method: "POST", body: JSON.stringify({ location: session?.character?.location || "", x: me?.x, z: me?.z }), cadToken: sessionRef.current?.token }).catch((e) => ({ error: e.message }));
