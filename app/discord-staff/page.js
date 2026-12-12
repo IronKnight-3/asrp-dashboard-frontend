@@ -599,7 +599,7 @@ function DsInfractionsTab({ canManage }) {
   const endInfraction = async (r, status) => {
     const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";
     const ok = await confirmAction({
-      title: `${verb} Discord Staff infraction #${r.caseNumber}?`,
+      title: `${verb} Discord Staff infraction DC-${r.caseNumber}?`,
       message: status === "voided"
         ? "This marks the case voided (it stops counting toward the member's record) and restores any Discord Staff roles stripped for it. The log embed in the Discord Staff channel updates too."
         : "This ends the case and restores any Discord Staff roles stripped for it. The log embed in the Discord Staff channel updates too.",
@@ -610,7 +610,7 @@ function DsInfractionsTab({ canManage }) {
     try {
       const res = await apiFetch(`/api/discord-staff/infractions/${r._id}`, { method: "PATCH", body: JSON.stringify({ status }) });
       const d = await res.json().catch(() => ({}));
-      if (d.success) { notify(`Infraction #${r.caseNumber} ${status}.`, "success"); load(); }
+      if (d.success) { notify(`Infraction DC-${r.caseNumber} ${status}.`, "success"); load(); }
       else notify(d.error || "Failed to update infraction", "error");
     } catch (e) { notify(e.message, "error"); }
   };
@@ -621,7 +621,7 @@ function DsInfractionsTab({ canManage }) {
     if (statusFilter && statusFilter !== "voided" && r.status !== statusFilter) return false;
     if (typeFilter && r.type !== typeFilter) return false;
     if (q.trim()) {
-      const hay = `${r.caseNumber} ${r.reason || ""} ${r.userId} ${r.userName || ""}`.toLowerCase();
+      const hay = `${r.caseNumber} dc-${r.caseNumber} ${r.reason || ""} ${r.userId} ${r.userName || ""}`.toLowerCase();
       if (!hay.includes(q.trim().toLowerCase())) return false;
     }
     return true;
@@ -657,7 +657,7 @@ function DsInfractionsTab({ canManage }) {
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-orange-500/10 text-orange-400 border-orange-500/25 uppercase">{r.typeNumber ? `${dsOrdinal(r.typeNumber)} ` : ""}{DS_TYPE_LABELS[r.type] || r.type}</span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">#{r.caseNumber}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">DC-{r.caseNumber}</span>
                   <span className="text-white text-sm font-bold">{r.userName || r.userId}</span>
                 </div>
                 <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${DS_STATUS_STYLE[r.status] || DS_STATUS_STYLE.active}`}>{r.status}</span>
@@ -734,7 +734,7 @@ function DsInfractionModal({ onClose, onCreated }) {
       if (d.success) {
         const del = d.delivered || {};
         const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
-        notify(`Case #${d.infraction.caseNumber} created.${del.announcement ? " Posted to the Discord Staff log channel." : ""}${del.dm ? " Member DM'd." : ""}${failed}`, failed ? "error" : "success");
+        notify(`Case DC-${d.infraction.caseNumber} created.${del.announcement ? " Posted to the Discord Staff log channel." : ""}${del.dm ? " Member DM'd." : ""}${failed}`, failed ? "error" : "success");
         onCreated(); onClose();
       } else notify(d.error || "Failed to create infraction", "error");
     } catch (e) { notify(e.message, "error"); }

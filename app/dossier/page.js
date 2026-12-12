@@ -134,7 +134,7 @@ export default function DossierPage() {
               {(dossier.staffInfractions || []).map((i, ix) => <Row key={i._id || ix} title={i.type || i.action || "Infraction"} sub={[i.caseNumber && `Case ${i.caseNumber}`, i.reason].filter(Boolean).join(" · ")} right={fmtDate(i.timestamp || i.createdAt)} />)}
             </Section>
             <Section icon={Gavel} title="Discord Staff infractions" count={dossier.discordStaffInfractions?.length || 0}>
-              {(dossier.discordStaffInfractions || []).map((i, ix) => <Row key={i._id || ix} title={i.type || i.action || "Infraction"} sub={[i.caseNumber && `Case ${i.caseNumber}`, i.reason].filter(Boolean).join(" · ")} right={fmtDate(i.timestamp || i.createdAt)} />)}
+              {(dossier.discordStaffInfractions || []).map((i, ix) => <Row key={i._id || ix} title={i.type || i.action || "Infraction"} sub={[i.caseNumber && `Case DC-${i.caseNumber}`, i.reason].filter(Boolean).join(" · ")} right={fmtDate(i.timestamp || i.createdAt)} />)}
             </Section>
             <Section icon={FileWarning} title="Mod cases (bot)" count={dossier.modCases?.length || 0}>
               {(dossier.modCases || []).map((c, ix) => <Row key={c._id || ix} title={`${c.action || "case"}${c.caseId ? ` · ${c.caseId}` : ""}`} sub={c.reason} right={fmtDate(c.timestamp || c.createdAt)} />)}
