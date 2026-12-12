@@ -1235,17 +1235,21 @@ function EmbedEditorTab() {
   const [channels, setChannels] = useState([]);
   const [channelId, setChannelId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [format, setFormat] = useState("v2");
+  const [bot, setBot] = useState(null);
 
+  useEffect(() => { apiFetch("/api/admin/discord/bot-identity").then((r) => r.json()).then((d) => { if (d?.username) setBot(d); }).catch(() => {}); }, []);
   useEffect(() => {
     apiFetch("/api/admin/discord/channels").then((r) => r.json()).then((d) => setChannels(Array.isArray(d.channels) ? d.channels : [])).catch(() => {});
     try {
       const saved = JSON.parse(localStorage.getItem("aksrp-embed-draft") || "null");
       if (saved?.form) setForm({ ...blank, ...saved.form, fields: Array.isArray(saved.form.fields) && saved.form.fields.length ? saved.form.fields : blank.fields });
       if (saved?.channelId) setChannelId(saved.channelId);
+      if (saved?.format === "embed" || saved?.format === "v2") setFormat(saved.format);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ form, channelId })); } catch {} }, [form, channelId]);
+  useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ form, channelId, format })); } catch {} }, [form, channelId, format]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const updField = (i, k, v) => setForm((f) => ({ ...f, fields: f.fields.map((fld, j) => (j === i ? { ...fld, [k]: v } : fld)) }));
@@ -1256,10 +1260,10 @@ function EmbedEditorTab() {
     if (!channelId) { notify("Pick a channel first.", "error"); return; }
     if (!hasContent) { notify("Add some embed content first.", "error"); return; }
     const chName = channels.find((c) => c.id === channelId)?.name || "channel";
-    if (!(await confirmAction({ title: "Send embed?", message: `This posts the embed via the bot to #${chName} right now.`, confirmText: "Send embed" }))) return;
+    if (!(await confirmAction({ title: "Send embed?", message: `This posts the ${format === "v2" ? "Components V2 container" : "embed"} via the bot to #${chName} right now.`, confirmText: "Send embed" }))) return;
     setBusy(true);
     try {
-      const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify({ channelId, content: form.content, embed: form }) });
+      const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify({ channelId, content: form.content, embed: form, format }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
         notify("Embed sent!", "success");
@@ -1283,7 +1287,14 @@ function EmbedEditorTab() {
           <h3 className="text-white font-extrabold flex items-center gap-2 flex-1"><LayoutTemplate className="w-5 h-5 text-rose-400" /> Embed Editor</h3>
           <button onClick={() => { setForm(blank); try { localStorage.removeItem("aksrp-embed-draft"); } catch {} }} className={`${BTN_GHOST}`}><Trash2 className="w-3.5 h-3.5" /> Clear draft</button>
         </div>
-        <p className="text-zinc-500 text-xs">Build an embed Discohook-style and send it through the bot to any text or announcement channel. Drafts autosave in this browser.</p>
+        <p className="text-zinc-500 text-xs">Build a Components V2 container (same style as the bot) or a classic embed, Discohook-style, and send it through the bot to any text or announcement channel. Drafts autosave in this browser.</p>
+        <div>
+          {lbl("Format")}
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setFormat("v2")} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${format === "v2" ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-900/30" : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"}`}>Components V2 (bot style)</button>
+            <button onClick={() => setFormat("embed")} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${format === "embed" ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-900/30" : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"}`}>Classic embed</button>
+          </div>
+        </div>
         <div>
           {lbl("Target channel")}
           <select value={channelId} onChange={(e) => setChannelId(e.target.value)} className={INPUT}>
@@ -1349,10 +1360,15 @@ function EmbedEditorTab() {
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            {lbl("Colour")}
+            {lbl("Sidebar / accent colour")}
             <div className="flex items-center gap-2">
               <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e"} onChange={(e) => set("color", e.target.value)} className="w-10 h-9 rounded-lg bg-black/40 border border-white/10 cursor-pointer" />
               <input value={form.color} onChange={(e) => set("color", e.target.value)} placeholder="#f43f5e" className={`${INPUT} !w-28 font-mono`} />
+            </div>
+            <div className="flex items-center gap-1.5 mt-2">
+              {["#f43f5e", "#f59e0b", "#38bdf8", "#10b981", "#8b5cf6", "#ffffff", "#111827"].map((c) => (
+                <button key={c} onClick={() => set("color", c)} title={c} className={`w-6 h-6 rounded-md border cursor-pointer transition-all ${String(form.color).toLowerCase() === c ? "border-white ring-1 ring-white/50" : "border-white/15 hover:border-white/40"}`} style={{ backgroundColor: c }} />
+              ))}
             </div>
           </div>
           <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer mt-4">
@@ -1360,17 +1376,50 @@ function EmbedEditorTab() {
           </label>
           <span className={`text-xs font-mono ml-auto ${totalChars > 6000 ? "text-rose-400" : "text-zinc-500"}`}>{totalChars}/6000</span>
         </div>
-        <button onClick={send} disabled={busy} className={`${BTN_RED} w-full justify-center !py-2.5 !text-sm`}><MessagesSquare className="w-4 h-4" /> {busy ? "Sending…" : "Send embed via bot"}</button>
+        <button onClick={send} disabled={busy} className={`${BTN_RED} w-full justify-center !py-2.5 !text-sm`}><MessagesSquare className="w-4 h-4" /> {busy ? "Sending…" : format === "v2" ? "Send V2 container via bot" : "Send embed via bot"}</button>
       </div>
 
       <div className="card p-5 xl:sticky xl:top-4">
         <h3 className="text-white font-extrabold text-sm mb-3">Preview</h3>
         <div className="bg-[#313338] rounded-xl p-4">
           <div className="flex gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#5865f2] shrink-0 flex items-center justify-center text-white font-extrabold text-sm">B</div>
+            {bot?.avatarUrl ? <img src={bot.avatarUrl} alt="" className="w-10 h-10 rounded-full shrink-0 object-cover" /> : <div className="w-10 h-10 rounded-full bg-[#5865f2] shrink-0 flex items-center justify-center text-white font-extrabold text-sm">B</div>}
             <div className="min-w-0 flex-1">
-              <p className="text-white text-sm font-bold">Arkansas Bot <span className="bg-[#5865f2] text-white text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">APP</span> <span className="text-zinc-500 font-normal text-[11px] ml-1">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></p>
+              <p className="text-white text-sm font-bold">{bot?.username || "Arkansas Bot"} <span className="bg-[#5865f2] text-white text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">APP</span> <span className="text-zinc-500 font-normal text-[11px] ml-1">Today at {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></p>
               {form.content?.trim() && <p className="text-[#dbdee1] text-sm mt-1 whitespace-pre-wrap break-words">{form.content}</p>}
+              {format === "v2" ? (
+                <div className="mt-2 max-w-md rounded-lg border border-white/10 border-l-4 bg-[#2b2d31] p-3 space-y-2" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e" }}>
+                  {form.authorName?.trim() && (
+                    <p className="flex items-center gap-2 text-white text-sm font-bold">
+                      {form.authorIconUrl && /^https?:\/\//i.test(form.authorIconUrl) && <img src={form.authorIconUrl} alt="" className="w-6 h-6 rounded-full object-cover" />}
+                      {form.authorUrl ? <a href={form.authorUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{form.authorName}</a> : form.authorName}
+                    </p>
+                  )}
+                  {form.title?.trim() && (
+                    <div className="flex gap-3">
+                      <p className="text-white font-extrabold text-base leading-snug flex-1 min-w-0">
+                        {form.url ? <a href={form.url} target="_blank" rel="noopener noreferrer" className="text-white hover:underline">{form.title}</a> : form.title}
+                      </p>
+                      {form.thumbnailUrl && /^https?:\/\//i.test(form.thumbnailUrl) && <img src={form.thumbnailUrl} alt="" className="w-16 h-16 rounded-lg object-cover shrink-0" />}
+                    </div>
+                  )}
+                  {!form.title?.trim() && form.thumbnailUrl && /^https?:\/\//i.test(form.thumbnailUrl) && <img src={form.thumbnailUrl} alt="" className="w-16 h-16 rounded-lg object-cover" />}
+                  {form.description?.trim() && <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(form.description) }} />}
+                  {form.fields.filter((f) => f.name.trim() && f.value.trim()).map((f, i) => (
+                    <div key={i}>
+                      <p className="text-white text-sm font-bold">{f.name}</p>
+                      <div className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: _mdLite(f.value) }} />
+                    </div>
+                  ))}
+                  {form.imageUrl && /^https?:\/\//i.test(form.imageUrl) && <img src={form.imageUrl} alt="" className="w-full rounded-lg object-cover" />}
+                  {(form.footerText?.trim() || form.timestamp) && (
+                    <p className="text-[#b5bac1] text-[11px] border-t border-white/10 pt-1.5">
+                      {form.footerIconUrl && /^https?:\/\//i.test(form.footerIconUrl) && <img src={form.footerIconUrl} alt="" className="w-4 h-4 rounded-full object-cover inline mr-1.5 -mt-0.5" />}
+                      {form.footerText?.trim()}{form.timestamp ? `${form.footerText?.trim() ? " • " : ""}${new Date().toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                    </p>
+                  )}
+                </div>
+              ) : (
               <div className="mt-2 bg-[#2b2d31] rounded-md border-l-4 max-w-md overflow-hidden" style={{ borderLeftColor: /^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#f43f5e" }}>
                 <div className="p-3">
                   <div className="flex gap-3">
@@ -1410,10 +1459,11 @@ function EmbedEditorTab() {
                   {form.imageUrl && /^https?:\/\//i.test(form.imageUrl) && <img src={form.imageUrl} alt="" className="w-full rounded-lg object-cover mt-2" />}
                 </div>
               </div>
+              )}
             </div>
           </div>
         </div>
-        <p className="text-zinc-500 text-xs mt-3">Live preview approximates Discord&apos;s embed rendering. Mentions in content/embeds are not pinged (allowed_mentions off).</p>
+        <p className="text-zinc-500 text-xs mt-3">Live preview shows the real bot&apos;s name and profile picture and approximates Discord&apos;s {format === "v2" ? "Components V2 container" : "embed"} rendering. Mentions are not pinged (allowed_mentions off).</p>
       </div>
     </div>
   );
