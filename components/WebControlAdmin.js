@@ -58,6 +58,17 @@ export default function WebControlAdminTab() {
       const r = await apiFetch("/api/admin/webcontrol", { method: "PATCH", body: JSON.stringify(body) });
       const d = await r.json();
       if (d.error) throw new Error(d.error);
+      // Never claim success the server didn't actually apply — verify the
+      // returned state matches what was asked for before toasting.
+      if (body.siteLocked !== undefined && d.siteLocked !== body.siteLocked) {
+        throw new Error(`The website is still ${d.siteLocked ? "locked" : "unlocked"} — the change didn't take effect. Please try again.`);
+      }
+      if (Array.isArray(body.lockedModules)) {
+        const got = d.lockedModules || [];
+        if (got.length !== body.lockedModules.length || body.lockedModules.some((k) => !got.includes(k))) {
+          throw new Error("Module locks didn't update as expected. Please try again.");
+        }
+      }
       setState(d);
       if (okMsg) notify(okMsg);
       return d;
@@ -126,7 +137,7 @@ export default function WebControlAdminTab() {
             <Toggle on={state.siteLocked} onClick={toggleSite} disabled={busy} label="Lock entire website" />
           </div>
         </div>
-        <p className="text-zinc-500 text-xs mt-3 flex items-center gap-1.5"><ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" /> You always bypass every lock — you can never lock yourself out. Changes apply within seconds site-wide.</p>
+        <p className="text-zinc-500 text-xs mt-3 flex items-center gap-1.5"><ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" /> You always bypass every lock. Changes apply within seconds site-wide. If you are ever locked out anyway, enter the emergency owner password on the lock screen to unlock the site.</p>
       </div>
 
       {/* Module locks */}

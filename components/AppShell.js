@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Shield, Menu, X, Eye, Lock } from "lucide-react";
 import { moduleForPath, moduleLabel } from "@/lib/webControl";
+import { apiFetch } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/roles";
 import Sidebar from "./Sidebar";
 import DialogHost from "./DialogHost";
@@ -30,6 +31,40 @@ if (typeof window !== "undefined") {
     _WrappedDTF.supportedLocalesOf = _OrigDTF.supportedLocalesOf.bind(_OrigDTF);
     Intl.DateTimeFormat = _WrappedDTF;
   } catch {}
+}
+
+// Emergency owner unlock (shown on the Web Control lock screen): if the
+// owner is ever locked out by their own site lock, entering the emergency
+// owner password lifts it. Inline error text (the global toast host is not
+// mounted on the lock screen).
+function EmergencyUnlock() {
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!pw || busy) return;
+    setBusy(true); setErr("");
+    try {
+      const r = await apiFetch("/api/webcontrol/emergency-unlock", { method: "POST", body: JSON.stringify({ password: pw }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) throw new Error(d.error || "Unlock failed.");
+      window.location.reload();
+    } catch (e2) {
+      setErr(e2.message || "Unlock failed.");
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="mt-8 border-t border-white/10 pt-6">
+      <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">Server owner locked out?</p>
+      <div className="flex gap-2 mt-3">
+        <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Emergency owner password" autoComplete="off" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-rose-500/50" />
+        <button type="submit" disabled={busy} className="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-sm font-bold transition-all shrink-0">{busy ? "Unlocking…" : "Unlock"}</button>
+      </div>
+      {err && <p className="text-rose-400 text-xs mt-2">{err}</p>}
+    </form>
+  );
 }
 
 export default function AppShell({ children }) {
@@ -125,6 +160,7 @@ export default function AppShell({ children }) {
           <h1 className="text-2xl font-extrabold text-white">Website Locked</h1>
           <p className="text-zinc-400 mt-2 text-sm">The server owner has locked the website. Only they can access it right now — please check back later.</p>
           {user && <a href="/api/auth/logout" className="inline-block mt-6 text-sm font-bold text-zinc-400 hover:text-rose-300 transition-colors">Sign out</a>}
+          <EmergencyUnlock />
         </div>
       </div>
     );
