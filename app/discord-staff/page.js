@@ -442,6 +442,7 @@ export default function DiscordStaffPage() {
             ) : (canReview || (selected.type === "erlc_ban" && canReviewErlc)) ? (
               <div className="space-y-3">
                 {reviewError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">{reviewError}</p>}
+                <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
                 {selected.type === "other" && (
                   <div className="bg-amber-500/[0.06] border border-amber-500/20 rounded-xl p-3 space-y-2">
                     <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest">Punishment if approved</p>
@@ -464,7 +465,6 @@ export default function DiscordStaffPage() {
                     <p className="text-zinc-500 text-[11px]">Approving applies this punishment to {selected.reportedUser || "the reported user"}, DMs them, and writes it to the real punishment/mod logs.</p>
                   </div>
                 )}
-                <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
                 <div className="flex gap-2">
                   <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : selected.type === "other" ? "Action report" : "Approve"}</button>
                   <button onClick={() => review("denied")} disabled={reviewing} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><XCircle className="w-4 h-4" /> {selected.type === "other" ? "Dismiss" : "Deny"}</button>
