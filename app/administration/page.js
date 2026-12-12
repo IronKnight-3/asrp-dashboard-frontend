@@ -4,11 +4,12 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import HandbookSection from "@/components/HandbookSection";
+import GiveawayAdminTab from "@/components/GiveawayAdmin";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
@@ -48,6 +49,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "quotas", label: "Quotas", icon: TimerReset },
     { id: "discord", label: "Discord", icon: Server },
     { id: "embed", label: "Embed Editor", icon: LayoutTemplate },
+    { id: "giveaways", label: "Giveaways", icon: Gift },
     { id: "tickets", label: "Tickets", icon: TicketCheck },
     { id: "verified", label: "Verified Members", icon: BadgeCheck },
     { id: "members360", label: "Member Profiles", icon: Users },
@@ -141,6 +143,7 @@ export default function AdministrationPage() {
       {tab === "quotas" && <QuotasAdminTab />}
       {tab === "discord" && <DiscordTab isServerOwner={isServerOwner} />}
       {tab === "embed" && <EmbedEditorTab />}
+      {tab === "giveaways" && <GiveawayAdminTab />}
       {tab === "tickets" && <TicketsAdminTab />}
       {tab === "verified" && <VerifiedTab />}
       {tab === "members360" && <MemberProfilesTab />}

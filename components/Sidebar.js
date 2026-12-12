@@ -173,6 +173,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Tickets", href: "/administration#tickets", icon: TicketCheck },
         { name: "Discord", href: "/administration#discord", icon: Server },
         { name: "Embed Editor", href: "/administration#embed", icon: LayoutTemplate },
+        { name: "Giveaways", href: "/administration#giveaways", icon: Gift },
         { name: "Analytics", href: "/administration#analytics", icon: BarChart3 },
         { name: "Handbook", href: "/administration#handbook", icon: BookOpen },
         { name: "Role Preview", href: "/administration#preview", icon: Eye },
