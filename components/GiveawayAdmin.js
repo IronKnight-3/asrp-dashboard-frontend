@@ -6,7 +6,7 @@ import { notify, confirmAction } from "@/lib/dialog";
 
 // Administration → Giveaways. Creates giveaways in the bot's normal
 // giveaway system (shared `giveaways` collection — the bot posts/ends/
-// announces, website entries click Enter in Discord), and can end any
+// announces, entries click the bot's Join button in Discord), and can end any
 // giveaway early. Duration is entered in hours or days.
 const GUILD_ID = "1459609014475166024";
 // Role the bot's /giveaway "Role Ping" uses — the default ping role here too.
