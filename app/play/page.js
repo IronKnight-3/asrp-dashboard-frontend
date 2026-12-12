@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Gamepad2, Users, Clock, Shield, RefreshCw, Lock, Globe,
-  TriangleAlert, KeyRound, UserCheck, Coffee, Check, Pencil, Activity, Server, Database,
+  TriangleAlert, KeyRound, UserCheck, Coffee, Check, Pencil, Activity, Server, Database, Copy, TrendingUp, ScrollText, Scale, ShieldCheck,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
+import Link from "next/link";
 import { isMemberRole } from "@/lib/roles";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
@@ -30,6 +31,7 @@ export default function PlayPage() {
   const [savedTz, setSavedTz] = useState(null);
   const [saving, setSaving] = useState(false);
   const [editingTz, setEditingTz] = useState(false);
+  const [history, setHistory] = useState(null);
 
   const load = () => {
     apiFetch("/api/member/server-status")
@@ -58,6 +60,11 @@ export default function PlayPage() {
     const t = setInterval(loadSys, 30000);
     return () => clearInterval(t);
   }, [loadSys]);
+
+  const loadHistory = useCallback(() => {
+    apiFetch("/api/status/history?hours=24").then((r) => r.json()).then((d) => { if (d && !d.error) setHistory(d); }).catch(() => {});
+  }, []);
+  useEffect(() => { loadHistory(); const t = setInterval(loadHistory, 120000); return () => clearInterval(t); }, [loadHistory]);
 
   useEffect(() => {
     try { setTzOptions(Intl.supportedValuesOf("timeZone")); } catch { setTzOptions([]); }
@@ -187,10 +194,52 @@ export default function PlayPage() {
           {online && status?.joinCode && (
             <span className="inline-flex items-center gap-2 text-sm text-zinc-400">
               <KeyRound className="w-4 h-4 text-zinc-500" /> Join code <span className="font-mono font-bold text-rose-300 tracking-wider">{status.joinCode}</span>
+              <button onClick={async () => { try { await navigator.clipboard.writeText(String(status.joinCode)); notify("Join code copied.", "success"); } catch { notify("Copy failed — select the code and copy it manually.", "error"); } }} className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition-all active:scale-95 cursor-pointer" title="Copy join code"><Copy className="w-3.5 h-3.5" /> Copy</button>
             </span>
           )}
           {!online && status && <span className="text-zinc-500 text-sm">Sessions are announced in Discord — when one starts, this page shows it live.</span>}
         </div>
+      </div>
+
+      {/* How to join + quick links */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {[
+          { n: 1, title: "Get verified in Discord", body: "Use the verification flow in the AKSRP Discord so your Roblox account is linked — unverified players can't get the Member role." },
+          { n: 2, title: "Join the session", body: online ? "Hit Quick Join above, or open ER:LC → Servers → paste the join code. A session is running right now." : "Sessions are announced in Discord. When one's live, the Quick Join button and code appear at the top of this page." },
+          { n: 3, title: "Play fair, RP hard", body: "Read the server rules in Discord first, pick a realistic character, and ask in-game staff if you're unsure — good RP makes the session." },
+        ].map((s) => (
+          <div key={s.n} className="card p-4 flex items-start gap-3">
+            <span className="w-7 h-7 rounded-full bg-rose-600/20 border border-rose-500/40 text-rose-300 font-extrabold text-sm flex items-center justify-center shrink-0">{s.n}</span>
+            <div className="min-w-0">
+              <p className="text-white font-bold text-sm">{s.title}</p>
+              <p className="text-zinc-400 text-xs leading-relaxed mt-0.5">{s.body}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/changelog" className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition-all"><ScrollText className="w-3.5 h-3.5 text-rose-400" /> Changelog</Link>
+        <Link href="/appeal-check" className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition-all"><Scale className="w-3.5 h-3.5 text-rose-400" /> Appeal status</Link>
+        <Link href="/ban-check" className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition-all"><ShieldCheck className="w-3.5 h-3.5 text-rose-400" /> Ban check</Link>
+      </div>
+
+      {/* Player history (last 24h) */}
+      <div className="card p-6">
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
+          <h2 className="text-white font-bold flex items-center gap-2"><TrendingUp className="w-5 h-5 text-rose-400" /> Players — last 24 hours</h2>
+          {history && <p className="text-zinc-500 text-xs">Online <span className="text-zinc-200 font-bold">{history.onlinePct}%</span> of the time · Avg <span className="text-zinc-200 font-bold">{history.avgPlayers}</span> players · Peak <span className="text-zinc-200 font-bold">{(history.samples || []).reduce((m, s) => Math.max(m, s.players || 0), 0)}</span></p>}
+        </div>
+        {history && (history.samples || []).length >= 2 ? (() => {
+          const samples = history.samples;
+          const maxV = Math.max(10, ...samples.map((s) => s.players || 0));
+          const pts = samples.map((s, i) => `${(i / Math.max(1, samples.length - 1)) * 600},${118 - ((s.players || 0) / maxV) * 108}`).join(" ");
+          return (
+            <svg viewBox="0 0 600 120" preserveAspectRatio="none" className="w-full h-32 mt-3">
+              <polygon points={`${pts} 600,120 0,120`} fill="rgba(244,63,94,0.12)" />
+              <polyline points={pts} fill="none" stroke="#f43f5e" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            </svg>
+          );
+        })() : <p className="text-zinc-500 text-sm italic mt-3">{history ? "Not enough history yet — check back after the next session." : "Loading player history…"}</p>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">

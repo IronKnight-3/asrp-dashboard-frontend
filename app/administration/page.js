@@ -4,7 +4,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown, Globe,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ScrollText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown, Globe,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -58,6 +58,7 @@ function TabBar({ tab, setTab, isServerOwner }) {
     { id: "partnerships", label: "Partnerships", icon: Handshake },
     { id: "hints", label: "ER:LC Hints", icon: Megaphone },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
+    { id: "changelog", label: "Changelog", icon: ScrollText },
     { id: "handbook", label: "Handbook", icon: BookOpen },
     { id: "preview", label: "Role Preview", icon: Eye },
     ...(isServerOwner ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
@@ -94,7 +95,7 @@ export default function AdministrationPage() {
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "handbook", "botcontrol", "preview", "webcontrol"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
@@ -152,6 +153,7 @@ export default function AdministrationPage() {
       {tab === "partnerships" && <PartnershipsTab />}
       {tab === "hints" && <HintsTab />}
       {tab === "analytics" && <AnalyticsTab />}
+      {tab === "changelog" && <ChangelogAdminTab />}
       {tab === "handbook" && <HandbookSection area="administration" heading="Administration Handbook" description="Administration handbooks — created and edited by Administration, readable by everyone with Administration access." />}
       {tab === "webcontrol" && isServerOwner && <WebControlAdminTab />}
       {tab === "botcontrol" && isServerOwner && <BotControlTab />}
@@ -2284,6 +2286,69 @@ function AllTicketsBrowser() {
 // Tracker of /partner ad postings (bot Partnership collection): who we are
 // partnered with, who posted the ad, jump straight to the message, and view
 // the full advertisement text without digging through Discord.
+function ChangelogAdminTab() {
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState({ title: "", body: "", tag: "update", pinned: false, published: true });
+  const [saving, setSaving] = useState(false);
+  const load = () => { setLoading(true); apiFetch("/api/admin/changelog").then((r) => r.json()).then((d) => { if (!d.error) setEntries(d.entries || []); }).catch(() => {}).finally(() => setLoading(false)); };
+  useEffect(load, []);
+  const create = async (e) => {
+    e.preventDefault(); setSaving(true);
+    try {
+      const r = await apiFetch("/api/admin/changelog", { method: "POST", body: JSON.stringify(form) });
+      const d = await r.json();
+      if (d.entry) { notify("Changelog entry saved."); setForm({ title: "", body: "", tag: "update", pinned: false, published: true }); load(); }
+      else notify(d.error || "Could not save the entry.", "error");
+    } catch (err) { notify(err.message, "error"); }
+    setSaving(false);
+  };
+  const patch = async (id, fields) => { try { const r = await apiFetch(`/api/admin/changelog/${id}`, { method: "PATCH", body: JSON.stringify(fields) }); const d = await r.json(); if (d.entry) load(); else notify(d.error || "Update failed.", "error"); } catch (e) { notify(e.message, "error"); } };
+  const remove = async (id) => { if (!(await confirmAction({ title: "Delete this changelog entry?", message: "It will be removed from the public changelog page permanently.", confirmText: "Delete entry", danger: true }))) return; try { await apiFetch(`/api/admin/changelog/${id}`, { method: "DELETE" }); load(); } catch (e) { notify(e.message, "error"); } };
+  return (
+    <div className="space-y-4">
+      <div className="card p-5">
+        <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><ScrollText className="w-5 h-5 text-rose-400" /> Public Changelog</h3>
+        <p className="text-zinc-500 text-xs mb-4">Entries appear on the public <span className="font-mono text-zinc-300">/changelog</span> page (no login needed). Unpublished entries stay hidden.</p>
+        <form onSubmit={create} className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-3">
+            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Entry title — e.g. New MDT tablet in CAD" className={INPUT} required />
+            <select value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} className={INPUT}>
+              <option value="update">Update</option><option value="event">Event</option><option value="fix">Fix</option><option value="announcement">Announcement</option>
+            </select>
+          </div>
+          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder="What changed? Plain text, line breaks are kept." className={`${INPUT} min-h-[110px]`} required />
+          <div className="flex items-center gap-4 flex-wrap">
+            <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer"><input type="checkbox" checked={form.pinned} onChange={(e) => setForm({ ...form, pinned: e.target.checked })} className="accent-rose-600 w-4 h-4" /> Pinned</label>
+            <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} className="accent-rose-600 w-4 h-4" /> Published (visible now)</label>
+            <button disabled={saving} className={`${BTN_RED} ml-auto`}>{saving ? "Saving…" : "Post entry"}</button>
+          </div>
+        </form>
+      </div>
+      <div className="card p-5">
+        <h4 className="text-white font-bold text-sm mb-3">Entries ({entries.length})</h4>
+        {loading && entries.length === 0 ? <p className="text-zinc-500 text-sm italic">Loading…</p> : entries.length === 0 ? <p className="text-zinc-500 text-sm italic">No entries yet.</p> : (
+          <div className="space-y-2">
+            {entries.map((en) => (
+              <div key={en._id} className="flex items-start justify-between gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm text-zinc-100 font-bold truncate">{en.title} <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">{en.tag || "update"}</span>{en.pinned && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Pinned</span>}{!en.published && <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">Draft</span>}</p>
+                  <p className="text-xs text-zinc-500 truncate mt-0.5">{String(en.body || "").slice(0, 140)} · {fmtDate(en.createdAt)}</p>
+                </div>
+                <div className="flex gap-1.5 shrink-0">
+                  <button onClick={() => patch(en._id, { published: !en.published })} className={BTN_GHOST}>{en.published ? "Unpublish" : "Publish"}</button>
+                  <button onClick={() => patch(en._id, { pinned: !en.pinned })} className={BTN_GHOST}>{en.pinned ? "Unpin" : "Pin"}</button>
+                  <button onClick={() => remove(en._id)} className={BTN_RED}><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function HintsTab() {
   const [hints, setHints] = useState([]);
   const [intervalMin, setIntervalMin] = useState(3);
