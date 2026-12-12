@@ -214,7 +214,7 @@ export default function CommandPalette({ user }) {
         <div className="flex items-center gap-3 border-t border-white/10 px-4 py-2 text-[11px] text-zinc-500">
           <span><kbd className="font-bold text-zinc-300">↑↓</kbd> navigate</span>
           <span><kbd className="font-bold text-zinc-300">↵</kbd> open</span>
-          <span><kbd className="font-bold text-zinc-300">⌘K</kbd> toggle</span>
+          <span><kbd className="font-bold text-zinc-300">Ctrl+K</kbd> toggle</span>
         </div>
       </div>
     </div>

@@ -569,7 +569,7 @@ function DsMemberVerify({ memberId, setMemberId, memberInfo, setMemberInfo }) {
       {memberInfo && (
         <div className="flex items-center gap-2.5 mt-2.5 bg-emerald-500/[0.06] border border-emerald-500/20 rounded-xl px-3 py-2">
           <span className="text-emerald-300 text-xs font-bold truncate">{name || memberInfo.userId}{name && username ? <span className="text-zinc-500 font-normal"> · @{username}</span> : null}</span>
-          <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider ml-auto shrink-0">{rankName ? `${rankName} ✓` : "Discord Staff ✓"}</span>
+          <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider ml-auto shrink-0">{rankName ? `${rankName}` : "Discord Staff"}</span>
         </div>
       )}
     </div>

@@ -424,7 +424,7 @@ function TicketsTab() {
                           <span className="font-mono text-zinc-500">#{t.ticketNumber ?? "—"}</span>{" "}
                           <span className="font-bold">{t.typeKey || "Ticket"}</span>{" "}
                           <span className="text-zinc-500">· {t.openerUsername || t.openerId || "Unknown"}</span>
-                          {t.rating != null && <span className="text-amber-300 text-xs font-bold ml-2">★ {t.rating}/5</span>}
+                          {t.rating != null && <span className="text-amber-300 text-xs font-bold ml-2">Rating {t.rating}/5</span>}
                         </p>
                         <p className="text-zinc-600 text-[11px] mt-0.5">Closed {t.closedAt ? new Date(t.closedAt).toLocaleString() : "—"}{t.closeReason ? ` · ${t.closeReason}` : ""}</p>
                       </div>
@@ -1461,8 +1461,8 @@ function TrainingsTab() {
                   <span className="text-white font-extrabold text-sm">{t.username || t.robloxName || t.discordId}</span>
                   {t.robloxName && t.username ? <span className="text-zinc-500 text-xs">· {t.robloxName}</span> : null}
                   <span className="text-zinc-600 text-[11px] font-mono">{t.discordId}</span>
-                  <span className={`ml-auto text-[10px] font-bold rounded-full border px-2 py-0.5 ${t.trained ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-white/5 text-zinc-400 border-white/10"}`}>Training {t.trained ? "✓ passed" : "— pending"}</span>
-                  <span className={`text-[10px] font-bold rounded-full border px-2 py-0.5 ${t.firstShiftDone ? "bg-blue-500/15 text-blue-300 border-blue-500/30" : "bg-white/5 text-zinc-400 border-white/10"}`}>First shift {t.firstShiftDone ? `✓ ${fd(t.firstShiftAt)}` : "— none yet"}</span>
+                  <span className={`ml-auto text-[10px] font-bold rounded-full border px-2 py-0.5 ${t.trained ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-white/5 text-zinc-400 border-white/10"}`}>Training {t.trained ? "Passed" : "Pending"}</span>
+                  <span className={`text-[10px] font-bold rounded-full border px-2 py-0.5 ${t.firstShiftDone ? "bg-blue-500/15 text-blue-300 border-blue-500/30" : "bg-white/5 text-zinc-400 border-white/10"}`}>First shift {t.firstShiftDone ? `${fd(t.firstShiftAt)}` : "None yet"}</span>
                 </div>
                 <p className="text-zinc-500 text-xs mt-1">Trainings attended: {t.trainings} · Passed: {t.passes} · Last training: {fd(t.lastTrainingAt)}</p>
                 {sel === t.discordId && (
@@ -1788,7 +1788,7 @@ function AuditTab() {
 // Live ER:LC status + Start/Boost/Shutdown (same endpoints as the
 // Administration page), bot session-vote/panel state, shift-based session
 // analytics, and best session times computed from staff timezones
-// (each staff member sets theirs in ⚙ Personal Settings).
+// (each staff member sets theirs in Personal Settings).
 // Never let one tab's bad data white-screen the whole page: show the error
 // inline with a retry instead (keyed by tab, so switching away resets it).
 class TabErrorBoundary extends Component {

@@ -95,7 +95,7 @@ export default function GiveawayAdminTab() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <select value={form.channelId} onChange={e => setForm(f => ({ ...f, channelId: e.target.value }))} className={INPUT}>
             <option value="">Select channel…</option>
-            {channels.map(c => <option key={c.id} value={c.id}>{c.type === 5 ? "📢" : "#"} {c.name}</option>)}
+            {channels.map(c => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
           </select>
           <input value={form.prize} onChange={e => setForm(f => ({ ...f, prize: e.target.value }))} placeholder="Prize (e.g. 10,000 in-game cash)" className={INPUT} />
           <label className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Winners
@@ -153,7 +153,7 @@ export default function GiveawayAdminTab() {
                   {g.pingContent && <span className="inline-flex items-center gap-1"><Megaphone className="w-3.5 h-3.5 text-zinc-500" /> Pinged {cleanPrize(g.pingContent)}</span>}
                 </p>
                 {g.ended && Array.isArray(g.winners) && g.winners.length > 0 && (
-                  <p className="text-zinc-400 text-sm mt-1">🏆 Winner{g.winners.length === 1 ? "" : "s"}: {g.winners.map(w => `<@${w}>`).join(", ")}</p>
+                  <p className="text-zinc-400 text-sm mt-1">Winner{g.winners.length === 1 ? "" : "s"}: {g.winners.map(w => `<@${w}>`).join(", ")}</p>
                 )}
                 <div className="flex items-center justify-between mt-3 gap-2">
                   <span className="text-zinc-600 text-xs">Started {g.createdAt ? new Date(g.createdAt).toLocaleString() : "—"}</span>

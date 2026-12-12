@@ -715,7 +715,7 @@ function OverviewTab() {
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-zinc-500 flex items-center gap-2"><Bot className="w-4 h-4" /> Discord bot token</span>
-              <span className="text-white font-bold">{overview?.bot ? `${overview.bot.username} ✓` : "—"}</span>
+              <span className="text-white font-bold">{overview?.bot ? `${overview.bot.username}` : "—"}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-zinc-500">Memory / Node</span>
@@ -1088,7 +1088,7 @@ function MarketplaceTab() {
             </div>
             <div className="space-y-2 text-sm">
               <p className="text-zinc-400">Owner <span className="text-white font-bold">{viewAd.ownerName || "—"}</span> · <span className="font-mono text-zinc-300">{viewAd.userId}</span></p>
-              <p className="text-zinc-400">Roblox ID <span className="font-mono text-zinc-200">{viewAd.robloxId}</span> · Status <span className="text-white font-bold capitalize">{viewAd.status}</span>{viewAd.priority ? " · Priority ★" : ""}</p>
+              <p className="text-zinc-400">Roblox ID <span className="font-mono text-zinc-200">{viewAd.robloxId}</span> · Status <span className="text-white font-bold capitalize">{viewAd.status}</span>{viewAd.priority ? " · Priority" : ""}</p>
               <p className="text-zinc-500 text-xs">Queued {fmtDateTime(viewAd.queuedAt)}{viewAd.postedAt ? ` · Posted ${fmtDateTime(viewAd.postedAt)}` : ""}</p>
               <div className="bg-black/40 border border-white/5 rounded-xl p-4">
                 <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1.5">Advertisement (exactly as posted)</p>
@@ -1767,7 +1767,7 @@ function EmbedEditorTab() {
           {lbl("Target channel")}
           <select value={channelId} onChange={(e) => setChannelId(e.target.value)} className={INPUT}>
             <option value="">Pick a channel…</option>
-            {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "📢" : "#"} {c.name}</option>)}
+            {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
           </select>
         </div>
         <div>
@@ -1999,7 +1999,7 @@ function DiscordTab({ isServerOwner }) {
           <div className="space-y-2">
             <select value={annChannel} onChange={(e) => setAnnChannel(e.target.value)} className={`${INPUT}`}>
               <option value="">Pick a channel…</option>
-              {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "📢" : "#"} {c.name}</option>)}
+              {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
             </select>
             <textarea value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} rows={3} maxLength={2000} placeholder="Announcement text…" className={`${INPUT} resize-y`} />
             <div className="flex gap-2 items-center flex-wrap">
@@ -2044,7 +2044,7 @@ function DiscordTab({ isServerOwner }) {
           <div className="flex gap-2 flex-wrap mb-3">
             <select className="flex-1 min-w-40 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white" value={msgChannel} onChange={(e) => setMsgChannel(e.target.value)}>
               <option value="">All channels</option>
-              {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "📢" : "#"} {c.name}</option>)}
+              {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
             </select>
             <input className={`${INPUT} flex-1 min-w-40 w-auto`} placeholder="Search message text…" value={msgQuery} onChange={(e) => setMsgQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadLogs()} />
             <button onClick={loadLogs} className={`${BTN_GHOST} py-2`}><Search className="w-3.5 h-3.5" /> Search</button>
@@ -2135,7 +2135,7 @@ function TicketsAdminTab() {
                   <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Open</p><p className="text-white font-extrabold tabular-nums">{t.open}</p></div>
                   <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Closed</p><p className="text-white font-extrabold tabular-nums">{t.closed}</p></div>
                   <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Avg claim</p><p className="text-white font-extrabold tabular-nums">{t.avgClaimMinutes == null ? "—" : fmtMins(t.avgClaimMinutes)}</p></div>
-                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Avg rating</p><p className="text-amber-300 font-extrabold tabular-nums">{t.avgRating == null ? "—" : `★ ${t.avgRating}`}</p></div>
+                  <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Avg rating</p><p className="text-amber-300 font-extrabold tabular-nums">{t.avgRating == null ? "—" : `${t.avgRating}/5`}</p></div>
                   <div><p className="text-zinc-500 text-[9px] uppercase font-bold">Unclaimed</p><p className={`font-extrabold tabular-nums ${t.unclaimedOpen > 0 ? "text-rose-400" : "text-white"}`}>{t.unclaimedOpen}</p></div>
                 </div>
               </div>

@@ -155,7 +155,7 @@ export default function TicketTranscriptModal({ ticket, onClose }) {
                     </p>
                     {e.text && <p className="text-[#dbdee1] text-sm whitespace-pre-wrap break-words">{e.text}</p>}
                     {e.attachments.map((u, j) => (
-                      <a key={j} href={u} target="_blank" rel="noopener noreferrer" className="inline-block mt-1 text-sky-300 text-xs hover:underline break-all">📎 attachment</a>
+                      <a key={j} href={u} target="_blank" rel="noopener noreferrer" className="inline-block mt-1 text-sky-300 text-xs hover:underline break-all">attachment</a>
                     ))}
                   </div>
                 </div>

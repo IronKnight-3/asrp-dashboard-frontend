@@ -1294,7 +1294,7 @@ export default function CadPage() {
                   {(rec.urls || []).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/30 border border-white/10 text-[11px] font-bold text-zinc-200 shrink-0">Play{rec.urls.length > 1 ? ` part ${i + 1}` : ""}</a>))}
                   <span className="flex items-center gap-1.5 shrink-0">
                     <input value={bcNoteDrafts[rec._id] || ""} onChange={(e) => setBcNoteDrafts((p) => ({ ...p, [rec._id]: e.target.value }))} placeholder="Review note (optional)" maxLength={500} className={`${INPUT} !w-44 !py-1.5 text-xs`} />
-                    {rec.reviewStatus !== 'reviewed' && <button onClick={() => reviewBc(rec, 'reviewed')} className="px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold">Reviewed ✓</button>}
+                    {rec.reviewStatus !== 'reviewed' && <button onClick={() => reviewBc(rec, 'reviewed')} className="px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold">Mark reviewed</button>}
                     {rec.reviewStatus !== 'flagged' && <button onClick={() => reviewBc(rec, 'flagged')} className="px-2.5 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[11px] font-bold">Flag</button>}
                     {rec.reviewStatus !== 'unreviewed' && <button onClick={() => reviewBc(rec, 'unreviewed')} className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-bold">Reset</button>}
                   </span>
