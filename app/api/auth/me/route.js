@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { touchSessionCookies } from '@/lib/sessionCookies';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,5 +51,5 @@ export async function GET(request) {
     }
   }
 
-  return NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, canManageDiscordStaff, highRankAccess, canAccessTrainings });
+  return touchSessionCookies(NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, canManageDiscordStaff, highRankAccess, canAccessTrainings }), request);
 }

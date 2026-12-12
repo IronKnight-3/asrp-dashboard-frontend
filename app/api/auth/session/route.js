@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { touchSessionCookies } from '@/lib/sessionCookies';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,5 +17,5 @@ export async function GET(req) {
   
   if (!r.ok) return NextResponse.json({ error: 'not staff' }, { status: 403 });
   const data = await r.json();
-  return NextResponse.json(data);
+  return touchSessionCookies(NextResponse.json(data), req);
 }

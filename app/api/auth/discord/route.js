@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { SESSION_MAX_AGE_SECONDS } from '@/lib/sessionCookies';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,9 @@ export async function GET(request) {
   const user = await userRes.json();
 
   const response = NextResponse.redirect(`${base}/`);
-  const cookieOptions = { secure: base.startsWith('https://'), sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
+  // Remembered for 3 days, sliding (renewed on every visit — see
+  // middleware.js / lib/sessionCookies.js); 3 idle days = log in again.
+  const cookieOptions = { secure: base.startsWith('https://'), sameSite: 'lax', path: '/', maxAge: SESSION_MAX_AGE_SECONDS };
   
   // Save the Discord token. The proxy will use this later.
   response.cookies.set('discord_user', JSON.stringify(user), { ...cookieOptions, httpOnly: true });
