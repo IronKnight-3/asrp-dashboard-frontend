@@ -308,10 +308,20 @@ export default function Home() {
                <Shield className="w-24 h-24" />
              </div>
              <h3 className="text-white font-bold mb-1 relative z-10">System Status</h3>
-             <p className="text-zinc-400 text-xs mb-4 relative z-10">All backend services are operational.</p>
-             <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 bg-emerald-500/10 w-fit px-3 py-1.5 rounded-lg border border-emerald-500/20 relative z-10">
-               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> API & Bot Online
-             </div>
+             <p className="text-zinc-400 text-xs mb-4 relative z-10">{!statusData ? "Checking services…" : statusData.botOnline ? "All backend services are operational." : "The API is responding, but the Discord bot appears to be offline."}</p>
+             {!statusData ? (
+               <div className="flex items-center gap-2 text-xs font-bold text-zinc-400 bg-white/[0.04] w-fit px-3 py-1.5 rounded-lg border border-white/10 relative z-10">
+                 <span className="w-2 h-2 rounded-full bg-zinc-500" /> Checking…
+               </div>
+             ) : statusData.botOnline ? (
+               <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 bg-emerald-500/10 w-fit px-3 py-1.5 rounded-lg border border-emerald-500/20 relative z-10">
+                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> API & Bot Online
+               </div>
+             ) : (
+               <div className="flex items-center flex-wrap gap-2 text-xs font-bold text-rose-400 bg-rose-500/10 w-fit px-3 py-1.5 rounded-lg border border-rose-500/20 relative z-10">
+                 <span className="w-2 h-2 rounded-full bg-rose-400" /> Bot Offline{statusData.botHeartbeatAt ? <span className="text-rose-300/70 font-semibold">· last seen {new Date(statusData.botHeartbeatAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span> : null}
+               </div>
+             )}
           </div>
         </div>
       </div>
