@@ -20,7 +20,7 @@ export default function StaffPage() {
   const [players, setPlayers] = useState([]);
   const [playersOnline, setPlayersOnline] = useState(null);
   const [playersError, setPlayersError] = useState(null);
-  const [playerAvatars, setPlayerAvatars] = useState({});
+
   const [playerSearch, setPlayerSearch] = useState("");
   const [quota, setQuota] = useState(null);
   const [playerMenu, setPlayerMenu] = useState(null);
@@ -140,17 +140,9 @@ export default function StaffPage() {
     setPlayers(list);
     setPlayersOnline(d.isOnline !== false);
     setPlayersError(d.error || null);
-    const ids = list.map(p => p.robloxId || p.roblox_id || p.id).filter(Boolean);
-    if (ids.length) {
-      fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids.join(",")}&size=48x48&format=Png&isCircular=false`)
-        .then((r) => r.json())
-        .then((t) => {
-          const map = {};
-          for (const item of t.data || []) map[item.targetId] = item.imageUrl;
-          setPlayerAvatars(prev => ({ ...prev, ...map }));
-        })
-        .catch(() => {});
-    }
+    // Avatars (p.avatarUrl) are resolved by the API server-side —
+    // thumbnails.roblox.com sends no CORS headers, so the old browser-
+    // side fetch always failed silently and rows showed letter tiles.
   }).catch(() => {});
 
   const shiftAction = async (a) => {
@@ -522,8 +514,8 @@ export default function StaffPage() {
                     const rid = p.robloxId || p.roblox_id || p.id;
                     return (
                       <div key={`${rid || name}-${idx}`} onContextMenu={(e) => { e.preventDefault(); openPlayerMenu(e.clientX, e.clientY, name); }} className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors">
-                        {rid && playerAvatars[rid] ? (
-                          <img src={playerAvatars[rid]} alt="" className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-800" />
+                        {p.avatarUrl ? (
+                          <img src={p.avatarUrl} alt="" className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-800" />
                         ) : (
                           <div className="w-9 h-9 rounded-lg bg-zinc-800 border border-white/10 shrink-0 flex items-center justify-center text-zinc-300 font-bold text-sm">{name[0]?.toUpperCase() || "?"}</div>
                         )}
