@@ -11,10 +11,32 @@ export default function LOAPage() {
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
   const [loaTemplate, setLoaTemplate] = useState("");
+  const [coverage, setCoverage] = useState(null);
+  const [endingId, setEndingId] = useState(null);
 
   const fetchLoas = () => { apiFetch('/api/staff/loa/me').then(r => r.json()).then(setLoas).catch(() => {}); };
   useEffect(() => { fetchLoas(); }, []);
   useEffect(() => { apiFetch('/api/me/preferences').then((r) => r.json()).then((p) => setLoaTemplate(p?.loaTemplate || "")).catch(() => {}); }, []);
+  // Coverage warning: how many staff are already out during the chosen window.
+  useEffect(() => {
+    const d = parseInt(days, 10);
+    if (!Number.isInteger(d) || d < 7) { setCoverage(null); return; }
+    let alive = true;
+    apiFetch(`/api/staff/loa/coverage?days=${d}`).then((r) => r.json()).then((c) => { if (alive && !c.error) setCoverage(c); }).catch(() => {});
+    return () => { alive = false; };
+  }, [days]);
+
+  const endLoaEarly = async (loa) => {
+    if (!(await confirmAction({ title: "End your LOA early?", message: "You'll be marked as returned now: the LOA role is removed and quota tracking resumes. This shows on your LOA record." }))) return;
+    setEndingId(loa._id);
+    try {
+      const res = await apiFetch(`/api/staff/loa/${loa._id}/end`, { method: "POST", body: JSON.stringify({}) });
+      const d = await res.json();
+      if (d.success) { notify("Welcome back — your LOA has ended."); fetchLoas(); }
+      else notify(d.error || "Could not end LOA.", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setEndingId(null);
+  };
 
   const submitLOA = async (e) => {
     e.preventDefault(); setLoading(true);
@@ -45,6 +67,15 @@ export default function LOAPage() {
             <div>
               <label className="text-zinc-400 text-sm font-bold mb-2 block">Duration (Days)</label>
               <input type="number" min="7" value={days} onChange={(e) => setDays(e.target.value)} required placeholder="Minimum 7 days" className={inputClass} />
+              {coverage && coverage.maxOut > 0 && (() => {
+                const threshold = Math.max(4, Math.ceil((coverage.totalStaff || 0) * 0.2));
+                const peak = coverage.maxDate ? new Date(coverage.maxDate).toLocaleDateString(undefined, { day: "2-digit", month: "short" }) : "";
+                return coverage.maxOut >= threshold ? (
+                  <p className="mt-2 text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">Heads up: {coverage.maxOut} staff would be on LOA at peak during your window{peak ? ` (${peak})` : ""} — HR may ask you to adjust your dates.</p>
+                ) : (
+                  <p className="mt-2 text-xs text-zinc-500">During your window, up to {coverage.maxOut} staff {coverage.maxOut === 1 ? "is" : "are"} on LOA{peak ? ` (peak ${peak})` : ""}.</p>
+                );
+              })()}
             </div>
             <div>
               <label className="text-zinc-400 text-sm font-bold mb-2 block">Detailed Reason</label>
@@ -80,7 +111,13 @@ export default function LOAPage() {
                     </span>
                   </div>
                   <p className="text-zinc-400 text-sm line-clamp-2">{loa.reason}</p>
-                  <p className="text-zinc-600 text-xs font-medium">Starts: {new Date(loa.startsAt).toLocaleDateString()}</p>
+                  <p className="text-zinc-600 text-xs font-medium">Starts: {new Date(loa.startsAt).toLocaleDateString()}{loa.endsAt ? ` · Ends: ${new Date(loa.endsAt).toLocaleDateString()}` : ""}</p>
+                  {loa.earlyReturnedAt && <p className="text-emerald-400 text-xs font-semibold">Returned early {new Date(loa.earlyReturnedAt).toLocaleDateString()}</p>}
+                  {loa.status === 'approved' && !loa.earlyReturnedAt && !loa.forceEndedAt && new Date(loa.endsAt) > new Date() && (
+                    <button onClick={() => endLoaEarly(loa)} disabled={endingId === loa._id} className="self-start mt-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600/25 transition-all disabled:opacity-50 cursor-pointer">
+                      {endingId === loa._id ? "Ending…" : "End LOA early — I'm back"}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

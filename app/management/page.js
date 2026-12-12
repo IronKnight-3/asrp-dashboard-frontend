@@ -969,6 +969,7 @@ function LoaTab() {
   const [denyReason, setDenyReason] = useState("");
   const [forceFor, setForceFor] = useState(null);
   const [forceReason, setForceReason] = useState("");
+  const [calExtra, setCalExtra] = useState([]);
 
   const load = () => {
     setLoading(true);
@@ -984,6 +985,17 @@ function LoaTab() {
   };
   useEffect(load, []);
   useEffect(() => { const i = setInterval(load, 30000); return () => clearInterval(i); }, []);
+  // Calendar accuracy beyond the list's latest-100 window: fetch spans for the visible month.
+  useEffect(() => {
+    if (loaView !== "calendar") return;
+    const from = new Date(loaMonth.getFullYear(), loaMonth.getMonth(), 1).toISOString();
+    const to = new Date(loaMonth.getFullYear(), loaMonth.getMonth() + 1, 0).toISOString();
+    apiFetch(`/api/management/loa/calendar?from=${from}&to=${to}`).then((r) => r.json()).then((d) => { if (Array.isArray(d)) setCalExtra(d); }).catch(() => {});
+  }, [loaView, loaMonth]);
+  const calLoas = (() => { const seen = new Set(loas.map((l) => l._id)); const out = [...loas]; for (const l of calExtra) if (!seen.has(l._id)) out.push(l); return out; })();
+  const abuseBadge = (l) => (l.loaStats && (l.loaStats.count90d >= 2 || l.loaStats.days90d >= 28)
+    ? <span className="ml-2 align-middle text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">{l.loaStats.count90d} LOAs · {l.loaStats.days90d}d in 90d</span>
+    : null);
 
   const nameOf = (id) => names[id] || id;
   const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
@@ -1053,7 +1065,7 @@ function LoaTab() {
         const cells = Array.from({ length: startPad }, () => null);
         for (let d = 1; d <= daysIn; d++) {
           const day = new Date(y, m, d);
-          const onLoa = loas.filter((l) => (l.status === "approved" || l.status === "pending") && new Date(l.startsAt) <= day && new Date(l.endsAt) >= day);
+          const onLoa = calLoas.filter((l) => (l.status === "approved" || l.status === "pending") && new Date(l.startsAt) <= day && new Date(l.endsAt) >= day);
           cells.push({ d: day, onLoa, today: day.getTime() === today.getTime() });
         }
         return (
@@ -1088,7 +1100,7 @@ function LoaTab() {
                 <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl p-4">
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div className="min-w-0">
-                      <p className="text-sm"><span className="text-white font-extrabold">{nameOf(l.discordId)}</span> <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
+                      <p className="text-sm"><span className="text-white font-extrabold">{nameOf(l.discordId)}</span>{abuseBadge(l)} <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
                       <p className="text-xs text-zinc-400 mt-1">{l.days} day{l.days === 1 ? "" : "s"} · {fmtD(l.startsAt)} → {fmtD(l.endsAt)} · requested {fmtD(l.requestedAt)}</p>
                     </div>
                     <div className="flex gap-2 shrink-0">
@@ -1117,7 +1129,7 @@ function LoaTab() {
               <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl p-4">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0">
-                    <p className="text-sm"><span className="text-white font-extrabold">{nameOf(l.discordId)}</span> <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
+                    <p className="text-sm"><span className="text-white font-extrabold">{nameOf(l.discordId)}</span>{abuseBadge(l)} <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
                     <p className="text-xs text-zinc-400 mt-1">{l.days} day{l.days === 1 ? "" : "s"} · {fmtD(l.startsAt)} → {fmtD(l.endsAt)}</p>
                   </div>
                   <button disabled={busyId === l._id} onClick={() => { setForceFor(forceFor === l._id ? null : l._id); setForceReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer shrink-0">Force end…</button>
