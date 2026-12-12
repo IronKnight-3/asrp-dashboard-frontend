@@ -98,7 +98,7 @@ export default function TicketTranscriptModal({ ticket, onClose }) {
               {data?.typeKey && <span className="text-zinc-500 font-bold text-xs ml-2 uppercase">{data.typeKey}</span>}
             </p>
             <p className="text-zinc-500 text-[11px]">
-              {data ? `Opened by ${data.openerUsername || data.openerId || "unknown"} · ${fmt(data.createdAt)}${data.closedAt ? ` · closed ${fmt(data.closedAt)}` : ""}${data.closedBy ? ` by <@${data.closedBy}>` : ""}` : "Loading…"}
+              {data ? `Opened by ${data.openerUsername || data.openerId || "unknown"} · ${fmt(data.createdAt)}${data.closedAt ? ` · closed ${fmt(data.closedAt)}` : ""}${data.closedBy ? ` by <@${data.closedBy}>` : ""}` : error ? "Couldn't load transcript" : "Loading…"}
             </p>
           </div>
           {data?.rating != null && (
