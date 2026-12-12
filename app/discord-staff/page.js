@@ -700,6 +700,8 @@ function DsInfractionModal({ onClose, onCreated }) {
   const [saving, setSaving] = useState(false);
 
   const uploadEvidence = async (fileList) => {
+    // Discord Staff evidence is stored on the dashboard only — files are
+    // kept as data URLs on the case and are NEVER uploaded to Discord.
     const files = [...(fileList || [])].filter(Boolean).slice(0, 5 - evidenceFiles.length);
     if (!files.length) return;
     setUploadingEvidence(true);
@@ -707,12 +709,10 @@ function DsInfractionModal({ onClose, onCreated }) {
       const uploaded = [];
       for (const file of files) {
         if (!/^(image|video)\//.test(file.type || "")) { notify(`"${file.name}" is not an image or video.`, "error"); continue; }
-        if (file.size > 25 * 1024 * 1024) { notify(`"${file.name}" is over the 25MB limit.`, "error"); continue; }
-        const dataBase64 = await new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "").split(",")[1] || ""); rd.onerror = reject; rd.readAsDataURL(file); });
-        const r = await apiFetch("/api/evidence/upload", { method: "POST", body: JSON.stringify({ name: file.name, mime: file.type, dataBase64 }) });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok || !d.url) { notify(d.error || `Upload failed for ${file.name}`, "error"); continue; }
-        uploaded.push({ name: d.filename || file.name, url: d.url });
+        if (file.size > 2 * 1024 * 1024) { notify(`"${file.name}" is over the 2MB limit — Discord Staff evidence is stored on the dashboard only, so use small screenshots or paste a link for larger files.`, "error"); continue; }
+        const dataUrl = await new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "")); rd.onerror = reject; rd.readAsDataURL(file); });
+        if (!dataUrl.startsWith("data:")) continue;
+        uploaded.push({ name: file.name, url: dataUrl });
       }
       if (uploaded.length) setEvidenceFiles((prev) => [...prev, ...uploaded].slice(0, 5));
     } catch (e) { notify(e.message, "error"); }
@@ -754,7 +754,7 @@ function DsInfractionModal({ onClose, onCreated }) {
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
             <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
-              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
+              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Attaching…" : "Attach screenshots / clips (dashboard only)"}
               <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={(e) => { uploadEvidence(e.target.files); e.target.value = ""; }} />
             </label>
             {evidenceFiles.length > 0 && (
@@ -769,7 +769,7 @@ function DsInfractionModal({ onClose, onCreated }) {
               </div>
             )}
             <input value={form.evidenceUrls} onChange={(e) => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="…or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
-            <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered in the log embed (up to 5 files).</p>
+            <p className="text-zinc-600 text-[11px] mt-1.5">Attached files stay on the dashboard only — never uploaded to Discord (max 2MB each, up to 5). Proof links you paste still show in the log embed.</p>
           </div>
         </div>
         <div className="flex gap-3 mt-6">
