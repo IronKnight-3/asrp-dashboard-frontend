@@ -386,21 +386,21 @@ export default function MdtPage() {
 
   return (
     <div className="min-h-[88vh] px-3 py-5" style={{ background: "radial-gradient(1100px 500px at 50% -10%, rgba(244,63,94,0.14), transparent 60%), radial-gradient(800px 420px at 50% 115%, rgba(16,185,129,0.07), transparent 60%)" }}>
-      <div className="relative w-full max-w-[1480px] mx-auto rounded-[28px] border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)]">
+      <div className="relative w-full max-w-[1480px] mx-auto rounded-[28px] border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)] flex flex-col lg:h-[calc(100dvh-9rem)]">
         <span className={`${screw} top-1.5 left-1.5`} /><span className={`${screw} top-1.5 right-1.5`} /><span className={`${screw} bottom-1.5 left-1.5`} /><span className={`${screw} bottom-1.5 right-1.5`} />
-        <div className="relative overflow-hidden rounded-[17px] bg-[#05080a]">
+        <div className="relative overflow-hidden rounded-[17px] bg-[#05080a] flex flex-col flex-1 min-h-0">
           <div className="pointer-events-none absolute inset-0 z-20 opacity-[0.55]" style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 3px)" }} />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-40 z-10 bg-gradient-to-b from-white/[0.07] to-transparent" />
-          <div className="relative z-0 p-4 space-y-3">
+          <div className="relative z-0 p-4 space-y-3 flex flex-col flex-1 min-h-0">
             {statusBar}
 
             {loading ? (
-              <div className="py-24 flex flex-col items-center gap-3 text-zinc-400">
+              <div className="py-24 flex-1 flex flex-col items-center justify-center gap-3 text-zinc-400">
                 <Radio className="w-10 h-10 animate-pulse text-emerald-400" />
                 <p className="font-mono text-xs tracking-[0.3em]">BOOTING MDT…</p>
               </div>
             ) : !session ? (
-              <div className="max-w-md mx-auto py-8 space-y-3">
+              <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-center py-6 space-y-3">
                 <div className="text-center space-y-1.5 pb-2">
                   <div className="w-16 h-16 mx-auto rounded-xl bg-rose-500/10 border-2 border-rose-500/30 flex items-center justify-center">
                     <Radio className="w-8 h-8 text-rose-400" />
@@ -431,13 +431,13 @@ export default function MdtPage() {
                 )}
               </div>
             ) : div === "civ" ? (
-              <div className="max-w-xl mx-auto py-10">
+              <div className="w-full max-w-xl mx-auto flex-1 flex flex-col justify-center py-6">
                 <div className="font-mono text-zinc-400 text-[13px] leading-relaxed border border-white/10 bg-black/50 rounded-lg p-5">
                   &gt; CIVILIAN PROFILE LOADED.<br /><br />MDT is for LE / FD / DOT units on duty. Sign out and pick a unit character, or manage civilian life on the <Link href="/cad" className="text-rose-300 font-bold hover:underline">CAD Board</Link>.
                 </div>
               </div>
             ) : (
-              <>
+              <div className="flex flex-col flex-1 min-h-0 gap-3">
                 {depList.filter((d) => d.status === "active").length > 0 && (
                   <div className="space-y-2">
                     <p className={sectorLabel("!text-red-300/90")}>Active {(DIV_LABELS[div] || div || "").toUpperCase()} Deployment</p>
@@ -461,8 +461,8 @@ export default function MdtPage() {
                     })}
                   </div>
                 )}
-                <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_340px] gap-3 items-start">
-                  <div className="space-y-3">
+                <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_340px] gap-3 flex-1 min-h-0">
+                  <div className="space-y-3 min-h-0 lg:overflow-y-auto lg:pr-1">
                     <div className="flex items-center gap-3">
                       <span className="w-12 h-12 rounded-lg bg-rose-500/10 border-2 border-rose-500/40 flex items-center justify-center shrink-0">
                         <DivIcon className="w-6 h-6 text-rose-400" />
@@ -480,7 +480,7 @@ export default function MdtPage() {
                         <span className={`w-2 h-2 rounded-full ${ch.available ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" : "bg-red-400"}`} />
                         <span className={ch.available ? "text-emerald-300" : "text-red-300"}>{ch.available ? `IN SERVICE${ch.availableSince ? ` · ${ago(ch.availableSince).toUpperCase()}` : ""}` : "OFF DUTY"}</span>
                       </span>
-                      <button onClick={logout} className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-widest text-zinc-500 hover:text-rose-300 cursor-pointer ml-auto"><LogOut className="w-3 h-3" /> SIGN OUT</button>
+                      <button onClick={logout} title="Sign out — returns to the unit login screen to switch character" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-zinc-300 hover:text-rose-200 hover:border-rose-500/40 active:scale-[0.97] transition-all cursor-pointer ml-auto shrink-0"><LogOut className="w-3 h-3" /> SIGN OUT</button>
                     </div>
                     <button onClick={toggleAvailability} disabled={busy === "avail"} className={`w-full h-12 rounded-lg border-2 font-mono font-extrabold tracking-[0.22em] text-[12px] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer ${ch.available ? "border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10" : "border-emerald-400/60 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"}`}>
                       <Power className="w-4 h-4" /> {busy === "avail" ? "…" : ch.available ? "GO OFF DUTY · 10-7" : "GO IN SERVICE · 10-8"}
@@ -516,7 +516,7 @@ export default function MdtPage() {
                     )}
                   </div>
 
-                  <div className="space-y-3 min-w-0">
+                  <div className="space-y-3 min-w-0 flex flex-col min-h-0 h-full">
                     {myCall && (
                       <div className="rounded-xl border-2 border-rose-500/50 bg-rose-950/25 overflow-hidden">
                         <div className="flex items-center gap-2 px-3.5 py-2 bg-rose-500/15 border-b border-rose-500/30">
@@ -553,9 +553,9 @@ export default function MdtPage() {
                         </div>
                       </div>
                     )}
-                    <div className="space-y-2">
+                    <div className="space-y-2 flex flex-col flex-1 min-h-0">
                       <p className={sectorLabel()}>{(DIV_LABELS[div] || div || "").toUpperCase()} Board ({visibleCalls.length} Active)</p>
-                      <div className="space-y-2 lg:max-h-[540px] lg:overflow-y-auto lg:pr-1">
+                      <div className="space-y-2 flex-1 min-h-[140px] overflow-y-auto pr-1">
                         {visibleCalls.length === 0 ? (
                           <p className="font-mono text-zinc-600 text-[12px] border border-dashed border-white/10 rounded-lg px-3.5 py-6 text-center tracking-widest">&gt; NO ACTIVE CALLS ON BOARD_</p>
                         ) : visibleCalls.map((c) => callRow(c, String(c.assignedCharacterId) === String(ch._id)))}
@@ -563,7 +563,7 @@ export default function MdtPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-3 min-w-0">
+                  <div className="space-y-3 min-w-0 flex flex-col min-h-0 h-full">
                     <div className="space-y-2">
                       <p className={sectorLabel(pendingCalls.length > 0 ? "!text-amber-300/90" : "")}>Unassigned Queue ({pendingCalls.length})</p>
                       {pendingCalls.length === 0 ? (
@@ -580,7 +580,7 @@ export default function MdtPage() {
                       ))}
                     </div>
 
-                    <div className="rounded-lg border border-white/10 bg-black/50 p-3.5 space-y-3">
+                    <div className="rounded-lg border border-white/10 bg-black/50 p-3.5 space-y-3 flex flex-col flex-1 min-h-0">
                       <h3 className="text-white font-extrabold font-mono text-sm tracking-[0.18em] flex items-center gap-1.5"><UserSearch className="w-4 h-4 text-rose-400" /> RECORD QUERY</h3>
                       <div className="flex gap-2">
                         <input value={checkQ} onChange={(e) => setCheckQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runCheck(); }} placeholder="Name, callsign or Roblox username…" maxLength={80} className={`${INPUT} flex-1 min-w-0`} />
@@ -592,7 +592,7 @@ export default function MdtPage() {
                       </div>
                       <p className="text-zinc-600 text-[10px] font-mono tracking-widest">PLATES MATCH VEHICLES CURRENTLY SPAWNED IN-GAME (ER:LC).</p>
                       {checkRes && (
-                        <div className="space-y-3 text-sm font-mono lg:max-h-[520px] lg:overflow-y-auto lg:pr-1">
+                        <div className="space-y-3 text-sm font-mono flex-1 min-h-[140px] overflow-y-auto pr-1">
                           {Array.isArray(checkRes.vehicles) && (
                             <div className="space-y-2">
                               <p className="text-sky-300 text-[10px] font-extrabold tracking-[0.2em]">VEHICLE — PLATE MATCH</p>
@@ -677,7 +677,7 @@ export default function MdtPage() {
                   <Link href="/licenses" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-3 py-2 font-mono text-[10px] font-bold tracking-widest text-zinc-200 hover:bg-white/10 active:scale-[0.97] transition-all"><CreditCard className="w-3.5 h-3.5" /> LICENSES</Link>
                   <Link href="/court" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-3 py-2 font-mono text-[10px] font-bold tracking-widest text-zinc-200 hover:bg-white/10 active:scale-[0.97] transition-all"><Gavel className="w-3.5 h-3.5" /> COURT</Link>
                 </div>
-              </>
+              </div>
             )}
           </div>
         </div>
