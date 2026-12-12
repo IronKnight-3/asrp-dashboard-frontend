@@ -228,15 +228,6 @@ export default function MdtPage() {
     setWarrantReason("");
     runCheck(checkQ.trim());
   }
-  async function ackDeployment(dep) {
-    setBusy(`ack-${dep._id}`);
-    try {
-      const d = await j(`/api/cad/deployments/${dep._id}/acknowledge`, { method: "POST", body: "{}", cadToken: sessionRef.current?.token });
-      if (d.error) return notify(d.error, "error");
-      notify("Marked as responding to this deployment.");
-      loadDeployments(dep.division);
-    } finally { setBusy(""); }
-  }
   async function runCheck(value) {
     const query = String(value ?? checkQ).trim();
     if (!query) return;
@@ -492,20 +483,14 @@ export default function MdtPage() {
                   <div className="space-y-2">
                     <p className={sectorLabel("!text-red-300/90")}>Active {(DIV_LABELS[div] || div || "").toUpperCase()} Deployment</p>
                     {depList.filter((d) => d.status === "active").map((dep) => {
-                      const acked = (dep.acknowledgedBy || []).some((a) => String(a.characterId) === String(ch._id));
                       return (
                         <div key={dep._id} className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-red-500/40 bg-red-950/30 px-3.5 py-2.5">
                           <Megaphone className="w-5 h-5 text-red-300 shrink-0" />
                           <div className="flex-1 min-w-[180px]">
                             <p className="text-white font-extrabold tracking-wide">{dep.title}{dep.location ? <span className="text-zinc-300 font-semibold"> — {dep.location}</span> : null}</p>
-                            <p className="text-zinc-400 text-[11px] font-mono">BY {(dep.issuedByCallsign ? `${dep.issuedByCallsign} · ` : "")}{String(dep.issuedByName || "").toUpperCase()} · {ago(dep.createdAt).toUpperCase()} · RESPONDING: {(dep.acknowledgedBy || []).length}{dep.requestedCount ? ` / ${dep.requestedCount} REQUESTED` : ""}</p>
+                            <p className="text-zinc-400 text-[11px] font-mono">BY {(dep.issuedByCallsign ? `${dep.issuedByCallsign} · ` : "")}{String(dep.issuedByName || "").toUpperCase()} · {ago(dep.createdAt).toUpperCase()}{dep.requestedCount ? ` · ${dep.requestedCount} REQUESTED` : ""}</p>
                             {dep.details && <p className="text-zinc-300 text-[12px] mt-0.5">{dep.details}</p>}
                           </div>
-                          {acked ? (
-                            <span className="font-mono text-[10px] font-extrabold tracking-widest px-2.5 py-2 rounded-md border border-emerald-500/50 bg-emerald-500/15 text-emerald-200 shrink-0">RESPONDING</span>
-                          ) : (
-                            <button disabled={busy === `ack-${dep._id}`} onClick={() => ackDeployment(dep)} className="rounded-md border-2 border-red-300/50 bg-red-600 hover:bg-red-500 active:scale-[0.96] transition-all px-3.5 py-2.5 font-mono text-[11px] font-extrabold tracking-widest text-white disabled:opacity-50 cursor-pointer shrink-0">RESPOND</button>
-                          )}
                         </div>
                       );
                     })}

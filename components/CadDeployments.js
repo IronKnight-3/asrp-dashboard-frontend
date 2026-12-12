@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Megaphone, Send, Check, Flag } from "lucide-react";
+import { Megaphone, Send, Flag } from "lucide-react";
 
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT" };
 const STATUS_STYLES = {
@@ -56,16 +56,6 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
     } finally { setBusy(""); }
   }
 
-  async function ack(dep) {
-    setBusy(`ack-${dep._id}`);
-    try {
-      const d = await j(`/api/cad/deployments/${dep._id}/acknowledge`, { method: "POST", body: "{}", cadToken });
-      if (d.error) return notify(d.error, "error");
-      notify("Marked as responding to this deployment.");
-      load();
-    } finally { setBusy(""); }
-  }
-
   async function setStatus(dep, status) {
     const label = status === "stood-down" ? "stand down" : status === "completed" ? "complete" : "reactivate";
     if (!(await confirmAction({ title: `${label[0].toUpperCase()}${label.slice(1)} this deployment?`, message: `“${dep.title}” (${DIV_LABELS[dep.division]}) will be marked ${status} and the Discord message updates too.`, confirmText: label[0].toUpperCase() + label.slice(1) }))) return;
@@ -108,14 +98,9 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
             </div>
             <p className="text-[11px] text-zinc-500 mt-0.5">
               Issued by <span className="text-zinc-300 font-semibold">{dep.issuedByCallsign ? `${dep.issuedByCallsign} · ` : ""}{dep.issuedByName}</span> · {ago(dep.createdAt)}{dep.stoodDownAt ? ` · ${dep.status === "completed" ? "completed" : "stood down"} ${ago(dep.stoodDownAt)}` : ""}
-              {` · Responding: ${(dep.acknowledgedBy || []).length === 0 ? "nobody yet" : (dep.acknowledgedBy || []).map((a) => `${a.callsign} ${a.name}`).join(", ")}`}
             </p>
             {dep.details && <p className="text-sm text-zinc-300 mt-1">{dep.details}</p>}
             <div className="flex flex-wrap gap-2 mt-2">
-              {dep.status === "active" && myCharDivision === dep.division && cadToken && !dep.ackedByMe && (
-                <button disabled={busy === `ack-${dep._id}`} onClick={() => ack(dep)} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"><Check className="w-3.5 h-3.5" /> I&apos;m responding</button>
-              )}
-              {dep.status === "active" && dep.ackedByMe && <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300"><Check className="w-3.5 h-3.5" /> You&apos;re responding</span>}
               {dep.canManage && dep.status === "active" && (
                 <>
                   <button disabled={busy === `status-${dep._id}`} onClick={() => setStatus(dep, "stood-down")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-2.5 py-1.5 text-xs font-bold text-zinc-200 hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"><Flag className="w-3.5 h-3.5" /> Stand down</button>
