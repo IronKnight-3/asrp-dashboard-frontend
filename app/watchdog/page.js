@@ -10,8 +10,8 @@ export default function Watchdog() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [alertsRes, erlcRes] = await Promise.all([
         apiFetch('/api/watchdog'),
@@ -22,10 +22,15 @@ export default function Watchdog() {
     } catch (e) {
       console.error(e);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => { fetchData(); }, []);
+
+  useEffect(() => {
+    const iv = setInterval(() => fetchData(true), 30000);
+    return () => clearInterval(iv);
+  }, []);
 
   const handleAction = async (id, action) => {
     setActionLoading(`${id}-${action}`);

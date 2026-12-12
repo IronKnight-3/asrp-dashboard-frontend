@@ -31,8 +31,8 @@ export default function ModerationPage() {
 
   const highRank = isHighRank(role);
 
-  const fetchPlayers = async () => {
-    setLoading(true);
+  const fetchPlayers = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await apiFetch("/api/admin/session/status");
       const data = await res.json();
@@ -40,7 +40,7 @@ export default function ModerationPage() {
     } catch (err) {
       console.error("Failed to fetch players:", err);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   const fetchLogs = async () => {
@@ -57,6 +57,8 @@ export default function ModerationPage() {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setRole(d.role || null)).catch(() => {});
     fetchPlayers();
     fetchLogs();
+    const iv = setInterval(() => { fetchPlayers(true); fetchLogs(); }, 30000);
+    return () => clearInterval(iv);
   }, []);
 
   const executeAction = async () => {

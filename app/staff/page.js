@@ -71,7 +71,7 @@ export default function StaffPage() {
       if (isHighRank(data.role)) fetchBolos();
     }).catch(() => {});
     fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); 
-    const i = setInterval(() => { fetchShift(); fetchQuota(); }, 15000);
+    const i = setInterval(() => { fetchShift(); fetchQuota(); fetchErlcStats(); }, 15000);
     const pi = setInterval(() => { fetchPlayers(); fetchReports(); }, 30000);
     const di = setInterval(fetchDuty, 30000);
     return () => { clearInterval(i); clearInterval(pi); clearInterval(di); };

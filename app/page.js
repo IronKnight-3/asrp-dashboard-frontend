@@ -76,6 +76,11 @@ export default function Home() {
     apiFetch("/api/status/history?hours=24").then((r) => r.json()).then((d) => { if (d && !d.error && Array.isArray(d.samples) && d.samples.length >= 2) setHist(d); }).catch(() => {});
     apiFetch("/api/leaderboards").then((r) => r.json()).then((d) => { if (d && !d.error) setBoards(d); }).catch(() => {});
     apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {});
+    // Keep the ER:LC widget live instead of frozen at page load.
+    const iv = setInterval(() => {
+      apiFetch("/api/admin/session/status").then((r) => r.json()).then((e) => { if (e && !e.error) setErlcStats(e); }).catch(() => {});
+    }, 15000);
+    return () => clearInterval(iv);
   }, []);
 
   if (loading) return null;

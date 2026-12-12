@@ -531,6 +531,14 @@ function OverviewTab() {
 
   useEffect(() => { load(); }, []);
 
+  // Keep the ER:LC status card live instead of frozen at page load.
+  useEffect(() => {
+    const iv = setInterval(() => {
+      apiFetch("/api/admin/session/status").then((r) => r.json()).then((s) => { if (s && !s.error) setStatus(s); }).catch(() => {});
+    }, 15000);
+    return () => clearInterval(iv);
+  }, []);
+
   const sessionAction = async (action) => {
     if (action === "shutdown" && !(await confirmAction({ title: "Shut down the ER:LC server?", message: "Active shifts will be auto-ended after 15 minutes.", confirmText: "Shut down", danger: true }))) return;
     setBusy(action);
