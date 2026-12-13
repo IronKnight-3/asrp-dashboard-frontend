@@ -197,6 +197,57 @@ function WatchdogSettingsTab() {
   );
 }
 
+function InfractionAppealSettingsTab() {
+  const [days, setDays] = useState("14");
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await apiFetch("/api/admin/infraction-appeal-settings");
+        const d = await r.json().catch(() => ({}));
+        if (d.error) { notify(d.error, "error"); return; }
+        setDays(String(d.infractionAppealMinDays ?? d.defaults?.infractionAppealMinDays ?? 14));
+        setLoaded(true);
+      } catch { notify("Could not load infraction appeal settings.", "error"); }
+    })();
+  }, []);
+  async function save() {
+    setSaving(true);
+    try {
+      const r = await apiFetch("/api/admin/infraction-appeal-settings", { method: "PUT", body: JSON.stringify({ infractionAppealMinDays: Number(days) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not save.", "error"); return; }
+      notify(`Saved — staff can now appeal infractions ${d.infractionAppealMinDays === 0 ? "immediately" : `after ${d.infractionAppealMinDays} day${d.infractionAppealMinDays === 1 ? "" : "s"}`}.`);
+    } catch { notify("Could not save infraction appeal settings.", "error"); }
+    finally { setSaving(false); }
+  }
+  const inputCls = "w-40 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50";
+  return (
+    <div className="card p-5 space-y-4">
+      <div>
+        <h3 className="text-white font-extrabold flex items-center gap-2"><Ban className="w-4 h-4 text-rose-400" /> Infraction appeal wait time</h3>
+        <p className="text-zinc-500 text-xs mt-1">How long staff must wait after an infraction before they can appeal it from the staff panel. Default 14 days (2 weeks); 0 lets them appeal immediately. The staff panel shows each infraction&apos;s appealable-from date, and Management reviews submissions under Management → Infraction Appeals.</p>
+      </div>
+      {!loaded ? <p className="text-zinc-500 text-sm italic">Loading…</p> : (
+        <div className="space-y-4">
+          <label className="block">
+            <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider mb-1.5">Wait before appealing (days)</span>
+            <input type="number" min={0} max={365} value={days} onChange={(e) => setDays(e.target.value)} className={inputCls} />
+            <span className="block text-zinc-500 text-xs mt-1">Whole days, 0–365. Applies immediately to new eligibility checks.</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {[0, 7, 14, 30].map((n) => (
+              <button key={n} onClick={() => setDays(String(n))} className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${Number(days) === n ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"}`}>{n === 0 ? "Immediately (0)" : `${n} days`}{n === 14 ? " · default" : ""}</button>
+            ))}
+          </div>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{saving ? "Saving…" : "Save appeal wait time"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TrainingRequirementsTab() {
   const [cfg, setCfg] = useState(null);
   const [minPlayers, setMinPlayers] = useState("");
@@ -280,6 +331,7 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
     { id: "automations", label: "Automations", icon: Zap },
     { id: "trainingsettings", label: "Training Requirements", icon: GraduationCap },
     { id: "watchdog", label: "Watchdog", icon: Shield },
+    { id: "appealsettings", label: "Infraction Appeals", icon: Ban },
     { id: "export", label: "Data Export", icon: Database },
     ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
@@ -321,7 +373,7 @@ export default function AdministrationPage() {
   // instant same-page switch. TabBar clicks sync the hash (below), so
   // polling never fights user tab clicks.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations", "trainingsettings", "watchdog", "export"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations", "trainingsettings", "watchdog", "appealsettings", "export"];
     const applyHash = (raw) => {
       const h = String(raw ?? (window.location.hash || "").replace("#", "")).trim();
       if (h && VALID.includes(h)) setTab(h);
@@ -389,6 +441,7 @@ export default function AdministrationPage() {
       {tab === "auditlog" && <AuditLogTab />}
       {tab === "trainingsettings" && <TrainingRequirementsTab />}
       {tab === "watchdog" && <WatchdogSettingsTab />}
+      {tab === "appealsettings" && <InfractionAppealSettingsTab />}
       {tab === "export" && <DataExportTab />}
       {tab === "automations" && <AutomationTab />}
     </div>

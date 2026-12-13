@@ -471,7 +471,7 @@ export default function StaffPage() {
                       <h3 className="text-white text-lg font-bold">Appeal an infraction</h3>
                       <button onClick={() => setAppealOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
                     </div>
-                    <p className="text-zinc-500 text-xs leading-relaxed mb-4">Pick one of your infractions and explain why it should be lifted. Appeals open <b className="text-zinc-300">2 weeks after</b> the infraction was issued and go to Management — approving lifts it, denying leaves it as-is.</p>
+                    <p className="text-zinc-500 text-xs leading-relaxed mb-4">Pick one of your infractions and explain why it should be lifted. Appeals open <b className="text-zinc-300">{appealData?.appealMinDays === 0 ? "immediately" : `${appealData?.appealMinDays ?? 14} day${(appealData?.appealMinDays ?? 14) === 1 ? "" : "s"} after`}</b> the infraction was issued and go to Management — approving lifts it, denying leaves it as-is.</p>
                     {!appealData ? <p className="text-zinc-500 text-sm italic">Loading your infractions…</p> : (<>
                       <label className="text-zinc-400 text-xs font-bold block mb-2">Infraction</label>
                       {appealData.infractions.length === 0 ? <p className="text-zinc-500 text-sm italic mb-4">You have no active infractions to appeal.</p> : (
