@@ -72,6 +72,9 @@ export default function MdtPage() {
   const [fineReason, setFineReason] = useState("");
   const [warrantReason, setWarrantReason] = useState("");
   const [boloReason, setBoloReason] = useState("");
+  const [arrestCharge, setArrestCharge] = useState("");
+  const [arrestMins, setArrestMins] = useState("");
+  const [arresting, setArresting] = useState(false);
   const [checking, setChecking] = useState(false);
   const [sess, setSess] = useState(null);
   const [serverUp, setServerUp] = useState(null);
@@ -252,6 +255,23 @@ export default function MdtPage() {
     setWarrantReason("");
     runCheck(checkQ.trim());
   }
+  async function logArrestMdt() {
+    if (div !== "le") return notify("Arrests are logged from Law Enforcement.", "error");
+    const charge = arrestCharge.trim();
+    if (!charge) return notify("Enter the charge for this arrest.", "error");
+    const checkedChar = checkRes?.characters?.[0] || null;
+    const subjectName = checkedChar?.name || checkQ.trim();
+    if (!subjectName) return notify("Run a record check first \u2014 the arrest uses that subject.", "error");
+    const minutes = Math.min(10080, Math.max(0, Number(arrestMins) || 0));
+    setArresting(true);
+    try {
+      const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
+      if (d.error) return notify(d.error, "error");
+      notify(`Arrest logged \u2014 ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.warrantsCleared ? ` \u00b7 ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` \u00b7 bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
+      setArrestCharge(""); setArrestMins("");
+      runCheck(subjectName);
+    } finally { setArresting(false); }
+  }
   async function runCheck(value) {
     const query = String(value ?? checkQ).trim();
     if (!query) return;
@@ -345,7 +365,7 @@ export default function MdtPage() {
   );
   const renderOwnerChar = (c, i) => {
     const r = c.records || {};
-    const hasRec = (r.warrants || []).length || (r.bolos || []).length || (r.bans || []).length || (r.sentences || []).length || (r.calls || []).length;
+    const hasRec = (r.warrants || []).length || (r.bolos || []).length || (r.bans || []).length || (r.sentences || []).length || (r.arrests || []).length || (r.calls || []).length;
     return (
       <div key={i} className="bg-black/40 border border-sky-500/25 rounded-md px-3 py-2.5 space-y-2">
         <div>
@@ -373,6 +393,12 @@ export default function MdtPage() {
               <div className="space-y-1">
                 <p className="text-zinc-400 text-[9px] font-extrabold tracking-[0.2em]">COURT SENTENCES</p>
                 {r.sentences.slice(0, 5).map((s, ix) => <p key={`s${ix}`} className="bg-black/40 border border-white/10 rounded-md px-2.5 py-1.5 text-[12px] text-zinc-200">{s.charge} <span className="text-zinc-500">· {s.status} · {s.durationMin} min{s.createdAt ? ` · ${new Date(s.createdAt).toLocaleDateString()}` : ""}</span></p>)}
+              </div>
+            )}
+            {(r.arrests || []).length > 0 && (
+              <div className="space-y-1">
+                <p className="text-zinc-400 text-[9px] font-extrabold tracking-[0.2em]">ARREST HISTORY</p>
+                {r.arrests.slice(0, 5).map((a, ix) => <p key={`a${ix}`} className="bg-black/40 border border-white/10 rounded-md px-2.5 py-1.5 text-[12px] text-zinc-200">{a.charge} <span className="text-zinc-500">\u00b7 {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
               </div>
             )}
             {(r.calls || []).length > 0 && (
@@ -723,12 +749,26 @@ export default function MdtPage() {
                                   <button onClick={issueBoloMdt} disabled={!checkQ.trim() || !boloReason.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-orange-400/50 bg-orange-600/80 hover:bg-orange-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE BOLO</button>
                                 </div>
                               )}
+                              {div === "le" && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> LOG ARREST \u2014 \u201c{(checkQ.trim() || "\u2026").toUpperCase()}\u201d</span>
+                                  <input value={arrestCharge} onChange={(e) => setArrestCharge(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") logArrestMdt(); }} placeholder="Charge (e.g. Reckless driving)" className={`${INPUT} flex-1 min-w-[140px]`} />
+                                  <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} !w-[150px]`} />
+                                  <button onClick={logArrestMdt} disabled={arresting || !checkQ.trim() || !arrestCharge.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-400/50 bg-blue-600/80 hover:bg-blue-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">{arresting ? "LOGGING\u2026" : "LOG ARREST"}</button>
+                                </div>
+                              )}
                             </div>
                           )}
                           {(checkRes.characters || []).length > 0 && (
                             <div className="space-y-1.5">
                               <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">CHARACTERS</p>
                               {checkRes.characters.map((c, i) => renderChar(c, i))}
+                            </div>
+                          )}
+                          {(checkRes.arrests || []).length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">ARREST HISTORY</p>
+                              {checkRes.arrests.slice(0, 5).map((a, i) => <p key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{a.charge} <span className="text-zinc-500">\u00b7 {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
                             </div>
                           )}
                           {(checkRes.sentences || []).length > 0 && (
@@ -743,7 +783,7 @@ export default function MdtPage() {
                               {checkRes.calls.slice(0, 5).map((c) => <p key={c._id} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{c.type} <span className="text-zinc-500">· {c.location || ""} · {S_LABELS[c.status] || c.status} · {ago(c.createdAt)}</span></p>)}
                             </div>
                           )}
-                          {!Array.isArray(checkRes.vehicles) && !(checkRes.warrants || []).length && !(checkRes.bolos || []).length && !(checkRes.characters || []).length && !(checkRes.sentences || []).length && !(checkRes.calls || []).length && (
+                          {!Array.isArray(checkRes.vehicles) && !(checkRes.warrants || []).length && !(checkRes.bolos || []).length && !(checkRes.characters || []).length && !(checkRes.sentences || []).length && !(checkRes.arrests || []).length && !(checkRes.calls || []).length && (
                             <p className="text-zinc-500 text-sm italic">No records found for “{checkQ.trim()}”.</p>
                           )}
                         </div>
