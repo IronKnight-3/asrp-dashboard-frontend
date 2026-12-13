@@ -7,6 +7,7 @@ import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio,
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
+const LIC_LABELS = { drivers: "Driver's License", firearms: "Firearm License", business: "Business License", watercraft: "Watercraft License" };
 const ROSTER_STATUSES = ["active", "leave", "suspended", "terminated"];
 const STATUS_LABELS = { active: "Active", leave: "On Leave", suspended: "Suspended", terminated: "Terminated" };
 const CAD_PERMS = [
@@ -218,6 +219,26 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
       const spanMins = Math.floor((Number(d.span?.durationMs) || 0) / 60000);
       notify(`Shift ended (${Math.floor(spanMins / 60)}h ${spanMins % 60}m${d.span?.counted ? ", counted" : ", below the minimum - not counted"}).`);
       loadState();
+    } finally { setBusy(""); }
+  }
+
+  async function revokeLicense(c, type, action) {
+    const label = LIC_LABELS[type] || type;
+    const ok = await confirmAction({
+      title: action === "confiscate" ? `Confiscate ${c.name}'s ${label}?` : `Remove ${c.name}'s ${label}?`,
+      message: action === "confiscate"
+        ? `This confiscates the license on every CAD character ${c.name} has on this account. It shows as confiscated on record checks until staff re-issue it.`
+        : `This permanently removes the license from every CAD character ${c.name} has on this account. They will need to apply again.`,
+      confirmText: action === "confiscate" ? "Confiscate license" : "Remove license",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(`lic-${c._id}-${type}-${action}`);
+    try {
+      const d = await j("/api/cad/licenses/revoke", { method: "POST", body: JSON.stringify({ characterId: c._id, type, action }) });
+      if (d.error) return notify(d.error, "error");
+      notify(action === "confiscate" ? `${label} confiscated from ${c.name}.` : `${label} removed from ${c.name}.`);
+      loadCharacters();
     } finally { setBusy(""); }
   }
 
@@ -692,7 +713,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
                 const key = g.discordId || g.displayName;
                 const open = !!charOpen[key];
                 const mf = charMoney[key] || {};
-                const licBadge = (ok) => <span className={ok ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{ok ? "Valid" : "None"}</span>;
+                const licBadge = (ok, conf) => <span className={ok ? "text-emerald-300 font-bold" : conf ? "text-amber-300 font-bold" : "text-red-300 font-bold"}>{ok ? "Valid" : conf ? "Confiscated" : "None"}</span>;
                 return (
                   <div key={key} className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -714,7 +735,17 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
                           <div key={c._id} className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-400 space-y-1">
                             <p className="text-sm text-white font-medium">{c.name} <span className="text-zinc-500">· {c.callsign} · {DIV_LABELS[c.division] || c.division}{c.isMirror ? " · linked civilian mirror" : ""}</span></p>
                             <p>Roblox: <span className="text-zinc-200">{c.robloxUsername || "-"}</span>{c.discordName ? <> · Discord: <span className="text-zinc-200">{c.discordName}</span></> : null}{c.job ? <> · Job: <span className="text-zinc-200">{c.job}</span></> : null}</p>
-                            <p>Licenses - Driver: {licBadge(c.licenses?.drivers)} · Firearms: {licBadge(c.licenses?.firearms)} · Business: {licBadge(c.licenses?.business)} · Watercraft: {licBadge(c.licenses?.watercraft)}</p>
+                            <p>Licenses - Driver: {licBadge(c.licenses?.drivers, (c.confiscatedLicenses || []).some((x) => x.type === "drivers"))} · Firearms: {licBadge(c.licenses?.firearms, (c.confiscatedLicenses || []).some((x) => x.type === "firearms"))} · Business: {licBadge(c.licenses?.business, (c.confiscatedLicenses || []).some((x) => x.type === "business"))} · Watercraft: {licBadge(c.licenses?.watercraft, (c.confiscatedLicenses || []).some((x) => x.type === "watercraft"))}</p>
+                            {(c.confiscatedLicenses || []).map((x) => (
+                              <p key={x.type} className="text-amber-300/90">{LIC_LABELS[x.type] || x.type} confiscated{x.at ? ` on ${new Date(x.at).toLocaleDateString()}` : ""}{x.by ? ` by ${x.by}` : ""}{x.reason ? ` - ${x.reason}` : ""}</p>
+                            ))}
+                            {["drivers", "firearms", "business", "watercraft"].filter((t) => c.licenses?.[t]).map((t) => (
+                              <div key={t} className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                <span className="text-zinc-500">{LIC_LABELS[t]}:</span>
+                                <button disabled={busy === `lic-${c._id}-${t}-confiscate`} onClick={() => revokeLicense(c, t, "confiscate")} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 disabled:opacity-50">Confiscate</button>
+                                <button disabled={busy === `lic-${c._id}-${t}-remove`} onClick={() => revokeLicense(c, t, "remove")} className="rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] font-medium text-red-300 hover:bg-red-500/20 disabled:opacity-50">Remove</button>
+                              </div>
+                            ))}
                             <p>Created: {c.createdAt ? new Date(c.createdAt).toLocaleString() : "-"}{c.isMirror && c.linkedCharacterId ? ` · Linked to department character ${c.linkedCharacterId}` : ""}</p>
                           </div>
                         ))}

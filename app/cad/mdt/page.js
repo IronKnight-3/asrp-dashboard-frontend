@@ -292,6 +292,37 @@ export default function MdtPage() {
     } finally { setChecking(false); }
   }
 
+  const LIC_LABELS_MDT = { drivers: "Driver's License", firearms: "Firearm License", business: "Business License", watercraft: "Watercraft License" };
+  async function revokeMdtLicense(c, type, action) {
+    const label = LIC_LABELS_MDT[type] || type;
+    let reason = null;
+    if (action === "confiscate") {
+      reason = await promptAction({ title: `Confiscate ${label}?`, message: `Confiscating ${c.name}'s ${label}. Add a reason for the record (optional).`, placeholder: "Reason (optional)", confirmText: "Confiscate", danger: true });
+      if (reason === null) return;
+    } else if (!(await confirmAction({ title: `Remove ${label}?`, message: `This permanently removes ${c.name}'s ${label}. They will need to apply again.`, confirmText: "Remove license", danger: true }))) return;
+    try {
+      const d = await j("/api/cad/licenses/revoke", { method: "POST", body: JSON.stringify({ characterId: c._id, type, action, reason: reason || undefined }) });
+      if (d.error) return notify(d.error, "error");
+      notify(action === "confiscate" ? `${label} confiscated from ${c.name}.` : `${label} removed from ${c.name}.`);
+      runCheck();
+    } catch { notify("Could not reach the server.", "error"); }
+  }
+  const licenseActions = (c) => {
+    if (ch?.division !== "le" || !c._id) return null;
+    const held = ["drivers", "firearms", "business", "watercraft"].filter((t) => c.licenses?.[t]);
+    if (!held.length) return null;
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {held.map((t) => (
+          <span key={t} className="inline-flex items-center gap-1">
+            <button onClick={() => revokeMdtLicense(c, t, "confiscate")} className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-600/20 hover:bg-amber-600/30 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-amber-100 cursor-pointer"><CreditCard className="w-3.5 h-3.5" /> CONFISCATE {t.toUpperCase()}</button>
+            <button onClick={() => revokeMdtLicense(c, t, "remove")} className="inline-flex items-center gap-1 rounded-md border border-red-400/40 bg-red-600/20 hover:bg-red-600/30 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-red-100 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /> REMOVE {t.toUpperCase()}</button>
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   const myCall = ch ? calls.find((c) => String(c.assignedCharacterId) === String(ch._id) && c.status !== "closed") : null;
   const attachedCalls = ch ? calls.filter((c) => c.status !== "closed" && (c.attachedUnits || []).some((u) => String(u.characterId) === String(ch._id))) : [];
   const pendingCalls = calls.filter((c) => c.status === "pending" && !c.assignedCharacterId);
@@ -351,13 +382,14 @@ export default function MdtPage() {
   );
   const licenseLine = (c) => (
     <p className="text-[11px] text-zinc-500">
-      {c.robloxUsername ? `Roblox: ${c.robloxUsername} · ` : ""}Licenses - Driver: <span className={c.licenses?.drivers ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.drivers ? "Valid" : "None"}</span> · Firearms: <span className={c.licenses?.firearms ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.firearms ? "Valid" : "None"}</span> · Business: <span className={c.licenses?.business ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.business ? "Valid" : "None"}</span> · Watercraft: <span className={c.licenses?.watercraft ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.watercraft ? "Valid" : "None"}</span>
+      {c.robloxUsername ? `Roblox: ${c.robloxUsername} · ` : ""}Licenses - Driver: <span className={c.licenses?.drivers ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.drivers ? "Valid" : "None"}</span> · Firearms: <span className={c.licenses?.firearms ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.firearms ? "Valid" : "None"}</span> · Business: <span className={c.licenses?.business ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.business ? "Valid" : "None"}</span> · Watercraft: <span className={c.licenses?.watercraft ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.watercraft ? "Valid" : "None"}</span> {(c.confiscatedLicenses || []).map((x) => <span key={x.type} className="ml-1.5 text-[10px] font-bold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 uppercase">Confiscated · {x.type}</span>)}
     </p>
   );
   const renderChar = (c, i) => (
     <div key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2">
       <p className="text-white font-bold text-[13px]">{c.name} <span className="text-zinc-500 font-semibold">· {c.callsign} · {(c.divisions || [c.division]).map((d) => DIV_LABELS[d] || d).join(" · ")}</span></p>
       {licenseLine(c)}
+      {licenseActions(c)}
       {(c.characters || []).length > 1 && (
         <p className="text-[10px] text-zinc-600 mt-0.5">{c.characters.map((x) => `${DIV_LABELS[x.division] || x.division} ${x.callsign}${x.isMirror ? " (civilian mirror)" : ""}`).join(" · ")}</p>
       )}
@@ -372,6 +404,7 @@ export default function MdtPage() {
           <p className="text-[9px] font-extrabold tracking-[0.2em] text-sky-300">{c.division === "civ" ? "CIVILIAN CHARACTER FOUND" : `${(DIV_LABELS[c.division] || c.division || "").toUpperCase()} CHARACTER FOUND`}</p>
           <p className="text-white font-bold text-[14px] mt-0.5">{c.name} <span className="text-zinc-500 font-semibold">· {c.callsign} · {DIV_LABELS[c.division] || c.division}{c.job ? ` · ${c.job}` : ""}</span></p>
           {licenseLine(c)}
+          {licenseActions(c)}
           <p className="text-[10px] text-zinc-600 mt-0.5">CAD LINKED: <span className={c.discordId ? "text-emerald-300 font-bold" : "text-zinc-500 font-bold"}>{c.discordId ? "YES" : "NO"}</span></p>
         </div>
         {!hasRec ? (
