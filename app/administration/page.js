@@ -111,7 +111,7 @@ function DataExportTab() {
 
 function WatchdogSettingsTab() {
   const [cfg, setCfg] = useState(null);
-  const [form, setForm] = useState({ pollSeconds: "20", heuristicMinKills: "2", massMinKills: "3", heuristicWindowMinutes: "10", aiKills: true, avatarScan: true, avatarVision: true, nameScan: true });
+  const [form, setForm] = useState({ pollSeconds: "20", heuristicMinKills: "2", massMinKills: "3", heuristicWindowMinutes: "10", aiKills: true, avatarScan: true, avatarVision: true, nameScan: true, savezoneProtection: true, savezoneKick: true, savezoneRadius: "200" });
   const [saving, setSaving] = useState(false);
   const load = async () => {
     try {
@@ -129,6 +129,9 @@ function WatchdogSettingsTab() {
         avatarScan: s.avatarScan !== false,
         avatarVision: s.avatarVision !== false,
         nameScan: s.nameScan !== false,
+        savezoneRadius: String(s.savezoneRadius ?? 200),
+        savezoneProtection: s.savezoneProtection !== false,
+        savezoneKick: s.savezoneKick !== false,
       });
     } catch { notify("Could not load watchdog settings.", "error"); }
   };
@@ -138,8 +141,9 @@ function WatchdogSettingsTab() {
     try {
       const body = {
         pollSeconds: Number(form.pollSeconds), heuristicMinKills: Number(form.heuristicMinKills),
-        massMinKills: Number(form.massMinKills), heuristicWindowMinutes: Number(form.heuristicWindowMinutes),
+        massMinKills: Number(form.massMinKills), heuristicWindowMinutes: Number(form.heuristicWindowMinutes), savezoneRadius: Number(form.savezoneRadius),
         aiKills: !!form.aiKills, avatarScan: !!form.avatarScan, avatarVision: !!form.avatarVision, nameScan: !!form.nameScan,
+        savezoneProtection: !!form.savezoneProtection, savezoneKick: !!form.savezoneKick,
       };
       const r = await apiFetch("/api/admin/watchdog-settings", { method: "PUT", body: JSON.stringify(body) });
       const d = await r.json().catch(() => ({}));
@@ -176,12 +180,15 @@ function WatchdogSettingsTab() {
             {numField("heuristicWindowMinutes", "Heuristic window (minutes)", "Kills inside this window count toward the heuristic flag. Default 10.", 1, 60)}
             {numField("heuristicMinKills", "Min kills to flag (heuristic)", "Same player reaching this many kills in the window flags RDM. Default 2.", 2, 20)}
             {numField("massMinKills", "Min kills for Mass RDM", "At or above this many kills the flag becomes Mass RDM. Default 3.", 3, 50)}
+            {numField("savezoneRadius", "Savezone radius (map px)", "Kills whose joined position falls within this many px of a spawn/station/jail/hospital count as savezone kills. Default 200.", 60, 600)}
           </div>
           <div className="space-y-3 border-t border-zinc-800/70 pt-4">
             {toggle("aiKills", "AI kill-log analysis", "Groq analyzes new kills for RDM/VDM patterns. Off = heuristic counting only.")}
             {toggle("avatarScan", "Avatar & name scanning", "Periodically scans online players for blocklisted avatar items and suspicious names.")}
             {toggle("avatarVision", "Avatar vision check", "AI vision looks at each scanned player's full-body avatar render. Needs GROQ_API_KEY.")}
             {toggle("nameScan", "Suspicious-name scan", "Flags in-game/Roblox names containing reserved targeting words.")}
+            {toggle("savezoneProtection", "Savezone protection", "Kills at spawns, police/fire/DOT stations, the sheriff's office, the jail or the hospital get a dedicated Savezone Kill alert with a Kick floor (repeat offenders escalate to Ban). Locations are joined from live player positions at detection time.")}
+            {toggle("savezoneKick", "Savezone auto-kick", "Automatically kicks a killer caught inside a savezone via the ER:LC :kick command. Victim-in-zone cases near the killer alert without kicking. Env off-switch: WATCHDOG_SAVEZONE_KICK=off.")}
           </div>
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{saving ? "Saving…" : "Save watchdog settings"}</button>
         </div>
