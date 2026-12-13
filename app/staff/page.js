@@ -400,9 +400,11 @@ export default function StaffPage() {
               <Link href="/staff/loa" className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all border border-zinc-800">
                 <CalendarOff className="w-4 h-4 text-emerald-400" /> Manage LOA
               </Link>
-              <button onClick={requestStaffHelp} disabled={loading} className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all w-full border border-zinc-800">
-                <Send className="w-4 h-4 text-blue-400" /> {loading ? "Sending..." : "Request Staff Help"}
-              </button>
+              {hasAdminAccess && (
+                <button onClick={requestStaffHelp} disabled={loading} className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all w-full border border-zinc-800">
+                  <Send className="w-4 h-4 text-blue-400" /> {loading ? "Sending..." : "Request Staff Help"}
+                </button>
+              )}
             </div>
           </div>
         </div>
