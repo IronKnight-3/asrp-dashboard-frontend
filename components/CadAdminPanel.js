@@ -626,7 +626,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
           {(state.isMgmt || state.isDeptAdmin || (state.headOf || []).includes("civ")) && (
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
               <h2 className="font-semibold text-white flex items-center gap-2"><DollarSign className="w-4 h-4 text-rose-400" /> Add money</h2>
-              <p className="text-xs text-zinc-400 mt-1">Credit a civilian&apos;s CAD balance instantly. It lands in their Licenses/bank ledger as income, they get a DM, and the credit is audit-logged under your name. Use a Discord ID or their Roblox username (Roblox name needs a Civilian CAD character).</p>
+              <p className="text-xs text-zinc-400 mt-1">Credit a civilian&apos;s CAD balance instantly. It lands in their Licenses/bank ledger as income, they get a DM, and the credit is audit-logged under your name. Use a Discord ID or their Roblox username (any CAD character or verified Roblox account works).</p>
               <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); addMoney(); }}>
                 <input value={moneyForm.discordId} onChange={(e) => setMoneyForm({ ...moneyForm, discordId: e.target.value.replace(/[^\d]/g, "").slice(0, 20) })} inputMode="numeric" placeholder="Discord user ID" className={`${inpCls} w-44`} />
                 <input value={moneyForm.robloxName} onChange={(e) => setMoneyForm({ ...moneyForm, robloxName: e.target.value })} placeholder="Roblox username (instead)" className={`${inpCls} w-48`} />
