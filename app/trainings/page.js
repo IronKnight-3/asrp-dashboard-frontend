@@ -12,6 +12,16 @@ const BTN_GHOST = `${BASE_BTN} bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover
 const BTN_GREEN = `${BASE_BTN} bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40`;
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 const SCORE_INPUT = "w-16 bg-black/50 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs text-center focus:outline-none focus:border-rose-500/50";
+// Fallback mirrors of the API checklistItems (bot utils/training.js).
+const DEFAULT_CHECKLIST_ITEMS = [
+  { key: "ontime", label: "Arrived on time & stayed for the full training" },
+  { key: "instructions", label: "Followed trainer instructions" },
+  { key: "driving", label: "Driving met the required standard" },
+  { key: "spag", label: "SPaG was acceptable" },
+  { key: "modcall", label: "Modcall handling demonstrated" },
+  { key: "professionalism", label: "Professionalism & conduct throughout" },
+  { key: "rules", label: "Understands key rules (RDM/VDM/SEV, scenes)" },
+];
 
 const fmtDT = (d) => (d ? new Date(d).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const fmtD = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—");
@@ -33,7 +43,9 @@ function loadNotesTemplate() {
   return _notesTemplateCache;
 }
 
-function AttendeeRow({ training, attendee, canManage, onSaved }) {
+function AttendeeRow({ training, attendee, canManage, onSaved, checklistItems }) {
+  const items = checklistItems?.length ? checklistItems : DEFAULT_CHECKLIST_ITEMS;
+  const [checklist, setChecklist] = useState(() => { const c = attendee.checklist || {}; const out = {}; for (const it of items) out[it.key] = c[it.key] !== false; return out; });
   const [result, setResult] = useState(attendee.result || "");
   const [scores, setScores] = useState({
     driving: attendee.scores?.driving ?? "", spag: attendee.scores?.spag ?? "",
@@ -54,6 +66,7 @@ function AttendeeRow({ training, attendee, canManage, onSaved }) {
         body: JSON.stringify({
           action: "attendee", traineeId: attendee.discordId, result: result || null,
           scores: { driving: scores.driving === "" ? null : Number(scores.driving), spag: scores.spag === "" ? null : Number(scores.spag), modcallHandling: scores.modcallHandling === "" ? null : Number(scores.modcallHandling), professionalism: scores.professionalism === "" ? null : Number(scores.professionalism) },
+          checklist,
           notes,
         }),
       });
@@ -80,7 +93,17 @@ function AttendeeRow({ training, attendee, canManage, onSaved }) {
         <span className="text-zinc-600 text-[11px]">signed up {fmtDT(attendee.signedUpAt)}</span>
       </div>
       {canManage ? (
-        <div className="flex flex-wrap items-end gap-2 mt-2.5">
+        <div className="mt-2.5">
+          <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">End-of-training checklist — untick anything not met</p>
+          <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1.5 mb-2.5">
+            {items.map((it) => (
+              <label key={it.key} className="flex items-start gap-2 text-xs text-zinc-300 cursor-pointer">
+                <input type="checkbox" checked={!!checklist[it.key]} onChange={(e) => { setChecklist((c) => ({ ...c, [it.key]: e.target.checked })); setDirty(true); }} className="mt-0.5 accent-rose-500" />
+                <span>{it.label}</span>
+              </label>
+            ))}
+          </div>
+        <div className="flex flex-wrap items-end gap-2">
           <label className="text-left">
             <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Result</span>
             <select value={result} onChange={(e) => { setResult(e.target.value); setDirty(true); }} className={`${INPUT} !w-auto py-1.5 text-xs`}>
@@ -97,6 +120,7 @@ function AttendeeRow({ training, attendee, canManage, onSaved }) {
           {notesTemplate && <button type="button" title="Insert my notes template (Personal Settings)" onClick={() => { setNotes((n) => (n ? `${n} ${notesTemplate}` : notesTemplate)); setDirty(true); }} className={`${BTN_GHOST} px-2.5 py-1.5 text-xs`}>Template</button>}
           <button onClick={save} disabled={busy || !dirty} className={`${BTN_PRIMARY} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> {busy ? "Saving…" : "Save result"}</button>
         </div>
+        </div>
       ) : (
         <div className="mt-1.5 text-xs text-zinc-400 flex flex-wrap gap-x-3 gap-y-1">
           {attendee.result && <>
@@ -105,6 +129,9 @@ function AttendeeRow({ training, attendee, canManage, onSaved }) {
             <span>Modcall handling: <b className="text-zinc-200">{attendee.scores?.modcallHandling ?? "–"}</b></span>
             <span>Professionalism: <b className="text-zinc-200">{attendee.scores?.professionalism ?? "–"}</b></span>
           </>}
+          {attendee.checklist && <span className="basis-full flex flex-wrap gap-x-3 gap-y-0.5 mt-1">{items.map((it) => attendee.checklist[it.key] === false
+            ? <span key={it.key} className="text-rose-300 font-semibold">✗ {it.label}</span>
+            : <span key={it.key} className="text-emerald-300/80">✓ {it.label}</span>)}</span>}
           {attendee.notes && <span className="text-zinc-500 italic">“{attendee.notes}”</span>}
           {attendee.resultSubmittedAt && <span className="text-zinc-600">submitted {fmtDT(attendee.resultSubmittedAt)}</span>}
         </div>
@@ -385,7 +412,7 @@ export default function TrainingsPage() {
           {(selected.attendees || []).length ? (
             <div className="space-y-2.5">
               {(selected.attendees || []).map((a) => (
-                <AttendeeRow key={`${selected._id}-${a.discordId}`} training={selected} attendee={a} canManage={!!selected.canManage && selected.status !== "cancelled"} onSaved={load} />
+                <AttendeeRow key={`${selected._id}-${a.discordId}`} training={selected} attendee={a} canManage={!!selected.canManage && selected.status !== "cancelled"} onSaved={load} checklistItems={data.checklistItems} />
               ))}
             </div>
           ) : <p className="text-zinc-600 text-sm italic">No trainees have signed up yet. The Discord Attend button and this page feed the same list.</p>}
