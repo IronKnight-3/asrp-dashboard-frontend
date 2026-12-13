@@ -553,7 +553,7 @@ export default function CadPage() {
     const mins = Math.max(1, Math.min(12, Number(jailForm.minutes || 10))); // hard cap: max 12 minutes served
     const d = await j("/api/cad/jail", { method: "POST", body: JSON.stringify({ subjectName: jailForm.subject.trim(), charge: jailForm.charge.trim(), durationMin: mins }) });
     if (d.error) return notify(d.error);
-    notify(`${jailForm.subject.trim()} jailed for ${d.sentence?.durationMin || mins} minute(s)${d.jailQueued ? ` — in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : " — in-game jail NOT queued (no Roblox username on file)"}.`);
+    notify(`${jailForm.subject.trim()} jailed for ${d.sentence?.durationMin || mins} minute(s)${d.jailQueued ? ` — in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : d.jailSkippedSelf ? " — in-game jail skipped (that's you)" : " — in-game jail NOT queued (no Roblox username on file)"}.`);
     setJailForm({ subject: "", charge: "", minutes: "10" });
     loadJail();
   }
@@ -588,7 +588,7 @@ export default function CadPage() {
     try {
       const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
       if (d.error) return notify(d.error);
-      notify(`Arrest logged — ${subjectName}: ${charge}${minutes > 0 ? ` (${d.sentence?.durationMin || minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${minutes > 0 && !d.jailQueued ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` · ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` · bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
+      notify(`Arrest logged — ${subjectName}: ${charge}${minutes > 0 ? ` (${d.sentence?.durationMin || minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${d.jailSkippedSelf ? " · in-game jail skipped (that's you)" : ""}${minutes > 0 && !d.jailQueued && !d.jailSkippedSelf ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` · ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` · bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
       setArrestCharge(""); setArrestMins("");
       runCheck();
     } finally { setArresting(false); }
