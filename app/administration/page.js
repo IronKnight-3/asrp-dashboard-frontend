@@ -314,7 +314,7 @@ export default function AdministrationPage() {
   // instant same-page switch. TabBar clicks sync the hash (below), so
   // polling never fights user tab clicks.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations", "trainingsettings"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations", "trainingsettings", "watchdog", "export"];
     const applyHash = (raw) => {
       const h = String(raw ?? (window.location.hash || "").replace("#", "")).trim();
       if (h && VALID.includes(h)) setTab(h);
