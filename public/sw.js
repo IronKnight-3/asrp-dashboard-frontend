@@ -5,8 +5,8 @@
  *  - Other same-origin GETs (icons, logo): stale-while-revalidate.
  *  - /api/* and cross-origin requests are NEVER intercepted or cached -
  *    dashboard data is live and auth-sensitive by design. */
-const STATIC_CACHE = "aksrp-static-v1";
-const RUNTIME_CACHE = "aksrp-runtime-v1";
+const STATIC_CACHE = "aksrp-static-v2";
+const RUNTIME_CACHE = "aksrp-runtime-v2";
 const OFFLINE_URL = "/offline";
 
 self.addEventListener("install", (event) => {
