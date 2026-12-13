@@ -327,6 +327,17 @@ export default function TrainingsPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Live board: attendance and results change from Discord (bot
+  // Attend button / result modal) and other trainers without a
+  // manual refresh. Polling swaps the data wholesale; attendee-row
+  // editing state survives via stable keys.
+  useEffect(() => {
+    const iv = setInterval(() => { if (!document.hidden) load(); }, 15000);
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(iv); window.removeEventListener("focus", onFocus); };
+  }, [load]);
+
   // Landing default (no hash): trainees land on the Trainings feed;
   // trainers/management land on the console. Runs once, only when
   // there is no explicit hash to honor.
@@ -434,7 +445,7 @@ export default function TrainingsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-zinc-400">
           <span>Trainer: <b className="text-zinc-200">{t.trainerName || t.trainerId}</b></span>
-          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {signedUp}/{t.capacity} trainees{full ? " · full" : ` · ${t.capacity - signedUp} spots left`}</span>
+          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {signedUp}/{t.capacity} trainees{full ? " · full" : ` · ${t.capacity - signedUp} spot${t.capacity - signedUp === 1 ? "" : "s"} left`}</span>
           <span className="text-zinc-600 font-mono">ID {t.trainingId}</span>
         </div>
         {!compact && (
