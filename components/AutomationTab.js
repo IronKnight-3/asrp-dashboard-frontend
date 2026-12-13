@@ -71,7 +71,9 @@ export default function AutomationTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const d = await apiFetch("/api/admin/automations");
+      const res = await apiFetch("/api/admin/automations");
+      const d = await res.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
       setRules(Array.isArray(d.rules) ? d.rules : []);
       setError("");
     } catch (e) {
@@ -85,7 +87,8 @@ export default function AutomationTab() {
   useEffect(() => {
     (async () => {
       try {
-        const d = await apiFetch("/api/admin/discord/channels");
+        const res = await apiFetch("/api/admin/discord/channels");
+        const d = await res.json().catch(() => ({}));
         const list = Array.isArray(d.channels) ? d.channels.filter((c) => c.type === 0 || c.type === undefined) : [];
         setChannels(list);
       } catch { setChannels([]); }

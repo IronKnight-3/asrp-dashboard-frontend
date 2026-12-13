@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Search, FolderSearch, ShieldAlert, FileWarning, Ticket, Scale, CalendarOff, Clock, Gavel, UserX, Eye, Gamepad2, History } from "lucide-react";
+import { Search, FolderSearch, ShieldAlert, FileWarning, Ticket, Scale, CalendarOff, Clock, Gavel, UserX, Eye, Gamepad2, History, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
@@ -138,11 +138,26 @@ export default function DossierPage() {
               <span className="text-xs font-bold bg-sky-500/15 text-sky-300 px-2.5 py-1 rounded-lg">{dossier.tickets?.length || 0} tickets</span>
               <span className="text-xs font-bold bg-violet-500/15 text-violet-300 px-2.5 py-1 rounded-lg">{dossier.appeals?.length || 0} appeals</span>
               {(dossier.watchdogAlerts?.length || 0) > 0 && <span className="text-xs font-bold bg-rose-500/15 text-rose-300 px-2.5 py-1 rounded-lg">{dossier.watchdogAlerts.length} watchdog alerts</span>}
+              {dossier.altRisk === "banned-link" && <span className="text-xs font-bold bg-rose-500/15 text-rose-300 px-2.5 py-1 rounded-lg">Alt link to banned account</span>}
+              {dossier.altRisk === "shared-roblox" && <span className="text-xs font-bold bg-amber-500/15 text-amber-300 px-2.5 py-1 rounded-lg">Shared-Roblox alt link</span>}
               {(dossier.erlcPunishments?.length || 0) > 0 && <span className="text-xs font-bold bg-amber-500/15 text-amber-300 px-2.5 py-1 rounded-lg">{dossier.erlcPunishments.length} ER:LC punishments</span>}
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Section icon={Users} title="Alt links (shared Roblox)" count={dossier.altLinks?.length || 0} empty={dossier.verification ? "No other Discord accounts share this member's Roblox account." : "No linked Roblox account."}>
+              {(dossier.altLinks || []).map((l, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 text-sm mb-1.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="text-white font-bold block truncate">{l.username || l.discordId}</span>
+                    <span className="text-zinc-500 text-[11px]">{l.discordId} · Roblox {l.robloxId || "—"}{l.firstSeenAt ? ` · linked since ${fmtDate(l.firstSeenAt)}` : ""}</span>
+                  </span>
+                  {l.banned && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md border bg-rose-500/15 text-rose-300 border-rose-500/30">Blacklisted / banned</span>}
+                  <a href={`/player/${l.discordId}`} target="_blank" rel="noreferrer" className="text-rose-300 text-[11px] font-bold hover:underline shrink-0">Public profile</a>
+                </div>
+              ))}
+              {dossier.altRisk === "banned-link" && <p className="text-rose-300 text-xs font-semibold mt-1">One of these linked accounts is blacklisted or banned — treat this member as a possible ban evasion and check their history before acting.</p>}
+            </Section>
             <Section icon={ShieldAlert} title="Staff infractions" count={dossier.staffInfractions?.length || 0}>
               {(dossier.staffInfractions || []).map((i, ix) => <Row key={i._id || ix} title={i.type || i.action || "Infraction"} sub={[i.caseNumber && `Case ${i.caseNumber}`, i.reason].filter(Boolean).join(" · ")} right={fmtDate(i.timestamp || i.createdAt)} />)}
             </Section>

@@ -470,6 +470,30 @@ function VerifiedTab() {
     apiFetch("/api/admin/verifications").then((r) => r.json()).then((d) => { if (!d.error) setRows(d.verifications || []); else setRows([]); }).catch(() => setRows([]));
   }, []);
   const [busyId, setBusyId] = useState("");
+  const [holdEnabled, setHoldEnabled] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => {
+    apiFetch("/api/admin/verify-hold").then((r) => r.json()).then((d) => { if (typeof d.verifyHoldAlt === "boolean") setHoldEnabled(d.verifyHoldAlt); }).catch(() => null);
+  }, []);
+  const toggleHold = async () => {
+    const next = !holdEnabled;
+    try {
+      const res = await apiFetch("/api/admin/verify-hold", { method: "PUT", body: JSON.stringify({ verifyHoldAlt: next }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.verifyHoldAlt === next) { setHoldEnabled(next); notify(next ? "Verification hold ON — verifications linked to banned accounts will be held for review." : "Verification hold OFF."); }
+      else notify(d.error || "Could not update the hold setting.", "error");
+    } catch (e) { notify(e.message, "error"); }
+  };
+  const rescanAlts = async () => {
+    setScanning(true);
+    try {
+      const res = await apiFetch("/api/management/alt-scan", { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (d.success) notify(`Alt scan complete — ${d.groups} shared-Roblox group(s), ${d.links} link(s) recorded across ${d.scanned} verifications.`);
+      else notify(d.error || "Alt scan failed.", "error");
+    } catch (e) { notify(e.message, "error"); } finally { setScanning(false); }
+    try { const r = await apiFetch("/api/admin/verifications").then((x) => x.json()); if (!r.error) setRows(r.verifications || []); } catch { /* keep current rows */ }
+  };
   const removeVerification = async (r) => {
     const name = r.discordUsername || r.discordId;
     if (!(await confirmAction({ title: `Remove verification for ${name}?`, message: "This deletes their linked Roblox account, strips the Verified role (and resets their nickname), and puts them back to Unverified. They will have to verify again from the panel to regain access.", confirmText: "Remove verification", danger: true }))) return;
@@ -495,11 +519,23 @@ function VerifiedTab() {
           <h2 className="text-white font-extrabold flex items-center gap-2"><BadgeCheck className="w-4 h-4 text-rose-400" /> Verified Members</h2>
           <p className="text-zinc-500 text-xs mt-1">Everyone who ran Discord verification — the linked Roblox account and when they verified. Removing a verification strips the Verified role and deletes the link, so they must verify again.{rows ? ` ${rows.length} total.` : ""}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={rescanAlts} disabled={scanning} title="Rebuild the shared-Roblox link graph from all verifications" className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-zinc-300 hover:bg-white/10 transition disabled:opacity-50"><RefreshCw className={`w-3.5 h-3.5 ${scanning ? "animate-spin" : ""}`} /> {scanning ? "Scanning…" : "Rescan alt links"}</button>
+          {holdEnabled !== null && (
+            <button onClick={toggleHold} title="When ON, the bot holds (does not grant Verified) any verification whose Roblox account is also linked to a blacklisted/banned Discord" className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${holdEnabled ? "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25" : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"}`}><ShieldAlert className="w-3.5 h-3.5" /> Verify-hold {holdEnabled ? "ON" : "OFF"}</button>
+          )}
+        </div>
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Discord / Roblox…" className={`${INPUT} pl-9 w-64`} />
         </div>
       </div>
+      {rows && rows.some((r) => r.alt?.bannedLinked) && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200 flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          <span><strong>{rows.filter((r) => r.alt?.bannedLinked).length} member(s)</strong> verified to a Roblox account that is also linked to a blacklisted/banned Discord account — possible ban evasion. Open the member in the dossier to see the linked accounts.</span>
+        </div>
+      )}
       {rows === null ? (
         <p className="text-zinc-500 text-sm italic">Loading verifications…</p>
       ) : filtered.length === 0 ? (
@@ -516,6 +552,11 @@ function VerifiedTab() {
                   <td className="py-2 pr-3">
                     <span className="text-zinc-100 font-bold">{r.discordUsername || r.discordId}</span>
                     {r.discordUsername && <span className="block text-zinc-600 text-[11px]">{r.discordId}</span>}
+                    {r.alt?.links > 0 && (
+                      <span className={`inline-flex mt-1 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${r.alt.bannedLinked ? "border-rose-500/40 bg-rose-500/15 text-rose-300" : "border-amber-500/30 bg-amber-500/10 text-amber-300"}`} title={r.alt.bannedLinked ? "Shares a Roblox account with a blacklisted/banned Discord account" : "Shares a Roblox account with another Discord account"}>
+                        <ShieldAlert className="w-3 h-3" /> {r.alt.bannedLinked ? "Banned alt link" : `Alt link ×${r.alt.links}`}
+                      </span>
+                    )}
                   </td>
                   <td className="py-2 pr-3">
                     <a href={`https://www.roblox.com/users/${r.robloxId}/profile`} target="_blank" rel="noreferrer" className="text-rose-300 font-bold hover:underline inline-flex items-center gap-1">{r.robloxUsername || r.robloxId} <ExternalLink className="w-3 h-3" /></a>

@@ -38,7 +38,9 @@ export default function CourtCases({ division }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const d = await apiFetch(`/api/cad/cases?division=${division}`);
+      const res = await apiFetch(`/api/cad/cases?division=${division}`);
+      const d = await res.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
       setCases(Array.isArray(d.cases) ? d.cases : []);
       setStaffView(!!d.staffView);
     } catch {
@@ -53,7 +55,9 @@ export default function CourtCases({ division }) {
   useEffect(() => {
     (async () => {
       try {
-        const d = await apiFetch(`/api/cad/court/people?division=${division}`);
+        const res = await apiFetch(`/api/cad/court/people?division=${division}`);
+        const d = await res.json().catch(() => ({}));
+        if (d.error) throw new Error(d.error);
         setPeople({ judges: d.judges || [], lawyers: d.lawyers || [] });
       } catch {
         setPeople(null);
@@ -79,7 +83,8 @@ export default function CourtCases({ division }) {
   async function createCase() {
     if (!draft.defendantName.trim()) return notify("Defendant name is required.", "error");
     try {
-      const d = await apiFetch("/api/cad/cases", { method: "POST", body: JSON.stringify({ division, defendantName: draft.defendantName.trim(), robloxId: draft.robloxId.trim(), charges: draft.charges, reason: draft.reason.trim() }) });
+      const res = await apiFetch("/api/cad/cases", { method: "POST", body: JSON.stringify({ division, defendantName: draft.defendantName.trim(), robloxId: draft.robloxId.trim(), charges: draft.charges, reason: draft.reason.trim() }) });
+      const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       notify(`Case ${d.case?.caseNumber || ""} filed for ${draft.defendantName.trim()}.`);
       setDraft({ defendantName: "", robloxId: "", charges: "", reason: "" });
@@ -93,7 +98,8 @@ export default function CourtCases({ division }) {
     if (!/^https:\/\//i.test(String(draftEv.url || "").trim())) return notify("Evidence must be an https link.", "error");
     setBusyId(c._id);
     try {
-      const d = await apiFetch(`/api/cad/cases/${c._id}/evidence`, { method: "POST", body: JSON.stringify({ url: draftEv.url.trim(), label: draftEv.label || "" }) });
+      const res = await apiFetch(`/api/cad/cases/${c._id}/evidence`, { method: "POST", body: JSON.stringify({ url: draftEv.url.trim(), label: draftEv.label || "" }) });
+      const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       notify("Evidence added to the case file.");
       setEvDraft((m) => ({ ...m, [c._id]: { url: "", label: "" } }));
@@ -105,7 +111,8 @@ export default function CourtCases({ division }) {
     const sel = assignSel[c._id] || {};
     setBusyId(c._id);
     try {
-      const d = await apiFetch(`/api/cad/cases/${c._id}/assign`, { method: "PATCH", body: JSON.stringify({ judgeId: sel.judgeId ?? c.judgeId ?? "", lawyerId: sel.lawyerId ?? c.lawyerId ?? "" }) });
+      const res = await apiFetch(`/api/cad/cases/${c._id}/assign`, { method: "PATCH", body: JSON.stringify({ judgeId: sel.judgeId ?? c.judgeId ?? "", lawyerId: sel.lawyerId ?? c.lawyerId ?? "" }) });
+      const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       notify("Assignments updated — judge and lawyer get a DM.");
       load();
@@ -117,7 +124,8 @@ export default function CourtCases({ division }) {
     if (!clear && !v) return notify("Pick a hearing date/time first.", "error");
     setBusyId(c._id);
     try {
-      const d = await apiFetch(`/api/cad/cases/${c._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: v ? new Date(v).toISOString() : null }) });
+      const res = await apiFetch(`/api/cad/cases/${c._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: v ? new Date(v).toISOString() : null }) });
+      const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       notify(clear ? "Hearing cleared." : `Hearing set — ${c.defendantName} gets a DM.`);
       load();
@@ -142,7 +150,7 @@ export default function CourtCases({ division }) {
     if (!ok) return;
     setBusyId(c._id);
     try {
-      const d = await apiFetch(`/api/cad/cases/${c._id}/verdict`, {
+      const res = await apiFetch(`/api/cad/cases/${c._id}/verdict`, {
         method: "PATCH",
         body: JSON.stringify({
           outcome,
@@ -152,6 +160,7 @@ export default function CourtCases({ division }) {
           note: s.note || "",
         }),
       });
+      const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       const a = d.applied || {};
       const appliedBits = [
