@@ -2173,18 +2173,18 @@ function ChangelogAdminTab() {
     try {
       const r = await apiFetch("/api/admin/changelog", { method: "POST", body: JSON.stringify(form) });
       const d = await r.json();
-      if (d.entry) { notify("Changelog entry saved."); setForm({ title: "", body: "", tag: "update", pinned: false, published: true }); load(); }
+      if (d.entry) { notify(form.published ? "Changelog entry saved — the bot will post it to the Discord changelog channel shortly." : "Changelog entry saved as a draft."); setForm({ title: "", body: "", tag: "update", pinned: false, published: true }); load(); }
       else notify(d.error || "Could not save the entry.", "error");
     } catch (err) { notify(err.message, "error"); }
     setSaving(false);
   };
-  const patch = async (id, fields) => { try { const r = await apiFetch(`/api/admin/changelog/${id}`, { method: "PATCH", body: JSON.stringify(fields) }); const d = await r.json(); if (d.entry) load(); else notify(d.error || "Update failed.", "error"); } catch (e) { notify(e.message, "error"); } };
+  const patch = async (id, fields) => { try { const r = await apiFetch(`/api/admin/changelog/${id}`, { method: "PATCH", body: JSON.stringify(fields) }); const d = await r.json(); if (d.entry) { if (fields.published === true) notify("Published — the bot will post it to the Discord changelog channel shortly."); load(); } else notify(d.error || "Update failed.", "error"); } catch (e) { notify(e.message, "error"); } };
   const remove = async (id) => { if (!(await confirmAction({ title: "Delete this changelog entry?", message: "It will be removed from the public changelog page permanently.", confirmText: "Delete entry", danger: true }))) return; try { await apiFetch(`/api/admin/changelog/${id}`, { method: "DELETE" }); load(); } catch (e) { notify(e.message, "error"); } };
   return (
     <div className="space-y-4">
       <div className="card p-5">
         <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><ScrollText className="w-5 h-5 text-rose-400" /> Public Changelog</h3>
-        <p className="text-zinc-500 text-xs mb-4">Entries appear on the public <span className="font-mono text-zinc-300">/changelog</span> page (no login needed). Unpublished entries stay hidden.</p>
+        <p className="text-zinc-500 text-xs mb-4">Entries appear on the public <span className="font-mono text-zinc-300">/changelog</span> page (no login needed). Unpublished entries stay hidden. Published entries are also posted by the bot to the Discord changelog channel shortly after publishing, and later web edits update that Discord post.</p>
         <form onSubmit={create} className="space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-3">
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Entry title — e.g. New MDT tablet in CAD" className={INPUT} required />
@@ -2213,7 +2213,7 @@ function ChangelogAdminTab() {
             {entries.map((en) => (
               <div key={en._id} className="flex items-start justify-between gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm text-zinc-100 font-bold truncate">{en.title} <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">{en.tag || "update"}</span>{en.pinned && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Pinned</span>}{!en.published && <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">Draft</span>}</p>
+                  <p className="text-sm text-zinc-100 font-bold truncate">{en.title} <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">{en.tag || "update"}</span>{en.pinned && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Pinned</span>}{!en.published && <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">Draft</span>}{en.discordRelayedAt && <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 border border-emerald-500/30 bg-emerald-500/10 rounded px-1.5 py-0.5 ml-1">Discord posted</span>}{en.discordRelayError && !en.discordRelayedAt && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Discord failed</span>}</p>
                   <p className="text-xs text-zinc-500 truncate mt-0.5">{String(en.body || "").slice(0, 140)} · {fmtDate(en.createdAt)}</p>
                 </div>
                 <div className="flex gap-1.5 shrink-0">
