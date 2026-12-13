@@ -922,6 +922,34 @@ export default function CadPage() {
     } catch (e) { notify(e.message || "Could not delete character."); }
   }
 
+  const [bounties, setBounties] = useState([]);
+  const [bountyForm, setBountyForm] = useState({ targetName: "", amount: "" });
+  const [postingBounty, setPostingBounty] = useState(false);
+  const loadBounties = useCallback(async () => {
+    if (!sessionRef.current?.token) return;
+    const d = await j("/api/cad/bounties", { cadToken: sessionRef.current.token }).catch(() => ({}));
+    if (Array.isArray(d.bounties)) setBounties(d.bounties);
+  }, []);
+  useEffect(() => { if (session) loadBounties(); }, [session, loadBounties]);
+  async function postBounty(e) {
+    e.preventDefault();
+    if (!session?.token) return notify("Log your CAD character in first.");
+    setPostingBounty(true);
+    try {
+      const d = await j("/api/cad/bounties", { method: "POST", body: JSON.stringify({ targetName: bountyForm.targetName.trim(), amount: Number(bountyForm.amount) }), cadToken: session.token });
+      if (d.error) return notify(d.error, "error");
+      notify(`Bounty posted — $${Number(bountyForm.amount).toLocaleString()} escrowed on ${bountyForm.targetName.trim()}.`);
+      setBountyForm({ targetName: "", amount: "" });
+      loadBounties();
+    } catch { notify("Could not post the bounty.", "error"); }
+    finally { setPostingBounty(false); }
+  }
+  async function cancelBounty(b) {
+    const d = await j(`/api/cad/bounties/${b._id}/cancel`, { method: "POST", body: "{}" }).catch(() => ({}));
+    if (d.error) notify(d.error, "error");
+    else { notify("Bounty cancelled — escrow refunded."); loadBounties(); }
+  }
+
   async function createCall() {
     if (serverUp === false) return notify("ER:LC server is offline — CAD is paused until it is back.", "error");
     if (!session) return notify("Log your CAD character in first.");
@@ -1172,6 +1200,33 @@ export default function CadPage() {
           ) : (
             <p className="text-sm text-zinc-400 mt-2">Log a CAD character in above to create calls{access?.isMgmt || (access?.headOf || []).length ? " (management/heads dispatch assigned calls below)" : ""}.</p>
           )}
+        </div>
+      )}
+
+      {/* Bounty board */}
+      {session && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <h2 className="font-semibold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-rose-400" /> Bounty board</h2>
+          <p className="text-xs text-zinc-500 mt-1">Civilians escrow bank money on wanted players (by Roblox username). Whoever jails them in CAD collects the payout. Cancel anytime for a full refund.</p>
+          {sessionDiv === "civ" && (
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={postBounty}>
+              <input value={bountyForm.targetName} onChange={(e) => setBountyForm((f) => ({ ...f, targetName: e.target.value }))} placeholder="Roblox username of wanted player" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
+              <input type="number" min="10" max="1000000" value={bountyForm.amount} onChange={(e) => setBountyForm((f) => ({ ...f, amount: e.target.value }))} placeholder="Amount $" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 w-36" />
+              <button disabled={postingBounty} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">{postingBounty ? "Posting…" : "Post bounty"}</button>
+            </form>
+          )}
+          <div className="mt-3 space-y-1.5">
+            {bounties.length === 0 ? (
+              <p className="text-xs text-zinc-600 italic">No open bounties right now.</p>
+            ) : bounties.map((b) => (
+              <div key={b._id} className="flex flex-wrap items-center gap-2 text-xs bg-black/40 border border-white/5 rounded-lg px-3 py-2">
+                <span className="text-zinc-100 font-semibold">{b.targetName}</span>
+                <span className="text-emerald-300 font-bold">${Number(b.amount).toLocaleString()}</span>
+                <span className="text-zinc-500">by {b.posterName || "unknown"} · {new Date(b.createdAt).toLocaleDateString()}</span>
+                {b.mine && <button onClick={() => cancelBounty(b)} className="ml-auto text-rose-300 font-bold hover:text-rose-200 cursor-pointer">Cancel & refund</button>}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
