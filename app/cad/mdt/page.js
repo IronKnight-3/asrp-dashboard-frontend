@@ -398,7 +398,7 @@ export default function MdtPage() {
             {(r.arrests || []).length > 0 && (
               <div className="space-y-1">
                 <p className="text-zinc-400 text-[9px] font-extrabold tracking-[0.2em]">ARREST HISTORY</p>
-                {r.arrests.slice(0, 5).map((a, ix) => <p key={`a${ix}`} className="bg-black/40 border border-white/10 rounded-md px-2.5 py-1.5 text-[12px] text-zinc-200">{a.charge} <span className="text-zinc-500">\u00b7 {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
+                {r.arrests.slice(0, 5).map((a, ix) => <p key={`a${ix}`} className="bg-black/40 border border-white/10 rounded-md px-2.5 py-1.5 text-[12px] text-zinc-200">{a.charge} <span className="text-zinc-500">· {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
               </div>
             )}
             {(r.calls || []).length > 0 && (
@@ -768,7 +768,7 @@ export default function MdtPage() {
                           {(checkRes.arrests || []).length > 0 && (
                             <div className="space-y-1.5">
                               <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">ARREST HISTORY</p>
-                              {checkRes.arrests.slice(0, 5).map((a, i) => <p key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{a.charge} <span className="text-zinc-500">\u00b7 {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
+                              {checkRes.arrests.slice(0, 5).map((a, i) => <p key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{a.charge} <span className="text-zinc-500">· {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
                             </div>
                           )}
                           {(checkRes.sentences || []).length > 0 && (
