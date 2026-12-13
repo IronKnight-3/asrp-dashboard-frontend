@@ -21,6 +21,7 @@ import AuditLogTab from "@/components/AuditLogTab";
 // staff who never open it don't pay its parse/eval cost on this page.
 const BotControlTab = dynamic(() => import("@/components/BotControlTab"), { ssr: false });
 const TicketsAdminTab = dynamic(() => import("@/components/TicketsAdminTab"), { ssr: false });
+const AutomationTab = dynamic(() => import("@/components/AutomationTab"), { ssr: false });
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 // Ownership-only Administration panel, tabbed:
@@ -71,6 +72,7 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
     { id: "handbook", label: "Handbook", icon: BookOpen },
     { id: "preview", label: "Role Preview", icon: Eye },
     { id: "auditlog", label: "Audit Log", icon: History },
+    { id: "automations", label: "Automations", icon: Zap },
     ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
@@ -106,7 +108,7 @@ export default function AdministrationPage() {
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations"];
     let last = null;
     const applyHash = () => {
       const h = (window.location.hash || "").replace("#", "");
@@ -171,6 +173,7 @@ export default function AdministrationPage() {
       {tab === "botcontrol" && (isServerOwner || isDeveloper) && <BotControlTab ticketTypeLabels={TICKET_TYPE_LABELS} />}
       {tab === "preview" && <RolePreviewTab />}
       {tab === "auditlog" && <AuditLogTab />}
+      {tab === "automations" && <AutomationTab />}
     </div>
   );
 }

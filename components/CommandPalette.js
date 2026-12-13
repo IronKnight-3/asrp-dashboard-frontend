@@ -68,6 +68,7 @@ const PAGES = [
   ["Administration — Giveaways", "/administration#giveaways", "Administration", "admin"],
   ["Administration — Tickets", "/administration#tickets", "Administration", "admin"],
   ["Administration — Verified Members", "/administration#verified", "Administration", "admin"],
+  ["Administration — Automations", "/administration#automations", "Administration", "admin"],
   ["Administration — Members 360", "/administration#members360", "Administration", "admin"],
   ["Administration — Role Audit", "/administration#roleaudit", "Administration", "admin"],
   ["Administration — Partnerships", "/administration#partnerships", "Administration", "admin"],
