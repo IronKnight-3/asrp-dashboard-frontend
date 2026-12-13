@@ -611,7 +611,7 @@ export default function CadPage() {
     const d = await j("/api/cad/bodycam/live/start", { method: "POST", body: "{}", cadToken: sess.token });
     if (d.error) { stream.getTracks().forEach((t) => t.stop()); return notify(d.error); }
     const L = liveRef.current;
-    L.sessionId = d.sessionId; L.stream = stream; L.pcs = {}; L.since = Date.now();
+    L.sessionId = d.sessionId; L.stream = stream; L.pcs = {}; L.iceq = {}; L.since = (d.serverNow || Date.now()) - 1000;
     stream.getVideoTracks()[0]?.addEventListener("ended", () => stopLive());
     setLiveOn(true);
     notify("You are LIVE — anyone with bodycam access for this division can watch.");
@@ -619,10 +619,10 @@ export default function CadPage() {
     L.timer = setInterval(async () => {
       const sd = await j(`/api/cad/bodycam/live/${L.sessionId}/signals?peerId=recorder&since=${L.since}`).catch(() => ({}));
       if (!sd || sd.error) return;
-      L.since = Date.now() - 1000;
+      L.since = (sd.serverNow || Date.now()) - 1000;
       for (const sig of (sd.signals || [])) {
         if (sig.from === "recorder") continue;
-        if (sig.kind === "ice" && sig.payload && L.pcs[sig.from]) { try { await L.pcs[sig.from].addIceCandidate(sig.payload); } catch {} continue; }
+        if (sig.kind === "ice" && sig.payload) { const rpc = L.pcs[sig.from]; if (rpc && rpc.remoteDescription) { try { await rpc.addIceCandidate(sig.payload); } catch {} } else { ((L.iceq ||= {})[sig.from] ||= []).push(sig.payload); } continue; }
         if (sig.kind !== "offer" || L.pcs[sig.from]) continue;
         const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
         L.pcs[sig.from] = pc;
@@ -632,6 +632,8 @@ export default function CadPage() {
           await pc.setRemoteDescription(sig.payload);
           const ans = await pc.createAnswer();
           await pc.setLocalDescription(ans);
+          for (const c of (L.iceq?.[sig.from] || [])) { try { await pc.addIceCandidate(c); } catch {} }
+          if (L.iceq) L.iceq[sig.from] = [];
           await bcSignal(L.sessionId, "recorder", "answer", pc.localDescription, sig.from);
         } catch {}
       }
@@ -652,7 +654,7 @@ export default function CadPage() {
     const d = await j(`/api/cad/bodycam/live/${s._id}/join`, { method: "POST", body: "{}" });
     if (d.error) return notify(d.error);
     const W = watchRef.current;
-    W.sessionId = s._id; W.peerId = d.peerId; W.since = Date.now();
+    W.sessionId = s._id; W.peerId = d.peerId; W.since = (d.serverNow || Date.now()) - 1000; W.iceq = [];
     const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
     W.pc = pc;
     pc.ontrack = (e) => { if (watchVideoRef.current) { watchVideoRef.current.srcObject = e.streams[0]; watchVideoRef.current.play().catch(() => {}); } };
@@ -664,13 +666,13 @@ export default function CadPage() {
     W.timer = setInterval(async () => {
       const sd = await j(`/api/cad/bodycam/live/${s._id}/signals?peerId=${encodeURIComponent(W.peerId)}&since=${W.since}`).catch(() => ({}));
       if (!sd || sd.error) return;
-      W.since = Date.now() - 1000;
+      W.since = (sd.serverNow || Date.now()) - 1000;
       if (sd.status === "ended") { notify("Broadcast ended."); stopWatch(); return; }
       for (const sig of (sd.signals || [])) {
         if (sig.from === W.peerId) continue;
         try {
-          if (sig.kind === "answer") await pc.setRemoteDescription(sig.payload);
-          else if (sig.kind === "ice" && sig.payload) await pc.addIceCandidate(sig.payload);
+          if (sig.kind === "answer") { await pc.setRemoteDescription(sig.payload); for (const c of (W.iceq || [])) { try { await pc.addIceCandidate(c); } catch {} } W.iceq = []; }
+          else if (sig.kind === "ice" && sig.payload) { if (pc.remoteDescription) await pc.addIceCandidate(sig.payload); else (W.iceq ||= []).push(sig.payload); }
         } catch {}
       }
     }, 2000);
