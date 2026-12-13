@@ -32,7 +32,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [nowTick, setNowTick] = useState(Date.now());
-  // Site preferences — saved in this browser only (localStorage), staged until Save.
+  // Site preferences - saved in this browser only (localStorage), staged until Save.
   const [landing, setLanding] = useState("");
   const [motion, setMotion] = useState("full");
   const [notifOn, setNotifOn] = useState(true);
@@ -98,7 +98,7 @@ export default function SettingsPage() {
   }, []);
 
   const localTimePreview = useMemo(() => {
-    if (!timezone) return "—";
+    if (!timezone) return "-";
     try {
       return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).format(new Date(nowTick));
     } catch { return "Invalid timezone"; }
@@ -107,7 +107,7 @@ export default function SettingsPage() {
   const saveAll = async (e) => {
     e.preventDefault();
     setSaving(true);
-    // Site preferences (this browser only) — staged in state until save.
+    // Site preferences (this browser only) - staged in state until save.
     try {
       localStorage.setItem("aksrp-pref-landing", landing);
       localStorage.setItem("aksrp-pref-motion", motion);
@@ -140,7 +140,7 @@ export default function SettingsPage() {
         <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
           <Settings className="w-8 h-8 text-rose-400" /> Personal Settings
         </h1>
-        <p className="text-zinc-400 mt-1">Your timezone, AFK default and preferred name — used across the dashboard and the bot.</p>
+        <p className="text-zinc-400 mt-1">Your timezone, AFK default and preferred name - used across the dashboard and the bot.</p>
       </div>
 
       {/* Profile header */}
@@ -153,7 +153,7 @@ export default function SettingsPage() {
           </div>
         )}
         <div className="min-w-0">
-          <p className="text-white font-extrabold text-lg truncate">{user?.global_name || user?.username || "…"}</p>
+          <p className="text-white font-extrabold text-lg truncate">{user?.global_name || user?.username || "..."}</p>
           <p className="text-zinc-500 text-sm truncate">@{user?.username || ""}</p>
           {role && (
             <span className="inline-block mt-1.5 text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/20">
@@ -184,7 +184,7 @@ export default function SettingsPage() {
             {timezones.map((tz) => <option key={tz} value={tz} />)}
           </datalist>
           <p className="text-zinc-500 text-xs mt-2 leading-relaxed">
-            Management uses everyone's timezone to work out the best times to run sessions. Start typing to search — we detected <span className="text-zinc-300 font-semibold">{detectTimezone()}</span> from your browser.
+            Management uses everyone's timezone to work out the best times to run sessions. Start typing to search - we detected <span className="text-zinc-300 font-semibold">{detectTimezone()}</span> from your browser.
           </p>
         </div>
 
@@ -222,7 +222,7 @@ export default function SettingsPage() {
           <textarea
             value={afkDefault}
             onChange={(e) => setAfkDefault(e.target.value)}
-            placeholder="e.g. AFK — patrol in 10"
+            placeholder="e.g. AFK - patrol in 10"
             maxLength={200}
             rows={3}
             className={`${INPUT} resize-y`}
@@ -238,7 +238,7 @@ export default function SettingsPage() {
       <div className="card p-6 space-y-6">
         <div>
           <h2 className="text-white font-extrabold flex items-center gap-2"><Sparkles className="w-4 h-4 text-rose-400" /> Site preferences</h2>
-          <p className="text-zinc-500 text-xs mt-1">Saved in this browser only — they don&apos;t change your account or anything for the bot. Applied when you press <span className="text-zinc-300 font-semibold">Save all settings</span> at the bottom.</p>
+          <p className="text-zinc-500 text-xs mt-1">Saved in this browser only - they don&apos;t change your account or anything for the bot. Applied when you press <span className="text-zinc-300 font-semibold">Save all settings</span> at the bottom.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Home className="w-4 h-4 text-rose-400" /> Landing page</label>
@@ -265,7 +265,7 @@ export default function SettingsPage() {
             <option value="off">Off (muted)</option>
           </select>
           <p className="text-zinc-500 text-xs mt-2">
-            {notifPerm === "granted" ? "Browser ping when the Management queue or user reports grow. Same switch as the sidebar bell." : notifPerm === "denied" ? "Your browser has notifications blocked for this site — allow them in browser settings, then use the sidebar bell to enable." : "Use the sidebar bell to grant notification permission first, then this switch controls muting."}
+            {notifPerm === "granted" ? "Browser ping when the Management queue or user reports grow. Same switch as the sidebar bell." : notifPerm === "denied" ? "Your browser has notifications blocked for this site - allow them in browser settings, then use the sidebar bell to enable." : "Use the sidebar bell to grant notification permission first, then this switch controls muting."}
           </p>
         </div>
         <div>
@@ -294,7 +294,7 @@ export default function SettingsPage() {
             <option value="h12">12-hour (AM/PM)</option>
             <option value="h23">24-hour</option>
           </select>
-          <p className="text-zinc-500 text-xs mt-2">Every timestamp on the dashboard — lists, logs, infractions, chat — in your preferred format.</p>
+          <p className="text-zinc-500 text-xs mt-2">Every timestamp on the dashboard - lists, logs, infractions, chat - in your preferred format.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Gauge className="w-4 h-4 text-rose-400" /> Density</label>
@@ -310,26 +310,26 @@ export default function SettingsPage() {
       <div className="card p-6 space-y-6">
         <div>
           <h2 className="text-white font-extrabold flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> Bot DMs &amp; templates</h2>
-          <p className="text-zinc-500 text-xs mt-1">Saved to your account — used by the dashboard and the bot.</p>
+          <p className="text-zinc-500 text-xs mt-1">Saved to your account - used by the dashboard and the bot.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> DM me appeal/report outcomes</label>
           <select value={dmOnOutcome ? "on" : "off"} onChange={(e) => setDmOnOutcome(e.target.value === "on")} className={INPUT}>
-            <option value="on">On — DM me when my appeals/reports are decided</option>
-            <option value="off">Off — no outcome DMs</option>
+            <option value="on">On - DM me when my appeals/reports are decided</option>
+            <option value="off">Off - no outcome DMs</option>
           </select>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> DM me weekly shift quota reminders</label>
           <select value={dmShiftReminders ? "on" : "off"} onChange={(e) => setDmShiftReminders(e.target.value === "on")} className={INPUT}>
-            <option value="on">On — Friday quota reminder DM from the bot</option>
-            <option value="off">Off — never DM me quota reminders</option>
+            <option value="on">On - Friday quota reminder DM from the bot</option>
+            <option value="off">Off - never DM me quota reminders</option>
           </select>
           <p className="text-zinc-500 text-xs mt-2">The bot checks this before sending your weekly quota reminder.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><FileText className="w-4 h-4 text-rose-400" /> LOA reason template</label>
-          <textarea value={loaTemplate} onChange={(e) => setLoaTemplate(e.target.value)} placeholder="e.g. Family emergency — will be mostly inactive, checking in when I can." maxLength={500} rows={3} className={`${INPUT} resize-y`} />
+          <textarea value={loaTemplate} onChange={(e) => setLoaTemplate(e.target.value)} placeholder="e.g. Family emergency - will be mostly inactive, checking in when I can." maxLength={500} rows={3} className={`${INPUT} resize-y`} />
           <p className="text-zinc-500 text-xs mt-2">One-click insert on the Request LOA form (Staff Panel → LOA). Max 500 characters.</p>
         </div>
         <div>
@@ -341,9 +341,9 @@ export default function SettingsPage() {
 
       <div className="card p-5 flex flex-wrap items-center gap-3">
         <button type="submit" disabled={saving || loading} className="inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-rose-900/30 cursor-pointer">
-          <Save className="w-4 h-4" /> {saving ? "Saving…" : "Save all settings"}
+          <Save className="w-4 h-4" /> {saving ? "Saving..." : "Save all settings"}
         </button>
-        <p className="text-zinc-500 text-xs flex-1 min-w-[200px]">One save for everything — your account settings, site preferences on this browser, DM prefs and templates.</p>
+        <p className="text-zinc-500 text-xs flex-1 min-w-[200px]">One save for everything - your account settings, site preferences on this browser, DM prefs and templates.</p>
       </div>
       </form>
     </div>

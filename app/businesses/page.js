@@ -45,7 +45,7 @@ export default function BusinessesPage() {
       const res = await apiFetch("/api/businesses/apply", { method: "POST", body: JSON.stringify(form) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify("Business application sent — staff will review it. Approval grants your characters the Business Owner job.");
+      notify("Business application sent - staff will review it. Approval grants your characters the Business Owner job.");
       setForm({ businessName: "", type: "shop", description: "", location: "", robloxName: "", characterName: "" });
       load();
     } finally { setBusy(false); }
@@ -54,7 +54,7 @@ export default function BusinessesPage() {
   async function review(b, status) {
     let reason = null;
     if (status === "denied") {
-      reason = await promptAction({ title: `Deny ${b.businessName}?`, message: "The owner gets this reason by DM.", placeholder: "Reason for denial…", confirmText: "Deny", danger: true });
+      reason = await promptAction({ title: `Deny ${b.businessName}?`, message: "The owner gets this reason by DM.", placeholder: "Reason for denial...", confirmText: "Deny", danger: true });
       if (reason === null) return;
     } else {
       const ok = await confirmAction({ title: `Approve ${b.businessName}?`, message: "It goes live on the directory and the owner's civilian characters get the Business Owner job.", confirmText: "Approve" });
@@ -76,9 +76,9 @@ export default function BusinessesPage() {
   }
 
   async function manage(b) {
-    const desc = await promptAction({ title: `Edit ${b.businessName}`, message: "Shop description shown on the directory:", placeholder: "Description…", confirmText: "Save", initialValue: b.description || "" });
+    const desc = await promptAction({ title: `Edit ${b.businessName}`, message: "Shop description shown on the directory:", placeholder: "Description...", confirmText: "Save", initialValue: b.description || "" });
     if (desc === null) return;
-    const loc = await promptAction({ title: "Shop location", message: "In-game location text (e.g. Little Rock • Main Street):", placeholder: "Location…", confirmText: "Save", initialValue: b.location || "" });
+    const loc = await promptAction({ title: "Shop location", message: "In-game location text (e.g. Little Rock • Main Street):", placeholder: "Location...", confirmText: "Save", initialValue: b.location || "" });
     if (loc === null) return;
     await patchBusiness(b._id, { description: desc, location: loc }, "Business updated.");
   }
@@ -101,7 +101,7 @@ export default function BusinessesPage() {
   }
 
   async function sellItem(b, item) {
-    const qty = await promptAction({ title: `Record sale — ${item.name}`, message: `Quantity sold (in stock: ${item.stock || 0} @ $${Number(item.price || 0).toLocaleString()}):`, placeholder: "1", confirmText: "Record sale", required: true });
+    const qty = await promptAction({ title: `Record sale - ${item.name}`, message: `Quantity sold (in stock: ${item.stock || 0} @ $${Number(item.price || 0).toLocaleString()}):`, placeholder: "1", confirmText: "Record sale", required: true });
     if (!qty) return;
     await patchBusiness(b._id, { invAction: "sell", itemName: item.name, qty: Number(qty) || 1 }, "Sale recorded in your ledger.");
   }
@@ -163,7 +163,7 @@ export default function BusinessesPage() {
         <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
           <Store className="w-8 h-8 text-rose-400" /> Businesses
         </h1>
-        <p className="text-zinc-400 mt-1">Civilian-run shops across the county. Apply to run your own — approval grants the Business Owner job.</p>
+        <p className="text-zinc-400 mt-1">Civilian-run shops across the county. Apply to run your own - approval grants the Business Owner job.</p>
       </div>
 
       {isStaff && pending.length > 0 && (
@@ -188,10 +188,10 @@ export default function BusinessesPage() {
         <div className="space-y-5 lg:col-span-2">
           <div className="relative max-w-md">
             <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3.5" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search businesses, owners, locations…" className={`${INPUT} pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search businesses, owners, locations..." className={`${INPUT} pl-9`} />
           </div>
           {filtered.length === 0 ? (
-            <p className="text-zinc-500 text-sm italic">No businesses listed yet — be the first to apply.</p>
+            <p className="text-zinc-500 text-sm italic">No businesses listed yet - be the first to apply.</p>
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
               {filtered.map((b) => <BusinessCard key={b._id} b={b} manageable={myIds.has(b._id)} />)}

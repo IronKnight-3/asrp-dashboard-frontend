@@ -39,7 +39,7 @@ const ACTION_LABEL = {
   modules_changed: "Modules Changed",
 };
 
-// Add another developer (physical server owner only — rendered only for
+// Add another developer (physical server owner only - rendered only for
 // them): grants full website access like the owner (Web Control locks,
 // Bot Control, every page). Add/remove require the owner password; the
 // API verifies it server-side.
@@ -61,14 +61,14 @@ function DevelopersSection() {
 
   const add = async () => {
     const id = discordId.trim();
-    if (!/^\d{17,20}$/.test(id)) return notify("Enter a valid Discord user ID (17–20 digits).", "error");
+    if (!/^\d{17,20}$/.test(id)) return notify("Enter a valid Discord user ID (17-20 digits).", "error");
     if (!password) return notify("Enter the owner password to authorize.", "error");
     setBusy(true);
     try {
       const r = await apiFetch("/api/webcontrol/developers", { method: "POST", body: JSON.stringify({ discordId: id, password }) });
       const d = await r.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
-      notify(d.botRoleSync && d.botRoleSync.ok === false ? `Developer added with full website access, but the bot Manager role could not be assigned (${d.botRoleSync.error || "Discord error"}).` : `Developer added — ${id} now has full website access${d.botRoleSync && d.botRoleSync.ok ? " and the bot Manager role" : ""}.`, d.botRoleSync && d.botRoleSync.ok === false ? "error" : "success");
+      notify(d.botRoleSync && d.botRoleSync.ok === false ? `Developer added with full website access, but the bot Manager role could not be assigned (${d.botRoleSync.error || "Discord error"}).` : `Developer added - ${id} now has full website access${d.botRoleSync && d.botRoleSync.ok ? " and the bot Manager role" : ""}.`, d.botRoleSync && d.botRoleSync.ok === false ? "error" : "success");
       setDiscordId("");
       setPassword("");
       load();
@@ -77,7 +77,7 @@ function DevelopersSection() {
   };
 
   const remove = async (id) => {
-    if (!password) return notify("Enter the owner password first — it's required to remove a developer.", "error");
+    if (!password) return notify("Enter the owner password first - it's required to remove a developer.", "error");
     if (!(await confirmAction({ title: "Remove this developer?", message: `They will immediately lose full website access. Their Discord ID: ${id}`, confirmText: "Remove", danger: true }))) return;
     setBusy(true);
     try {
@@ -94,7 +94,7 @@ function DevelopersSection() {
   return (
     <div className={CARD}>
       <h3 className="text-white font-bold text-sm flex items-center gap-2"><UserPlus className="w-4 h-4 text-rose-400" /> Add another developer</h3>
-      <p className="text-zinc-500 text-xs mt-1">A developer gets the same website access as you: locking/unlocking the site and modules here, Bot Control, and every staff page. Only you — the Discord server owner — can add or remove developers, and the owner password is required either way. They also receive the bot’s Manager role in Discord, so manager-gated bot commands (like /botconfig) work for them too — no bot changes needed. Removing a developer removes that role again.</p>
+      <p className="text-zinc-500 text-xs mt-1">A developer gets the same website access as you: locking/unlocking the site and modules here, Bot Control, and every staff page. Only you - the Discord server owner - can add or remove developers, and the owner password is required either way. They also receive the bot’s Manager role in Discord, so manager-gated bot commands (like /botconfig) work for them too - no bot changes needed. Removing a developer removes that role again.</p>
       <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-2 mt-4">
         <input value={discordId} onChange={(e) => setDiscordId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} placeholder="Discord user ID" inputMode="numeric" className={`${inputCls} font-mono`} />
         <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" placeholder="Owner password" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
@@ -102,7 +102,7 @@ function DevelopersSection() {
       </div>
       <div className="mt-4 space-y-1.5">
         {list.length === 0 ? (
-          <p className="text-zinc-500 text-sm italic">No developers granted yet — only you have full access.</p>
+          <p className="text-zinc-500 text-sm italic">No developers granted yet - only you have full access.</p>
         ) : list.map((d) => (
           <div key={d.discordId} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
             <span className="text-sm text-zinc-100 font-bold">{d.username || "Unknown user"}{d.globalName && d.globalName !== d.username ? <span className="text-zinc-500 font-semibold"> ({d.globalName})</span> : null}</span>
@@ -136,10 +136,10 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
       const r = await apiFetch("/api/admin/webcontrol", { method: "PATCH", body: JSON.stringify(body) });
       const d = await r.json();
       if (d.error) throw new Error(d.error);
-      // Never claim success the server didn't actually apply — verify the
+      // Never claim success the server didn't actually apply - verify the
       // returned state matches what was asked for before toasting.
       if (body.siteLocked !== undefined && d.siteLocked !== body.siteLocked) {
-        throw new Error(`The website is still ${d.siteLocked ? "locked" : "unlocked"} — the change didn't take effect. Please try again.`);
+        throw new Error(`The website is still ${d.siteLocked ? "locked" : "unlocked"} - the change didn't take effect. Please try again.`);
       }
       if (Array.isArray(body.lockedModules)) {
         const got = d.lockedModules || [];
@@ -168,7 +168,7 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
         confirmText: "Lock website",
       });
       if (!ok) return;
-      patch({ siteLocked: true }, "Website locked — only you can access it now.");
+      patch({ siteLocked: true }, "Website locked - only you can access it now.");
     } else {
       patch({ siteLocked: false }, "Website unlocked.");
     }
@@ -182,7 +182,7 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
   };
 
   if (!state) {
-    return <div className={`${CARD} text-center py-10`}><RefreshCw className="w-6 h-6 text-rose-400 animate-spin mx-auto" /><p className="text-zinc-500 text-sm mt-3">Loading Web Control…</p></div>;
+    return <div className={`${CARD} text-center py-10`}><RefreshCw className="w-6 h-6 text-rose-400 animate-spin mx-auto" /><p className="text-zinc-500 text-sm mt-3">Loading Web Control...</p></div>;
   }
 
   const history = [...(state.history || [])].reverse();
@@ -200,15 +200,15 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
             <h3 className="text-white font-bold text-base flex items-center gap-2 flex-wrap">
               Website access
               <span className={`text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border ${state.siteLocked ? "bg-red-500/15 text-red-300 border-red-500/30" : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"}`}>
-                {state.siteLocked ? "Locked — owner only" : "Open"}
+                {state.siteLocked ? "Locked - owner only" : "Open"}
               </span>
             </h3>
             <p className="text-zinc-400 text-sm mt-1">
               {state.siteLocked
                 ? "The website is locked. Nobody except you (the server owner) can access any page or API right now."
-                : "Lock the entire website so nobody except you (the server owner) can access it — every page and API returns a lock screen for everyone else."}
+                : "Lock the entire website so nobody except you (the server owner) can access it - every page and API returns a lock screen for everyone else."}
             </p>
-            {last && <p className="text-zinc-500 text-xs mt-2">Last change: {last.detail} — by {last.byName || last.by} · {new Date(last.at).toLocaleString()}</p>}
+            {last && <p className="text-zinc-500 text-xs mt-2">Last change: {last.detail} - by {last.byName || last.by} · {new Date(last.at).toLocaleString()}</p>}
           </div>
           <div className="flex items-center gap-3 shrink-0">
             <span className="text-xs font-bold text-zinc-300">{state.siteLocked ? "LOCKED" : "UNLOCKED"}</span>
@@ -236,7 +236,7 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
             );
           })}
         </div>
-        {state.siteLocked && <p className="text-zinc-500 text-xs mt-3">Module locks are paused while the whole website is locked — unlock the site to change them.</p>}
+        {state.siteLocked && <p className="text-zinc-500 text-xs mt-3">Module locks are paused while the whole website is locked - unlock the site to change them.</p>}
       </div>
 
       {/* Audit history */}

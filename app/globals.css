@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Accent palette vars — Tailwind `rose` utilities resolve through these
+/* Accent palette vars - Tailwind `rose` utilities resolve through these
    (see tailwind.config.js). `html[data-accent]` swaps the whole palette. */
 :root {
   --rose-50: 255 241 242; --rose-100: 255 228 230; --rose-200: 254 205 211;
@@ -84,7 +84,7 @@ textarea {
 /* NOTE: no `forwards` fill on purpose. A retained `transform: translateY(0)`
    on an ancestor turns it into the containing block for fixed descendants,
    which made modal backdrops (fixed inset-0) only cover part of the page
-   instead of the whole viewport — the "half-page blur" bug. */
+   instead of the whole viewport - the "half-page blur" bug. */
 .animate-fade-in {
   animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }

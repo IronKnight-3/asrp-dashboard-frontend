@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
-const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-";
 const BADGE = {
   approved: "bg-emerald-500/10 text-emerald-300 border-emerald-500/25",
   denied: "bg-rose-500/10 text-rose-300 border-rose-500/25",
@@ -33,7 +33,7 @@ function ResultCard({ title, icon: Icon, res, emptyText }) {
         : (
           <div className="space-y-2 text-sm">
             <p className="flex items-center justify-between gap-3 flex-wrap">
-              <span className="text-zinc-400">{TYPE_LABELS[res.type] || res.type || "—"}</span>
+              <span className="text-zinc-400">{TYPE_LABELS[res.type] || res.type || "-"}</span>
               <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md border ${BADGE[res.decision || res.status] || BADGE[res.status] || BADGE.pending}`}>{res.decision || res.status}</span>
             </p>
             {res.submittedAt && <p className="text-zinc-500 text-xs">Submitted {fmtD(res.submittedAt)}</p>}
@@ -59,7 +59,7 @@ export default function TrackPage() {
 
   const lookup = async (kind) => {
     const id = discordId.trim();
-    if (!/^\d{17,20}$/.test(id)) { notify("Enter a valid Discord User ID (17–20 digits).", "error"); return; }
+    if (!/^\d{17,20}$/.test(id)) { notify("Enter a valid Discord User ID (17-20 digits).", "error"); return; }
     setBusy(kind);
     try {
       const r = await apiFetch(`/api/track/${kind}?discordId=${encodeURIComponent(id)}`);
@@ -81,8 +81,8 @@ export default function TrackPage() {
         <label className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Discord User ID</label>
         <input className={`${INPUT} mt-2`} inputMode="numeric" placeholder="e.g. 123456789012345678" value={discordId} onChange={(e) => setDiscordId(e.target.value)} />
         <div className="flex gap-2 mt-4 flex-wrap">
-          <button disabled={busy === "application"} onClick={() => lookup("application")} className="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center gap-2"><FileText className="w-4 h-4" /> {busy === "application" ? "Checking…" : "Check application"}</button>
-          <button disabled={busy === "appeal"} onClick={() => lookup("appeal")} className="bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center gap-2"><Gavel className="w-4 h-4" /> {busy === "appeal" ? "Checking…" : "Check appeal"}</button>
+          <button disabled={busy === "application"} onClick={() => lookup("application")} className="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center gap-2"><FileText className="w-4 h-4" /> {busy === "application" ? "Checking..." : "Check application"}</button>
+          <button disabled={busy === "appeal"} onClick={() => lookup("appeal")} className="bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center gap-2"><Gavel className="w-4 h-4" /> {busy === "appeal" ? "Checking..." : "Check appeal"}</button>
         </div>
       </div>
 

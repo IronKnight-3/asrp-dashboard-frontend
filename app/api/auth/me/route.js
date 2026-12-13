@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 // Returns { user, role, ...flags }. The credential sent to the API is our
 // own aksrp_session JWT (GET /api/me/role verifies it and re-resolves the
-// role fresh) — legacy `discord_token` cookies are exchanged + replaced
+// role fresh) - legacy `discord_token` cookies are exchanged + replaced
 // on first use after this deploy, then deleted.
 export async function GET(request) {
   const userCookie = request.cookies.get('discord_user');
@@ -72,7 +72,7 @@ export async function GET(request) {
         }
       }
     } catch {
-      role = null; // API unreachable — pages still gate server-side via the API
+      role = null; // API unreachable - pages still gate server-side via the API
     }
   }
 

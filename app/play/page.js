@@ -11,12 +11,12 @@ import { isMemberRole } from "@/lib/roles";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
 function fmtUptime(sec) {
-  if (typeof sec !== "number") return "—";
+  if (typeof sec !== "number") return "-";
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-// Community-facing page (Discord Member role — staff can view it too):
+// Community-facing page (Discord Member role - staff can view it too):
 // live ER:LC session status, quick-join link, a bit about the server, and
 // a timezone submission used to evaluate the best session times.
 export default function PlayPage() {
@@ -99,7 +99,7 @@ export default function PlayPage() {
       if (d && !d.error) {
         setSavedTz(form.timezone);
         setEditingTz(false);
-        notify("Timezone saved — thanks! You're helping us pick the best session times.", "success");
+        notify("Timezone saved - thanks! You're helping us pick the best session times.", "success");
       } else {
         notify(d?.error || "Failed to save timezone", "error");
       }
@@ -131,10 +131,10 @@ export default function PlayPage() {
   }
 
   const stats = [
-    { icon: Users, label: "Players", value: status ? `${status.players}/${status.maxPlayers}` : "—" },
-    { icon: Clock, label: "In Queue", value: status ? `${status.queue}` : "—" },
-    { icon: Shield, label: "Staff In-Game", value: status ? `${status.staffInGame}` : "—" },
-    { icon: UserCheck, label: "Staff On Duty", value: status ? `${status.staffOnDuty}${status.staffOnBreak ? ` (+${status.staffOnBreak} on break)` : ""}` : "—" },
+    { icon: Users, label: "Players", value: status ? `${status.players}/${status.maxPlayers}` : "-" },
+    { icon: Clock, label: "In Queue", value: status ? `${status.queue}` : "-" },
+    { icon: Shield, label: "Staff In-Game", value: status ? `${status.staffInGame}` : "-" },
+    { icon: UserCheck, label: "Staff On Duty", value: status ? `${status.staffOnDuty}${status.staffOnBreak ? ` (+${status.staffOnBreak} on break)` : ""}` : "-" },
   ];
 
   return (
@@ -150,12 +150,12 @@ export default function PlayPage() {
               </span>
               Arkansas State Roleplay
             </h1>
-            <p className="text-zinc-400 mt-2 text-sm">Our private ER:LC server — check if a session is running and jump in.</p>
+            <p className="text-zinc-400 mt-2 text-sm">Our private ER:LC server - check if a session is running and jump in.</p>
           </div>
           <div className="flex items-center gap-2">
             <span className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest border flex items-center gap-2 ${online ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>
               <span className={`w-2 h-2 rounded-full ${online ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
-              {loading && !status ? "Checking…" : online ? "Session Online" : "No Session"}
+              {loading && !status ? "Checking..." : online ? "Session Online" : "No Session"}
             </span>
             <button onClick={() => { setLoading(true); load(); loadSys(); }} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white p-2 rounded-lg transition-all active:scale-[0.95]" title="Refresh status">
               <RefreshCw className="w-4 h-4" />
@@ -188,25 +188,25 @@ export default function PlayPage() {
             </a>
           ) : (
             <span className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-white/5 text-zinc-500 border border-white/10">
-              <Gamepad2 className="w-4 h-4" /> Checking status…
+              <Gamepad2 className="w-4 h-4" /> Checking status...
             </span>
           )}
           {online && status?.joinCode && (
             <span className="inline-flex items-center gap-2 text-sm text-zinc-400">
               <KeyRound className="w-4 h-4 text-zinc-500" /> Join code <span className="font-mono font-bold text-rose-300 tracking-wider">{status.joinCode}</span>
-              <button onClick={async () => { try { await navigator.clipboard.writeText(String(status.joinCode)); notify("Join code copied.", "success"); } catch { notify("Copy failed — select the code and copy it manually.", "error"); } }} className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition-all active:scale-95 cursor-pointer" title="Copy join code"><Copy className="w-3.5 h-3.5" /> Copy</button>
+              <button onClick={async () => { try { await navigator.clipboard.writeText(String(status.joinCode)); notify("Join code copied.", "success"); } catch { notify("Copy failed - select the code and copy it manually.", "error"); } }} className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition-all active:scale-95 cursor-pointer" title="Copy join code"><Copy className="w-3.5 h-3.5" /> Copy</button>
             </span>
           )}
-          {!online && status && <span className="text-zinc-500 text-sm">Sessions are announced in Discord — when one starts, this page shows it live.</span>}
+          {!online && status && <span className="text-zinc-500 text-sm">Sessions are announced in Discord - when one starts, this page shows it live.</span>}
         </div>
       </div>
 
       {/* How to join + quick links */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {[
-          { n: 1, title: "Get verified in Discord", body: "Use the verification flow in the AKSRP Discord so your Roblox account is linked — unverified players can't get the Member role." },
+          { n: 1, title: "Get verified in Discord", body: "Use the verification flow in the AKSRP Discord so your Roblox account is linked - unverified players can't get the Member role." },
           { n: 2, title: "Join the session", body: online ? "Hit Quick Join above, or open ER:LC → Servers → paste the join code. A session is running right now." : "Sessions are announced in Discord. When one's live, the Quick Join button and code appear at the top of this page." },
-          { n: 3, title: "Play fair, RP hard", body: "Read the server rules in Discord first, pick a realistic character, and ask in-game staff if you're unsure — good RP makes the session." },
+          { n: 3, title: "Play fair, RP hard", body: "Read the server rules in Discord first, pick a realistic character, and ask in-game staff if you're unsure - good RP makes the session." },
         ].map((s) => (
           <div key={s.n} className="card p-4 flex items-start gap-3">
             <span className="w-7 h-7 rounded-full bg-rose-600/20 border border-rose-500/40 text-rose-300 font-extrabold text-sm flex items-center justify-center shrink-0">{s.n}</span>
@@ -226,7 +226,7 @@ export default function PlayPage() {
       {/* Player history (last 24h) */}
       <div className="card p-6">
         <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
-          <h2 className="text-white font-bold flex items-center gap-2"><TrendingUp className="w-5 h-5 text-rose-400" /> Players — last 24 hours</h2>
+          <h2 className="text-white font-bold flex items-center gap-2"><TrendingUp className="w-5 h-5 text-rose-400" /> Players - last 24 hours</h2>
           {history && <p className="text-zinc-500 text-xs">Online <span className="text-zinc-200 font-bold">{history.onlinePct}%</span> of the time · Avg <span className="text-zinc-200 font-bold">{history.avgPlayers}</span> players · Peak <span className="text-zinc-200 font-bold">{(history.samples || []).reduce((m, s) => Math.max(m, s.players || 0), 0)}</span></p>}
         </div>
         {history && (history.samples || []).length >= 2 ? (() => {
@@ -239,7 +239,7 @@ export default function PlayPage() {
               <polyline points={pts} fill="none" stroke="#f43f5e" strokeWidth="2" vectorEffect="non-scaling-stroke" />
             </svg>
           );
-        })() : <p className="text-zinc-500 text-sm italic mt-3">{history ? "Not enough history yet — check back after the next session." : "Loading player history…"}</p>}
+        })() : <p className="text-zinc-500 text-sm italic mt-3">{history ? "Not enough history yet - check back after the next session." : "Loading player history..."}</p>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
@@ -248,14 +248,14 @@ export default function PlayPage() {
           <h2 className="text-white font-bold flex items-center gap-2 mb-3"><Shield className="w-5 h-5 text-rose-400" /> About the server</h2>
           <div className="text-zinc-400 text-sm leading-relaxed space-y-3">
             <p>
-              AKSRP hosts regular roleplay sessions on a private ER:LC server — emergency services, law enforcement and civilian scenes run by our staff team.
+              AKSRP hosts regular roleplay sessions on a private ER:LC server - emergency services, law enforcement and civilian scenes run by our staff team.
             </p>
             <p>
               When a session is online you can quick-join straight from here. The queue and player count update live, and staff are usually in-game during sessions to help with scenes and keep everything fair.
             </p>
             <p className="flex items-start gap-2">
               <Coffee className="w-4 h-4 mt-0.5 shrink-0 text-zinc-500" />
-              <span>New here? Read the rules in Discord before joining, and pick a realistic character — good RP makes the session for everyone.</span>
+              <span>New here? Read the rules in Discord before joining, and pick a realistic character - good RP makes the session for everyone.</span>
             </p>
           </div>
         </div>
@@ -266,7 +266,7 @@ export default function PlayPage() {
           <div className="flex gap-2.5 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3.5 py-3 mb-4 text-[12px] leading-relaxed text-amber-200/90">
             <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
             <p>
-              <span className="font-bold">Where does this go?</span> Your timezone and usual active hours are saved and used to evaluate the best session times for AKSRP, so sessions are scheduled when the most people can attend. They&apos;re only visible to AKSRP management in the dashboard — never posted publicly with your name attached.
+              <span className="font-bold">Where does this go?</span> Your timezone and usual active hours are saved and used to evaluate the best session times for AKSRP, so sessions are scheduled when the most people can attend. They&apos;re only visible to AKSRP management in the dashboard - never posted publicly with your name attached.
             </p>
           </div>
           <div className="space-y-4">
@@ -293,7 +293,7 @@ export default function PlayPage() {
                 </select>
               </div>
               <div>
-                <label className="text-zinc-400 text-xs font-bold block mb-2">…until</label>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">...until</label>
                 <select value={form.activeEnd} onChange={(e) => setForm({ ...form, activeEnd: Number(e.target.value) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 
                   {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
                 </select>
@@ -314,7 +314,7 @@ export default function PlayPage() {
                 </div>
               ) : (
                 <button onClick={saveTimezone} disabled={saving || !form.timezone} className="inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-rose-900/30 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
-                  <Globe className="w-4 h-4" /> {saving ? "Saving…" : "Save timezone"}
+                  <Globe className="w-4 h-4" /> {saving ? "Saving..." : "Save timezone"}
                 </button>
               )}
             </div>
@@ -322,14 +322,14 @@ export default function PlayPage() {
         </div>
       </div>
 
-      {/* System status — same service as the public /status page, in-flow here */}
+      {/* System status - same service as the public /status page, in-flow here */}
       <div className="card p-6">
         <h2 className="text-white font-bold flex items-center gap-2 mb-1"><Activity className="w-5 h-5 text-rose-400" /> System status</h2>
         <p className="text-zinc-500 text-xs mb-4">Dashboard + database health{sys?.at ? ` · checked ${new Date(sys.at).toLocaleString()}` : ""} · auto-refreshes every 30 seconds.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
             <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Server className="w-3.5 h-3.5" /> Dashboard API</p>
-            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys ? "text-emerald-400" : sysChecked ? "text-rose-400" : "text-zinc-400"}`}>{sys ? "Online" : sysChecked ? "Unreachable" : "Checking…"}</p>
+            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys ? "text-emerald-400" : sysChecked ? "text-rose-400" : "text-zinc-400"}`}>{sys ? "Online" : sysChecked ? "Unreachable" : "Checking..."}</p>
           </div>
           <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
             <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> API uptime</p>
@@ -337,11 +337,11 @@ export default function PlayPage() {
           </div>
           <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
             <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Database className="w-3.5 h-3.5" /> Database</p>
-            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys?.mongoConnected ? "text-emerald-400" : sys ? "text-rose-400" : "text-zinc-400"}`}>{sys ? (sys.mongoConnected ? "Connected" : "Disconnected") : "—"}</p>
+            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys?.mongoConnected ? "text-emerald-400" : sys ? "text-rose-400" : "text-zinc-400"}`}>{sys ? (sys.mongoConnected ? "Connected" : "Disconnected") : "-"}</p>
           </div>
           <div className="bg-black/40 border border-white/5 p-4 rounded-xl min-w-0">
             <p className="text-zinc-500 text-[10px] uppercase font-bold flex items-center gap-1.5"><Gamepad2 className="w-3.5 h-3.5" /> ER:LC server</p>
-            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys?.erlc ? "text-emerald-400" : "text-zinc-400"}`} title={sys?.erlc?.name || ""}>{sys?.erlc?.name || (sys ? "Offline / no session" : "—")}</p>
+            <p className={`text-sm font-extrabold mt-1.5 truncate ${sys?.erlc ? "text-emerald-400" : "text-zinc-400"}`} title={sys?.erlc?.name || ""}>{sys?.erlc?.name || (sys ? "Offline / no session" : "-")}</p>
           </div>
         </div>
       </div>

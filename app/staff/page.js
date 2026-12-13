@@ -10,10 +10,10 @@ import { isHighRank } from "@/lib/roles";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
-// Official ER:LC postals map (api.erlc.gg, 5355x5355 — same backdrop as the
+// Official ER:LC postals map (api.erlc.gg, 5355x5355 - same backdrop as the
 // CAD live map) + coord transform for the Players In-Game live-location
 // popup. LocationX/LocationZ are absolute pixels on that image (origin
-// top-left), not centred ±2677.5 — see cad/page.js.
+// top-left), not centred ±2677.5 - see cad/page.js.
 const ERLC_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "https://api.erlc.gg/maps/fall_postals.png";
 const ERLC_MAP_SIZE = 5355;
 const playerXY = (p) => ({
@@ -37,7 +37,7 @@ export default function StaffPage() {
   const [playerSearch, setPlayerSearch] = useState("");
   const [quota, setQuota] = useState(null);
   const [playerMenu, setPlayerMenu] = useState(null);
-  const [locPlayer, setLocPlayer] = useState(null); // { name, rid } — live-location popup target
+  const [locPlayer, setLocPlayer] = useState(null); // { name, rid } - live-location popup target
   const [locData, setLocData] = useState(null); // { player, lastPlayer, others, at, online }
   const [locImgOk, setLocImgOk] = useState(true);
   const [appealOpen, setAppealOpen] = useState(false);
@@ -56,7 +56,7 @@ export default function StaffPage() {
     try {
       const r = await apiFetch("/api/staff/infraction-appeals", { method: "POST", body: JSON.stringify({ infractionId: appealForm.infractionId, reason: appealForm.reason }) });
       const d = await r.json();
-      if (d.success) { notify("Appeal submitted — Management will review it.", "success"); setAppealForm({ infractionId: "", reason: "" }); loadAppeals(); }
+      if (d.success) { notify("Appeal submitted - Management will review it.", "success"); setAppealForm({ infractionId: "", reason: "" }); loadAppeals(); }
       else notify(d.error || "Could not submit appeal", "error");
     } catch (e) { notify(e.message, "error"); }
     finally { setAppealBusy(false); }
@@ -169,7 +169,7 @@ export default function StaffPage() {
     try {
       const r = await apiFetch(`/api/watchdog/${alert._id}/action`, { method: "POST", body: JSON.stringify({ action }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { notify(d.error || "Couldn’t do that — alert left pending.", "error"); setWatchdogBusy(null); return; }
+      if (!r.ok) { notify(d.error || "Couldn’t do that - alert left pending.", "error"); setWatchdogBusy(null); return; }
       setWatchdogAlerts((list) => list.filter((a) => a._id !== alert._id));
       notify(action === "dismiss" ? "Watchdog alert dismissed." : `${alert.targetUsername} ${past} via watchdog alert.`);
     } catch { notify("Watchdog action failed.", "error"); }
@@ -185,7 +185,7 @@ export default function StaffPage() {
       const res = await apiFetch(`/api/staff/player-reports/${reportDialog.report._id}/${mode}`, { method: "POST", body: JSON.stringify(body) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
-        notify(mode === "approve" ? "Report approved — punishment applied and submitter notified." : "Report denied — submitter notified.");
+        notify(mode === "approve" ? "Report approved - punishment applied and submitter notified." : "Report denied - submitter notified.");
         setReportDialog(null); fetchReports(); fetchLogs();
       } else notify(d.error || "Action failed", "error");
     } catch (err) { notify(err.message, "error"); }
@@ -198,7 +198,7 @@ export default function StaffPage() {
     setPlayers(list);
     setPlayersOnline(d.isOnline !== false);
     setPlayersError(d.error || null);
-    // Avatars (p.avatarUrl) are resolved by the API server-side —
+    // Avatars (p.avatarUrl) are resolved by the API server-side -
     // thumbnails.roblox.com sends no CORS headers, so the old browser-
     // side fetch always failed silently and rows showed letter tiles.
   }).catch(() => {});
@@ -232,7 +232,7 @@ export default function StaffPage() {
     try {
       const res = await apiFetch(`/api/staff/shift/${a}`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (a === "end" && d.remainingOpen > 0) notify("Shift still shows open after ending — give it a moment and refresh; if it persists, use Administration → force-end.", "error");
+      if (a === "end" && d.remainingOpen > 0) notify("Shift still shows open after ending - give it a moment and refresh; if it persists, use Administration → force-end.", "error");
     }
     catch (err) { notify(err.message, "error"); }
     finally { await fetchShift(); fetchDuty(); fetchQuota(); setLoading(false); }
@@ -288,7 +288,7 @@ export default function StaffPage() {
     setLoading(true);
     try {
       const res = await apiFetch(`/api/erlc/punishments/${editingLog._id}`, {
-        // Reason only — never force status:'active' (that would silently
+        // Reason only - never force status:'active' (that would silently
         // activate a pending BOLO when its reason is edited).
         method: 'PATCH', body: JSON.stringify({ reason: editReason })
       });
@@ -305,7 +305,7 @@ export default function StaffPage() {
       title: "Void this punishment?",
       message: isActiveBan
         ? `This cannot be undone. The record will be permanently voided AND ${who} will be unbanned in ER:LC.`
-        : "This cannot be undone — the record will be permanently voided.",
+        : "This cannot be undone - the record will be permanently voided.",
       confirmText: isActiveBan ? "Void & unban" : "Void",
       danger: true,
     }))) return;
@@ -315,8 +315,8 @@ export default function StaffPage() {
       const data = await res.json();
       if (data.success) {
         fetchLogs();
-        if (data.unbanned) notify(`Punishment voided — ${who} unbanned in ER:LC.`, "success");
-        else if (data.otherActiveBan) notify(`Punishment voided — ${who} stays banned: another active ban remains.`);
+        if (data.unbanned) notify(`Punishment voided - ${who} unbanned in ER:LC.`, "success");
+        else if (data.otherActiveBan) notify(`Punishment voided - ${who} stays banned: another active ban remains.`);
         else if (data.unbanError) notify(`Punishment voided, but the ER:LC unban failed: ${data.unbanError}`, "error");
         else notify("Punishment voided.");
       } else notify(data.error, "error");
@@ -356,7 +356,7 @@ export default function StaffPage() {
       </div>
 
       {showHandbook ? (
-        <HandbookSection area="staff" heading="Staff Handbook" description="Staff handbooks — created and edited by Administration, readable by all staff." flush />
+        <HandbookSection area="staff" heading="Staff Handbook" description="Staff handbooks - created and edited by Administration, readable by all staff." flush />
       ) : (
       <>
       <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr_340px] gap-6 items-start">
@@ -410,7 +410,7 @@ export default function StaffPage() {
               {quota.exempt || quota.onLoa ? (
                 <>
                   <div className="h-3 rounded-full bg-zinc-800 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: "100%" }} /></div>
-                  <p className="text-emerald-300 text-sm font-bold mt-2.5">{quota.onLoa ? "On LOA — quota paused" : "Quota exempt"}</p>
+                  <p className="text-emerald-300 text-sm font-bold mt-2.5">{quota.onLoa ? "On LOA - quota paused" : "Quota exempt"}</p>
                   <p className="text-zinc-500 text-[11px] mt-0.5">{fmtDur(quota.workedMinutes)} worked this week</p>
                 </>
               ) : (
@@ -471,22 +471,22 @@ export default function StaffPage() {
                       <h3 className="text-white text-lg font-bold">Appeal an infraction</h3>
                       <button onClick={() => setAppealOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
                     </div>
-                    <p className="text-zinc-500 text-xs leading-relaxed mb-4">Pick one of your infractions and explain why it should be lifted. Appeals open <b className="text-zinc-300">{appealData?.appealMinDays === 0 ? "immediately" : `${appealData?.appealMinDays ?? 14} day${(appealData?.appealMinDays ?? 14) === 1 ? "" : "s"} after`}</b> the infraction was issued and go to Management — approving lifts it, denying leaves it as-is.</p>
-                    {!appealData ? <p className="text-zinc-500 text-sm italic">Loading your infractions…</p> : (<>
+                    <p className="text-zinc-500 text-xs leading-relaxed mb-4">Pick one of your infractions and explain why it should be lifted. Appeals open <b className="text-zinc-300">{appealData?.appealMinDays === 0 ? "immediately" : `${appealData?.appealMinDays ?? 14} day${(appealData?.appealMinDays ?? 14) === 1 ? "" : "s"} after`}</b> the infraction was issued and go to Management - approving lifts it, denying leaves it as-is.</p>
+                    {!appealData ? <p className="text-zinc-500 text-sm italic">Loading your infractions...</p> : (<>
                       <label className="text-zinc-400 text-xs font-bold block mb-2">Infraction</label>
                       {appealData.infractions.length === 0 ? <p className="text-zinc-500 text-sm italic mb-4">You have no active infractions to appeal.</p> : (
                         <select value={appealForm.infractionId} onChange={(e) => setAppealForm({ ...appealForm, infractionId: e.target.value })} className={`${INPUT} mb-4`}>
-                          <option value="">Choose an infraction…</option>
+                          <option value="">Choose an infraction...</option>
                           {appealData.infractions.map((i) => (
                             <option key={i._id} value={i._id} disabled={!i.eligible}>
-                              Case #{i.caseNumber} — {i.typeLabel}{i.eligible ? "" : ` (appealable from ${i.eligibleAt ? new Date(i.eligibleAt).toLocaleDateString() : "soon"})`}
+                              Case #{i.caseNumber} - {i.typeLabel}{i.eligible ? "" : ` (appealable from ${i.eligibleAt ? new Date(i.eligibleAt).toLocaleDateString() : "soon"})`}
                             </option>
                           ))}
                         </select>
                       )}
                       <label className="text-zinc-400 text-xs font-bold block mb-2">Why should this be appealed?</label>
-                      <textarea value={appealForm.reason} onChange={(e) => setAppealForm({ ...appealForm, reason: e.target.value })} rows={4} placeholder="Explain the circumstances — what happened, what's changed since, why it should be lifted…" className={`${INPUT} mb-4`} />
-                      <button disabled={appealBusy || !appealForm.infractionId || appealForm.reason.trim().length < 10} onClick={submitAppeal} className="w-full bg-amber-600 hover:bg-amber-500 text-white py-3 rounded-xl font-bold transition-all disabled:opacity-40">{appealBusy ? "Submitting…" : "Submit appeal to Management"}</button>
+                      <textarea value={appealForm.reason} onChange={(e) => setAppealForm({ ...appealForm, reason: e.target.value })} rows={4} placeholder="Explain the circumstances - what happened, what's changed since, why it should be lifted..." className={`${INPUT} mb-4`} />
+                      <button disabled={appealBusy || !appealForm.infractionId || appealForm.reason.trim().length < 10} onClick={submitAppeal} className="w-full bg-amber-600 hover:bg-amber-500 text-white py-3 rounded-xl font-bold transition-all disabled:opacity-40">{appealBusy ? "Submitting..." : "Submit appeal to Management"}</button>
                       {appealData.appeals.length > 0 && (
                         <div className="mt-6">
                           <p className="text-zinc-400 text-xs font-bold uppercase tracking-widest mb-3">Your appeals</p>
@@ -600,7 +600,7 @@ export default function StaffPage() {
             </div>
           )}
 
-          {/* Watchdog Alerts (bot watchdog queue — RDM + inappropriate-avatar flags) */}
+          {/* Watchdog Alerts (bot watchdog queue - RDM + inappropriate-avatar flags) */}
           <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold text-white flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-rose-400" /> Watchdog Alerts <span className="text-zinc-500 font-normal">({watchdogAlerts.length} pending)</span></h2>
@@ -683,7 +683,7 @@ export default function StaffPage() {
               <>
                 <div className="relative mb-3">
                   <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
-                  <input value={playerSearch} onChange={(e) => setPlayerSearch(e.target.value)} placeholder="Filter players…" className="w-full bg-[#09090b] border border-zinc-800 rounded-xl pl-9 pr-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 transition-colors placeholder:text-zinc-600" />
+                  <input value={playerSearch} onChange={(e) => setPlayerSearch(e.target.value)} placeholder="Filter players..." className="w-full bg-[#09090b] border border-zinc-800 rounded-xl pl-9 pr-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 transition-colors placeholder:text-zinc-600" />
                 </div>
                 <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
                   {players.filter((p) => !(playerSearch.trim()) || String(p.username || p.player || p.name || "").toLowerCase().includes(playerSearch.trim().toLowerCase())).map((p, idx) => {
@@ -799,7 +799,7 @@ export default function StaffPage() {
                 <div className="min-w-0">
                   <h3 className="text-white font-bold text-lg flex items-center gap-2 truncate"><MapPin className="w-5 h-5 text-sky-400 shrink-0" /> {locPlayer.name}</h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    {cur ? <>Live · synced every 15s{locData?.at ? ` · last synced ${new Date(locData.at).toLocaleTimeString()}` : ""}</> : locData?.online === false ? "ER:LC server offline — no live position." : "No longer in-game — showing last known position."}
+                    {cur ? <>Live · synced every 15s{locData?.at ? ` · last synced ${new Date(locData.at).toLocaleTimeString()}` : ""}</> : locData?.online === false ? "ER:LC server offline - no live position." : "No longer in-game - showing last known position."}
                     {place ? <> · {place}</> : null}
                     {shown?.team ? <> · {shown.team}</> : null}
                     {Number(shown?.wantedStars || 0) > 0 ? <> · <span className="text-red-300 font-bold">{shown.wantedStars} wanted star{Number(shown.wantedStars) === 1 ? "" : "s"}</span></> : null}
@@ -863,7 +863,7 @@ export default function StaffPage() {
             <div className="flex gap-3 mt-6">
               <button type="button" onClick={() => setPunishTarget(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
               <button type="submit" disabled={loading} className="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer">
-                <Gavel className="w-4 h-4" /> {loading ? "Punishing…" : "Punish"}
+                <Gavel className="w-4 h-4" /> {loading ? "Punishing..." : "Punish"}
               </button>
             </div>
           </form>
@@ -887,7 +887,7 @@ export default function StaffPage() {
                       <button type="button" key={t} onClick={() => setReportForm({ ...reportForm, punishmentType: t })} className={`px-2 py-2 rounded-lg font-bold text-xs transition-all capitalize cursor-pointer ${reportForm.punishmentType === t ? "bg-rose-600 text-white shadow-lg shadow-rose-900/30" : "bg-white/5 text-zinc-400 hover:text-white border border-white/5"}`}>{t}</button>
                     ))}
                   </div>
-                  {reportForm.punishmentType === "ban" && <p className="text-amber-400 text-[11px] mt-2">Ban approvals need Administration+ — the server will reject it otherwise.</p>}
+                  {reportForm.punishmentType === "ban" && <p className="text-amber-400 text-[11px] mt-2">Ban approvals need Administration+ - the server will reject it otherwise.</p>}
                   {reportForm.punishmentType === "bolo" && <p className="text-zinc-500 text-[11px] mt-2">Creates a pending BOLO for management approval, like the bot.</p>}
                 </div>
               )}
@@ -899,7 +899,7 @@ export default function StaffPage() {
             <div className="flex gap-3 mt-6">
               <button type="button" onClick={() => setReportDialog(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
               <button type="submit" disabled={loading} className={`flex-1 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer ${reportDialog.mode === "approve" ? "bg-emerald-600 hover:bg-emerald-500" : "bg-rose-600 hover:bg-rose-500"}`}>
-                {loading ? "Working…" : reportDialog.mode === "approve" ? "Approve report" : "Deny report"}
+                {loading ? "Working..." : reportDialog.mode === "approve" ? "Approve report" : "Deny report"}
               </button>
             </div>
           </form>

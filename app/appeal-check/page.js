@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Search, Scale, CheckCircle2, XCircle, Hourglass, ArrowLeft, Gavel } from "lucide-react";
 import Link from "next/link";
 
-// Public appeal/application status lookup — no login required. Enter
+// Public appeal/application status lookup - no login required. Enter
 // your Discord User ID to see recent applications and appeals with
 // their current status (GET /api/public/appeal-check).
 const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
@@ -24,14 +24,14 @@ export default function AppealCheckPage() {
 
   const check = async () => {
     const id = q.trim();
-    if (!/^\d{17,20}$/.test(id)) { setError("Enter a valid Discord User ID (17–20 digits). You can copy it from Discord settings → Advanced → Developer Mode."); return; }
+    if (!/^\d{17,20}$/.test(id)) { setError("Enter a valid Discord User ID (17-20 digits). You can copy it from Discord settings → Advanced → Developer Mode."); return; }
     setLoading(true); setError(""); setResult(null);
     try {
       const r = await fetch(`${API}/api/public/appeal-check?discordId=${encodeURIComponent(id)}`);
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error || "Lookup failed — please try again.");
+      if (!r.ok) throw new Error(d.error || "Lookup failed - please try again.");
       setResult(d);
-    } catch (e) { setError(e.message || "Lookup failed — please try again."); }
+    } catch (e) { setError(e.message || "Lookup failed - please try again."); }
     finally { setLoading(false); }
   };
 
@@ -49,7 +49,7 @@ export default function AppealCheckPage() {
           <div className="flex gap-2">
             <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter") check(); }} placeholder="Your Discord User ID" inputMode="numeric" className={INPUT} />
             <button onClick={check} disabled={loading} className="shrink-0 inline-flex items-center gap-1.5 font-bold bg-rose-600 hover:bg-rose-500 text-white px-4 rounded-xl text-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer">
-              <Search className="w-4 h-4" /> {loading ? "…" : "Check"}
+              <Search className="w-4 h-4" /> {loading ? "..." : "Check"}
             </button>
           </div>
           {error && <p className="text-rose-400 text-sm">{error}</p>}
@@ -71,7 +71,7 @@ export default function AppealCheckPage() {
                           <StatusChip status={a.decision || a.status} />
                         </div>
                         <p className="text-zinc-500 text-xs mt-1">
-                          Submitted {a.submittedAt ? new Date(a.submittedAt).toLocaleString() : "—"}
+                          Submitted {a.submittedAt ? new Date(a.submittedAt).toLocaleString() : "-"}
                           {a.reviewedAt ? ` · Reviewed ${new Date(a.reviewedAt).toLocaleString()}` : " · Not reviewed yet"}
                         </p>
                         {a.reviewReason && <p className="text-zinc-300 text-sm mt-1.5">{a.reviewReason}</p>}
@@ -91,7 +91,7 @@ export default function AppealCheckPage() {
                           <StatusChip status={a.status} />
                         </div>
                         <p className="text-zinc-500 text-xs mt-1">
-                          Submitted {a.createdAt ? new Date(a.createdAt).toLocaleString() : "—"}
+                          Submitted {a.createdAt ? new Date(a.createdAt).toLocaleString() : "-"}
                           {a.reviewedAt ? ` · Reviewed ${new Date(a.reviewedAt).toLocaleString()}` : " · Not reviewed yet"}
                         </p>
                         {a.reviewNote && <p className="text-zinc-300 text-sm mt-1.5">{a.reviewNote}</p>}

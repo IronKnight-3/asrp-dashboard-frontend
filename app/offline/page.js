@@ -1,4 +1,4 @@
-export const metadata = { title: "Offline — AKSRP Dashboard" };
+export const metadata = { title: "Offline - AKSRP Dashboard" };
 
 // Served by the service worker when a navigation fails (no connection).
 export default function OfflinePage() {

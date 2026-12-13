@@ -143,7 +143,7 @@ export default function ManagementPage() {
           {tab === "applications" && <ApplicationsTab />}
           {tab === "trainings" && <TrainingsTab />}
           {tab === "feedback" && <FeedbackTab />}
-          {tab === "handbook" && <HandbookSection area="management" heading="Management Handbook" description="Management-team handbooks — created and edited by Administration, readable by everyone with Management access." flush />}
+          {tab === "handbook" && <HandbookSection area="management" heading="Management Handbook" description="Management-team handbooks - created and edited by Administration, readable by everyone with Management access." flush />}
           {tab === "onboarding" && <OnboardingTab />}
           {tab === "auditcad" && <CadAuditTab />}
           </TabErrorBoundary>
@@ -168,7 +168,7 @@ function OverviewTab() {
   };
   useEffect(load, []);
 
-  if (!data) return <div className="text-zinc-500 text-sm text-center py-20 animate-pulse">Loading overview…</div>;
+  if (!data) return <div className="text-zinc-500 text-sm text-center py-20 animate-pulse">Loading overview...</div>;
 
   return (
     <div className="space-y-6">
@@ -186,7 +186,7 @@ function OverviewTab() {
               <div className="w-2 h-2 rounded-full bg-current" />
             </div>
             <p className="text-zinc-500 text-[10px] uppercase tracking-widest font-bold">{c.label}</p>
-            <p className={`${c.color} text-3xl font-extrabold mt-1 tabular-nums`}>{c.value ?? "—"}</p>
+            <p className={`${c.color} text-3xl font-extrabold mt-1 tabular-nums`}>{c.value ?? "-"}</p>
           </div>
         ))}
       </div>
@@ -210,8 +210,8 @@ function OverviewTab() {
           <div className="bg-black/40 border border-white/5 rounded-xl p-5">
             <div className="flex items-center gap-2 mb-4"><Shield className="w-5 h-5 text-indigo-500" /><h3 className="text-white font-bold">Discord Server</h3></div>
             <div className="grid grid-cols-2 gap-3 text-center">
-              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Members</p><p className="text-white text-2xl font-extrabold tabular-nums">{data.discord.memberCount ?? "—"}</p></div>
-              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Online</p><p className="text-emerald-400 text-2xl font-extrabold tabular-nums">{data.discord.onlineCount ?? "—"}</p></div>
+              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Members</p><p className="text-white text-2xl font-extrabold tabular-nums">{data.discord.memberCount ?? "-"}</p></div>
+              <div><p className="text-zinc-500 text-[10px] uppercase font-bold">Online</p><p className="text-emerald-400 text-2xl font-extrabold tabular-nums">{data.discord.onlineCount ?? "-"}</p></div>
             </div>
           </div>
         )}
@@ -226,7 +226,7 @@ function OverviewTab() {
         ].map(c => (
           <div key={c.label} className="bg-black/40 border border-white/5 rounded-xl px-4 py-3 flex items-center justify-between gap-2 min-w-0">
             <p className="text-zinc-500 text-[10px] uppercase tracking-widest font-bold truncate">{c.label}</p>
-            <p className={`${c.color} text-xl font-extrabold tabular-nums shrink-0`}>{c.value ?? "—"}</p>
+            <p className={`${c.color} text-xl font-extrabold tabular-nums shrink-0`}>{c.value ?? "-"}</p>
           </div>
         ))}
       </div>
@@ -364,7 +364,7 @@ function TicketsTab() {
         <button onClick={load} disabled={loading} className={`${BTN_GHOST} p-2 rounded-xl`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /></button>
       </div>
 
-      {loading && tickets.length === 0 ? <p className="text-zinc-500 text-sm text-center py-10">Loading tickets…</p> : tickets.length === 0 ? (
+      {loading && tickets.length === 0 ? <p className="text-zinc-500 text-sm text-center py-10">Loading tickets...</p> : tickets.length === 0 ? (
         <div className="text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">
           <TicketIcon className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
           <p className="text-zinc-500 text-sm italic">No open tickets right now.</p>
@@ -417,10 +417,10 @@ function TicketsTab() {
         {showClosed && (
           <div className="mt-4">
             <div className="flex flex-wrap gap-2 mb-3">
-              <input value={closedQ} onChange={(e) => setClosedQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") loadClosed(); }} placeholder="Search closed tickets by #, opener name or ID…" className="flex-1 min-w-[220px] bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600" />
-              <button onClick={loadClosed} disabled={closedLoading} className={`${BTN_PRIMARY} px-4 py-2.5 rounded-xl text-xs`}>{closedLoading ? "Searching…" : "Search"}</button>
+              <input value={closedQ} onChange={(e) => setClosedQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") loadClosed(); }} placeholder="Search closed tickets by #, opener name or ID..." className="flex-1 min-w-[220px] bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600" />
+              <button onClick={loadClosed} disabled={closedLoading} className={`${BTN_PRIMARY} px-4 py-2.5 rounded-xl text-xs`}>{closedLoading ? "Searching..." : "Search"}</button>
             </div>
-            {closedLoading ? <p className="text-zinc-500 text-sm italic py-6 text-center">Loading closed tickets…</p>
+            {closedLoading ? <p className="text-zinc-500 text-sm italic py-6 text-center">Loading closed tickets...</p>
               : closedTickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-6 text-center">No closed tickets match.</p>
               : (
                 <div className="space-y-2">
@@ -428,12 +428,12 @@ function TicketsTab() {
                     <div key={t._id} className="flex flex-wrap items-center gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3 hover:border-zinc-700 transition-colors">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm text-zinc-200 truncate">
-                          <span className="font-mono text-zinc-500">#{t.ticketNumber ?? "—"}</span>{" "}
+                          <span className="font-mono text-zinc-500">#{t.ticketNumber ?? "-"}</span>{" "}
                           <span className="font-bold">{t.typeKey || "Ticket"}</span>{" "}
                           <span className="text-zinc-500">· {t.openerUsername || t.openerId || "Unknown"}</span>
                           {t.rating != null && <span className="text-amber-300 text-xs font-bold ml-2">Rating {t.rating}/5</span>}
                         </p>
-                        <p className="text-zinc-600 text-[11px] mt-0.5">Closed {t.closedAt ? new Date(t.closedAt).toLocaleString() : "—"}{t.closeReason ? ` · ${t.closeReason}` : ""}</p>
+                        <p className="text-zinc-600 text-[11px] mt-0.5">Closed {t.closedAt ? new Date(t.closedAt).toLocaleString() : "-"}{t.closeReason ? ` · ${t.closeReason}` : ""}</p>
                       </div>
                       <button onClick={() => setTranscriptTicket(t)} title="View transcript" className={`${BTN_PRIMARY} px-3 py-2 rounded-lg text-xs`}><FileText className="w-3.5 h-3.5" /> Transcript</button>
                     </div>
@@ -458,7 +458,7 @@ function DutyTab() {
   useEffect(() => { load(); const i = setInterval(load, 15000); return () => clearInterval(i); }, []);
 
   const forceEnd = async (id) => {
-    const reason = await promptAction({ title: "Force end shift?", message: "Ends this shift now, removes duty roles and posts the shift log.", placeholder: "Reason for force-end…", confirmText: "Force end", danger: true });
+    const reason = await promptAction({ title: "Force end shift?", message: "Ends this shift now, removes duty roles and posts the shift log.", placeholder: "Reason for force-end...", confirmText: "Force end", danger: true });
     if (reason === null) return;
     try {
       const r = await apiFetch(`/api/management/shifts/${id}/force-end`, { method: "POST", body: JSON.stringify({ reason: reason.trim() || "Force ended by management" }) });
@@ -491,7 +491,7 @@ function DutyTab() {
 }
 
 // ─── STAFF TAB ───
-// BUG FIX: <StaffTab /> was rendered but never defined — clicking the Staff
+// BUG FIX: <StaffTab /> was rendered but never defined - clicking the Staff
 // tab threw a ReferenceError and took down the whole app ("Application
 // error: a client-side exception"). Roster comes from GET /api/management/staff.
 function StaffTab({ onViewInfractions }) {
@@ -531,7 +531,7 @@ function StaffTab({ onViewInfractions }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <h2 className="text-white font-bold text-lg flex items-center gap-2"><Users className="w-5 h-5 text-rose-400" /> Staff Roster ({filtered.length})</h2>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or Discord ID…" className={`${INPUT} !w-64`} />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or Discord ID..." className={`${INPUT} !w-64`} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -541,7 +541,7 @@ function StaffTab({ onViewInfractions }) {
         ))}
       </div>
 
-      {loading ? <p className="text-zinc-500 text-sm text-center py-16 animate-pulse">Loading staff roster…</p> : filtered.length === 0 ? (
+      {loading ? <p className="text-zinc-500 text-sm text-center py-16 animate-pulse">Loading staff roster...</p> : filtered.length === 0 ? (
         <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-white/10 rounded-xl bg-black/40">No staff members match.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -566,7 +566,7 @@ function StaffTab({ onViewInfractions }) {
   );
 }
 
-// ─── INFRACTIONS TAB (bot StaffInfraction system — no severity) ───
+// ─── INFRACTIONS TAB (bot StaffInfraction system - no severity) ───
 const INFRACTION_TYPE_LABELS = {
   verbal_warning: "Verbal Warning",
   warning: "Warning",
@@ -616,18 +616,18 @@ function InfractionAppealsTab() {
       const r = await apiFetch(`/api/management/infraction-appeals/${reviewFor.appeal._id}/review`, { method: "POST", body: JSON.stringify({ decision: reviewFor.decision, reason: reviewReason }) });
       const d = await r.json();
       if (d.success) {
-        notify(reviewFor.decision === "approve" ? `Appeal approved — Case #${reviewFor.appeal.caseNumber} lifted.` : `Appeal denied — Case #${reviewFor.appeal.caseNumber} stays as-is.`, "success");
+        notify(reviewFor.decision === "approve" ? `Appeal approved - Case #${reviewFor.appeal.caseNumber} lifted.` : `Appeal denied - Case #${reviewFor.appeal.caseNumber} stays as-is.`, "success");
         setReviewFor(null); setReviewReason(""); load();
       } else notify(d.error || "Review failed", "error");
     } catch (e) { notify(e.message, "error"); }
     finally { setBusyId(null); }
   };
 
-  if (loading) return <p className="text-zinc-500 text-sm italic py-16 text-center">Loading appeals…</p>;
+  if (loading) return <p className="text-zinc-500 text-sm italic py-16 text-center">Loading appeals...</p>;
 
   return (
     <div>
-      <p className="text-zinc-500 text-xs mb-4 leading-relaxed">Staff appeals of their own infractions (appealable 2+ weeks after issue). <b className="text-zinc-300">Approving lifts the infraction</b> — roles restored, embeds and log updated like a manual lift, member DM'd. <b className="text-zinc-300">Denying</b> leaves it exactly as-is and DMs the member.</p>
+      <p className="text-zinc-500 text-xs mb-4 leading-relaxed">Staff appeals of their own infractions (appealable 2+ weeks after issue). <b className="text-zinc-300">Approving lifts the infraction</b> - roles restored, embeds and log updated like a manual lift, member DM'd. <b className="text-zinc-300">Denying</b> leaves it exactly as-is and DMs the member.</p>
       {appeals.length === 0 ? <p className="text-zinc-500 text-sm italic py-16 text-center border border-dashed border-zinc-800 rounded-xl">No infraction appeals yet.</p> : (
         <div className="space-y-3">
           {appeals.map((a) => (
@@ -641,20 +641,20 @@ function InfractionAppealsTab() {
                 </div>
                 <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${a.status === "pending" ? "bg-amber-500/10 text-amber-400 border-amber-500/25" : a.status === "approved" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25" : "bg-rose-500/10 text-rose-400 border-rose-500/25"}`}>{a.status}</span>
               </div>
-              <p className="text-zinc-500 text-xs mb-1">Infraction (by {a.issuerName || a.issuedById || "—"}): <span className="text-zinc-400">{a.infractionReason || "—"}</span></p>
+              <p className="text-zinc-500 text-xs mb-1">Infraction (by {a.issuerName || a.issuedById || "-"}): <span className="text-zinc-400">{a.infractionReason || "-"}</span></p>
               <p className="text-zinc-300 text-sm mb-2">{a.reason}</p>
               <p className="text-zinc-600 text-[10px]">{new Date(a.createdAt).toLocaleString()}{a.reviewedById ? ` · Reviewed by ${a.reviewedById}${a.reviewReason ? `: ${a.reviewReason}` : ""}` : ""}</p>
               {a.status === "pending" && (reviewFor?.appeal._id === a._id ? (
                 <div className="mt-3 pt-3 border-t border-zinc-800">
-                  <textarea value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} rows={2} placeholder={reviewFor.decision === "approve" ? "Reason for approving (optional, shown on the case log)…" : "Reason for denying (sent to the member)…"} className={`${INPUT} mb-2`} />
+                  <textarea value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} rows={2} placeholder={reviewFor.decision === "approve" ? "Reason for approving (optional, shown on the case log)..." : "Reason for denying (sent to the member)..."} className={`${INPUT} mb-2`} />
                   <div className="flex gap-2">
-                    <button disabled={busyId === a._id} onClick={submitReview} className={`${BASE_BTN} ${reviewFor.decision === "approve" ? "bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30" : "bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30"} text-[11px] px-3 py-1.5 disabled:opacity-50`}>{busyId === a._id ? "Working…" : reviewFor.decision === "approve" ? "Confirm approval — lift infraction" : "Confirm denial"}</button>
+                    <button disabled={busyId === a._id} onClick={submitReview} className={`${BASE_BTN} ${reviewFor.decision === "approve" ? "bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30" : "bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30"} text-[11px] px-3 py-1.5 disabled:opacity-50`}>{busyId === a._id ? "Working..." : reviewFor.decision === "approve" ? "Confirm approval - lift infraction" : "Confirm denial"}</button>
                     <button disabled={busyId === a._id} onClick={() => { setReviewFor(null); setReviewReason(""); }} className={`${BASE_BTN} bg-zinc-600/10 hover:bg-zinc-600 text-zinc-300 hover:text-white border border-zinc-600/30 text-[11px] px-3 py-1.5`}>Cancel</button>
                   </div>
                 </div>
               ) : (
                 <div className="flex gap-2 mt-3 pt-3 border-t border-zinc-800">
-                  <button disabled={busyId === a._id} onClick={() => { setReviewFor({ appeal: a, decision: "approve" }); setReviewReason(""); }} className={`${BASE_BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[11px] px-3 py-1.5 disabled:opacity-50`}><CheckCircle className="w-3.5 h-3.5" /> Approve — lift infraction</button>
+                  <button disabled={busyId === a._id} onClick={() => { setReviewFor({ appeal: a, decision: "approve" }); setReviewReason(""); }} className={`${BASE_BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[11px] px-3 py-1.5 disabled:opacity-50`}><CheckCircle className="w-3.5 h-3.5" /> Approve - lift infraction</button>
                   <button disabled={busyId === a._id} onClick={() => { setReviewFor({ appeal: a, decision: "deny" }); setReviewReason(""); }} className={`${BASE_BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[11px] px-3 py-1.5 disabled:opacity-50`}><Ban className="w-3.5 h-3.5" /> Deny</button>
                 </div>
               ))}
@@ -726,7 +726,7 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
   };
 
   const nameOf = (id, enriched) => enriched || nameById[id] || id;
-  // Voided cases are hidden everywhere except an explicit Voided filter —
+  // Voided cases are hidden everywhere except an explicit Voided filter -
   // once voided, a case is gone from the working lists (bot parity).
   const visibleRows = statusFilter === "voided" ? rows : rows.filter(r => r.status !== "voided");
 
@@ -735,13 +735,13 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({visibleRows.length}){staffFilter && (<button onClick={onClearStaffFilter} className="inline-flex items-center gap-1 text-[11px] bg-rose-500/10 text-rose-300 border border-rose-500/25 rounded-lg px-2 py-1 hover:bg-rose-500/20 transition-colors" title="Clear staff filter">Staff: <span className="font-mono">{staffFilter}</span> <X className="w-3 h-3" /></button>)}</h2>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} !w-52`} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #..." className={`${INPUT} !w-52`} />
           <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
           <button onClick={() => setCreating(true)} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>
         </div>
       </div>
-      <p className="text-zinc-500 text-xs">Same records the Discord bot uses (<code className="text-zinc-400">/infractions</code>) — issuing here posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord because the bot gates them behind rank changes / management approval.</p>
+      <p className="text-zinc-500 text-xs">Same records the Discord bot uses (<code className="text-zinc-400">/infractions</code>) - issuing here posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord because the bot gates them behind rank changes / management approval.</p>
       <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-white font-bold text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-orange-400" /> Infraction Analytics{analytics && <span className="text-zinc-500 font-semibold">· {analytics.total} in the last {analytics.days} days</span>}</h3>
@@ -749,7 +749,7 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
             <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
           </select>
         </div>
-        {!analytics ? <p className="text-zinc-500 text-xs italic">Loading analytics…</p> : analytics.total === 0 ? <p className="text-zinc-500 text-xs italic">No infractions in this window.</p> : (
+        {!analytics ? <p className="text-zinc-500 text-xs italic">Loading analytics...</p> : analytics.total === 0 ? <p className="text-zinc-500 text-xs italic">No infractions in this window.</p> : (
           <>
             <div className="grid md:grid-cols-3 gap-5">
               <div>
@@ -764,7 +764,7 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 mb-2">Most issued by</p>
-                {analytics.byStaff.length === 0 ? <p className="text-zinc-600 text-xs italic">—</p> : analytics.byStaff.map(s => (
+                {analytics.byStaff.length === 0 ? <p className="text-zinc-600 text-xs italic">-</p> : analytics.byStaff.map(s => (
                   <div key={s.key} className="flex justify-between text-xs py-1 border-b border-white/5"><span className="text-zinc-300 truncate">{nameOf(s.key)}</span><span className="text-zinc-500 tabular-nums">{s.count}</span></div>
                 ))}
               </div>
@@ -779,7 +779,7 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
               <p className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 mb-2">Per day</p>
               <div className="flex items-end gap-[2px] h-16">
                 {analytics.byDay.map(d => (
-                  <div key={d.date} title={`${d.date} — ${d.count}`} className={`flex-1 rounded-t ${d.count ? "bg-orange-500/80" : "bg-white/10"}`} style={{ height: `${Math.max(4, (d.count / Math.max(1, ...analytics.byDay.map(x => x.count))) * 100)}%` }} />
+                  <div key={d.date} title={`${d.date} - ${d.count}`} className={`flex-1 rounded-t ${d.count ? "bg-orange-500/80" : "bg-white/10"}`} style={{ height: `${Math.max(4, (d.count / Math.max(1, ...analytics.byDay.map(x => x.count))) * 100)}%` }} />
                 ))}
               </div>
             </div>
@@ -813,7 +813,7 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
                 {r.status === "active" && <>
                   {r.type === "investigation" && <button onClick={() => endInfraction(r, "completed")} title="Complete the investigation" className={`${BASE_BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] px-2.5 py-1 rounded`}><CheckCircle className="w-3 h-3" /> Complete</button>}
                   <button onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className={`${BASE_BTN} bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] px-2.5 py-1 rounded`}>Lift</button>
-                  <button onClick={() => endInfraction(r, "voided")} title="Void — as if it never happened" className={`${BASE_BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] px-2.5 py-1 rounded`}><Ban className="w-3 h-3" /> Void</button>
+                  <button onClick={() => endInfraction(r, "voided")} title="Void - as if it never happened" className={`${BASE_BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] px-2.5 py-1 rounded`}><Ban className="w-3 h-3" /> Void</button>
                 </>}
                 <button onClick={() => resyncInfraction(r)} title="Re-render the Discord announcement + log embeds from the current case status (and unrestrict the investigation ticket if needed)" className={`${BASE_BTN} bg-zinc-600/10 hover:bg-zinc-600 text-zinc-300 hover:text-white border border-zinc-600/30 text-[10px] px-2.5 py-1 rounded`}><RefreshCw className="w-3 h-3" /> Resync</button>
               </div>
@@ -856,7 +856,7 @@ function ShiftEditModal({ shift, onClose, onSaved }) {
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
-          <button onClick={save} disabled={saving} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Saving…" : "Save"}</button>
+          <button onClick={save} disabled={saving} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Saving..." : "Save"}</button>
         </div>
       </div>
     </div>
@@ -906,7 +906,7 @@ function InfractionModal({ onClose, onCreated }) {
       };
       const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
       const d = await r.json();
-      if (d.pendingApproval) { notify("Termination request sent to Management for approval in Discord — no roles have been changed yet."); onCreated(); onClose(); }
+      if (d.pendingApproval) { notify("Termination request sent to Management for approval in Discord - no roles have been changed yet."); onCreated(); onClose(); }
       else if (d.success) {
         const del = d.delivered || {};
         const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
@@ -922,16 +922,16 @@ function InfractionModal({ onClose, onCreated }) {
       <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Infraction</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => { const s = staffList.find(x => x.discordId === e.target.value); setForm({ ...form, staffId: e.target.value, staffName: s?.username || "" }); }} className={INPUT}><option value="">Select…</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => { const s = staffList.find(x => x.discordId === e.target.value); setForm({ ...form, staffId: e.target.value, staffName: s?.username || "" }); }} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).filter(([k]) => k !== "demotion").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
-          {form.type === "termination" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Also blacklist them from staff?</label><select value={form.blacklisted} onChange={e => setForm({ ...form, blacklisted: e.target.value })} className={INPUT}><option value="">Choose…</option><option value="yes">Yes — blacklist</option><option value="no">No</option></select><p className="text-zinc-600 text-[11px] mt-1">A blacklist blocks them from rejoining staff. Terminations issued by High Rank need Management approval in Discord before they apply.</p></div>}
-          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions stay in Discord (<code>/infraction</code>) — they need rank changes.</p>
+          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1-30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
+          {form.type === "termination" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Also blacklist them from staff?</label><select value={form.blacklisted} onChange={e => setForm({ ...form, blacklisted: e.target.value })} className={INPUT}><option value="">Choose...</option><option value="yes">Yes - blacklist</option><option value="no">No</option></select><p className="text-zinc-600 text-[11px] mt-1">A blacklist blocks them from rejoining staff. Terminations issued by High Rank need Management approval in Discord before they apply.</p></div>}
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions stay in Discord (<code>/infraction</code>) - they need rank changes.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
             <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
-              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
+              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading..." : "Upload screenshots / clips"}
               <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={e => { uploadEvidence(e.target.files); e.target.value = ""; }} />
             </label>
             {evidenceFiles.length > 0 && (
@@ -945,13 +945,13 @@ function InfractionModal({ onClose, onCreated }) {
                 ))}
               </div>
             )}
-            <input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="…or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
+            <input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="...or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
             <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered in the infraction log (up to 5 files).</p>
           </div>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
-          <button onClick={save} disabled={saving || uploadingEvidence || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Saving…" : "Create"}</button>
+          <button onClick={save} disabled={saving || uploadingEvidence || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Saving..." : "Create"}</button>
         </div>
       </div>
     </div>
@@ -987,7 +987,7 @@ function PromotionsTab() {
             <div className="flex items-center justify-between gap-2 mb-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-white text-sm font-bold">{r.staffName || nameById[r.discordId] || r.discordId}</span>
-                <span className="text-zinc-400 text-xs">{r.oldRankName || "—"} <span className="text-emerald-400">→</span> {r.newRankName || r.newRankId}</span>
+                <span className="text-zinc-400 text-xs">{r.oldRankName || "-"} <span className="text-emerald-400">→</span> {r.newRankName || r.newRankId}</span>
               </div>
               {r.cooldownOverridden && <span className="text-[10px] px-2 py-0.5 rounded font-bold uppercase border bg-amber-500/10 text-amber-400 border-amber-500/25">Cooldown overridden</span>}
             </div>
@@ -1019,7 +1019,7 @@ function PromotionModal({ onClose, onCreated }) {
       const r = await apiFetch("/api/management/promotions", { method: "POST", body: JSON.stringify(form) });
       const d = await r.json();
       if (d.success) {
-        const promoFailed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}) — check API logs.` : "";
+        const promoFailed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}) - check API logs.` : "";
         notify(`Promoted to ${d.promotion.newRankName}.${d.announced ? " Announced in Discord." : ""}${d.dmDelivered ? " Member DM'd." : ""}${promoFailed}`, promoFailed ? "error" : "success");
         onCreated(); onClose();
       } else notify(d.error || "Failed to issue promotion", "error");
@@ -1032,18 +1032,18 @@ function PromotionModal({ onClose, onCreated }) {
       <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Promotion</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.discordId} onChange={e => setForm({ ...form, discordId: e.target.value })} className={INPUT}><option value="">Select…</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.discordId} onChange={e => setForm({ ...form, discordId: e.target.value })} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
           <div className="grid grid-cols-2 gap-4">
             <div><label className="text-zinc-400 text-xs font-bold block mb-2">From rank (optional)</label><select value={form.oldRankId} onChange={e => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
-            <div><label className="text-zinc-400 text-xs font-bold block mb-2">To rank</label><select value={form.newRankId} onChange={e => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select…</option>{roles.filter(r => r.id !== form.oldRankId).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+            <div><label className="text-zinc-400 text-xs font-bold block mb-2">To rank</label><select value={form.newRankId} onChange={e => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select...</option>{roles.filter(r => r.id !== form.oldRankId).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
           </div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why are they being promoted?" /></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Notes (optional, internal)</label><input value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} className={INPUT} /></div>
-          <p className="text-zinc-600 text-[11px] leading-relaxed">Swaps their Discord rank role, posts to the promotions channel, and DMs them — same as the bot's <code>/promote</code>. Leave “From rank” on Auto-detect to use their current highest role. The 7-day cooldown applies unless you're Ownership.</p>
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Swaps their Discord rank role, posts to the promotions channel, and DMs them - same as the bot's <code>/promote</code>. Leave "From rank" on Auto-detect to use their current highest role. The 7-day cooldown applies unless you're Ownership.</p>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
-          <button onClick={save} disabled={saving || !form.discordId || !form.newRankId || !form.reason.trim()} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Promoting…" : "Promote"}</button>
+          <button onClick={save} disabled={saving || !form.discordId || !form.newRankId || !form.reason.trim()} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Promoting..." : "Promote"}</button>
         </div>
       </div>
     </div>
@@ -1095,7 +1095,7 @@ function LoaTab() {
     : null);
 
   const nameOf = (id) => names[id] || id;
-  const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
+  const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-";
   const pending = loas.filter(l => l.status === "pending");
   const active = loas.filter(l => l.status === "approved" && new Date(l.endsAt) > new Date());
   const history = loas.filter(l => l.status !== "pending" && !(l.status === "approved" && new Date(l.endsAt) > new Date()));
@@ -1125,7 +1125,7 @@ function LoaTab() {
       const d = await r.json();
       if (d.success) {
         setLoas(prev => prev.map(x => x._id === id ? { ...x, endsAt: new Date().toISOString(), forceEndReason: reason } : x));
-        notify("LOA force ended — the staff member has been DMed.");
+        notify("LOA force ended - the staff member has been DMed.");
         if (d.requestMessageUpdated === false) notify("Note: the Discord request message could not be updated.", "error");
         setForceFor(null); setForceReason(""); load();
       } else { notify(d.error || "Force end failed.", "error"); load(); }
@@ -1144,7 +1144,7 @@ function LoaTab() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-white font-extrabold flex items-center gap-2"><CalendarOff className="w-5 h-5 text-blue-400" /> Leave of Absence</h3>
-          <p className="text-zinc-500 text-xs mt-1">Approve or deny LOA requests. Decisions update the Discord request message, assign the LOA role, and DM the staff member — same as the bot&apos;s buttons.</p>
+          <p className="text-zinc-500 text-xs mt-1">Approve or deny LOA requests. Decisions update the Discord request message, assign the LOA role, and DM the staff member - same as the bot&apos;s buttons.</p>
         </div>
         <div className="flex gap-1.5 shrink-0">
           <button onClick={() => setLoaView("list")} className={`px-3 py-2 rounded-xl text-xs font-bold ${loaView === "list" ? "bg-rose-600 text-white" : BTN_GHOST}`}>List</button>
@@ -1177,7 +1177,7 @@ function LoaTab() {
               {cells.map((day, i) => day ? (
                 <div key={i} className={`min-h-[76px] rounded-lg border p-1.5 text-left ${day.today ? "border-rose-500/40 bg-rose-500/5" : "border-white/5 bg-zinc-900/60"}`}>
                   <p className="text-[11px] font-bold text-zinc-400">{day.d.getDate()}</p>
-                  {day.onLoa.slice(0, 3).map((l, j) => <p key={`${l._id}-${j}`} className={`truncate rounded px-1 py-0.5 text-[10px] font-bold mt-0.5 ${l.status === "pending" ? "bg-amber-500/15 text-amber-300" : "bg-blue-500/15 text-blue-300"}`} title={`${nameOf(l.discordId)} — ${l.reason || ""}`}>{nameOf(l.discordId)}</p>)}
+                  {day.onLoa.slice(0, 3).map((l, j) => <p key={`${l._id}-${j}`} className={`truncate rounded px-1 py-0.5 text-[10px] font-bold mt-0.5 ${l.status === "pending" ? "bg-amber-500/15 text-amber-300" : "bg-blue-500/15 text-blue-300"}`} title={`${nameOf(l.discordId)} - ${l.reason || ""}`}>{nameOf(l.discordId)}</p>)}
                   {day.onLoa.length > 3 && <p className="text-[10px] text-zinc-500 mt-0.5">+{day.onLoa.length - 3} more</p>}
                 </div>
               ) : <div key={i} />)}
@@ -1189,7 +1189,7 @@ function LoaTab() {
 
       <div>
         <h4 className="text-white font-bold text-sm mb-3">Pending Review ({pending.length})</h4>
-        {loading && pending.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading LOA requests…</p>
+        {loading && pending.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading LOA requests...</p>
           : pending.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">No LOA requests waiting for review.</p>
           : (
             <div className="space-y-3">
@@ -1208,7 +1208,7 @@ function LoaTab() {
                   <p className="text-sm text-zinc-300 mt-2 whitespace-pre-wrap break-words">{l.reason}</p>
                   {denyFor === l._id && (
                     <div className="flex gap-2 mt-3">
-                      <input value={denyReason} onChange={(e) => setDenyReason(e.target.value)} placeholder="Reason for denial (optional — shown to the staff member)" className={INPUT} />
+                      <input value={denyReason} onChange={(e) => setDenyReason(e.target.value)} placeholder="Reason for denial (optional - shown to the staff member)" className={INPUT} />
                       <button disabled={busyId === l._id} onClick={() => act(l._id, "deny")} className="text-xs font-bold px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shrink-0 disabled:opacity-50 cursor-pointer">Confirm deny</button>
                     </div>
                   )}
@@ -1229,12 +1229,12 @@ function LoaTab() {
                     <p className="text-sm"><span className="text-white font-extrabold">{nameOf(l.discordId)}</span>{abuseBadge(l)} <span className="text-zinc-500 font-mono text-xs">{l.discordId}</span></p>
                     <p className="text-xs text-zinc-400 mt-1">{l.days} day{l.days === 1 ? "" : "s"} · {fmtD(l.startsAt)} → {fmtD(l.endsAt)}</p>
                   </div>
-                  <button disabled={busyId === l._id} onClick={() => { setForceFor(forceFor === l._id ? null : l._id); setForceReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer shrink-0">Force end…</button>
+                  <button disabled={busyId === l._id} onClick={() => { setForceFor(forceFor === l._id ? null : l._id); setForceReason(""); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600/15 text-rose-300 border border-rose-600/25 hover:bg-rose-600/25 transition-all disabled:opacity-50 cursor-pointer shrink-0">Force end...</button>
                 </div>
                 <p className="text-sm text-zinc-300 mt-2 whitespace-pre-wrap break-words">{l.reason}</p>
                 {forceFor === l._id && (
                   <div className="flex gap-2 mt-3">
-                    <input value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder="Reason for force-ending (required — sent to the staff member)" className={INPUT} />
+                    <input value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder="Reason for force-ending (required - sent to the staff member)" className={INPUT} />
                     <button disabled={busyId === l._id || forceReason.trim().length < 3} onClick={() => actForceEnd(l._id)} className="text-xs font-bold px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shrink-0 disabled:opacity-50 cursor-pointer">Confirm force end</button>
                   </div>
                 )}
@@ -1252,7 +1252,7 @@ function LoaTab() {
               <div key={l._id} className="bg-black/40 border border-white/5 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
                   <p className="text-sm truncate"><span className="text-white font-bold">{nameOf(l.discordId)}</span> <span className="text-zinc-500">· {l.days}d · {fmtD(l.startsAt)} → {fmtD(l.endsAt)}</span></p>
-                  <p className="text-xs text-zinc-500 truncate mt-0.5">{l.reason}{l.denyReason ? <span className="text-rose-300"> — Denied: {l.denyReason}</span> : null}{l.forceEndReason ? <span className="text-rose-300"> — Force ended: {l.forceEndReason}</span> : null}</p>
+                  <p className="text-xs text-zinc-500 truncate mt-0.5">{l.reason}{l.denyReason ? <span className="text-rose-300"> - Denied: {l.denyReason}</span> : null}{l.forceEndReason ? <span className="text-rose-300"> - Force ended: {l.forceEndReason}</span> : null}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-zinc-500 text-xs">by {nameOf(l.reviewerId)} · {fmtD(l.reviewedAt)}</span>
@@ -1289,7 +1289,7 @@ function HeatmapTab() {
           </div>
         </div>
         <p className="text-zinc-500 text-xs mb-3">When your team is actually active (shift clock-ins + CAD call activity) by hour of day. Dark red = busiest. Spot the quiet hours nobody covers.{data?.total != null ? ` ${data.total} events in the last ${days} days.` : ""}</p>
-        {!data ? <p className="text-zinc-500 text-sm italic">Loading…</p> : (
+        {!data ? <p className="text-zinc-500 text-sm italic">Loading...</p> : (
           <div className="overflow-x-auto">
             <div className="min-w-[640px]">
               <div className="flex gap-[3px] mb-1 pl-10">
@@ -1299,7 +1299,7 @@ function HeatmapTab() {
                 <div key={label} className="flex items-center gap-[3px] mb-[3px]">
                   <span className="w-8 shrink-0 text-[10px] font-bold text-zinc-400">{label}</span>
                   {data.grid[di].map((v, h) => (
-                    <div key={h} title={`${label} ${String(h).padStart(2, "0")}:00 — ${v} events`} className="flex-1 h-4 rounded-[3px] border border-white/5" style={{ backgroundColor: v ? `rgba(244,63,94,${(0.12 + 0.88 * (v / max)).toFixed(2)})` : "rgba(255,255,255,0.03)" }} />
+                    <div key={h} title={`${label} ${String(h).padStart(2, "0")}:00 - ${v} events`} className="flex-1 h-4 rounded-[3px] border border-white/5" style={{ backgroundColor: v ? `rgba(244,63,94,${(0.12 + 0.88 * (v / max)).toFixed(2)})` : "rgba(255,255,255,0.03)" }} />
                   ))}
                 </div>
               ))}
@@ -1309,8 +1309,8 @@ function HeatmapTab() {
         )}
       </div>
       <div className="card p-5">
-        <h2 className="text-white font-extrabold mb-1">CAD quota — calls handled (last {days} days)</h2>
-        <p className="text-zinc-500 text-xs mb-3">Closed calls per CAD character, auto-counted from the boards. Use alongside shift quota — CAD-active staff don&apos;t need idle-time padding.</p>
+        <h2 className="text-white font-extrabold mb-1">CAD quota - calls handled (last {days} days)</h2>
+        <p className="text-zinc-500 text-xs mb-3">Closed calls per CAD character, auto-counted from the boards. Use alongside shift quota - CAD-active staff don&apos;t need idle-time padding.</p>
         {!cadQ || !cadQ.rows?.length ? <p className="text-zinc-500 text-sm italic">No closed CAD calls in this window yet.</p> : (
           <div className="space-y-1.5">
             {cadQ.rows.slice(0, 25).map((r) => (
@@ -1334,26 +1334,26 @@ function ApplicationsTab() {
   const decideLicense = async (a, status) => {
     let reason = "";
     if (status === "denied") {
-      reason = await promptAction({ title: "Deny license application?", message: "The applicant gets this reason by DM.", placeholder: "Reason for denying…", confirmText: "Deny", danger: true, required: true });
+      reason = await promptAction({ title: "Deny license application?", message: "The applicant gets this reason by DM.", placeholder: "Reason for denying...", confirmText: "Deny", danger: true, required: true });
       if (!reason) return;
     }
     const res = await apiFetch(`/api/licenses/${a._id}`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
-    notify(status === "approved" ? "License approved — applicant DM'd and CAD characters flagged." : "License application denied — applicant DM'd.");
+    notify(status === "approved" ? "License approved - applicant DM'd and CAD characters flagged." : "License application denied - applicant DM'd.");
     fetchLicenses();
   };
   const fetchJobs = () => apiFetch('/api/jobs?status=pending').then((r) => r.json()).then((d) => { if (Array.isArray(d?.applications)) setJobApps(d.applications); }).catch(() => {});
   const decideJob = async (a, status) => {
     let reason = "";
     if (status === "denied") {
-      reason = await promptAction({ title: "Deny job application?", message: "The applicant gets this reason by DM.", placeholder: "Reason for denying…", confirmText: "Deny", danger: true, required: true });
+      reason = await promptAction({ title: "Deny job application?", message: "The applicant gets this reason by DM.", placeholder: "Reason for denying...", confirmText: "Deny", danger: true, required: true });
       if (!reason) return;
     }
     const res = await apiFetch(`/api/jobs/${a._id}`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
-    notify(status === "approved" ? "Job approved — applicant DM'd, job set on their civilian CAD character(s)." : "Job application denied — applicant DM'd.");
+    notify(status === "approved" ? "Job approved - applicant DM'd, job set on their civilian CAD character(s)." : "Job application denied - applicant DM'd.");
     fetchJobs();
   };
   useEffect(() => { fetchLicenses(); fetchJobs(); }, []);
@@ -1370,7 +1370,7 @@ function ApplicationsTab() {
           <div key={a._id} className="bg-[#09090b] p-4 rounded-xl border border-zinc-800">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="text-white text-sm font-bold capitalize">{a.label}</span>
-              <span className="text-zinc-500 text-xs">{a.robloxName || "—"}{a.characterName ? ` · ${a.characterName}` : ""} · {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : ""}</span>
+              <span className="text-zinc-500 text-xs">{a.robloxName || "-"}{a.characterName ? ` · ${a.characterName}` : ""} · {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : ""}</span>
               <span className="text-zinc-600 text-[11px] font-mono">{a.discordId}</span>
             </div>
             {a.reason && <p className="text-zinc-400 text-xs mb-2">{a.reason}</p>}
@@ -1401,10 +1401,10 @@ function OnboardingTab() {
       setData(d);
     }).catch(() => setData({ members: [], counts: {} }));
   }, []);
-  if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading onboarding…</p></div>;
+  if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading onboarding...</p></div>;
   const STAGES = ["Not verified", "Verified", "Training attended", "Passed training", "First shift done", "Established"];
   const chipCls = ["bg-zinc-500/15 text-zinc-400 border-zinc-500/30", "bg-sky-500/15 text-sky-300 border-sky-500/30", "bg-amber-500/15 text-amber-300 border-amber-500/30", "bg-violet-500/15 text-violet-300 border-violet-500/30", "bg-emerald-500/15 text-emerald-300 border-emerald-500/30", "bg-emerald-500/25 text-emerald-200 border-emerald-500/50"];
-  const fmtD = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short" }) : "—");
+  const fmtD = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short" }) : "-");
   const members = (data.members || []).filter((m) => !q.trim() || (m.username || "").toLowerCase().includes(q.trim().toLowerCase()) || String(m.discordId).includes(q.trim()));
   return (
     <div className="space-y-4">
@@ -1413,7 +1413,7 @@ function OnboardingTab() {
         <p className="text-zinc-500 text-xs mt-1">Every tracked staff member tracked through the pipeline: Roblox verified → training attended → passed → first shift → established (30 days since first shift, or 14+ shifts). Amber badges mark anyone who has not progressed in 7+ days.</p>
         <div className="flex flex-wrap gap-2 mt-3 items-center">
           {STAGES.map((s, i) => <span key={s} className={`text-[11px] font-bold rounded-full border px-2.5 py-1 ${chipCls[i]}`}>{s}: {data.counts?.[i] || 0}</span>)}
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name or ID…" className={`${INPUT} !w-56 ml-auto`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name or ID..." className={`${INPUT} !w-56 ml-auto`} />
         </div>
       </div>
       <div className="card p-5">
@@ -1462,12 +1462,12 @@ function FeedbackTab() {
       setDetail(d);
     } catch { notify("Could not load feedback.", "error"); }
   }
-  if (staff === null) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading feedback…</p></div>;
+  if (staff === null) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading feedback...</p></div>;
   return (
     <div className="space-y-4">
       <div className="card p-5">
         <h2 className="text-white font-extrabold flex items-center gap-2"><Star className="w-5 h-5 text-amber-300" /> Staff Feedback</h2>
-        <p className="text-zinc-500 text-xs mt-1">Anonymous ratings from the bot&apos;s <span className="font-mono text-zinc-300">/feedback</span> command. Submitters are never shown. Staff flagged in red have 3+ ratings in the last 30 days averaging 2.5 or lower — worth a check-in.</p>
+        <p className="text-zinc-500 text-xs mt-1">Anonymous ratings from the bot&apos;s <span className="font-mono text-zinc-300">/feedback</span> command. Submitters are never shown. Staff flagged in red have 3+ ratings in the last 30 days averaging 2.5 or lower - worth a check-in.</p>
         <div className="flex flex-wrap gap-2 mt-3">
           <span className="text-[11px] font-bold rounded-full bg-white/5 border border-white/10 px-2.5 py-1 text-zinc-200">Staff with feedback: {staff.length}</span>
           <span className="text-[11px] font-bold rounded-full bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-rose-300 inline-flex items-center gap-1"><Flag className="w-3 h-3" /> Flagged: {flaggedCount}</span>
@@ -1480,12 +1480,12 @@ function FeedbackTab() {
               <span className="text-zinc-100 font-bold text-sm flex-1 min-w-[140px]">{s.name}</span>
               {s.flagged && <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/50 px-2.5 py-1"><Flag className="w-3.5 h-3.5" /> Flagged</span>}
               <FeedbackStars avg={s.avg30d} />
-              <span className="text-zinc-400 text-xs font-bold shrink-0">{s.avg30d !== null && s.avg30d !== undefined ? Number(s.avg30d).toFixed(1) : "—"} · 30d</span>
+              <span className="text-zinc-400 text-xs font-bold shrink-0">{s.avg30d !== null && s.avg30d !== undefined ? Number(s.avg30d).toFixed(1) : "-"} · 30d</span>
               <span className="text-zinc-500 text-xs shrink-0">{s.count30d} in 30d · {s.count} total</span>
             </button>
             {openId === s.discordId && (
               <div className="mt-2 ml-2 mr-1 space-y-2">
-                {!detail ? <p className="text-zinc-500 text-sm italic px-2 py-1">Loading feedback…</p>
+                {!detail ? <p className="text-zinc-500 text-sm italic px-2 py-1">Loading feedback...</p>
                   : (detail.recent || []).length ? (detail.recent || []).map((f, i) => (
                     <div key={i} className="flex items-start gap-2.5 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
                       <span className={`inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 shrink-0 mt-0.5 ${Number(f.rating) <= 2 ? "bg-rose-500/15 text-rose-300" : Number(f.rating) === 3 ? "bg-amber-500/15 text-amber-300" : "bg-emerald-500/15 text-emerald-300"}`}><Star className="w-3 h-3" />{f.rating}/5</span>
@@ -1528,7 +1528,7 @@ function TrainingsTab() {
     setSel(id); setDetail(null);
     apiFetch(`/api/management/trainings/user/${id}`).then((r) => r.json()).then((d) => { if (!d.error) setDetail(d); }).catch(() => {});
   };
-  const fd = (v) => v ? new Date(v).toLocaleDateString() : "—";
+  const fd = (v) => v ? new Date(v).toLocaleDateString() : "-";
   if (denied) return <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-8 text-rose-400 font-bold text-center">Training Team or management access required to view trainings.</div>;
   const trainedCount = trainees.filter((t) => t.trained).length;
   const shiftCount = trainees.filter((t) => t.firstShiftDone).length;
@@ -1546,7 +1546,7 @@ function TrainingsTab() {
         <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Training passed</p><p className="text-emerald-300 text-2xl font-extrabold mt-1">{trainedCount}</p></div>
         <div className="bg-black/40 border border-white/5 rounded-xl p-4"><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">First shift done</p><p className="text-blue-300 text-2xl font-extrabold mt-1">{shiftCount}</p></div>
       </div>
-      {loading && trainees.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading trainings…</p> : (
+      {loading && trainees.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading trainings...</p> : (
       <>
       <div>
         <h4 className="text-white font-bold text-sm mb-3">Trainees ({trainees.length})</h4>
@@ -1564,13 +1564,13 @@ function TrainingsTab() {
                 <p className="text-zinc-500 text-xs mt-1">Trainings attended: {t.trainings} · Passed: {t.passes} · Last training: {fd(t.lastTrainingAt)}</p>
                 {sel === t.discordId && (
                   <div className="mt-3 border-t border-white/5 pt-3 space-y-2" onClick={(e) => e.stopPropagation()}>
-                    {!detail ? <p className="text-zinc-500 text-xs italic">Loading history…</p> : (
+                    {!detail ? <p className="text-zinc-500 text-xs italic">Loading history...</p> : (
                       <>
                         {(detail.asTrainee || []).length === 0 ? <p className="text-zinc-500 text-xs italic">No training sessions on record.</p> : (detail.asTrainee || []).map((s) => (
                           <div key={s._id} className="text-xs text-zinc-400">
-                            <span className="text-zinc-200 font-bold">{fd(s.startAt)}</span> with trainer {s.trainerName || s.trainerId} — <span className={s.result === "pass" ? "text-emerald-300 font-bold" : s.result === "fail" ? "text-red-300 font-bold" : "text-zinc-500"}>{s.result || "no result yet"}</span>
-                            {s.scores && Object.keys(s.scores).length > 0 ? <span className="text-zinc-500"> · Driving {s.scores.driving ?? "—"} · SPaG {s.scores.spag ?? "—"} · Modcalls {s.scores.modcallHandling ?? "—"} · Professionalism {s.scores.professionalism ?? "—"}</span> : null}
-                            {s.notes ? <span className="block text-zinc-500 italic mt-0.5">“{s.notes}”</span> : null}
+                            <span className="text-zinc-200 font-bold">{fd(s.startAt)}</span> with trainer {s.trainerName || s.trainerId} - <span className={s.result === "pass" ? "text-emerald-300 font-bold" : s.result === "fail" ? "text-red-300 font-bold" : "text-zinc-500"}>{s.result || "no result yet"}</span>
+                            {s.scores && Object.keys(s.scores).length > 0 ? <span className="text-zinc-500"> · Driving {s.scores.driving ?? "-"} · SPaG {s.scores.spag ?? "-"} · Modcalls {s.scores.modcallHandling ?? "-"} · Professionalism {s.scores.professionalism ?? "-"}</span> : null}
+                            {s.notes ? <span className="block text-zinc-500 italic mt-0.5">"{s.notes}"</span> : null}
                           </div>
                         ))}
                         {(detail.asTrainer || []).length > 0 && <p className="text-zinc-400 text-xs pt-1">Has hosted {detail.asTrainer.length} training(s).</p>}
@@ -1625,16 +1625,16 @@ function CadAuditTab() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h3 className="text-white font-extrabold flex items-center gap-2"><History className="w-5 h-5 text-rose-400" /> CAD Audit Log</h3>
-          <p className="text-zinc-500 text-xs mt-1">Who did what in CAD — warrant signings, jailings/releases, fine payments, panics, expungements.</p>
+          <p className="text-zinc-500 text-xs mt-1">Who did what in CAD - warrant signings, jailings/releases, fine payments, panics, expungements.</p>
         </div>
         <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
       </div>
-      {loading && entries.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading audit log…</p>
+      {loading && entries.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">Loading audit log...</p>
         : entries.length === 0 ? <p className="text-zinc-500 text-sm italic py-8 text-center">No CAD audit entries yet.</p> : (
           <div className="space-y-1.5">
             {entries.map((e) => (
               <div key={e._id} className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-black/40 border border-white/5 rounded-lg px-3.5 py-2 text-xs">
-                <span className="text-zinc-500 tabular-nums">{e.timestamp ? new Date(e.timestamp).toLocaleString() : "—"}</span>
+                <span className="text-zinc-500 tabular-nums">{e.timestamp ? new Date(e.timestamp).toLocaleString() : "-"}</span>
                 <span className="font-mono font-bold text-rose-300">{e.action}</span>
                 <span className="text-zinc-500 font-mono">{String(e.actorId || "").slice(-6)}</span>
                 <span className="text-zinc-400 break-words">{metaText(e.meta)}</span>
@@ -1653,7 +1653,7 @@ function CallsTab() {
     setData(null);
     apiFetch(`/api/management/call-heatmap?days=${days}`).then((r) => r.json()).then((d) => { if (!d.error) setData(d); }).catch(() => {});
   }, [days]);
-  if (!data) return <div className="text-zinc-500 text-sm italic p-6">Loading call analytics…</div>;
+  if (!data) return <div className="text-zinc-500 text-sm italic p-6">Loading call analytics...</div>;
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const max = Math.max(1, ...data.matrix.flat());
   const placeMax = Math.max(1, ...(data.places || []).map((p) => p.count));
@@ -1666,7 +1666,7 @@ function CallsTab() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-white font-extrabold text-lg">CAD Call Analytics</h2>
-          <p className="text-zinc-500 text-xs mt-1">{data.total} calls in the last {data.days} days — when and where calls happen, so staffing matches demand.</p>
+          <p className="text-zinc-500 text-xs mt-1">{data.total} calls in the last {data.days} days - when and where calls happen, so staffing matches demand.</p>
         </div>
         <div className="flex gap-1.5">
           <RangeBtn d={30} label="30d" /><RangeBtn d={90} label="90d" /><RangeBtn d={180} label="180d" /><RangeBtn d={365} label="1y" />
@@ -1682,7 +1682,7 @@ function CallsTab() {
               <>
                 <div key={`l${d}`} className="text-[11px] font-bold text-zinc-400 flex items-center">{dow}</div>
                 {data.matrix[d].map((n, h) => (
-                  <div key={`${d}-${h}`} title={`${dow} ${String(h).padStart(2, "0")}:00 — ${n} call${n === 1 ? "" : "s"}`} className="h-6 rounded-[4px] border border-white/5" style={{ backgroundColor: n ? `rgba(225,29,72,${0.12 + 0.85 * (n / max)})` : "rgba(255,255,255,0.03)" }} />
+                  <div key={`${d}-${h}`} title={`${dow} ${String(h).padStart(2, "0")}:00 - ${n} call${n === 1 ? "" : "s"}`} className="h-6 rounded-[4px] border border-white/5" style={{ backgroundColor: n ? `rgba(225,29,72,${0.12 + 0.85 * (n / max)})` : "rgba(255,255,255,0.03)" }} />
                 ))}
               </>
             ))}
@@ -1722,7 +1722,7 @@ function FunnelTab() {
   const [f, setF] = useState(null);
   useEffect(() => { apiFetch("/api/management/funnel").then((r) => r.json()).then((d) => { if (!d.error) setF(d); }).catch(() => {}); }, []);
   const humanize = (k) => String(k).replace(/_/g, " ".replace(" ", " ")).replace(/\b\w/g, (c) => c.toUpperCase());
-  const fmtH = (h) => (h == null ? "—" : h < 1 ? `${Math.round(h * 60)}m` : h < 48 ? `${h.toFixed(1)}h` : `${(h / 24).toFixed(1)}d`);
+  const fmtH = (h) => (h == null ? "-" : h < 1 ? `${Math.round(h * 60)}m` : h < 48 ? `${h.toFixed(1)}h` : `${(h / 24).toFixed(1)}d`);
   const table = (title, rows, labelOf) => (
     <div className="card p-5 space-y-3">
       <h2 className="text-white font-extrabold">{title}</h2>
@@ -1747,7 +1747,7 @@ function FunnelTab() {
       )}
     </div>
   );
-  if (!f) return <p className="text-zinc-500 text-sm italic">Loading funnel…</p>;
+  if (!f) return <p className="text-zinc-500 text-sm italic">Loading funnel...</p>;
   return (
     <div className="space-y-4">
       {table("License applications", f.licenses, null)}
@@ -1776,10 +1776,10 @@ function TimelineTab() {
     <div className="space-y-4">
       <div className="card p-5">
         <h2 className="text-white font-extrabold mb-1">Member timeline</h2>
-        <p className="text-zinc-500 text-xs mb-3">Everything touching one Discord user across the whole panel — moderation cases, ER:LC punishments they issued, appeals, tickets, LOA, partnerships, suggestions, reports and licenses. Indispensable for ban appeals and staff disputes.</p>
+        <p className="text-zinc-500 text-xs mb-3">Everything touching one Discord user across the whole panel - moderation cases, ER:LC punishments they issued, appeals, tickets, LOA, partnerships, suggestions, reports and licenses. Indispensable for ban appeals and staff disputes.</p>
         <div className="flex flex-wrap gap-2 max-w-xl">
           <input value={id} onChange={(e) => setId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} onKeyDown={(e) => { if (e.key === "Enter") search(); }} placeholder="Discord user ID" inputMode="numeric" className={`${INPUT} flex-1`} />
-          <button disabled={busy} onClick={search} className={BTN_PRIMARY + " px-4 py-2.5 rounded-xl text-sm"}>{busy ? "Searching…" : "Search"}</button>
+          <button disabled={busy} onClick={search} className={BTN_PRIMARY + " px-4 py-2.5 rounded-xl text-sm"}>{busy ? "Searching..." : "Search"}</button>
         </div>
       </div>
       {res && (
@@ -1789,7 +1789,7 @@ function TimelineTab() {
             <div className="space-y-2">
               {res.entries.map((e, i) => (
                 <div key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
-                  <span className="text-zinc-500 text-[11px] font-mono shrink-0">{e.at ? new Date(e.at).toLocaleString() : "—"}</span>
+                  <span className="text-zinc-500 text-[11px] font-mono shrink-0">{e.at ? new Date(e.at).toLocaleString() : "-"}</span>
                   <span className="text-[10px] font-bold uppercase rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/25 px-1.5 py-0.5">{e.type}</span>
                   <span className="text-white text-sm font-bold">{e.label}</span>
                   {e.detail && <span className="text-zinc-400 text-xs">{String(e.detail).slice(0, 160)}</span>}
@@ -1840,7 +1840,7 @@ function QuotasTab() {
           </div>
         </div>
       )}
-      {!data || !Array.isArray(data.quotas) ? <p className="text-zinc-500 text-sm text-center py-10">Loading…</p> : (
+      {!data || !Array.isArray(data.quotas) ? <p className="text-zinc-500 text-sm text-center py-10">Loading...</p> : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {data.quotas.length === 0 && <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b] col-span-full">No completed shifts this period.</p>}
           {data.quotas.map(q => (
@@ -1926,7 +1926,7 @@ function SessionsTab() {
     setBusy("");
   };
 
-  if (loading && !data) return <p className="text-zinc-500 text-sm italic text-center py-10">Loading session data…</p>;
+  if (loading && !data) return <p className="text-zinc-500 text-sm italic text-center py-10">Loading session data...</p>;
   if (!data) return <p className="text-zinc-500 text-sm italic text-center py-10">No session data available.</p>;
 
   const { erlc, panel, botPanel, activeVote, recentBotVotes, shiftActivity, timezone } = data;
@@ -1969,16 +1969,16 @@ function SessionsTab() {
           </div>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm mb-5">
-          <span className="text-zinc-400">Players <span className="text-white font-bold">{erlc?.players ?? "—"}/{erlc?.maxPlayers ?? "—"}</span></span>
-          <span className="text-zinc-400">Queue <span className="text-white font-bold">{erlc?.queue ?? "—"}</span></span>
-          <span className="text-zinc-400">Staff in-game <span className="text-white font-bold">{erlc?.staff ?? "—"}</span></span>
-          <span className="text-zinc-400">Join code <span className="text-white font-mono font-bold">{erlc?.joinCode ?? "—"}</span></span>
+          <span className="text-zinc-400">Players <span className="text-white font-bold">{erlc?.players ?? "-"}/{erlc?.maxPlayers ?? "-"}</span></span>
+          <span className="text-zinc-400">Queue <span className="text-white font-bold">{erlc?.queue ?? "-"}</span></span>
+          <span className="text-zinc-400">Staff in-game <span className="text-white font-bold">{erlc?.staff ?? "-"}</span></span>
+          <span className="text-zinc-400">Join code <span className="text-white font-mono font-bold">{erlc?.joinCode ?? "-"}</span></span>
           <span className="text-zinc-400">On duty now <span className="text-white font-bold">{shiftActivity?.onDutyNow ?? 0}</span></span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => action("start")} disabled={!!busy} className={`${controlBtn} bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30`}><Play className="w-4 h-4" /> {busy === "start" ? "Starting…" : "Start Session"}</button>
-          <button onClick={() => action("boost")} disabled={!!busy} className={`${controlBtn} bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/30`}><Zap className="w-4 h-4" /> {busy === "boost" ? "Boosting…" : "Boost"}</button>
-          <button onClick={() => action("shutdown")} disabled={!!busy} className={`${controlBtn} bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40`}><Power className="w-4 h-4" /> {busy === "shutdown" ? "Shutting down…" : "Shutdown"}</button>
+          <button onClick={() => action("start")} disabled={!!busy} className={`${controlBtn} bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30`}><Play className="w-4 h-4" /> {busy === "start" ? "Starting..." : "Start Session"}</button>
+          <button onClick={() => action("boost")} disabled={!!busy} className={`${controlBtn} bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/30`}><Zap className="w-4 h-4" /> {busy === "boost" ? "Boosting..." : "Boost"}</button>
+          <button onClick={() => action("shutdown")} disabled={!!busy} className={`${controlBtn} bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40`}><Power className="w-4 h-4" /> {busy === "shutdown" ? "Shutting down..." : "Shutdown"}</button>
         </div>
         {activeVote && (
           <div className="mt-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-sm">
@@ -1994,18 +1994,18 @@ function SessionsTab() {
         <h3 className="text-white font-bold flex items-center gap-2 mb-1"><Globe className="w-5 h-5 text-rose-400" /> Best session times</h3>
         <p className="text-zinc-500 text-xs mb-4">Based on the timezones + active hours {timezone?.total || 0} people set ({staffCount} staff{memberCount > 0 ? ` + ${memberCount} members` : ""}). Bars = people available per UTC hour.</p>
         {(timezone?.total || 0) === 0 ? (
-          <p className="text-zinc-500 text-sm italic py-4">Nobody has set a timezone yet — staff can do it via the gear icon in the sidebar → Personal Settings, members via the Play page. Suggestions appear here once a few have.</p>
+          <p className="text-zinc-500 text-sm italic py-4">Nobody has set a timezone yet - staff can do it via the gear icon in the sidebar → Personal Settings, members via the Play page. Suggestions appear here once a few have.</p>
         ) : (
           <>
             {best && (
               <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl px-4 py-3 mb-4 text-sm">
-                <span className="text-rose-300 font-bold">Best 3-hour window: {String(best.startUtcHour).padStart(2, "0")}:00–{String(best.endUtcHour).padStart(2, "0")}:00 UTC</span>
-                <span className="text-zinc-400"> ({fmtHourLocal(best.startUtcHour)}–{fmtHourLocal(best.endUtcHour)} your time) — averaging {best.avgCount} people available{best.maxCount ? `, peak ${best.maxCount}` : ""}.</span>
+                <span className="text-rose-300 font-bold">Best 3-hour window: {String(best.startUtcHour).padStart(2, "0")}:00-{String(best.endUtcHour).padStart(2, "0")}:00 UTC</span>
+                <span className="text-zinc-400"> ({fmtHourLocal(best.startUtcHour)}-{fmtHourLocal(best.endUtcHour)} your time) - averaging {best.avgCount} people available{best.maxCount ? `, peak ${best.maxCount}` : ""}.</span>
               </div>
             )}
             <div className="flex items-end gap-[2px] h-24 mb-1">
               {hourlyCounts.map((c, h) => (
-                <div key={h} title={`${String(h).padStart(2, "0")}:00 UTC — ${c} people available`} className={`flex-1 rounded-t-md transition-all ${inBestWindow(h) ? "bg-rose-500" : "bg-zinc-700 hover:bg-zinc-600"}`} style={{ height: `${Math.max(6, (c / maxHourly) * 100)}%` }} />
+                <div key={h} title={`${String(h).padStart(2, "0")}:00 UTC - ${c} people available`} className={`flex-1 rounded-t-md transition-all ${inBestWindow(h) ? "bg-rose-500" : "bg-zinc-700 hover:bg-zinc-600"}`} style={{ height: `${Math.max(6, (c / maxHourly) * 100)}%` }} />
               ))}
             </div>
             <div className="flex justify-between text-[10px] text-zinc-600 font-mono mb-4"><span>00 UTC</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
@@ -2019,7 +2019,7 @@ function SessionsTab() {
                 <div key={s.discordId} className="flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs">
                   <div className="min-w-0">
                     <p className="text-zinc-100 font-bold truncate">{s.preferredName || s.username}{s.preferredName && <span className="text-zinc-500 font-semibold"> · @{s.username}</span>}{s.kind === "member" && <span className="ml-2 text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/25 align-middle">Member</span>}</p>
-                    <p className="text-zinc-500">{String(s.timezone ?? "").replace(/_/g, " ")} · active {String(s.activeStart).padStart(2, "0")}:00–{String(s.activeEnd).padStart(2, "0")}:00</p>
+                    <p className="text-zinc-500">{String(s.timezone ?? "").replace(/_/g, " ")} · active {String(s.activeStart).padStart(2, "0")}:00-{String(s.activeEnd).padStart(2, "0")}:00</p>
                   </div>
                   <span className={`shrink-0 font-mono font-bold ${withinWindow(s) ? "text-emerald-400" : "text-zinc-500"}`}>{s.localNow} now</span>
                 </div>
@@ -2046,7 +2046,7 @@ function SessionsTab() {
             </div>
           ))}
         </div>
-        <p className="text-zinc-600 text-[11px] mt-3">Staff shift activity per day — busiest days are usually session days. Bot vote totals only count when the bot stores sessions in MongoDB.</p>
+        <p className="text-zinc-600 text-[11px] mt-3">Staff shift activity per day - busiest days are usually session days. Bot vote totals only count when the bot stores sessions in MongoDB.</p>
       </div>
     </div>
   );

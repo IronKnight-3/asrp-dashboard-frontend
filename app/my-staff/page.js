@@ -5,7 +5,7 @@ import { UserCheck, Lock, Clock, CalendarOff, Gavel, Medal, Timer, History, User
 import { apiFetch } from "@/lib/api";
 import { isStaff } from "@/lib/roles";
 
-const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-";
 const fmtHours = (mins) => mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
 
 function StatCard({ icon: Icon, label, children }) {
@@ -54,11 +54,11 @@ export default function MyStaffPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-extrabold text-white flex items-center gap-2.5"><UserCheck className="w-6 h-6 text-rose-400" /> My Staff</h2>
-        <p className="text-zinc-500 text-sm mt-1.5">Your quota progress, current shift, LOA status and moderation activity — the same data the bot and Management panel use.</p>
+        <p className="text-zinc-500 text-sm mt-1.5">Your quota progress, current shift, LOA status and moderation activity - the same data the bot and Management panel use.</p>
       </div>
 
       {loading || !data ? (
-        <p className="text-zinc-500 text-sm italic py-10 text-center">Loading your staff summary…</p>
+        <p className="text-zinc-500 text-sm italic py-10 text-center">Loading your staff summary...</p>
       ) : (
         <>
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -132,7 +132,7 @@ export default function MyStaffPage() {
           <div className="card p-5">
             <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 mb-3"><History className="w-3.5 h-3.5 text-rose-400" /> Recent shifts</p>
             {(data.recentShifts || []).length === 0 ? (
-              <p className="text-zinc-500 text-sm italic py-3 text-center">No shifts logged yet — clock in from the Staff Panel.</p>
+              <p className="text-zinc-500 text-sm italic py-3 text-center">No shifts logged yet - clock in from the Staff Panel.</p>
             ) : (
               <div className="space-y-1.5">
                 {data.recentShifts.map((s, i) => (
@@ -148,7 +148,7 @@ export default function MyStaffPage() {
           </div>
 
           <div className="card p-5">
-            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 mb-3"><TrendingUp className="w-3.5 h-3.5 text-rose-400" /> Quota — last 4 weeks</p>
+            <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 mb-3"><TrendingUp className="w-3.5 h-3.5 text-rose-400" /> Quota - last 4 weeks</p>
             <div className="flex items-end gap-3 h-28 px-1">
               {(data.weeklyHistory || []).map((w, i) => {
                 const pct = data.targetMinutes > 0 ? Math.min(100, Math.round((w.minutes / data.targetMinutes) * 100)) : 0;

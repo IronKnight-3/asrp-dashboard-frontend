@@ -14,7 +14,7 @@ export async function generateMetadata({ params }) {
   const p = await fetchProfile(params.id);
   const name = p?.username || "Player";
   const desc = p?.found
-    ? `${name} — ${p.characters?.[0]?.name || "AKSRP player"} · ${p.vehicles?.length || 0} vehicle(s) · ${(p.licenses || []).filter((l) => l.valid).length} valid license(s) in Arkansas State Roleplay.`
+    ? `${name} - ${p.characters?.[0]?.name || "AKSRP player"} · ${p.vehicles?.length || 0} vehicle(s) · ${(p.licenses || []).filter((l) => l.valid).length} valid license(s) in Arkansas State Roleplay.`
     : "AKSRP player profile.";
   return {
     title: `${name} · AKSRP Player Profile`,

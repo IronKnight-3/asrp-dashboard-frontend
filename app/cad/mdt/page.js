@@ -36,7 +36,7 @@ function ago(iso) {
 }
 
 // The 1s clock lives in its own component so the ticking time (and the
-// "sync age" readout derived from it) re-renders ONLY this strip — not
+// "sync age" readout derived from it) re-renders ONLY this strip - not
 // the whole MDT page every second.
 function MdtClock({ lastSync }) {
   const [now, setNow] = useState(() => new Date());
@@ -48,7 +48,7 @@ function MdtClock({ lastSync }) {
       <span className="flex-1 min-w-0 truncate text-center text-[13px] font-bold tabular-nums text-zinc-200 tracking-[0.12em] sm:tracking-[0.25em]">{clock}</span>
       <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-widest text-zinc-400">
         <span className={`w-1.5 h-1.5 rounded-full ${syncAge !== null && syncAge < 20 ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
-        {syncAge !== null ? (syncAge < 3 ? "LIVE" : `${syncAge}s`) : "—"}
+        {syncAge !== null ? (syncAge < 3 ? "LIVE" : `${syncAge}s`) : "-"}
       </span>
     </>
   );
@@ -172,7 +172,7 @@ export default function MdtPage() {
   }
   async function toggleAvailability() {
     if (!session) return;
-    if (serverUp === false) return notify("ER:LC server is offline — CAD is paused until it is back.", "error");
+    if (serverUp === false) return notify("ER:LC server is offline - CAD is paused until it is back.", "error");
     const next = !ch.available;
     setBusy("avail");
     try {
@@ -181,7 +181,7 @@ export default function MdtPage() {
       const s2 = { ...session, character: d.character };
       setSession(s2);
       try { localStorage.setItem("aksrp-cad-character", JSON.stringify(d.character)); } catch {}
-      notify(next ? (d.autoAssigned ? "In service — dispatch auto-assigned you a pending call." : "In service (10-8).") : "Out of service (10-7).");
+      notify(next ? (d.autoAssigned ? "In service - dispatch auto-assigned you a pending call." : "In service (10-8).") : "Out of service (10-7).");
       if (div) loadCalls(div);
     } finally { setBusy(""); }
   }
@@ -196,13 +196,13 @@ export default function MdtPage() {
     } finally { setBusy(""); }
   }
   async function sendPanic() {
-    if (serverUp === false) return notify("ER:LC server is offline — CAD is paused until it is back.", "error");
+    if (serverUp === false) return notify("ER:LC server is offline - CAD is paused until it is back.", "error");
     if (!(await confirmAction({ title: "Send panic alert?", message: "Dispatchers and nearby units see it in the CAD immediately, and a P1 call is created on your board. Nothing is posted to Discord.", confirmText: "Send panic", danger: true }))) return;
     setBusy("panic");
     try {
       const d = await j("/api/cad/panic", { method: "POST", body: JSON.stringify({ location: myCall?.location || "" }), cadToken: sessionRef.current?.token });
       if (d.error) { notify(d.error, "error"); return; }
-      notify("Panic sent — dispatch has your location. Stay safe.");
+      notify("Panic sent - dispatch has your location. Stay safe.");
       if (div) loadCalls(div);
     } finally { setBusy(""); }
   }
@@ -227,31 +227,31 @@ export default function MdtPage() {
   }
   async function issueBoloMdt() {
     if (div !== "le") return notify("BOLOs are issued from Law Enforcement.", "error");
-    if (!checkQ.trim()) return notify("Run a record check first — the BOLO uses that name.", "error");
+    if (!checkQ.trim()) return notify("Run a record check first - the BOLO uses that name.", "error");
     if (!boloReason.trim()) return notify("Give a reason for the BOLO (e.g. Wanted for questioning).", "error");
     const d = await j("/api/cad/bolos", { method: "POST", body: JSON.stringify({ subjectName: checkQ.trim(), reason: boloReason.trim() }), cadToken: sessionRef.current?.token });
     if (d.error) return notify(d.error, "error");
-    notify(`BOLO active for ${checkQ.trim()} — it flags on LEO boards and MDT record checks until cleared.`);
+    notify(`BOLO active for ${checkQ.trim()} - it flags on LEO boards and MDT record checks until cleared.`);
     setBoloReason("");
     runCheck(checkQ.trim());
   }
   async function issueFineMdt() {
     const subject = checkQ.trim();
     const amount = Number(fineAmt);
-    if (!subject) return notify("Run a record check first — the fine uses that name.", "error");
+    if (!subject) return notify("Run a record check first - the fine uses that name.", "error");
     if (!(amount >= 1)) return notify("Enter a fine amount.", "error");
     const targetDiscordId = checkRes?.characters?.[0]?.discordId || null;
     const d = await j("/api/civ-ledger", { method: "POST", body: JSON.stringify({ kind: "fine", robloxName: subject, amount, reason: fineReason.trim(), targetDiscordId }) });
     if (d.error) return notify(d.error, "error");
-    notify(`Fine of $${amount.toLocaleString()} issued to ${subject}${targetDiscordId ? " — player DM'd" : ""}.`);
+    notify(`Fine of $${amount.toLocaleString()} issued to ${subject}${targetDiscordId ? " - player DM'd" : ""}.`);
     setFineAmt(""); setFineReason("");
     runCheck(subject);
   }
   async function issueWarrantMdt() {
-    if (!checkQ.trim()) return notify("Run a record check first — the warrant uses that name.", "error");
+    if (!checkQ.trim()) return notify("Run a record check first - the warrant uses that name.", "error");
     const d = await j("/api/cad/warrants", { method: "POST", body: JSON.stringify({ division: div, subjectName: checkQ.trim(), reason: warrantReason.trim() }) });
     if (d.error) return notify(d.error, "error");
-    notify(d.warrant?.status === "requested" ? `Warrant requested for ${checkQ.trim()} — a judge must sign it (Civilian CAD) before it flags.` : `Warrant active for ${checkQ.trim()}.`);
+    notify(d.warrant?.status === "requested" ? `Warrant requested for ${checkQ.trim()} - a judge must sign it (Civilian CAD) before it flags.` : `Warrant active for ${checkQ.trim()}.`);
     setWarrantReason("");
     runCheck(checkQ.trim());
   }
@@ -307,7 +307,7 @@ export default function MdtPage() {
       {(c.timeline || []).length > 0 && (
         <div className="border-t border-dashed border-white/10 pt-1.5 space-y-1">
           {[...(c.timeline || [])].slice(-6).map((t, i) => (
-            <p key={i} className="text-[11px] text-zinc-400"><span className="text-zinc-600">{t.at ? new Date(t.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span> <span className="font-bold text-emerald-300/90">{t.by}</span> — {t.text}</p>
+            <p key={i} className="text-[11px] text-zinc-400"><span className="text-zinc-600">{t.at ? new Date(t.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span> <span className="font-bold text-emerald-300/90">{t.by}</span> - {t.text}</p>
           ))}
         </div>
       )}
@@ -335,7 +335,7 @@ export default function MdtPage() {
             </div>
           ) : (
             <div className="mt-2">
-              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { attach: true }, "Attached to this call — see ATTACHED TO in the unit column.")} className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/40 bg-sky-600/20 hover:bg-sky-600/30 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-sky-100 disabled:opacity-50 cursor-pointer"><Link2 className="w-3 h-3" /> ATTACH TO CALL</button>
+              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { attach: true }, "Attached to this call - see ATTACHED TO in the unit column.")} className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/40 bg-sky-600/20 hover:bg-sky-600/30 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-sky-100 disabled:opacity-50 cursor-pointer"><Link2 className="w-3 h-3" /> ATTACH TO CALL</button>
             </div>
           )
         )}
@@ -351,7 +351,7 @@ export default function MdtPage() {
   );
   const licenseLine = (c) => (
     <p className="text-[11px] text-zinc-500">
-      {c.robloxUsername ? `Roblox: ${c.robloxUsername} · ` : ""}Licenses — Driver: <span className={c.licenses?.drivers ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.drivers ? "Valid" : "None"}</span> · Firearms: <span className={c.licenses?.firearms ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.firearms ? "Valid" : "None"}</span> · Business: <span className={c.licenses?.business ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.business ? "Valid" : "None"}</span> · Watercraft: <span className={c.licenses?.watercraft ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.watercraft ? "Valid" : "None"}</span>
+      {c.robloxUsername ? `Roblox: ${c.robloxUsername} · ` : ""}Licenses - Driver: <span className={c.licenses?.drivers ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.drivers ? "Valid" : "None"}</span> · Firearms: <span className={c.licenses?.firearms ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.firearms ? "Valid" : "None"}</span> · Business: <span className={c.licenses?.business ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.business ? "Valid" : "None"}</span> · Watercraft: <span className={c.licenses?.watercraft ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{c.licenses?.watercraft ? "Valid" : "None"}</span>
     </p>
   );
   const renderChar = (c, i) => (
@@ -375,19 +375,19 @@ export default function MdtPage() {
           <p className="text-[10px] text-zinc-600 mt-0.5">CAD LINKED: <span className={c.discordId ? "text-emerald-300 font-bold" : "text-zinc-500 font-bold"}>{c.discordId ? "YES" : "NO"}</span></p>
         </div>
         {!hasRec ? (
-          <p className="text-emerald-300/90 text-[11px] font-bold tracking-widest border border-emerald-500/25 bg-emerald-500/10 rounded-md px-2.5 py-1.5">NO RECORDS ON FILE — NO ACTIVE WARRANTS, BOLOS OR SENTENCES.</p>
+          <p className="text-emerald-300/90 text-[11px] font-bold tracking-widest border border-emerald-500/25 bg-emerald-500/10 rounded-md px-2.5 py-1.5">NO RECORDS ON FILE - NO ACTIVE WARRANTS, BOLOS OR SENTENCES.</p>
         ) : (
           <div className="space-y-2">
             {(r.warrants || []).map((w, ix) => (
               <p key={`w${ix}`} className="bg-red-500/10 border border-red-500/30 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">
-                WARRANT — {w.subjectName}{w.reason ? `: ${w.reason}` : ""}{w.division ? <span className="block text-[10px] text-red-300/80 font-normal">{DIV_LABELS[w.division] || w.division}{w.issuedByName ? ` · by ${w.issuedByName}` : ""}{w.expiresAt ? ` · expires ${new Date(w.expiresAt).toLocaleDateString()}` : ""}{w.hearingAt ? ` · hearing ${new Date(w.hearingAt).toLocaleString()}` : ""}</span> : null}
+                WARRANT - {w.subjectName}{w.reason ? `: ${w.reason}` : ""}{w.division ? <span className="block text-[10px] text-red-300/80 font-normal">{DIV_LABELS[w.division] || w.division}{w.issuedByName ? ` · by ${w.issuedByName}` : ""}{w.expiresAt ? ` · expires ${new Date(w.expiresAt).toLocaleDateString()}` : ""}{w.hearingAt ? ` · hearing ${new Date(w.hearingAt).toLocaleString()}` : ""}</span> : null}
               </p>
             ))}
             {(r.bolos || []).map((b, ix) => (
-              <p key={`b${ix}`} className="bg-red-500/10 border border-red-500/30 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">BOLO — {b.name}{b.reason ? `: ${b.reason}` : ""}{b.issuedByName ? <span className="block text-[10px] text-red-300/80 font-normal">by {b.issuedByName}</span> : null}</p>
+              <p key={`b${ix}`} className="bg-red-500/10 border border-red-500/30 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">BOLO - {b.name}{b.reason ? `: ${b.reason}` : ""}{b.issuedByName ? <span className="block text-[10px] text-red-300/80 font-normal">by {b.issuedByName}</span> : null}</p>
             ))}
             {(r.bans || []).map((b, ix) => (
-              <p key={`ban${ix}`} className="bg-red-500/10 border border-red-500/40 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">ER:LC BAN — {b.name}{b.reason ? `: ${b.reason}` : ""}</p>
+              <p key={`ban${ix}`} className="bg-red-500/10 border border-red-500/40 rounded-md px-2.5 py-1.5 text-red-100 text-[12px] font-semibold">ER:LC BAN - {b.name}{b.reason ? `: ${b.reason}` : ""}</p>
             ))}
             {(r.sentences || []).length > 0 && (
               <div className="space-y-1">
@@ -429,12 +429,12 @@ export default function MdtPage() {
                 {REPORT_OUTCOMES.map((o) => <option key={o} value={o}>{o.toUpperCase()}</option>)}
               </select>
             </div>
-            <textarea value={draft.body} onChange={(e) => upd({ body: e.target.value })} rows={4} maxLength={4000} placeholder="WRITE THE REPORT — what happened, who, what you did…" className={`${INPUT} resize-y uppercase placeholder:normal-case`} />
-            <button disabled={busy === `rep-${call._id}` || !draft.body.trim()} onClick={() => submitReport(call)} className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 active:scale-[0.98] transition-all text-white font-mono font-extrabold tracking-[0.2em] text-[12px] disabled:opacity-50 cursor-pointer"><FileText className="w-4 h-4" /> {busy === `rep-${call._id}` ? "FILING…" : "FILE REPORT"}</button>
+            <textarea value={draft.body} onChange={(e) => upd({ body: e.target.value })} rows={4} maxLength={4000} placeholder="WRITE THE REPORT - what happened, who, what you did..." className={`${INPUT} resize-y uppercase placeholder:normal-case`} />
+            <button disabled={busy === `rep-${call._id}` || !draft.body.trim()} onClick={() => submitReport(call)} className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 active:scale-[0.98] transition-all text-white font-mono font-extrabold tracking-[0.2em] text-[12px] disabled:opacity-50 cursor-pointer"><FileText className="w-4 h-4" /> {busy === `rep-${call._id}` ? "FILING..." : "FILE REPORT"}</button>
             {reports === undefined ? (
-              <p className="font-mono text-zinc-600 text-[11px] tracking-widest pt-1">LOADING REPORTS…</p>
+              <p className="font-mono text-zinc-600 text-[11px] tracking-widest pt-1">LOADING REPORTS...</p>
             ) : reports.length === 0 ? (
-              <p className="text-zinc-500 text-[12px] italic pt-1">No reports on this call yet — yours will show here.</p>
+              <p className="text-zinc-500 text-[12px] italic pt-1">No reports on this call yet - yours will show here.</p>
             ) : reports.map((r) => (
               <div key={r._id} className="rounded-md border border-white/10 bg-black/40 px-3 py-2">
                 <p className="text-white font-bold text-[13px]">{r.title}{r.outcome ? <span className="ml-2 text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded-sm border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 align-middle">{r.outcome.toUpperCase()}</span> : null}</p>
@@ -475,7 +475,7 @@ export default function MdtPage() {
               <div className="max-w-md text-center space-y-3">
                 <span className="inline-block w-3 h-3 rounded-full bg-red-500 animate-pulse" />
                 <p className="font-mono text-red-300 text-lg font-extrabold tracking-[0.3em]">ER:LC SERVER OFFLINE</p>
-                <p className="text-zinc-300 text-sm leading-relaxed">The CAD is paused while the in-game server is down. All active calls have been reset — dispatch resumes automatically when the server is back.</p>
+                <p className="text-zinc-300 text-sm leading-relaxed">The CAD is paused while the in-game server is down. All active calls have been reset - dispatch resumes automatically when the server is back.</p>
                 <button onClick={logout} className="rounded-lg border border-white/25 bg-white/5 hover:bg-white/10 px-4 py-2 font-mono text-[11px] font-extrabold tracking-[0.25em] text-zinc-200 cursor-pointer">SIGN OUT</button>
               </div>
             </div>
@@ -486,7 +486,7 @@ export default function MdtPage() {
             {loading ? (
               <div className="py-24 flex-1 flex flex-col items-center justify-center gap-3 text-zinc-400">
                 <Radio className="w-10 h-10 animate-pulse text-emerald-400" />
-                <p className="font-mono text-xs tracking-[0.3em]">BOOTING MDT…</p>
+                <p className="font-mono text-xs tracking-[0.3em]">BOOTING MDT...</p>
               </div>
             ) : !session ? (
               <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-center py-6 space-y-3">
@@ -506,7 +506,7 @@ export default function MdtPage() {
                     <div>
                       <p className={sectorLabel()}>Select Unit</p>
                       <select value={loginCharId} onChange={(e) => setLoginCharId(e.target.value)} className={`${INPUT} mt-1`}>
-                        <option value="">— PICK UNIT —</option>
+                        <option value="">- PICK UNIT -</option>
                         {unitChars.map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division] || c.division})</option>)}
                       </select>
                     </div>
@@ -514,7 +514,7 @@ export default function MdtPage() {
                       <p className={sectorLabel()}>PIN Code</p>
                       <input value={loginPin} onChange={(e) => setLoginPin(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} onKeyDown={(e) => { if (e.key === "Enter") loginCharacter(); }} type="password" inputMode="numeric" placeholder="••••" className={`${INPUT} mt-1 text-center text-lg tracking-[0.5em]`} />
                     </div>
-                    <button onClick={loginCharacter} disabled={loggingIn} className="w-full h-12 rounded-lg border-2 border-emerald-400/60 bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-[0.98] transition-all text-emerald-200 font-mono font-extrabold tracking-[0.25em] text-sm disabled:opacity-50 cursor-pointer">{loggingIn ? "SIGNING IN…" : "SIGN IN ▸"}</button>
+                    <button onClick={loginCharacter} disabled={loggingIn} className="w-full h-12 rounded-lg border-2 border-emerald-400/60 bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-[0.98] transition-all text-emerald-200 font-mono font-extrabold tracking-[0.25em] text-sm disabled:opacity-50 cursor-pointer">{loggingIn ? "SIGNING IN..." : "SIGN IN ▸"}</button>
                     <p className="text-zinc-600 text-[10px] font-mono text-center tracking-widest">SAME CHARACTER + PIN AS CAD · SESSION 12H</p>
                   </>
                 )}
@@ -535,7 +535,7 @@ export default function MdtPage() {
                         <div key={dep._id} className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-red-500/40 bg-red-950/30 px-3.5 py-2.5">
                           <Megaphone className="w-5 h-5 text-red-300 shrink-0" />
                           <div className="flex-1 min-w-[180px]">
-                            <p className="text-white font-extrabold tracking-wide">{dep.title}{dep.location ? <span className="text-zinc-300 font-semibold"> — {dep.location}</span> : null}</p>
+                            <p className="text-white font-extrabold tracking-wide">{dep.title}{dep.location ? <span className="text-zinc-300 font-semibold"> - {dep.location}</span> : null}</p>
                             <p className="text-zinc-400 text-[11px] font-mono">BY {(dep.issuedByCallsign ? `${dep.issuedByCallsign} · ` : "")}{String(dep.issuedByName || "").toUpperCase()} · {ago(dep.createdAt).toUpperCase()}{dep.requestedCount ? ` · ${dep.requestedCount} REQUESTED` : ""}</p>
                             {dep.details && <p className="text-zinc-300 text-[12px] mt-0.5">{dep.details}</p>}
                           </div>
@@ -563,21 +563,21 @@ export default function MdtPage() {
                         <span className={`w-2 h-2 rounded-full ${ch.available ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" : "bg-red-400"}`} />
                         <span className={ch.available ? "text-emerald-300" : "text-red-300"}>{ch.available ? `IN SERVICE${ch.availableSince ? ` · ${ago(ch.availableSince).toUpperCase()}` : ""}` : "OFF DUTY"}</span>
                       </span>
-                      <button onClick={logout} title="Sign out — returns to the unit login screen to switch character" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-zinc-300 hover:text-rose-200 hover:border-rose-500/40 active:scale-[0.97] transition-all cursor-pointer ml-auto shrink-0"><LogOut className="w-3 h-3" /> SIGN OUT</button>
+                      <button onClick={logout} title="Sign out - returns to the unit login screen to switch character" className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-zinc-300 hover:text-rose-200 hover:border-rose-500/40 active:scale-[0.97] transition-all cursor-pointer ml-auto shrink-0"><LogOut className="w-3 h-3" /> SIGN OUT</button>
                     </div>
                     <button onClick={toggleAvailability} disabled={busy === "avail"} className={`w-full h-12 rounded-lg border-2 font-mono font-extrabold tracking-[0.22em] text-[12px] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer ${ch.available ? "border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10" : "border-emerald-400/60 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"}`}>
-                      <Power className="w-4 h-4" /> {busy === "avail" ? "…" : ch.available ? "GO OFF DUTY · 10-7" : "GO IN SERVICE · 10-8"}
+                      <Power className="w-4 h-4" /> {busy === "avail" ? "..." : ch.available ? "GO OFF DUTY · 10-7" : "GO IN SERVICE · 10-8"}
                     </button>
                     <div className="grid grid-cols-2 gap-2">
                       {tile("BOARD", visibleCalls.length)}
                       {tile("QUEUE", pendingCalls.length, pendingCalls.length > 0 ? "text-amber-300" : "text-white")}
-                      {tile("ASSIGNED", myCall ? "1" : "—", myCall ? "text-rose-300" : "text-white")}
-                      {tile("IN-GAME", sess ? sess.players : "—")}
+                      {tile("ASSIGNED", myCall ? "1" : "-", myCall ? "text-rose-300" : "text-white")}
+                      {tile("IN-GAME", sess ? sess.players : "-")}
                     </div>
                     {!myCall && (
                       <div className="rounded-lg border border-white/10 bg-black/50 px-3.5 py-3 font-mono text-[12px] leading-relaxed text-zinc-400">
                         <p><span className="text-emerald-300">&gt;</span> {ch.available ? "AWAITING DISPATCH" : "UNIT OFF DUTY"} <span className="inline-block w-2 h-3.5 bg-emerald-400 animate-pulse align-middle ml-0.5" /></p>
-                        <p className="text-zinc-500 text-[11px] mt-1">{ch.available ? "DISPATCH AUTO-ASSIGNS PENDING CALLS WHILE YOU'RE IN SERVICE — OR TAKE ONE FROM THE QUEUE." : "TAP GO IN SERVICE (10-8) TO START TAKING CALLS."}</p>
+                        <p className="text-zinc-500 text-[11px] mt-1">{ch.available ? "DISPATCH AUTO-ASSIGNS PENDING CALLS WHILE YOU'RE IN SERVICE - OR TAKE ONE FROM THE QUEUE." : "TAP GO IN SERVICE (10-8) TO START TAKING CALLS."}</p>
                       </div>
                     )}
                     {attachedCalls.length > 0 && (
@@ -616,7 +616,7 @@ export default function MdtPage() {
                           {callDetail(myCall)}
                           <div className="pt-1">
                             {myCall.status === "dispatched" && (
-                              <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "enroute" }, "10-19 — enroute to the call.")} className="w-full h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-purple-300/50 bg-purple-600 hover:bg-purple-500 text-white font-mono font-extrabold tracking-[0.2em] text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><Navigation className="w-5 h-5" /> EN ROUTE · 10-19</button>
+                              <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "enroute" }, "10-19 - enroute to the call.")} className="w-full h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-purple-300/50 bg-purple-600 hover:bg-purple-500 text-white font-mono font-extrabold tracking-[0.2em] text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><Navigation className="w-5 h-5" /> EN ROUTE · 10-19</button>
                             )}
                             {myCall.status === "enroute" && (
                               <button disabled={busy === String(myCall._id)} onClick={() => patchCall(myCall._id, { status: "onscene" }, "On scene.")} className="w-full h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-emerald-300/50 bg-emerald-600 hover:bg-emerald-500 text-white font-mono font-extrabold tracking-[0.2em] text-base disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"><MapPin className="w-5 h-5" /> ON SCENE · 10-23</button>
@@ -629,7 +629,7 @@ export default function MdtPage() {
                             )}
                           </div>
                           <div className="flex gap-2">
-                            <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && noteDraft.trim()) { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); } }} placeholder="ADD TIMELINE NOTE…" maxLength={300} className={`${INPUT} flex-1 uppercase placeholder:normal-case`} />
+                            <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && noteDraft.trim()) { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); } }} placeholder="ADD TIMELINE NOTE..." maxLength={300} className={`${INPUT} flex-1 uppercase placeholder:normal-case`} />
                             <button disabled={!noteDraft.trim() || busy === String(myCall._id)} onClick={() => { patchCall(myCall._id, { note: noteDraft.trim() }, "Note added to call timeline."); setNoteDraft(""); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-3 font-mono text-[11px] font-bold tracking-widest text-zinc-200 disabled:opacity-40 cursor-pointer shrink-0"><StickyNote className="w-4 h-4" /> LOG</button>
                           </div>
                           {renderReportBlock(myCall)}
@@ -658,7 +658,7 @@ export default function MdtPage() {
                             <p className="text-white text-sm font-extrabold truncate tracking-wide">{c.type} <span className={`text-[9px] font-mono font-extrabold px-1 py-0.5 rounded-sm border align-middle ${P_STYLES[c.priority] || P_STYLES[3]}`}>{P_LABELS[c.priority] || "P3"}</span></p>
                             <p className="text-zinc-500 text-[11px] font-mono truncate">{(c.location || "NO LOCATION").toUpperCase()} · {ago(c.createdAt).toUpperCase()}</p>
                           </div>
-                          <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { assignedCharacterId: String(ch._id) }, "Call assigned to you — it's dispatched now.")} className="mr-2.5 inline-flex items-center justify-center min-h-11 rounded-md border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 shrink-0 disabled:opacity-50 cursor-pointer active:scale-[0.96] transition-all">TAKE CALL</button>
+                          <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { assignedCharacterId: String(ch._id) }, "Call assigned to you - it's dispatched now.")} className="mr-2.5 inline-flex items-center justify-center min-h-11 rounded-md border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 shrink-0 disabled:opacity-50 cursor-pointer active:scale-[0.96] transition-all">TAKE CALL</button>
                         </div>
                       ))}
                     </div>
@@ -666,21 +666,21 @@ export default function MdtPage() {
                     <div className="rounded-lg border border-white/10 bg-black/50 p-3.5 space-y-3 flex flex-col flex-1 min-h-0">
                       <h3 className="text-white font-extrabold font-mono text-sm tracking-[0.18em] flex items-center gap-1.5"><UserSearch className="w-4 h-4 text-rose-400" /> RECORD QUERY</h3>
                       <div className="flex gap-2">
-                        <input value={checkQ} onChange={(e) => setCheckQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runCheck(); }} placeholder="Name, callsign or Roblox username…" maxLength={80} className={`${INPUT} flex-1 min-w-0`} />
-                        <button onClick={() => runCheck()} disabled={checking || !checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 active:scale-[0.97] transition-all text-white font-mono text-sm font-extrabold tracking-widest px-3.5 disabled:opacity-50 cursor-pointer shrink-0"><Search className="w-4 h-4" /> {checking ? "…" : "RUN"}</button>
+                        <input value={checkQ} onChange={(e) => setCheckQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runCheck(); }} placeholder="Name, callsign or Roblox username..." maxLength={80} className={`${INPUT} flex-1 min-w-0`} />
+                        <button onClick={() => runCheck()} disabled={checking || !checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 active:scale-[0.97] transition-all text-white font-mono text-sm font-extrabold tracking-widest px-3.5 disabled:opacity-50 cursor-pointer shrink-0"><Search className="w-4 h-4" /> {checking ? "..." : "RUN"}</button>
                       </div>
                       <div className="flex gap-2">
-                        <input value={plateQ} onChange={(e) => setPlateQ(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") runPlate(); }} placeholder="LICENSE PLATE — e.g. ABC-123" maxLength={20} className={`${INPUT} flex-1 min-w-0 uppercase placeholder:normal-case tracking-widest`} />
-                        <button onClick={runPlate} disabled={checking || !plateQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-sky-400/50 bg-sky-600/80 hover:bg-sky-500 active:scale-[0.97] transition-all text-white font-mono text-sm font-extrabold tracking-widest px-3.5 disabled:opacity-50 cursor-pointer shrink-0"><Car className="w-4 h-4" /> {checking ? "…" : "PLATE"}</button>
+                        <input value={plateQ} onChange={(e) => setPlateQ(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") runPlate(); }} placeholder="LICENSE PLATE - e.g. ABC-123" maxLength={20} className={`${INPUT} flex-1 min-w-0 uppercase placeholder:normal-case tracking-widest`} />
+                        <button onClick={runPlate} disabled={checking || !plateQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-sky-400/50 bg-sky-600/80 hover:bg-sky-500 active:scale-[0.97] transition-all text-white font-mono text-sm font-extrabold tracking-widest px-3.5 disabled:opacity-50 cursor-pointer shrink-0"><Car className="w-4 h-4" /> {checking ? "..." : "PLATE"}</button>
                       </div>
                       <p className="text-zinc-600 text-[10px] font-mono tracking-widest">PLATES MATCH VEHICLES CURRENTLY SPAWNED IN-GAME (ER:LC).</p>
                       {checkRes && (
                         <div className="space-y-3 text-sm font-mono flex-1 min-h-[140px] max-lg:max-h-[38vh] overflow-y-auto pr-1">
                           {Array.isArray(checkRes.vehicles) && (
                             <div className="space-y-2">
-                              <p className="text-sky-300 text-[10px] font-extrabold tracking-[0.2em]">VEHICLE — PLATE MATCH</p>
+                              <p className="text-sky-300 text-[10px] font-extrabold tracking-[0.2em]">VEHICLE - PLATE MATCH</p>
                               {checkRes.vehicles.length === 0 ? (
-                                <p className="text-zinc-500 text-[12px] italic">No vehicle currently spawned with plate “{checkRes.plateQuery}”. Plates only exist while the vehicle is in-game.</p>
+                                <p className="text-zinc-500 text-[12px] italic">No vehicle currently spawned with plate "{checkRes.plateQuery}". Plates only exist while the vehicle is in-game.</p>
                               ) : checkRes.vehicles.map((v, i) => (
                                 <div key={i} className="bg-black/40 border border-sky-500/30 rounded-md px-3 py-2.5">
                                   <div className="flex items-center gap-2.5">
@@ -710,7 +710,7 @@ export default function MdtPage() {
                                 <div className="border border-amber-500/30 bg-amber-500/10 rounded-md px-3 py-2.5 space-y-1">
                                   <p className="text-amber-200 text-[11px] font-extrabold tracking-widest">NO CAD CHARACTER LINKED TO THIS OWNER</p>
                                   <p className="text-zinc-400 text-[12px] leading-relaxed">
-                                    ER:LC vehicle owner (Roblox): <span className="text-zinc-100 font-bold">{(checkRes.owners || []).join(", ") || "UNKNOWN"}</span>. No civilian or duty character in CAD matches that Roblox username — the owner is identified by their Roblox account only. Use QUERY OWNER above for any existing CAD records under that name.
+                                    ER:LC vehicle owner (Roblox): <span className="text-zinc-100 font-bold">{(checkRes.owners || []).join(", ") || "UNKNOWN"}</span>. No civilian or duty character in CAD matches that Roblox username - the owner is identified by their Roblox account only. Use QUERY OWNER above for any existing CAD records under that name.
                                   </p>
                                 </div>
                               )}
@@ -719,39 +719,39 @@ export default function MdtPage() {
                           {(checkRes.warrants || []).length > 0 && (
                             <div className="space-y-1.5">
                               <p className="text-red-300 text-[10px] font-extrabold tracking-[0.2em]">ACTIVE WARRANTS</p>
-                              {checkRes.warrants.map((w, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{w.subjectName}{w.reason ? ` — ${w.reason}` : ""}{w.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {w.issuedByName}</span> : null}</p>)}
+                              {checkRes.warrants.map((w, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{w.subjectName}{w.reason ? ` - ${w.reason}` : ""}{w.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {w.issuedByName}</span> : null}</p>)}
                             </div>
                           )}
                           {(checkRes.bolos || []).length > 0 && (
                             <div className="space-y-1.5">
                               <p className="text-red-300 text-[10px] font-extrabold tracking-[0.2em]">BOLOS</p>
-                              {checkRes.bolos.map((b, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{b.name}{b.reason ? ` — ${b.reason}` : ""}{b.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {b.issuedByName}</span> : null}</p>)}
+                              {checkRes.bolos.map((b, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{b.name}{b.reason ? ` - ${b.reason}` : ""}{b.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {b.issuedByName}</span> : null}</p>)}
                             </div>
                           )}
                           {!Array.isArray(checkRes.vehicles) && (
                             <div className="space-y-2.5 border-t border-white/10 pt-3">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-extrabold tracking-widest text-zinc-300">ISSUE FINE TO “{(checkQ.trim() || "…").toUpperCase()}”</span>
+                                <span className="text-[11px] font-extrabold tracking-widest text-zinc-300">ISSUE FINE TO "{(checkQ.trim() || "...").toUpperCase()}"</span>
                                 <input value={fineAmt} onChange={(e) => setFineAmt(e.target.value.replace(/[^\d]/g, "").slice(0, 9))} inputMode="numeric" placeholder="$ amount" className={`${INPUT} !w-[110px]`} />
                                 <input value={fineReason} onChange={(e) => setFineReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueFineMdt(); }} placeholder="Reason (e.g. Speeding)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                 <button onClick={issueFineMdt} disabled={!checkQ.trim() || !(Number(fineAmt) >= 1)} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-amber-400/50 bg-amber-600/80 hover:bg-amber-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE FINE</button>
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> WARRANT FOR “{(checkQ.trim() || "…").toUpperCase()}”</span>
+                                <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> WARRANT FOR "{(checkQ.trim() || "...").toUpperCase()}"</span>
                                 <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueWarrantMdt(); }} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                 <button onClick={issueWarrantMdt} disabled={!checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-400/50 bg-red-600/80 hover:bg-red-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE WARRANT</button>
                               </div>
                               <p className="text-zinc-500 text-[11px] leading-relaxed">Officer-issued warrants go to a <span className="text-zinc-200 font-bold">judge</span> (Civilian CAD) for signature before they flag. Heads &amp; management sign instantly.</p>
                               {div === "le" && (
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-orange-400" /> BOLO FOR “{(checkQ.trim() || "…").toUpperCase()}”</span>
+                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-orange-400" /> BOLO FOR "{(checkQ.trim() || "...").toUpperCase()}"</span>
                                   <input value={boloReason} onChange={(e) => setBoloReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueBoloMdt(); }} placeholder="Reason (e.g. Wanted for questioning)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                   <button onClick={issueBoloMdt} disabled={!checkQ.trim() || !boloReason.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-orange-400/50 bg-orange-600/80 hover:bg-orange-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE BOLO</button>
                                 </div>
                               )}
                               {div === "le" && (
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> LOG ARREST — “{(checkQ.trim() || "…").toUpperCase()}”</span>
+                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> LOG ARREST - "{(checkQ.trim() || "...").toUpperCase()}"</span>
                                   <input value={arrestCharge} onChange={(e) => setArrestCharge(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") logArrestMdt(); }} placeholder="Charge (e.g. Reckless driving)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                   <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} !w-[150px]`} />
                                   <button onClick={logArrestMdt} disabled={arresting || !checkQ.trim() || !arrestCharge.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-400/50 bg-blue-600/80 hover:bg-blue-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">{arresting ? "LOGGING\u2026" : "LOG ARREST"}</button>
@@ -784,7 +784,7 @@ export default function MdtPage() {
                             </div>
                           )}
                           {!Array.isArray(checkRes.vehicles) && !(checkRes.warrants || []).length && !(checkRes.bolos || []).length && !(checkRes.characters || []).length && !(checkRes.sentences || []).length && !(checkRes.arrests || []).length && !(checkRes.calls || []).length && (
-                            <p className="text-zinc-500 text-sm italic">No records found for “{checkQ.trim()}”.</p>
+                            <p className="text-zinc-500 text-sm italic">No records found for "{checkQ.trim()}".</p>
                           )}
                         </div>
                       )}

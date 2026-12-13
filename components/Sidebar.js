@@ -23,7 +23,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     if (typeof Notification === "undefined") return;
     setNotifState(Notification.permission);
     try { if (localStorage.getItem("aksrp-notif-muted") === "1") { setNotifMuted(true); mutedRef.current = true; } } catch {}
-    // Personal Settings can flip this too — stay in sync live.
+    // Personal Settings can flip this too - stay in sync live.
     const applyNotifPref = () => { try { const m = localStorage.getItem("aksrp-notif-muted") === "1"; setNotifMuted(m); mutedRef.current = m; } catch {} };
     window.addEventListener("aksrp-prefs-changed", applyNotifPref);
     return () => window.removeEventListener("aksrp-prefs-changed", applyNotifPref);
@@ -37,10 +37,10 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       if (!next) { try { new Notification("AKSRP notifications on", { body: "You'll be pinged here when new items arrive for review.", tag: "aksrp-pending-test" }); } catch {} }
       return;
     }
-    if (Notification.permission === "denied") { notify("Notifications are blocked for this site in your browser settings — allow them there first.", "error"); return; }
+    if (Notification.permission === "denied") { notify("Notifications are blocked for this site in your browser settings - allow them there first.", "error"); return; }
     const perm = await Notification.requestPermission();
     setNotifState(perm);
-    if (perm === "granted") { setNotifMuted(false); mutedRef.current = false; try { localStorage.setItem("aksrp-notif-muted", "0"); } catch {} notify("Browser notifications enabled — you'll be pinged when the review queue grows.", "success"); }
+    if (perm === "granted") { setNotifMuted(false); mutedRef.current = false; try { localStorage.setItem("aksrp-notif-muted", "0"); } catch {} notify("Browser notifications enabled - you'll be pinged when the review queue grows.", "success"); }
   };
   const [openGroups, setOpenGroups] = useState({});
   const [clock, setClock] = useState(() => new Date());
@@ -76,7 +76,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     return () => { clearInterval(iv); window.removeEventListener("hashchange", read); };
   }, []);
   // Pending-review badges: Management queue (mgmt) + Discord Staff count
-  // (user reports + ban requests) for DS viewers. Both are DS-owned —
+  // (user reports + ban requests) for DS viewers. Both are DS-owned -
   // they never count toward Management's badge, and DS gets its own
   // badge/notify.
   useEffect(() => {
@@ -91,18 +91,18 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       if (prev !== null && total > prev && !mutedRef.current) {
         const lines = Object.entries(d).filter(([k, v]) => k !== "total" && k !== "userReports" && k !== "banRequests" && k !== "dsTotal" && Number.isFinite(Number(v)) && Number(v) > 0).slice(0, 4).map(([k, v]) => `${v} ${k}`).join(" · ");
         // In-site toast always fires (browser Notification only if permission granted)
-        notify(`AKSRP — ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, "success");
+        notify(`AKSRP - ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, "success");
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          try { new Notification(`AKSRP — ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, { body: lines || `${total} total pending`, tag: "aksrp-pending" }); } catch {}
+          try { new Notification(`AKSRP - ${total - prev} new item${total - prev === 1 ? "" : "s"} awaiting review`, { body: lines || `${total} total pending`, tag: "aksrp-pending" }); } catch {}
         }
       }
       const reports = Number(d.dsTotal ?? ((Number(d.userReports) || 0) + (Number(d.banRequests) || 0)));
       const prevReports = prevReportsRef.current;
       prevReportsRef.current = reports;
       if (prevReports !== null && reports > prevReports && !mutedRef.current) {
-        notify(`AKSRP — ${reports - prevReports} new Discord Staff item${reports - prevReports === 1 ? "" : "s"} awaiting review`, "success");
+        notify(`AKSRP - ${reports - prevReports} new Discord Staff item${reports - prevReports === 1 ? "" : "s"} awaiting review`, "success");
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          try { new Notification(`AKSRP — ${reports - prevReports} new Discord Staff item${reports - prevReports === 1 ? "" : "s"} awaiting review`, { body: "User reports and ban requests are reviewed on the Discord Staff page.", tag: "aksrp-user-report" }); } catch {}
+          try { new Notification(`AKSRP - ${reports - prevReports} new Discord Staff item${reports - prevReports === 1 ? "" : "s"} awaiting review`, { body: "User reports and ban requests are reviewed on the Discord Staff page.", tag: "aksrp-user-report" }); } catch {}
         }
       }
     }).catch(() => {});
@@ -233,7 +233,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   ];
 
   // Web Control: hide nav entries for modules the server owner locked
-  // (the server owner always sees everything — API reports no locks).
+  // (the server owner always sees everything - API reports no locks).
   const lockedModules = user?.isServerOwner ? [] : (user?.webControl?.lockedModules || []);
   const pathModuleLocked = (href) => { if (!href || !lockedModules.length) return false; const m = moduleForPath(href.split("#")[0] || "/"); return !!m && lockedModules.includes(m); };
   for (const s of sections) {
@@ -241,7 +241,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     for (const t of s.items) if (t.children) t.children = t.children.filter((c) => !pathModuleLocked(c.href) && (!c.flag || c.flag(user)));
   }
 
-  // Non-staff members see ONLY the allowlisted pages — an allowlisted
+  // Non-staff members see ONLY the allowlisted pages - an allowlisted
   // flagged item (Department Administration) additionally requires its
   // flag, so nothing leaks to plain members.
   const MEMBER_ALLOWED = new Set(["Play", "CAD", "Department Administration", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways", "Changelog"]);
@@ -249,7 +249,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     if (role === "member" || role === "trainee") {
       // Members see only the allowlist. Trainees (real: member role +
       // canAccessTrainings from the Discord Trainee role; preview:
-      // the "trainee" pseudo-tier) additionally see Trainings — quizzes
+      // the "trainee" pseudo-tier) additionally see Trainings - quizzes
       // and trainings they can join.
       const trainingsOk = role === "trainee" || !!user?.canAccessTrainings;
       return (MEMBER_ALLOWED.has(t.name) || (t.name === "Trainings" && trainingsOk)) && (!t.flag || t.flag(user));
@@ -290,7 +290,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
             <Link href={t.children[0].href} title={t.name} onClick={() => navHash(t.children[0].href)} className={`${linkCls(active)} relative`}>
               <t.icon className={`w-4 h-4 shrink-0 ${active ? "text-rose-400" : "text-zinc-500"}`} />
               {t.name === "Management" && pendingCounts?.total > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
-              {t.name === "Discord Staff" && pendingCounts?.dsTotal > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`Discord Staff pending — ${pendingCounts.userReports || 0} user report(s), ${pendingCounts.banRequests || 0} ban request(s)`}>{pendingCounts.dsTotal > 99 ? "99+" : pendingCounts.dsTotal}</span>}
+              {t.name === "Discord Staff" && pendingCounts?.dsTotal > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`Discord Staff pending - ${pendingCounts.userReports || 0} user report(s), ${pendingCounts.banRequests || 0} ban request(s)`}>{pendingCounts.dsTotal > 99 ? "99+" : pendingCounts.dsTotal}</span>}
             </Link>
             {t.children.map((c) => (
               <Link key={c.name} href={c.href} title={c.name} onClick={() => navHash(c.href)} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
@@ -311,7 +311,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
             <t.icon className={`w-4 h-4 shrink-0 transition-colors ${active ? "text-rose-400" : "text-zinc-500 group-hover:text-zinc-300"}`} />
             <span className="truncate">{t.name}</span>
             {t.name === "Management" && pendingCounts?.total > 0 && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-extrabold flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.55)] shrink-0" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
-            {t.name === "Discord Staff" && pendingCounts?.dsTotal > 0 && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-extrabold flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.55)] shrink-0" title={`Discord Staff pending — ${pendingCounts.userReports || 0} user report(s), ${pendingCounts.banRequests || 0} ban request(s)`}>{pendingCounts.dsTotal > 99 ? "99+" : pendingCounts.dsTotal}</span>}
+            {t.name === "Discord Staff" && pendingCounts?.dsTotal > 0 && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-extrabold flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.55)] shrink-0" title={`Discord Staff pending - ${pendingCounts.userReports || 0} user report(s), ${pendingCounts.banRequests || 0} ban request(s)`}>{pendingCounts.dsTotal > 99 ? "99+" : pendingCounts.dsTotal}</span>}
             <ChevronDown className={`w-4 h-4 shrink-0 text-zinc-500 transition-transform duration-200 ${open ? "" : "-rotate-90"} ${(t.name === "Management" && pendingCounts?.total > 0) || (t.name === "Discord Staff" && pendingCounts?.dsTotal > 0) ? "" : "ml-auto"}`} />
           </button>
           {open && (
@@ -379,7 +379,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       {!collapsed && role && (
         <div className="px-5 py-2 border-b border-white/5 flex items-center gap-2 text-[11px] shrink-0" title="ER:LC server status">
           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${erlcStatus?.isOnline ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
-          <span className="text-zinc-400 font-semibold truncate">{erlcStatus && erlcStatus.isOnline ? `${erlcStatus.players}/${erlcStatus.maxPlayers} in-game` : erlcStatus ? "ER:LC offline" : "ER:LC status…"}</span>
+          <span className="text-zinc-400 font-semibold truncate">{erlcStatus && erlcStatus.isOnline ? `${erlcStatus.players}/${erlcStatus.maxPlayers} in-game` : erlcStatus ? "ER:LC offline" : "ER:LC status..."}</span>
           <span className="ml-auto font-mono text-zinc-500 shrink-0">{clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
         </div>
       )}

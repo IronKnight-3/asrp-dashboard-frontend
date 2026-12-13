@@ -19,7 +19,7 @@ function relTime(d) {
 
 // How many times the home page has mounted in this SPA session. The
 // Personal Settings landing preference only applies on the FIRST mount
-// (fresh login / opening the site) — never when the user clicks the
+// (fresh login / opening the site) - never when the user clicks the
 // Dashboard sidebar item mid-session, or they'd be bounced straight
 // back to their landing page and could never reach the dashboard.
 let _homeMounts = 0;
@@ -45,9 +45,9 @@ export default function Home() {
       .then((r) => r.json())
       .then((data) => {
         if (data.user) {
-          // Non-staff members don't get the staff dashboard landing — Play only.
+          // Non-staff members don't get the staff dashboard landing - Play only.
           if (data.role === "member") { router.replace("/play"); return; }
-          // Personal Settings landing page (this browser) — first mount
+          // Personal Settings landing page (this browser) - first mount
           // of the session only, and never after an explicit Dashboard
           // sidebar click (flag set by the sidebar).
           _homeMounts += 1;
@@ -190,14 +190,14 @@ export default function Home() {
               <span className="flex items-center gap-2 font-bold text-zinc-200"><span className={`w-2 h-2 rounded-full ${statusData.mongoConnected ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} /> System status</span>
               <span>API online · uptime {Math.floor((statusData.apiUptimeSec || 0) / 3600)}h {Math.floor(((statusData.apiUptimeSec || 0) % 3600) / 60)}m</span>
               <span>Database {statusData.mongoConnected ? "connected" : "offline"}</span>
-              <span>ER:LC queue {statusData.erlc?.queue ?? "—"}</span>
+              <span>ER:LC queue {statusData.erlc?.queue ?? "-"}</span>
               <span>Checked {statusData.at ? new Date(statusData.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
             </div>
           )}
           {hist && (
         <div className="bg-[#18181b] border border-white/10 rounded-2xl px-4 py-3">
           <div className="flex items-baseline justify-between flex-wrap gap-2">
-            <span className="text-white text-sm font-bold">Server uptime — last 24h</span>
+            <span className="text-white text-sm font-bold">Server uptime - last 24h</span>
             <span className="text-zinc-500 text-xs">Online <span className="text-emerald-300 font-bold">{hist.onlinePct}%</span> · avg <span className="text-zinc-200 font-bold">{hist.avgPlayers}</span> players</span>
           </div>
           <svg viewBox="0 0 300 60" preserveAspectRatio="none" className="w-full h-14 mt-2">
@@ -288,7 +288,7 @@ export default function Home() {
                         <div className={`w-2 h-2 rounded-full ${TYPE_DOT[type] || "bg-zinc-400"}`} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-white text-sm font-medium truncate">{TYPE_LABEL[type] || "Punishment logged"} — <span className="text-zinc-300">{r.robloxUsername || r.targetUsername || "Unknown"}</span></p>
+                        <p className="text-white text-sm font-medium truncate">{TYPE_LABEL[type] || "Punishment logged"} - <span className="text-zinc-300">{r.robloxUsername || r.targetUsername || "Unknown"}</span></p>
                         <p className="text-zinc-500 text-xs">{relTime(r.timestamp || r.createdAt)}</p>
                       </div>
                     </div>
@@ -308,10 +308,10 @@ export default function Home() {
                <Shield className="w-24 h-24" />
              </div>
              <h3 className="text-white font-bold mb-1 relative z-10">System Status</h3>
-             <p className="text-zinc-400 text-xs mb-4 relative z-10">{!statusData ? "Checking services…" : statusData.botOnline ? `All backend services are operational.${statusData.botUptime30d != null ? ` Bot uptime ${statusData.botUptime30d}% (30d).` : ""}` : "The API is responding, but the Discord bot appears to be offline."}</p>
+             <p className="text-zinc-400 text-xs mb-4 relative z-10">{!statusData ? "Checking services..." : statusData.botOnline ? `All backend services are operational.${statusData.botUptime30d != null ? ` Bot uptime ${statusData.botUptime30d}% (30d).` : ""}` : "The API is responding, but the Discord bot appears to be offline."}</p>
              {!statusData ? (
                <div className="flex items-center gap-2 text-xs font-bold text-zinc-400 bg-white/[0.04] w-fit px-3 py-1.5 rounded-lg border border-white/10 relative z-10">
-                 <span className="w-2 h-2 rounded-full bg-zinc-500" /> Checking…
+                 <span className="w-2 h-2 rounded-full bg-zinc-500" /> Checking...
                </div>
              ) : statusData.botOnline ? (
                <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 bg-emerald-500/10 w-fit px-3 py-1.5 rounded-lg border border-emerald-500/20 relative z-10">

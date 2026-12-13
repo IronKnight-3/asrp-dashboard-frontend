@@ -12,7 +12,7 @@ const QUICK_PROMPTS = ["I can't sign in", "How do appeals work?", "A page isn't 
 export default function SupportChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { role: "assistant", content: "Hey! I'm the AKSRP website helper. Ask me about signing in, appeals, the Play page, settings, or page access — if I can't help, I'll point you to a human support ticket." },
+    { role: "assistant", content: "Hey! I'm the AKSRP website helper. Ask me about signing in, appeals, the Play page, settings, or page access - if I can't help, I'll point you to a human support ticket." },
   ]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -36,7 +36,7 @@ export default function SupportChat() {
       if (!res.ok) throw new Error(d.error || "The helper is unavailable right now.");
       setMessages((prev) => [...prev, { role: "assistant", content: d.reply || "I couldn't answer that one." }]);
     } catch (e) {
-      setMessages((prev) => [...prev, { role: "assistant", content: `${e.message}\n\nIf this keeps happening, open a support ticket in the Discord server — or, if you're banned and can't get in, submit an "Other" appeal on the Appeals page describing the problem.` }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: `${e.message}\n\nIf this keeps happening, open a support ticket in the Discord server - or, if you're banned and can't get in, submit an "Other" appeal on the Appeals page describing the problem.` }]);
     } finally {
       setSending(false);
     }
@@ -65,7 +65,7 @@ export default function SupportChat() {
                 </div>
               </div>
             ))}
-            {sending && <p className="text-zinc-500 text-xs italic px-1">Thinking…</p>}
+            {sending && <p className="text-zinc-500 text-xs italic px-1">Thinking...</p>}
           </div>
 
           <div className="px-3.5 pb-2 flex gap-1.5 flex-wrap">
@@ -80,7 +80,7 @@ export default function SupportChat() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about the website…"
+              placeholder="Ask about the website..."
               maxLength={500}
               className="flex-1 min-w-0 bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600"
             />

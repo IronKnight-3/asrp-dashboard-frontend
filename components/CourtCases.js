@@ -8,7 +8,7 @@ const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 t
 const BTN_SM = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold transition disabled:opacity-50";
 const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-[11px] font-bold transition disabled:opacity-50";
 
-const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
+const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
 const STATUS_PILL = {
   filed: "bg-white/5 text-zinc-300 border-white/10",
   scheduled: "bg-violet-500/15 text-violet-300 border-violet-500/30",
@@ -114,7 +114,7 @@ export default function CourtCases({ division }) {
       const res = await apiFetch(`/api/cad/cases/${c._id}/assign`, { method: "PATCH", body: JSON.stringify({ judgeId: sel.judgeId ?? c.judgeId ?? "", lawyerId: sel.lawyerId ?? c.lawyerId ?? "" }) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify("Assignments updated — judge and lawyer get a DM.");
+      notify("Assignments updated - judge and lawyer get a DM.");
       load();
     } catch (e) { notify(e.message || "Assignment failed.", "error"); } finally { setBusyId(""); }
   }
@@ -127,7 +127,7 @@ export default function CourtCases({ division }) {
       const res = await apiFetch(`/api/cad/cases/${c._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: v ? new Date(v).toISOString() : null }) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify(clear ? "Hearing cleared." : `Hearing set — ${c.defendantName} gets a DM.`);
+      notify(clear ? "Hearing cleared." : `Hearing set - ${c.defendantName} gets a DM.`);
       load();
     } catch (e) { notify(e.message || "Hearing update failed.", "error"); } finally { setBusyId(""); }
   }
@@ -142,7 +142,7 @@ export default function CourtCases({ division }) {
       if (Number(s.licensePoints) > 0) parts.push(`+${s.licensePoints} license points`);
     }
     const ok = await confirmAction({
-      title: `Verdict — ${c.defendantName}?`,
+      title: `Verdict - ${c.defendantName}?`,
       message: `${OUTCOME_LABEL[outcome] || outcome}${parts.length ? ` (${parts.join(", ")})` : ""}. This applies immediately and cannot be undone here.`,
       confirmText: "Record verdict",
       danger: outcome === "guilty",
@@ -168,7 +168,7 @@ export default function CourtCases({ division }) {
         a.fineLedgerId ? "fine added to ledger" : "",
         a.licensePointsApplied ? `+${a.licensePointsApplied} license point(s)` : "",
       ].filter(Boolean);
-      notify(`Verdict recorded${appliedBits.length ? ` — ${appliedBits.join(", ")}` : "."}`);
+      notify(`Verdict recorded${appliedBits.length ? ` - ${appliedBits.join(", ")}` : "."}`);
       load();
     } catch (e) { notify(e.message || "Verdict failed.", "error"); } finally { setBusyId(""); }
   }
@@ -204,7 +204,7 @@ export default function CourtCases({ division }) {
           <div className="border-t border-white/10 px-3.5 py-3 space-y-3">
             <div className="grid gap-2 text-xs sm:grid-cols-2">
               <div><span className="text-zinc-500 font-bold">Defendant:</span> <span className="text-zinc-200">{c.defendantName}{c.defendantRobloxId ? ` (${c.defendantRobloxId})` : ""}</span></div>
-              <div><span className="text-zinc-500 font-bold">Filed by:</span> <span className="text-zinc-200">{c.createdByName || "—"} · {fmt(c.createdAt)}</span></div>
+              <div><span className="text-zinc-500 font-bold">Filed by:</span> <span className="text-zinc-200">{c.createdByName || "-"} · {fmt(c.createdAt)}</span></div>
               <div><span className="text-zinc-500 font-bold">Judge:</span> <span className="text-zinc-200">{c.judgeName || "Unassigned"}</span></div>
               <div><span className="text-zinc-500 font-bold">Lawyer:</span> <span className="text-zinc-200">{c.lawyerName || "Unassigned"}</span></div>
               {c.hearingAt && <div><span className="text-zinc-500 font-bold">Hearing:</span> <span className="text-zinc-200">{fmt(c.hearingAt)}</span></div>}
@@ -217,7 +217,7 @@ export default function CourtCases({ division }) {
                 {c.verdict.sentenceMinutes ? ` · ${c.verdict.sentenceMinutes} minute(s) jail` : ""}
                 {c.verdict.fineAmount ? ` · $${Number(c.verdict.fineAmount).toLocaleString()} fine` : ""}
                 {c.verdict.licensePoints ? ` · +${c.verdict.licensePoints} license points` : ""}
-                <span className="block text-zinc-500 mt-0.5">by {c.verdict.byName || "—"} · {fmt(c.verdict.at)}{c.verdict.note ? ` — ${c.verdict.note}` : ""}</span>
+                <span className="block text-zinc-500 mt-0.5">by {c.verdict.byName || "-"} · {fmt(c.verdict.at)}{c.verdict.note ? ` - ${c.verdict.note}` : ""}</span>
               </div>
             )}
 
@@ -239,7 +239,7 @@ export default function CourtCases({ division }) {
                 </div>
               )}
               <div className="flex flex-wrap gap-2 mt-2">
-                <input className={`${INPUT} flex-1 min-w-[220px]`} placeholder="https:// evidence link…" value={evDraft[c._id]?.url || ""} onChange={(e) => setEvDraft((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), url: e.target.value } }))} />
+                <input className={`${INPUT} flex-1 min-w-[220px]`} placeholder="https:// evidence link..." value={evDraft[c._id]?.url || ""} onChange={(e) => setEvDraft((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), url: e.target.value } }))} />
                 <input className={`${INPUT} max-w-[200px]`} placeholder="Label (optional)" value={evDraft[c._id]?.label || ""} onChange={(e) => setEvDraft((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), label: e.target.value } }))} />
                 <button onClick={() => addEvidence(c)} disabled={busyId === c._id} className={BTN_SM}><Plus size={13} /> Add evidence</button>
               </div>
@@ -289,7 +289,7 @@ export default function CourtCases({ division }) {
                     <input className={`${INPUT} flex-1 min-w-[220px]`} placeholder="Verdict note (optional)" value={verdictSel[c._id]?.note || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), note: e.target.value } }))} />
                     <button onClick={() => recordVerdict(c)} disabled={busyId === c._id} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold transition disabled:opacity-50"><Scale size={13} /> Record verdict</button>
                   </div>
-                  <p className="text-[11px] text-zinc-500">Guilty can start a jail sentence, add an unpaid fine to the defendant&apos;s ledger, and add license demerit points — all immediately.</p>
+                  <p className="text-[11px] text-zinc-500">Guilty can start a jail sentence, add an unpaid fine to the defendant&apos;s ledger, and add license demerit points - all immediately.</p>
                 </div>
               </div>
             )}
@@ -312,7 +312,7 @@ export default function CourtCases({ division }) {
         <div>
           <h2 className="text-white font-extrabold flex items-center gap-2"><Briefcase size={16} className="text-rose-400" /> Court cases</h2>
           <p className="text-zinc-500 text-xs mt-0.5">
-            {staffView ? "Arrest case files for this division — evidence, judge/lawyer assignment, hearings and verdicts." : "Cases where you are the defendant or the assigned lawyer appear here."}
+            {staffView ? "Arrest case files for this division - evidence, judge/lawyer assignment, hearings and verdicts." : "Cases where you are the defendant or the assigned lawyer appear here."}
           </p>
         </div>
         {staffView && (
@@ -328,14 +328,14 @@ export default function CourtCases({ division }) {
             <input className={INPUT} placeholder="Defendant name (character or Roblox name) *" value={draft.defendantName} onChange={(e) => setDraft((d) => ({ ...d, defendantName: e.target.value }))} />
             <input className={INPUT} placeholder="Defendant Roblox username (optional)" value={draft.robloxId} onChange={(e) => setDraft((d) => ({ ...d, robloxId: e.target.value }))} />
           </div>
-          <input className={INPUT} placeholder="Charges — comma separated (e.g. Felony speeding, Evading arrest)" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
+          <input className={INPUT} placeholder="Charges - comma separated (e.g. Felony speeding, Evading arrest)" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
           <input className={INPUT} placeholder="Summary / arrest notes (optional)" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} />
           <button onClick={createCase} className={BTN_SM}><Briefcase size={13} /> File case</button>
         </div>
       )}
 
       {loading ? (
-        <p className="text-zinc-500 text-sm italic">Loading cases…</p>
+        <p className="text-zinc-500 text-sm italic">Loading cases...</p>
       ) : (
         <>
           {groupSection("Upcoming hearings", groups.upcoming, "No hearings scheduled.")}

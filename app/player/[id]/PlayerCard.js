@@ -1,7 +1,7 @@
 "use client";
 import { User, Car, CreditCard, Building2, Gavel, ShieldAlert, UserX } from "lucide-react";
 
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—");
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-");
 const prettyType = (t) => String(t || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 function Section({ icon: Icon, title, children, empty }) {

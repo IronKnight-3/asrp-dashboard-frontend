@@ -44,7 +44,7 @@ const APPLICATION_TYPE_OPTIONS = [
     try {
       const res = await apiFetch("/api/admin/bot-control", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(control) });
       const d = await res.json().catch(() => ({}));
-      if (res.ok) notify("Bot control saved — the bot applies changes within ~30 seconds.", "success");
+      if (res.ok) notify("Bot control saved - the bot applies changes within ~30 seconds.", "success");
       else notify(d.error || "Save failed", "error");
     } catch (e) { notify(e.message, "error"); }
     setSaving(false);
@@ -52,7 +52,7 @@ const APPLICATION_TYPE_OPTIONS = [
 
   const exportData = async () => {
     try {
-      notify("Preparing export…");
+      notify("Preparing export...");
       const res = await apiFetch("/api/admin/export");
       if (!res.ok) { const d = await res.json().catch(() => ({})); return notify(d.error || "Export failed", "error"); }
       const blob = await res.blob();
@@ -74,19 +74,19 @@ const APPLICATION_TYPE_OPTIONS = [
   const systems = Object.entries(meta?.systems || {});
   const ticketTypes = meta?.ticketTypes || [];
 
-  if (loading) return <p className="text-zinc-500 text-sm italic">Loading bot control…</p>;
+  if (loading) return <p className="text-zinc-500 text-sm italic">Loading bot control...</p>;
 
   return (
     <div className="space-y-4">
       <div className="card p-5 border-emerald-500/20">
         <h2 className="text-white font-extrabold">Full data export</h2>
-        <p className="text-zinc-500 text-xs mt-1">Download every collection (staff, cases, tickets, CAD, marketplace, appeals…) as one JSON file. Take a backup before risky changes.</p>
+        <p className="text-zinc-500 text-xs mt-1">Download every collection (staff, cases, tickets, CAD, marketplace, appeals...) as one JSON file. Take a backup before risky changes.</p>
         <button onClick={exportData} className={`${BTN_GHOST} px-3 py-2 mt-3`}>Export all data (JSON)</button>
       </div>
       <div className="card p-5 border-amber-500/20">
         <div className="flex items-start justify-between flex-wrap gap-3">
           <div>
-            <h2 className="text-white font-extrabold flex items-center gap-2"><Crown className="w-5 h-5 text-amber-400" /> Bot Control — server owner only</h2>
+            <h2 className="text-white font-extrabold flex items-center gap-2"><Crown className="w-5 h-5 text-amber-400" /> Bot Control - server owner only</h2>
             {meta?.bot && (
               <p className="text-zinc-400 text-xs mt-1">
                 Running bot: <b className="text-zinc-200">{meta.bot.version ? <code className="font-mono">{meta.bot.version}</code> : "version unknown"}</b>
@@ -103,13 +103,13 @@ const APPLICATION_TYPE_OPTIONS = [
               </div>
             )}
             {meta?.crashLoop && (
-              <p className="text-rose-300 text-xs font-bold bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2 mt-3">Possible crash loop — 5+ bot restarts in the last 30 minutes. Check the Wispbyte console for the failing deploy.</p>
+              <p className="text-rose-300 text-xs font-bold bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2 mt-3">Possible crash loop - 5+ bot restarts in the last 30 minutes. Check the Wispbyte console for the failing deploy.</p>
             )}
             {meta?.deploys?.length > 0 && (
               <div className="mt-3">
                 <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Recent deploys{meta.longestGapMs ? ` · longest gap between restarts ${Math.round(meta.longestGapMs / 3600000 * 10) / 10}h` : ""}</p>
                 {meta.deploys.slice(0, 5).map((d, i) => (
-                  <p key={i} className="text-zinc-400 text-xs font-mono">{d.version || d.commit || "unknown"} · {d.startedAt ? new Date(d.startedAt).toLocaleString() : "—"}</p>
+                  <p key={i} className="text-zinc-400 text-xs font-mono">{d.version || d.commit || "unknown"} · {d.startedAt ? new Date(d.startedAt).toLocaleString() : "-"}</p>
                 ))}
               </div>
             )}
@@ -117,7 +117,7 @@ const APPLICATION_TYPE_OPTIONS = [
               Everything here is enforced by the bot itself (checked on every interaction, refreshed every ~30 seconds). <b className="text-zinc-300">You, as server owner, bypass maintenance and all disables.</b> Turning maintenance on makes the bot answer commands/buttons with a maintenance embed instead of running them.
             </p>
           </div>
-          <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50 shrink-0">{saving ? "Saving…" : "Save all bot settings"}</button>
+          <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50 shrink-0">{saving ? "Saving..." : "Save all bot settings"}</button>
         </div>
       </div>
 
@@ -126,7 +126,7 @@ const APPLICATION_TYPE_OPTIONS = [
         <h3 className="text-white font-extrabold flex items-center gap-2 mb-3"><ShieldAlert className="w-5 h-5 text-amber-400" /> Maintenance Mode</h3>
         <label className="flex items-center gap-2.5 text-sm text-zinc-200 font-bold mb-3 cursor-pointer">
           <input type="checkbox" checked={control.maintenance.enabled} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, enabled: e.target.checked } })} className="accent-rose-500 w-4 h-4" />
-          Maintenance mode ON — bot stops taking commands
+          Maintenance mode ON - bot stops taking commands
         </label>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
@@ -135,7 +135,7 @@ const APPLICATION_TYPE_OPTIONS = [
           </div>
           <div>
             <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1.5">Custom note (optional)</p>
-            <input className={INPUT} placeholder="Anything members should know…" value={control.maintenance.message} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, message: e.target.value } })} />
+            <input className={INPUT} placeholder="Anything members should know..." value={control.maintenance.message} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, message: e.target.value } })} />
           </div>
         </div>
       </div>
@@ -145,10 +145,10 @@ const APPLICATION_TYPE_OPTIONS = [
       {/* Applications open/closed */}
       <div className="card p-5">
         <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><Users className="w-5 h-5 text-rose-400" /> Applications</h3>
-        <p className="text-zinc-500 text-xs mb-3">Close applications globally or per team. The bot re-renders the Discord application panel within ~60 seconds: closed teams get greyed-out <b className="text-zinc-300">Closed</b> buttons (and a “currently closed” note when everything is off), and the bot refuses to start new applications for closed teams.</p>
+        <p className="text-zinc-500 text-xs mb-3">Close applications globally or per team. The bot re-renders the Discord application panel within ~60 seconds: closed teams get greyed-out <b className="text-zinc-300">Closed</b> buttons (and a "currently closed" note when everything is off), and the bot refuses to start new applications for closed teams.</p>
         <label className="flex items-center gap-2.5 text-sm text-zinc-200 font-bold mb-3 cursor-pointer">
           <input type="checkbox" checked={control.applications.enabled} onChange={(e) => setControl({ ...control, applications: { ...control.applications, enabled: e.target.checked } })} className="accent-rose-500 w-4 h-4" />
-          Applications master switch {!control.applications.enabled && <span className="text-rose-300">— ALL CLOSED</span>}
+          Applications master switch {!control.applications.enabled && <span className="text-rose-300">- ALL CLOSED</span>}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {APPLICATION_TYPE_OPTIONS.map((t) => {
@@ -177,7 +177,7 @@ const APPLICATION_TYPE_OPTIONS = [
 
         <div className="card p-5">
           <h3 className="text-white font-extrabold mb-1">Disable ticket types</h3>
-          <p className="text-zinc-500 text-xs mb-3">Disabled types show as greyed-out “Disabled” on the Discord ticket panel (the bot edits the panel message) and opening one is refused. Existing tickets are untouched.</p>
+          <p className="text-zinc-500 text-xs mb-3">Disabled types show as greyed-out "Disabled" on the Discord ticket panel (the bot edits the panel message) and opening one is refused. Existing tickets are untouched.</p>
           <div className="space-y-2">
             {ticketTypes.map((t) => (
               <label key={t} className="flex items-center gap-2.5 bg-black/40 border border-white/5 rounded-xl px-3 py-2.5 cursor-pointer">
@@ -194,7 +194,7 @@ const APPLICATION_TYPE_OPTIONS = [
           <p className="text-zinc-500 text-xs mb-3">Tick a command to make the bot refuse it with a friendly message. Fine-grained alternative to whole systems.</p>
           <div className="relative mb-3">
             <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input className={`${INPUT} pl-9`} placeholder="Search commands…" value={cmdSearch} onChange={(e) => setCmdSearch(e.target.value)} />
+            <input className={`${INPUT} pl-9`} placeholder="Search commands..." value={cmdSearch} onChange={(e) => setCmdSearch(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-96 overflow-y-auto pr-1">
             {commands.map((c) => (
@@ -234,7 +234,7 @@ const APPLICATION_TYPE_OPTIONS = [
 
       <div className="sticky bottom-4 flex items-center justify-between gap-3 bg-[#18181b]/90 backdrop-blur border border-zinc-800 rounded-2xl px-4 py-3 shadow-2xl">
         <p className="text-zinc-500 text-xs">Changes apply in the bot within ~30 seconds of saving.</p>
-        <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{saving ? "Saving…" : "Save all bot settings"}</button>
+        <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{saving ? "Saving..." : "Save all bot settings"}</button>
       </div>
     </div>
   );

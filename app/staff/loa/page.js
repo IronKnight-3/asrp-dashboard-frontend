@@ -32,7 +32,7 @@ export default function LOAPage() {
     try {
       const res = await apiFetch(`/api/staff/loa/${loa._id}/end`, { method: "POST", body: JSON.stringify({}) });
       const d = await res.json();
-      if (d.success) { notify("Welcome back — your LOA has ended."); fetchLoas(); }
+      if (d.success) { notify("Welcome back - your LOA has ended."); fetchLoas(); }
       else notify(d.error || "Could not end LOA.", "error");
     } catch (e) { notify(e.message, "error"); }
     setEndingId(null);
@@ -71,7 +71,7 @@ export default function LOAPage() {
                 const threshold = Math.max(4, Math.ceil((coverage.totalStaff || 0) * 0.2));
                 const peak = coverage.maxDate ? new Date(coverage.maxDate).toLocaleDateString(undefined, { day: "2-digit", month: "short" }) : "";
                 return coverage.maxOut >= threshold ? (
-                  <p className="mt-2 text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">Heads up: {coverage.maxOut} staff would be on LOA at peak during your window{peak ? ` (${peak})` : ""} — HR may ask you to adjust your dates.</p>
+                  <p className="mt-2 text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">Heads up: {coverage.maxOut} staff would be on LOA at peak during your window{peak ? ` (${peak})` : ""} - HR may ask you to adjust your dates.</p>
                 ) : (
                   <p className="mt-2 text-xs text-zinc-500">During your window, up to {coverage.maxOut} staff {coverage.maxOut === 1 ? "is" : "are"} on LOA{peak ? ` (peak ${peak})` : ""}.</p>
                 );
@@ -115,7 +115,7 @@ export default function LOAPage() {
                   {loa.earlyReturnedAt && <p className="text-emerald-400 text-xs font-semibold">Returned early {new Date(loa.earlyReturnedAt).toLocaleDateString()}</p>}
                   {loa.status === 'approved' && !loa.earlyReturnedAt && !loa.forceEndedAt && new Date(loa.endsAt) > new Date() && (
                     <button onClick={() => endLoaEarly(loa)} disabled={endingId === loa._id} className="self-start mt-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600/15 text-emerald-300 border border-emerald-600/25 hover:bg-emerald-600/25 transition-all disabled:opacity-50 cursor-pointer">
-                      {endingId === loa._id ? "Ending…" : "End LOA early — I'm back"}
+                      {endingId === loa._id ? "Ending..." : "End LOA early - I'm back"}
                     </button>
                   )}
                 </div>

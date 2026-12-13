@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 export async function POST(req) {
   const { path, method, body, cadToken } = await req.json().catch(() => ({}));
-  // Only ever proxy to our own API surface — never an arbitrary URL/path.
+  // Only ever proxy to our own API surface - never an arbitrary URL/path.
   const qIdx = typeof path === 'string' ? path.indexOf('?') : -1;
   const pathname = qIdx === -1 ? path : path.slice(0, qIdx);
   const badChar = (str) => [...str].some((c) => { const n = c.charCodeAt(0); return n <= 32 || n === 127 || n === 92 || c === '#'; });
@@ -25,7 +25,7 @@ export async function POST(req) {
   // the cookie, and the Discord token cookie is deleted (migration).
   let sessionToken = req.cookies.get('aksrp_session')?.value || null;
   const legacyToken = req.cookies.get('discord_token')?.value || null;
-  // The emergency owner-password unlock must work signed-out — that is its
+  // The emergency owner-password unlock must work signed-out - that is its
   // entire purpose (owner locked out by their own site lock, possibly with
   // no/expired session). The API endpoint itself is password-gated and
   // rate-limited, so forwarding this one path without a session is safe.

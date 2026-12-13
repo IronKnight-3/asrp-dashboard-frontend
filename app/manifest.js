@@ -2,7 +2,7 @@ export default function manifest() {
   return {
     name: "Arkansas State Roleplay Dashboard",
     short_name: "AKSRP",
-    description: "AKSRP staff dashboard — CAD, tickets, LOA, watchdog, giveaways and more.",
+    description: "AKSRP staff dashboard - CAD, tickets, LOA, watchdog, giveaways and more.",
     id: "/",
     start_url: "/",
     scope: "/",

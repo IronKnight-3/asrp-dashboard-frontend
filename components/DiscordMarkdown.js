@@ -1,5 +1,5 @@
 // Renders Discord-flavored markdown (the syntax staff type into the bot
-// and changelog entries) as styled React elements — never raw HTML.
+// and changelog entries) as styled React elements - never raw HTML.
 // Supports: **bold**, *italic*, ***bold+italic***, __underline__,
 // ~~strike~~, `code`, ```code blocks```, ||spoilers||, > quotes,
 // -# small subtext,
@@ -29,7 +29,7 @@ function parseInline(text, depth = 0) {
     ["**", (c, k) => <strong key={k}>{c}</strong>],
     ["__", (c, k) => <u key={k}>{c}</u>],
     ["~~", (c, k) => <s key={k}>{c}</s>],
-    ["||", (c, k) => <span key={k} title="Spoiler — hover/click to reveal" className="bg-zinc-600/70 hover:bg-zinc-600/40 text-transparent hover:text-white rounded px-1 transition-colors cursor-pointer select-none">{c}</span>],
+    ["||", (c, k) => <span key={k} title="Spoiler - hover/click to reveal" className="bg-zinc-600/70 hover:bg-zinc-600/40 text-transparent hover:text-white rounded px-1 transition-colors cursor-pointer select-none">{c}</span>],
     ["*", (c, k) => <em key={k}>{c}</em>],
   ];
 
@@ -166,7 +166,7 @@ const LIST_RE = /^\s{0,4}[-*]\s*\S/;
 const OL_RE = /^\s*\d+[.)]\s+\S/;
 const HR_RE = /^\s*---+\s*$|^\s*\*\*\*+\s*$/;
 // Discord subtext: a line starting with -# renders small and grey.
-// Must be checked BEFORE lists — "-#" otherwise parses as a "-" bullet.
+// Must be checked BEFORE lists - "-#" otherwise parses as a "-" bullet.
 const SUBTEXT_RE = /^\s*-#\s?(.*)$/;
 function startsBlock(l) {
   return /^\s*```/.test(l) || /^\s*#{1,3}\s+/.test(l) || /^\s*>\s?/.test(l) || SUBTEXT_RE.test(l) || (LIST_RE.test(l) && !HR_RE.test(l)) || OL_RE.test(l) || HR_RE.test(l);

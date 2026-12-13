@@ -11,7 +11,7 @@ const BTN_PRIMARY = "inline-flex items-center justify-center gap-2 font-bold rou
 const BTN_GHOST = "inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 px-3 py-2 text-xs";
 
 const fmt$ = (n) => `$${Number(n || 0).toLocaleString()}`;
-const fmtDate = (d) => (d ? new Date(d).toLocaleString() : "—");
+const fmtDate = (d) => (d ? new Date(d).toLocaleString() : "-");
 
 async function fetchJson(path) {
   try {
@@ -63,7 +63,7 @@ export default function BankPage() {
     .reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
   async function payFine(e) {
-    if (!(await confirmAction({ title: `Pay fine of ${fmt$(e.amount)}?`, message: e.reason ? `“${e.reason}” — this comes straight out of your balance.` : "This comes straight out of your balance.", confirmText: "Pay fine" }))) return;
+    if (!(await confirmAction({ title: `Pay fine of ${fmt$(e.amount)}?`, message: e.reason ? `"${e.reason}" - this comes straight out of your balance.` : "This comes straight out of your balance.", confirmText: "Pay fine" }))) return;
     setBusyId(e._id);
     try {
       const r = await apiFetch(`/api/civ-ledger/${e._id}/pay`, { method: "PATCH" });
@@ -120,7 +120,7 @@ export default function BankPage() {
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3"><Landmark className="w-8 h-8 text-rose-400" /> Bank</h1>
-          <p className="text-zinc-400 mt-1">Your civilian money in one place — wages, business sales, fines and transfers. Everything settles into the same ledger the CAD and Licenses page use.</p>
+          <p className="text-zinc-400 mt-1">Your civilian money in one place - wages, business sales, fines and transfers. Everything settles into the same ledger the CAD and Licenses page use.</p>
         </div>
         <button onClick={load} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-bold"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
       </div>
@@ -152,7 +152,7 @@ export default function BankPage() {
                 <p className="text-amber-200 font-bold">{fmt$(e.amount)}</p>
                 <p className="text-zinc-500 text-xs">{e.reason || "Fine"} · {fmtDate(e.createdAt)}</p>
               </div>
-              <button onClick={() => payFine(e)} disabled={busyId === e._id} className={`${BTN_PRIMARY} !px-3 !py-2 !text-xs`}>{busyId === e._id ? "Paying…" : "Pay now"}</button>
+              <button onClick={() => payFine(e)} disabled={busyId === e._id} className={`${BTN_PRIMARY} !px-3 !py-2 !text-xs`}>{busyId === e._id ? "Paying..." : "Pay now"}</button>
             </div>
           ))}
         </div>
@@ -162,7 +162,7 @@ export default function BankPage() {
         <h2 className="text-white font-extrabold flex items-center gap-2"><Send size={16} className="text-rose-400" /> Send money</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className={LABEL}>Recipient — Discord ID or Roblox username</label>
+            <label className={LABEL}>Recipient - Discord ID or Roblox username</label>
             <input className={INPUT} value={sendForm.to} onChange={(e) => setSendForm((f) => ({ ...f, to: e.target.value }))} placeholder="Roblox username or Discord ID" />
           </div>
           <div>
@@ -174,7 +174,7 @@ export default function BankPage() {
           <label className={LABEL}>Note (optional)</label>
           <input className={INPUT} value={sendForm.note} onChange={(e) => setSendForm((f) => ({ ...f, note: e.target.value }))} placeholder="What's it for?" />
         </div>
-        <button onClick={sendMoney} disabled={sending} className={BTN_PRIMARY}><Send size={15} /> {sending ? "Sending…" : "Send money"}</button>
+        <button onClick={sendMoney} disabled={sending} className={BTN_PRIMARY}><Send size={15} /> {sending ? "Sending..." : "Send money"}</button>
         <p className="text-zinc-600 text-xs">The recipient gets a DM and the money lands in their ledger instantly. Transfers can't be reversed.</p>
       </div>
 
@@ -207,9 +207,9 @@ export default function BankPage() {
           </div>
         </div>
         {entries === null ? (
-          <p className="text-zinc-500 text-sm italic">Loading your ledger…</p>
+          <p className="text-zinc-500 text-sm italic">Loading your ledger...</p>
         ) : visible.length === 0 ? (
-          <p className="text-zinc-500 text-sm italic">{filter === "all" ? "No transactions yet — earn wages in-game with a job, sell through your business, or receive a transfer." : "Nothing in this filter yet."}</p>
+          <p className="text-zinc-500 text-sm italic">{filter === "all" ? "No transactions yet - earn wages in-game with a job, sell through your business, or receive a transfer." : "Nothing in this filter yet."}</p>
         ) : (
           <div className="space-y-1.5">
             {visible.map((e) => {

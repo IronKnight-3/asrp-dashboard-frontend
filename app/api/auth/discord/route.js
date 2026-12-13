@@ -44,13 +44,13 @@ export async function GET(request) {
   const user = await userRes.json();
 
   const response = NextResponse.redirect(`${base}/`);
-  // Remembered for 3 days, sliding (renewed on every visit — see
+  // Remembered for 3 days, sliding (renewed on every visit - see
   // middleware.js / lib/sessionCookies.js); 3 idle days = log in again.
   const cookieOptions = { secure: base.startsWith('https://'), sameSite: 'lax', path: '/', maxAge: SESSION_MAX_AGE_SECONDS };
   
   // Exchange the Discord access token ONCE for our own API session JWT
   // and store only that (aksrp_session). The raw Discord token is never
-  // kept in a long-lived cookie — if a session cookie ever leaks, the
+  // kept in a long-lived cookie - if a session cookie ever leaks, the
   // blast radius is this app only, not the victim's Discord token.
   // (Fallback: if the API is unreachable at login, store the Discord
   // token legacy-style; the proxy/me routes upgrade it on first use.)

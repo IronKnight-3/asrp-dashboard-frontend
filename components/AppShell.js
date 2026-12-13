@@ -61,7 +61,7 @@ function EmergencyUnlock() {
       <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">Server owner locked out?</p>
       <div className="flex gap-2 mt-3">
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Emergency owner password" autoComplete="off" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-rose-500/50" />
-        <button type="submit" disabled={busy} className="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-sm font-bold transition-all shrink-0">{busy ? "Unlocking…" : "Unlock"}</button>
+        <button type="submit" disabled={busy} className="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-sm font-bold transition-all shrink-0">{busy ? "Unlocking..." : "Unlock"}</button>
       </div>
       {err && <p className="text-rose-400 text-xs mt-2">{err}</p>}
     </form>
@@ -111,7 +111,7 @@ export default function AppShell({ children }) {
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
-      // /api/auth/me now returns the staff tier too — carry it on the user
+      // /api/auth/me now returns the staff tier too - carry it on the user
       // object so Sidebar/page gating can use user.role everywhere.
       .then((data) => {
         setWebControl(data.webControl || { siteLocked: false, lockedModules: [] });
@@ -120,7 +120,7 @@ export default function AppShell({ children }) {
         let merged = { ...data.user, role: actualRole, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, isTrainer: !!data.isTrainer, webControl: data.webControl || null };
         // Role preview (Administration → Role Preview): Administration /
         // Ownership can visually preview the site as another tier. Visual
-        // only — the API still enforces the real role server-side.
+        // only - the API still enforces the real role server-side.
         try {
           const stored = sessionStorage.getItem("aksrp-role-preview");
           const canPreview = actualRole === "administration" || actualRole === "ownership" || !!data.isServerOwner;
@@ -159,7 +159,7 @@ export default function AppShell({ children }) {
         <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full relative z-10">
           <div className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-rose-600/15 border border-rose-500/30 flex items-center justify-center"><Lock className="w-8 h-8 text-rose-400" /></div>
           <h1 className="text-2xl font-extrabold text-white">Website Locked</h1>
-          <p className="text-zinc-400 mt-2 text-sm">The server owner has locked the website. Only they can access it right now — please check back later.</p>
+          <p className="text-zinc-400 mt-2 text-sm">The server owner has locked the website. Only they can access it right now - please check back later.</p>
           {user && <a href="/api/auth/logout" className="inline-block mt-6 text-sm font-bold text-zinc-400 hover:text-rose-300 transition-colors">Sign out</a>}
           <EmergencyUnlock />
         </div>
@@ -232,7 +232,7 @@ export default function AppShell({ children }) {
         <div className="p-4 md:p-6 lg:p-8 w-full max-w-[1600px] mx-auto animate-fade-in pb-20">
           {previewRole && (
             <div className="sticky top-0 z-30 mb-4 flex items-center gap-2 flex-wrap bg-amber-500/15 border border-amber-400/30 text-amber-200 rounded-xl px-4 py-2.5 text-xs font-bold backdrop-blur-md">
-              <Eye className="w-4 h-4 shrink-0" /> Previewing the site as {ROLE_LABELS[previewRole] || previewRole} — visual only, your real permissions are unchanged.
+              <Eye className="w-4 h-4 shrink-0" /> Previewing the site as {ROLE_LABELS[previewRole] || previewRole} - visual only, your real permissions are unchanged.
               <button onClick={exitPreview} className="ml-auto inline-flex items-center gap-1 bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 rounded-lg px-2.5 py-1 cursor-pointer"><X className="w-3.5 h-3.5" /> Exit preview</button>
             </div>
           )}

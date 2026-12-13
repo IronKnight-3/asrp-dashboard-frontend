@@ -24,7 +24,7 @@ const JOBS = [
   { key: "real_estate_agent", label: "Real Estate Agent", blurb: "Sells property in-game" },
 ];
 // Jobs set automatically by CAD character creation (merged civilian
-// mirrors) — display labels only; not in the application list above.
+// mirrors) - display labels only; not in the application list above.
 const AUTO_JOB_LABELS = { law_enforcement: "Law Enforcement", firefighter: "Firefighter", dot_worker: "DOT Worker" };
 const STATUS_STYLES = {
   pending: "bg-yellow-500/15 text-yellow-300 border-yellow-500/30",
@@ -49,7 +49,7 @@ export default function LicensesPage() {
     apiFetch("/api/licenses/mine")
       .then((r) => r.json())
       .then((d) => { if (d.error) setLoadError(d.error); else { setMine(d.applications || []); setHeld(d.held || []); setFees(d.fees || {}); } })
-      .catch(() => setLoadError("Could not load your applications — are you signed in?"));
+      .catch(() => setLoadError("Could not load your applications - are you signed in?"));
   };
   useEffect(() => { load(); loadJobs(); loadLedger(); }, []);
 
@@ -70,7 +70,7 @@ export default function LicensesPage() {
     const d = await apiFetch("/api/licenses/renew", { method: "POST", body: JSON.stringify({ type }) }).then((r) => r.json()).catch((e) => ({ error: e.message }));
     setRenewBusy("");
     if (d.error) return notify(d.error, "error");
-    notify(`Renewed — valid until ${d.expiresAt ? new Date(d.expiresAt).toLocaleDateString() : "—"}.`);
+    notify(`Renewed - valid until ${d.expiresAt ? new Date(d.expiresAt).toLocaleDateString() : "-"}.`);
     load(); loadLedger();
   }
   async function submitLedger(e) {
@@ -98,7 +98,7 @@ export default function LicensesPage() {
       const res = await apiFetch("/api/jobs", { method: "POST", body: JSON.stringify(jobForm) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify("Job application sent — staff will review it and DM you the decision.");
+      notify("Job application sent - staff will review it and DM you the decision.");
       setJobForm({ job: "judge", robloxName: "", characterName: "", reason: "" });
       loadJobs();
     } catch (err) { notify(err.message || "Failed to submit.", "error"); }
@@ -112,7 +112,7 @@ export default function LicensesPage() {
       const res = await apiFetch("/api/licenses", { method: "POST", body: JSON.stringify(form) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify("Application sent — staff will review it and DM you the decision.");
+      notify("Application sent - staff will review it and DM you the decision.");
       setForm({ type: "drivers", robloxName: "", characterName: "", reason: "" });
       load();
     } catch (err) { notify(err.message || "Failed to submit.", "error"); }
@@ -123,7 +123,7 @@ export default function LicensesPage() {
     <div className="space-y-6 animate-fade-in max-w-3xl">
       <div>
         <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3"><CreditCard className="w-8 h-8 text-rose-400" /> Licenses</h1>
-        <p className="text-zinc-400 mt-1">Apply for roleplay licenses. Approval is reviewed by staff and the license then shows on your CAD character(s) — dispatch and officers can see it on a record check.</p>
+        <p className="text-zinc-400 mt-1">Apply for roleplay licenses. Approval is reviewed by staff and the license then shows on your CAD character(s) - dispatch and officers can see it on a record check.</p>
       </div>
 
       {loadError && <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-4 text-rose-300 text-sm font-bold">{loadError}</div>}
@@ -139,13 +139,13 @@ export default function LicensesPage() {
           </div>
           <input value={form.characterName} onChange={(e) => setForm({ ...form, characterName: e.target.value })} placeholder="RP character name (optional)" className={INPUT} />
           <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Why do you need this license? (roleplay background)" rows={3} className={INPUT} />
-          <button disabled={busy} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {busy ? "Submitting…" : "Submit application"}</button>
+          <button disabled={busy} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {busy ? "Submitting..." : "Submit application"}</button>
         </form>
       </div>
 
       <div className="card p-5 space-y-3">
         <h2 className="text-white font-extrabold">My licenses</h2>
-        {held.length === 0 ? <p className="text-zinc-500 text-sm italic">No active licenses yet — apply below and staff review decides.</p> : held.map((h) => {
+        {held.length === 0 ? <p className="text-zinc-500 text-sm italic">No active licenses yet - apply below and staff review decides.</p> : held.map((h) => {
           const t = TYPES.find((x) => x.key === h.type) || {};
           const expSoon = h.expiresAt && new Date(h.expiresAt).getTime() - Date.now() < 7 * 86400000;
           return (
@@ -154,7 +154,7 @@ export default function LicensesPage() {
               <span className="text-white text-sm font-bold">{t.label || h.type}</span>
               <span className="text-zinc-500 text-xs">{h.expiresAt ? (h.valid ? `valid until ${new Date(h.expiresAt).toLocaleDateString()}` : `expired ${new Date(h.expiresAt).toLocaleDateString()}`) : "no expiry on record"}</span>
               {(h.valid && !expSoon) ? <span className="ml-auto text-[11px] font-bold uppercase rounded-full border px-2 py-0.5 bg-emerald-500/15 text-emerald-300 border-emerald-500/30">Active</span>
-                : <button onClick={() => renewLicense(h.type)} disabled={renewBusy === h.type} className="ml-auto px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold disabled:opacity-50">{renewBusy === h.type ? "Renewing…" : `Renew — $${Number(fees[h.type] ?? t.fee ?? 250).toLocaleString()}`}</button>}
+                : <button onClick={() => renewLicense(h.type)} disabled={renewBusy === h.type} className="ml-auto px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold disabled:opacity-50">{renewBusy === h.type ? "Renewing..." : `Renew - $${Number(fees[h.type] ?? t.fee ?? 250).toLocaleString()}`}</button>}
             </div>
           );
         })}
@@ -169,7 +169,7 @@ export default function LicensesPage() {
           <div key={a._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-3">
             <CreditCard className="w-4 h-4 text-rose-400 shrink-0" />
             <span className="text-white text-sm font-bold">{(TYPES.find((t) => t.key === a.type) || {}).label || a.type}</span>
-            <span className="text-zinc-500 text-xs">{a.robloxName || "—"}{a.characterName ? ` · ${a.characterName}` : ""} · {new Date(a.createdAt).toLocaleDateString()}</span>
+            <span className="text-zinc-500 text-xs">{a.robloxName || "-"}{a.characterName ? ` · ${a.characterName}` : ""} · {new Date(a.createdAt).toLocaleDateString()}</span>
             {a.status === "denied" && a.denyReason && <span className="w-full text-red-300 text-xs">Denied: {a.denyReason}</span>}
             <span className={`ml-auto inline-flex items-center gap-1 text-[11px] font-bold uppercase rounded-full border px-2 py-0.5 ${STATUS_STYLES[a.status] || STATUS_STYLES.pending}`}>
               {a.status === "approved" ? <Check className="w-3 h-3" /> : a.status === "denied" ? <X className="w-3 h-3" /> : <Clock className="w-3 h-3" />} {a.status}
@@ -183,14 +183,14 @@ export default function LicensesPage() {
           <h2 className="text-white font-extrabold">My ledger</h2>
           <span className="flex items-center gap-3 text-sm font-extrabold flex-wrap"><span>Balance <span className={wallet.balance >= 0 ? "text-emerald-300" : "text-red-300"}>${Number(wallet.balance).toLocaleString()}</span></span>{wallet.unpaidTotal > 0 && <span className="text-red-300">Unpaid fines ${Number(wallet.unpaidTotal).toLocaleString()}</span>}</span>
         </div>
-        <p className="text-zinc-500 text-xs">Fines issued by staff land here (and in your DMs) — pay them from your balance below. Wages land every 30 min while you&apos;re in-game: job wage for civilians, duty wage for on-duty LEO/FD/DOT. Business owners can also record income/expenses to keep books.</p>
+        <p className="text-zinc-500 text-xs">Fines issued by staff land here (and in your DMs) - pay them from your balance below. Wages land every 30 min while you&apos;re in-game: job wage for civilians, duty wage for on-duty LEO/FD/DOT. Business owners can also record income/expenses to keep books.</p>
         {ledger.length === 0 ? <p className="text-zinc-500 text-sm italic">No ledger entries yet.</p> : (
           <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
             {ledger.map((e) => (
               <div key={e._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-lg px-3 py-2">
                 <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${e.kind === "income" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : e.kind === "fine" ? "bg-red-500/15 text-red-300 border-red-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}`}>{e.kind}</span>
                 <span className={`text-sm font-extrabold tabular-nums ${e.kind === "income" ? "text-emerald-300" : "text-zinc-200"}`}>{e.kind === "income" ? "+" : "-"}${Number(e.amount).toLocaleString()}</span>
-                <span className="text-zinc-400 text-xs flex-1 truncate">{e.reason || "—"}</span>
+                <span className="text-zinc-400 text-xs flex-1 truncate">{e.reason || "-"}</span>
                 {e.kind === "fine" ? (e.status === "paid" ? <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-1.5 py-0.5">PAID</span> : <button onClick={() => payFine(e._id)} className="text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white">Pay</button>) : null}
                 <span className="text-zinc-600 text-[11px]">{e.createdAt ? new Date(e.createdAt).toLocaleDateString() : ""}</span>
               </div>
@@ -231,8 +231,8 @@ export default function LicensesPage() {
             <input value={jobForm.robloxName} onChange={(e) => setJobForm({ ...jobForm, robloxName: e.target.value })} placeholder="Roblox username" className={INPUT} />
             <input value={jobForm.characterName} onChange={(e) => setJobForm({ ...jobForm, characterName: e.target.value })} placeholder="RP character name (optional)" className={INPUT} />
           </div>
-          <textarea value={jobForm.reason} onChange={(e) => setJobForm({ ...jobForm, reason: e.target.value })} placeholder="Why this job? Any RP experience/background…" rows={3} className={INPUT} />
-          <button disabled={jobBusy} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {jobBusy ? "Submitting…" : `Apply for ${(JOBS.find((j) => j.key === jobForm.job) || {}).label || "job"}`}</button>
+          <textarea value={jobForm.reason} onChange={(e) => setJobForm({ ...jobForm, reason: e.target.value })} placeholder="Why this job? Any RP experience/background..." rows={3} className={INPUT} />
+          <button disabled={jobBusy} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {jobBusy ? "Submitting..." : `Apply for ${(JOBS.find((j) => j.key === jobForm.job) || {}).label || "job"}`}</button>
         </form>
         {jobApps.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-white/5">
@@ -240,7 +240,7 @@ export default function LicensesPage() {
             {jobApps.map((a) => (
               <div key={a._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
                 <span className="text-white text-sm font-bold">{(JOBS.find((j) => j.key === a.job) || {}).label || a.job}</span>
-                <span className="text-zinc-500 text-xs">{a.robloxName || "—"} · {new Date(a.createdAt).toLocaleDateString()}</span>
+                <span className="text-zinc-500 text-xs">{a.robloxName || "-"} · {new Date(a.createdAt).toLocaleDateString()}</span>
                 {a.status === "denied" && a.denyReason && <span className="w-full text-red-300 text-xs">Denied: {a.denyReason}</span>}
                 <span className={`ml-auto inline-flex items-center gap-1 text-[11px] font-bold uppercase rounded-full border px-2 py-0.5 ${STATUS_STYLES[a.status] || STATUS_STYLES.pending}`}>{a.status === "approved" ? <Check className="w-3 h-3" /> : a.status === "denied" ? <X className="w-3 h-3" /> : <Clock className="w-3 h-3" />} {a.status}</span>
               </div>

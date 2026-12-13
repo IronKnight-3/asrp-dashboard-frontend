@@ -10,7 +10,7 @@ const STAFF = ["moderation", "administration", "internal_affairs", "management",
 const DOSSIER_ROLES = ["management", "ownership", "administration", "internal_affairs"];
 const MGMT = ["management", "ownership"];
 
-// [label, href, group, gate] — gate: null=everyone, staff, mgmt, dossier, ds, highrank, trainings, admin, deptadmin
+// [label, href, group, gate] - gate: null=everyone, staff, mgmt, dossier, ds, highrank, trainings, admin, deptadmin
 const PAGES = [
   ["Dashboard", "/", "Main", "staff"],
   ["Play", "/play", "Main", null],
@@ -36,49 +36,49 @@ const PAGES = [
   ["High Ranks", "/high-ranks", "High Ranks", "highrank"],
   ["User Dossier", "/dossier", "High Ranks", "dossier"],
   ["Management Overview", "/management", "Management", "mgmt"],
-  ["Management — Tickets", "/management#tickets", "Management", "mgmt"],
-  ["Management — Duty", "/management#duty", "Management", "mgmt"],
-  ["Management — Sessions", "/management#sessions", "Management", "mgmt"],
-  ["Management — Staff", "/management#staff", "Management", "mgmt"],
-  ["Management — Infractions", "/management#infractions", "Management", "mgmt"],
-  ["Management — Promotions", "/management#promotions", "Management", "mgmt"],
-  ["Management — Quotas", "/management#quotas", "Management", "mgmt"],
-  ["Management — LOA", "/management#loa", "Management", "mgmt"],
-  ["Management — Audit", "/management#audit", "Management", "mgmt"],
-  ["Management — Activity Heatmap", "/management#heatmap", "Management", "mgmt"],
-  ["Management — Member Timeline", "/management#timeline", "Management", "mgmt"],
-  ["Management — Application Funnel", "/management#funnel", "Management", "mgmt"],
-  ["Management — Call Analytics", "/management#calls", "Management", "mgmt"],
-  ["Management — Applications", "/management#applications", "Management", "mgmt"],
-  ["Management — Trainings", "/management#trainings", "Management", "mgmt"],
-  ["Management — Staff Feedback", "/management#feedback", "Management", "mgmt"],
-  ["Management — Handbook", "/management#handbook", "Management", "mgmt"],
-  ["Management — Onboarding", "/management#onboarding", "Management", "mgmt"],
-  ["Management — CAD Audit", "/management#auditcad", "Management", "mgmt"],
-  ["Discord Staff — Appeals & Reports", "/discord-staff#review", "Discord Staff", "ds"],
-  ["Discord Staff — Infractions", "/discord-staff#infractions", "Discord Staff", "ds"],
-  ["Discord Staff — Promotions", "/discord-staff#promotions", "Discord Staff", "ds"],
-  ["Discord Staff — Ban Requests", "/discord-staff#banrequests", "Discord Staff", "ds"],
-  ["Administration — Overview", "/administration#overview", "Administration", "admin"],
-  ["Administration — Staff Activity", "/administration#activity", "Administration", "admin"],
-  ["Administration — Marketplace", "/administration#marketplace", "Administration", "admin"],
-  ["Administration — Quotas", "/administration#quotas", "Administration", "admin"],
-  ["Administration — Discord", "/administration#discord", "Administration", "admin"],
-  ["Administration — Embed Editor", "/administration#embed", "Administration", "admin"],
-  ["Administration — Giveaways", "/administration#giveaways", "Administration", "admin"],
-  ["Administration — Tickets", "/administration#tickets", "Administration", "admin"],
-  ["Administration — Verified Members", "/administration#verified", "Administration", "admin"],
-  ["Administration — Automations", "/administration#automations", "Administration", "admin"],
-  ["Administration — Members 360", "/administration#members360", "Administration", "admin"],
-  ["Administration — Role Audit", "/administration#roleaudit", "Administration", "admin"],
-  ["Administration — Partnerships", "/administration#partnerships", "Administration", "admin"],
-  ["Administration — ER:LC Hints", "/administration#hints", "Administration", "admin"],
-  ["Administration — Analytics", "/administration#analytics", "Administration", "admin"],
-  ["Administration — Changelog", "/administration#changelog", "Administration", "admin"],
-  ["Administration — Handbook", "/administration#handbook", "Administration", "admin"],
-  ["Administration — Bot Control", "/administration#botcontrol", "Administration", "admin"],
-  ["Administration — Role Preview", "/administration#preview", "Administration", "admin"],
-  ["Administration — Web Control", "/administration#webcontrol", "Administration", "admin"],
+  ["Management - Tickets", "/management#tickets", "Management", "mgmt"],
+  ["Management - Duty", "/management#duty", "Management", "mgmt"],
+  ["Management - Sessions", "/management#sessions", "Management", "mgmt"],
+  ["Management - Staff", "/management#staff", "Management", "mgmt"],
+  ["Management - Infractions", "/management#infractions", "Management", "mgmt"],
+  ["Management - Promotions", "/management#promotions", "Management", "mgmt"],
+  ["Management - Quotas", "/management#quotas", "Management", "mgmt"],
+  ["Management - LOA", "/management#loa", "Management", "mgmt"],
+  ["Management - Audit", "/management#audit", "Management", "mgmt"],
+  ["Management - Activity Heatmap", "/management#heatmap", "Management", "mgmt"],
+  ["Management - Member Timeline", "/management#timeline", "Management", "mgmt"],
+  ["Management - Application Funnel", "/management#funnel", "Management", "mgmt"],
+  ["Management - Call Analytics", "/management#calls", "Management", "mgmt"],
+  ["Management - Applications", "/management#applications", "Management", "mgmt"],
+  ["Management - Trainings", "/management#trainings", "Management", "mgmt"],
+  ["Management - Staff Feedback", "/management#feedback", "Management", "mgmt"],
+  ["Management - Handbook", "/management#handbook", "Management", "mgmt"],
+  ["Management - Onboarding", "/management#onboarding", "Management", "mgmt"],
+  ["Management - CAD Audit", "/management#auditcad", "Management", "mgmt"],
+  ["Discord Staff - Appeals & Reports", "/discord-staff#review", "Discord Staff", "ds"],
+  ["Discord Staff - Infractions", "/discord-staff#infractions", "Discord Staff", "ds"],
+  ["Discord Staff - Promotions", "/discord-staff#promotions", "Discord Staff", "ds"],
+  ["Discord Staff - Ban Requests", "/discord-staff#banrequests", "Discord Staff", "ds"],
+  ["Administration - Overview", "/administration#overview", "Administration", "admin"],
+  ["Administration - Staff Activity", "/administration#activity", "Administration", "admin"],
+  ["Administration - Marketplace", "/administration#marketplace", "Administration", "admin"],
+  ["Administration - Quotas", "/administration#quotas", "Administration", "admin"],
+  ["Administration - Discord", "/administration#discord", "Administration", "admin"],
+  ["Administration - Embed Editor", "/administration#embed", "Administration", "admin"],
+  ["Administration - Giveaways", "/administration#giveaways", "Administration", "admin"],
+  ["Administration - Tickets", "/administration#tickets", "Administration", "admin"],
+  ["Administration - Verified Members", "/administration#verified", "Administration", "admin"],
+  ["Administration - Automations", "/administration#automations", "Administration", "admin"],
+  ["Administration - Members 360", "/administration#members360", "Administration", "admin"],
+  ["Administration - Role Audit", "/administration#roleaudit", "Administration", "admin"],
+  ["Administration - Partnerships", "/administration#partnerships", "Administration", "admin"],
+  ["Administration - ER:LC Hints", "/administration#hints", "Administration", "admin"],
+  ["Administration - Analytics", "/administration#analytics", "Administration", "admin"],
+  ["Administration - Changelog", "/administration#changelog", "Administration", "admin"],
+  ["Administration - Handbook", "/administration#handbook", "Administration", "admin"],
+  ["Administration - Bot Control", "/administration#botcontrol", "Administration", "admin"],
+  ["Administration - Role Preview", "/administration#preview", "Administration", "admin"],
+  ["Administration - Web Control", "/administration#webcontrol", "Administration", "admin"],
 ];
 
 function gateAllows(gate, user) {
@@ -203,7 +203,7 @@ export default function CommandPalette({ user }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onInputKey}
-            placeholder="Jump to a page, member, CAD character or plate…"
+            placeholder="Jump to a page, member, CAD character or plate..."
             className="w-full bg-transparent py-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none"
             aria-label="Search pages and members"
           />
@@ -211,7 +211,7 @@ export default function CommandPalette({ user }) {
         </div>
         <div ref={listRef} className="max-h-[50vh] overflow-y-auto p-2">
           {items.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-zinc-500 italic">No matching pages{q.trim() ? ` for “${q.trim()}”` : ""}.</p>
+            <p className="px-3 py-6 text-center text-sm text-zinc-500 italic">No matching pages{q.trim() ? ` for "${q.trim()}"` : ""}.</p>
           ) : items.map((item, i) => {
             const group = item.kind === "member" ? "Members" : item.kind === "cadchar" ? "CAD Characters" : item.kind === "cadveh" ? "CAD Vehicles" : item.sub;
             const header = group !== lastGroup ? group : null;

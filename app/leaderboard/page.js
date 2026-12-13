@@ -49,11 +49,11 @@ export default function LeaderboardPage() {
           <button onClick={() => setDays("all")} className={`${BTN_GHOST} ${days === "all" ? "!bg-rose-600 !text-white !border-rose-500" : ""}`}>All time</button>
           <button onClick={load} className={BTN_GHOST}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>
-        <p className="text-zinc-500 text-xs mt-1.5">Shift hours, CAD calls handled, tickets closed, anonymous feedback average, and infractions issued. Click a column to sort by it — handy evidence for promotions.</p>
+        <p className="text-zinc-500 text-xs mt-1.5">Shift hours, CAD calls handled, tickets closed, anonymous feedback average, and infractions issued. Click a column to sort by it - handy evidence for promotions.</p>
       </div>
 
       <div className="card p-5 overflow-x-auto">
-        {rows === null ? <p className="text-zinc-500 text-sm italic">Loading leaderboard…</p>
+        {rows === null ? <p className="text-zinc-500 text-sm italic">Loading leaderboard...</p>
           : sorted.length === 0 ? <p className="text-zinc-600 text-sm italic">No staff activity recorded in this period yet.</p>
           : (
             <table className="w-full text-sm min-w-[680px]">
@@ -81,7 +81,7 @@ export default function LeaderboardPage() {
                     <td className="py-2.5 px-3 text-zinc-300 tabular-nums">
                       {r.feedbackAvg !== null && r.feedbackAvg !== undefined ? (
                         <span className="inline-flex items-center gap-1.5"><Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />{Number(r.feedbackAvg).toFixed(1)} <span className="text-zinc-500 text-xs">({r.feedbackCount})</span></span>
-                      ) : <span className="text-zinc-600">—</span>}
+                      ) : <span className="text-zinc-600">-</span>}
                     </td>
                     <td className="py-2.5 px-3 text-zinc-300 tabular-nums">{r.infractionsIssued}</td>
                   </tr>

@@ -59,7 +59,7 @@ const emptyForm = () => ({ name: "", enabled: true, triggerType: "ticket.created
 // Website-styled dropdown (replaces native <select>s in the builder):
 // dark panel, rose highlight for the current choice, optional group
 // headings, outside-click / Escape to close.
-function SelectMenu({ value, onChange, options, placeholder = "Select…", className = "" }) {
+function SelectMenu({ value, onChange, options, placeholder = "Select...", className = "" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -221,7 +221,7 @@ export default function AutomationTab() {
       const body = { ...form, cooldownMinutes: Number(form.cooldownMinutes) || 0 };
       if (editingId) await apiFetch(`/api/admin/automations/${editingId}`, { method: "PUT", body: JSON.stringify(body) });
       else await apiFetch("/api/admin/automations", { method: "POST", body: JSON.stringify(body) });
-      notify(editingId ? "Automation updated." : "Automation created — the bot will pick it up within a minute.", "success");
+      notify(editingId ? "Automation updated." : "Automation created - the bot will pick it up within a minute.", "success");
       closeForm();
       await load();
     } catch (e) {
@@ -262,8 +262,8 @@ export default function AutomationTab() {
         <div>
           <h3 className="text-base font-black text-white flex items-center gap-2"><Zap size={17} className="text-rose-400" /> Automations</h3>
           <p className="text-xs text-zinc-500 mt-1 max-w-xl">
-            Rules the bot checks every minute. When a trigger happens, its actions run in Discord — channel messages,
-            DMs, or role changes — exactly once per event. Message content can use <span className="text-zinc-300 font-mono">{"{{variables}}"}</span> from the trigger.
+            Rules the bot checks every minute. When a trigger happens, its actions run in Discord - channel messages,
+            DMs, or role changes - exactly once per event. Message content can use <span className="text-zinc-300 font-mono">{"{{variables}}"}</span> from the trigger.
           </p>
         </div>
         {!form && <button onClick={openNew} className={BTN_PRIMARY}><Plus size={15} /> New automation</button>}
@@ -291,7 +291,7 @@ export default function AutomationTab() {
 
           <div>
             <label className={LABEL}>When this happens</label>
-            <SelectMenu value={form.triggerType} onChange={setTrigger} options={TRIGGERS} placeholder="Pick a trigger…" />
+            <SelectMenu value={form.triggerType} onChange={setTrigger} options={TRIGGERS} placeholder="Pick a trigger..." />
             {(triggerDef?.params || []).map((p) => (
               <div key={p.key} className="mt-3 max-w-xs">
                 <label className={LABEL}>{p.label}</label>
@@ -306,7 +306,7 @@ export default function AutomationTab() {
             ))}
             {(triggerDef?.vars || []).length > 0 && (
               <div className="mt-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Variables — click to insert into the first message</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Variables - click to insert into the first message</span>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {triggerDef.vars.map((v) => (
                     <button key={v} onClick={() => insertVar(v)} className="rounded-lg border border-white/10 bg-black/40 px-2 py-1 font-mono text-[11px] text-rose-300 hover:bg-rose-500/10 transition">{`{{${v}}}`}</button>
@@ -341,14 +341,14 @@ export default function AutomationTab() {
                       <div>
                         <label className={LABEL}>Channel</label>
                         {channels.length > 0 ? (
-                          <SelectMenu value={a.channelId} onChange={(v) => patchAction(i, { channelId: v })} options={channels.map((c) => ({ value: String(c.id), label: `#${c.name}` }))} placeholder="Select a channel…" />
+                          <SelectMenu value={a.channelId} onChange={(v) => patchAction(i, { channelId: v })} options={channels.map((c) => ({ value: String(c.id), label: `#${c.name}` }))} placeholder="Select a channel..." />
                         ) : (
                           <input className={INPUT} value={a.channelId} onChange={(e) => patchAction(i, { channelId: e.target.value })} placeholder="Channel ID" />
                         )}
                       </div>
                       <div>
                         <label className={LABEL}>Message</label>
-                        <textarea className={INPUT} rows={3} value={a.content} onChange={(e) => patchAction(i, { content: e.target.value })} placeholder={"Ticket {{ticketNumber}} has been waiting {{waitingMinutes}} minutes — {{channelMention}}"} />
+                        <textarea className={INPUT} rows={3} value={a.content} onChange={(e) => patchAction(i, { content: e.target.value })} placeholder={"Ticket {{ticketNumber}} has been waiting {{waitingMinutes}} minutes - {{channelMention}}"} />
                       </div>
                     </>
                   )}
@@ -372,7 +372,7 @@ export default function AutomationTab() {
                         <textarea className={INPUT} rows={3} value={a.content} onChange={(e) => patchAction(i, { content: e.target.value })} placeholder="Your LOA ends at {{endsAt}}." />
                       </div>
                       {!hasActor && a.target !== "explicit" && (
-                        <p className="text-xs text-amber-300">This trigger has no specific member — pick “A specific user”, or use a channel message instead.</p>
+                        <p className="text-xs text-amber-300">This trigger has no specific member - pick "A specific user", or use a channel message instead.</p>
                       )}
                     </>
                   )}
@@ -383,7 +383,7 @@ export default function AutomationTab() {
                         <label className={LABEL}>Role ID</label>
                         <input className={INPUT} value={a.roleId} onChange={(e) => patchAction(i, { roleId: e.target.value })} placeholder="Role ID" />
                       </div>
-                      <p className="text-xs text-zinc-500">Applies to the member who triggered the event{hasActor ? "" : " — this trigger has no member, so it will be skipped"}.</p>
+                      <p className="text-xs text-zinc-500">Applies to the member who triggered the event{hasActor ? "" : " - this trigger has no member, so it will be skipped"}.</p>
                     </>
                   )}
                 </div>
@@ -411,12 +411,12 @@ export default function AutomationTab() {
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-8 text-center text-sm text-zinc-500">Loading automations…</div>
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-8 text-center text-sm text-zinc-500">Loading automations...</div>
       ) : rules.length === 0 && !form ? (
         <div className="rounded-xl border border-dashed border-white/15 px-4 py-10 text-center">
           <Zap size={22} className="mx-auto text-zinc-600" />
           <p className="mt-2 text-sm font-bold text-zinc-300">No automations yet</p>
-          <p className="mt-1 text-xs text-zinc-500">Create your first rule — for example, ping staff when a ticket sits unclaimed for 10 minutes.</p>
+          <p className="mt-1 text-xs text-zinc-500">Create your first rule - for example, ping staff when a ticket sits unclaimed for 10 minutes.</p>
         </div>
       ) : (
         <div className="space-y-2">

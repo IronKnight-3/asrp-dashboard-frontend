@@ -5,11 +5,11 @@ import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 import ZoomMap from "@/components/ZoomMap";
 
-// Official ER:LC postals map (api.erlc.gg, 5355x5355) — same backdrop as
+// Official ER:LC postals map (api.erlc.gg, 5355x5355) - same backdrop as
 // the CAD live map. Override with NEXT_PUBLIC_CAD_MAP_URL.
 const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "https://api.erlc.gg/maps/fall_postals.png";
 // LocationX/LocationZ are absolute pixels on the 5355x5355 image
-// (origin top-left), not centred ±2677.5 — see cad/page.js.
+// (origin top-left), not centred ±2677.5 - see cad/page.js.
 const ERLC_MAP_SIZE = 5355;
 const playerXY = (p) => ({
   x: Math.min(800, Math.max(0, (Number(p.x) / ERLC_MAP_SIZE) * 800)),
@@ -22,7 +22,7 @@ const RANGES = [
   { h: 72, label: "Last 3 days" },
   { h: 168, label: "Last 7 days" },
 ];
-const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
+const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
 
 export default function MapHistoryPage() {
   const [hours, setHours] = useState(24);
@@ -164,12 +164,12 @@ export default function MapHistoryPage() {
             className="flex-1 min-w-[180px] accent-rose-500"
           />
           <span className="text-xs text-zinc-400 tabular-nums shrink-0">
-            {current ? `${fmt(current.at)} · ${(current.points || []).length} players` : "—"}
+            {current ? `${fmt(current.at)} · ${(current.points || []).length} players` : "-"}
           </span>
         </div>
         <p className="text-zinc-500 text-[11px]">
-          {samples === null ? "Loading recorded positions…" : samples.length === 0
-            ? "No recorded positions in this window yet. Sampling runs every minute while the server is online, and history is kept for 7 days — check back after some sessions."
+          {samples === null ? "Loading recorded positions..." : samples.length === 0
+            ? "No recorded positions in this window yet. Sampling runs every minute while the server is online, and history is kept for 7 days - check back after some sessions."
             : `${samples.length} samples · ${fmt(samples[0].at)} → ${fmt(samples[samples.length - 1].at)}${showHeat && heatmap ? ` · heatmap from ${heatmap.samplesUsed} samples` : ""}`}
         </p>
       </div>
@@ -177,9 +177,9 @@ export default function MapHistoryPage() {
       <div className="card p-5 space-y-2">
         <h2 className="text-white font-extrabold flex items-center gap-2"><Clock3 size={16} className="text-rose-400" /> Coverage gaps</h2>
         {samples === null ? (
-          <p className="text-zinc-500 text-sm italic">Loading…</p>
+          <p className="text-zinc-500 text-sm italic">Loading...</p>
         ) : gaps.length === 0 ? (
-          <p className="text-zinc-500 text-sm italic">Continuous coverage — no gaps over 5 minutes in this window.</p>
+          <p className="text-zinc-500 text-sm italic">Continuous coverage - no gaps over 5 minutes in this window.</p>
         ) : (
           gaps.map((g, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 bg-black/40 border border-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm">

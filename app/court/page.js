@@ -37,16 +37,16 @@ export default function CourtPage() {
     const minutes = Number(sel[w._id]?.minutes || 0);
     let reason = "";
     if (decision === "deny") {
-      reason = await promptAction({ title: `Deny warrant — ${w.subjectName}?`, message: "The requesting officer gets this reason by DM.", placeholder: "Reason for denying…", confirmText: "Deny warrant", danger: true, required: true });
+      reason = await promptAction({ title: `Deny warrant - ${w.subjectName}?`, message: "The requesting officer gets this reason by DM.", placeholder: "Reason for denying...", confirmText: "Deny warrant", danger: true, required: true });
       if (!reason) return;
     } else {
-      const ok = await confirmAction({ title: `Sign warrant — ${w.subjectName}?`, message: minutes > 0 ? `It becomes active now and ${w.subjectName} is sentenced to ${minutes} minute(s) in jail (${charge || w.reason || "court sentence"}).` : "It becomes active immediately on calls and record checks.", confirmText: "Sign warrant" });
+      const ok = await confirmAction({ title: `Sign warrant - ${w.subjectName}?`, message: minutes > 0 ? `It becomes active now and ${w.subjectName} is sentenced to ${minutes} minute(s) in jail (${charge || w.reason || "court sentence"}).` : "It becomes active immediately on calls and record checks.", confirmText: "Sign warrant" });
       if (!ok) return;
     }
     const res = await apiFetch(`/api/cad/warrants/${w._id}/sign`, { method: "PATCH", body: JSON.stringify({ decision, reason, charge, sentenceMinutes: minutes, hearingAt: sel[w._id]?.hearing ? new Date(sel[w._id].hearing).toISOString() : null }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
-    notify(decision === "deny" ? "Warrant denied — officer DM'd." : d.sentence ? `Warrant signed — ${w.subjectName} jailed for ${minutes} minute(s).` : "Warrant signed and active.");
+    notify(decision === "deny" ? "Warrant denied - officer DM'd." : d.sentence ? `Warrant signed - ${w.subjectName} jailed for ${minutes} minute(s).` : "Warrant signed and active.");
     load();
   }
 
@@ -56,7 +56,7 @@ export default function CourtPage() {
     const res = await apiFetch(`/api/cad/warrants/${w._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: new Date(v).toISOString() }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
-    notify(`Hearing set for ${w.subjectName} — they get a DM reminder.`);
+    notify(`Hearing set for ${w.subjectName} - they get a DM reminder.`);
     load();
   }
 
@@ -108,21 +108,21 @@ export default function CourtPage() {
       </div>
 
       {notJudge ? (
-        <div className="card p-5 text-zinc-400 text-sm">Only characters with the <span className="text-zinc-100 font-bold">Judge</span> job (or LE heads / management) can access the court docket. Apply for Judge on the <a href="/licenses" className="text-rose-300 font-bold hover:underline">Licenses page</a> — staff approve applications.</div>
+        <div className="card p-5 text-zinc-400 text-sm">Only characters with the <span className="text-zinc-100 font-bold">Judge</span> job (or LE heads / management) can access the court docket. Apply for Judge on the <a href="/licenses" className="text-rose-300 font-bold hover:underline">Licenses page</a> - staff approve applications.</div>
       ) : (
         <div className="card p-5 space-y-3">
           <h2 className="text-white font-extrabold">Waiting for signature ({pending.length})</h2>
-          {loading ? <p className="text-zinc-500 text-sm italic">Loading docket…</p> : pending.length === 0 ? (
+          {loading ? <p className="text-zinc-500 text-sm italic">Loading docket...</p> : pending.length === 0 ? (
             <p className="text-zinc-500 text-sm italic">No warrant requests waiting. LEO can request warrants from the Record check panel on the LEO CAD board.</p>
           ) : pending.map((w) => (
             <div key={w._id} className="bg-black/40 border border-red-500/20 rounded-xl p-4 space-y-3">
               <div>
                 <p className="text-white font-extrabold">{w.subjectName}</p>
-                <p className="text-zinc-500 text-xs">Requested by {w.issuedByName || "—"} · {w.createdAt ? new Date(w.createdAt).toLocaleString() : ""}{w.reason ? ` · ${w.reason}` : ""}</p>
+                <p className="text-zinc-500 text-xs">Requested by {w.issuedByName || "-"} · {w.createdAt ? new Date(w.createdAt).toLocaleString() : ""}{w.reason ? ` · ${w.reason}` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-2 items-center">
                 <select value={sel[w._id]?.charge || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], charge: e.target.value } })} className={`${INPUT} max-w-[220px]`}>
-                  <option value="">Charge (optional)…</option>
+                  <option value="">Charge (optional)...</option>
                   {CHARGES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <input value={sel[w._id]?.minutes || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) } })} inputMode="numeric" placeholder="Sentence (minutes, 0 = none)" className={`${INPUT} max-w-[210px]`} />
@@ -148,7 +148,7 @@ export default function CourtPage() {
               <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-300">Active warrants {backlog.counts?.active ?? 0}</span>
             </div>
           </div>
-          {backlogSection("Overdue hearings", backlog.overdueHearings || [], "border-rose-500/30", "Nothing overdue — every scheduled hearing is upcoming or cleared.")}
+          {backlogSection("Overdue hearings", backlog.overdueHearings || [], "border-rose-500/30", "Nothing overdue - every scheduled hearing is upcoming or cleared.")}
           {backlogSection("Upcoming hearings", backlog.upcomingHearings || [], "border-violet-500/25", "No hearings scheduled.")}
           {backlogSection("Active warrants without a hearing", backlog.activeNoHearing || [], "border-white/10", "Every active warrant has a hearing date.")}
           {backlogSection("Expiring within 72 hours", backlog.expiringSoon || [], "border-amber-500/30", "No warrants expire soon.")}
@@ -170,7 +170,7 @@ export default function CourtPage() {
                 <button onClick={() => setHearing(w)} className="px-2 py-1 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold">Set hearing</button>
               </span>
             )}
-            <span className="text-zinc-600 text-[11px]">by {w.signedByName || "—"} · {w.signedAt ? new Date(w.signedAt).toLocaleString() : ""}</span>
+            <span className="text-zinc-600 text-[11px]">by {w.signedByName || "-"} · {w.signedAt ? new Date(w.signedAt).toLocaleString() : ""}</span>
           </div>
         ))}
       </div>

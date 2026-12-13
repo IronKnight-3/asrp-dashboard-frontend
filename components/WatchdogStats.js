@@ -4,7 +4,7 @@ import { Dog, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 const CARD = "bg-black/40 border border-white/5 rounded-xl p-4";
-const fmtResp = (m) => (m === null || m === undefined ? "—" : m >= 60 ? `${(m / 60).toFixed(1)}h` : `${m}m`);
+const fmtResp = (m) => (m === null || m === undefined ? "-" : m >= 60 ? `${(m / 60).toFixed(1)}h` : `${m}m`);
 
 export default function WatchdogStats() {
   const [data, setData] = useState(null);
@@ -28,7 +28,7 @@ export default function WatchdogStats() {
     return (
       <section className="mt-5">
         <div className={`${CARD} flex items-center gap-2 text-zinc-400 text-sm`}>
-          <Dog className="w-4 h-4 text-rose-400" /> {loading ? "Loading watchdog stats…" : "Watchdog stats unavailable."}
+          <Dog className="w-4 h-4 text-rose-400" /> {loading ? "Loading watchdog stats..." : "Watchdog stats unavailable."}
         </div>
       </section>
     );
@@ -54,7 +54,7 @@ export default function WatchdogStats() {
   return (
     <section className="mt-5 space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
-        <h3 className="text-white font-extrabold flex items-center gap-2"><Dog className="w-4 h-4 text-rose-400" /> Watchdog — last 30 days</h3>
+        <h3 className="text-white font-extrabold flex items-center gap-2"><Dog className="w-4 h-4 text-rose-400" /> Watchdog - last 30 days</h3>
         <button onClick={load} disabled={loading} className="ml-auto inline-flex items-center gap-1.5 text-xs font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-50">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
         </button>
@@ -64,7 +64,7 @@ export default function WatchdogStats() {
         <div className={CARD}><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Alerts (30d)</p><p className="text-white text-2xl font-extrabold mt-1">{data.total30}<span className="text-sm text-zinc-500 font-bold"> · {data.total7} this week</span></p></div>
         <div className={CARD}><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Pending</p><p className="text-amber-300 text-2xl font-extrabold mt-1">{data.pending}</p></div>
         <div className={CARD}><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Actioned</p><p className="text-emerald-300 text-2xl font-extrabold mt-1">{data.actioned}<span className="text-sm text-zinc-500 font-bold"> · {data.dismissed} dismissed</span></p></div>
-        <div className={CARD}><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Action rate</p><p className="text-white text-2xl font-extrabold mt-1">{data.actionRate === null ? "—" : `${data.actionRate}%`}</p></div>
+        <div className={CARD}><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Action rate</p><p className="text-white text-2xl font-extrabold mt-1">{data.actionRate === null ? "-" : `${data.actionRate}%`}</p></div>
         <div className={CARD}><p className="text-zinc-500 text-[11px] font-bold uppercase tracking-widest">Avg response</p><p className="text-white text-2xl font-extrabold mt-1">{fmtResp(data.avgResponseMin)}</p></div>
       </div>
 

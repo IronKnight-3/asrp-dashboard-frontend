@@ -59,7 +59,7 @@ export default function DialogHost() {
 
   const ui = (
     <>
-      {/* Toasts — bottom right stack */}
+      {/* Toasts - bottom right stack */}
       <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[min(360px,calc(100vw-2rem))] pointer-events-none">
         {toasts.map((t) => {
           const style = TOAST_STYLES[t.type] || TOAST_STYLES.info;

@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
-// Discord Staff page — visible to the Administration tier + holders of the
+// Discord Staff page - visible to the Administration tier + holders of the
 // Discord Staff role (1459609014865236030). Only Ownership and the appeal
 // reviewer roles (1482018691439923374 / 1482018254158565416 /
 // 1482018777347395766) can approve/deny appeals; everyone else with access
@@ -161,7 +161,7 @@ export default function DiscordStaffPage() {
       const res = await apiFetch(`/api/discord-staff/appeals/${selected._id}`, { method: "PATCH", body: JSON.stringify({ status, note: reviewNote, ...(isReport && status === "approved" ? { punishment: reportPunishment, durationMs: Number(reportDuration) } : {}) }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
-        notify(`${isReport ? (status === "approved" ? "Report actioned" : "Report dismissed") : `Appeal ${status}`}${d.effects && d.effects.length ? ` — ${d.effects.join(", ")}` : ""}.`, "success");
+        notify(`${isReport ? (status === "approved" ? "Report actioned" : "Report dismissed") : `Appeal ${status}`}${d.effects && d.effects.length ? ` - ${d.effects.join(", ")}` : ""}.`, "success");
         // Update the list immediately (and re-fetch to confirm), so a
         // decided appeal never lingers in the Pending view looking stuck.
         setAppeals((prev) => statusFilter === "pending" ? prev.filter((a) => a._id !== selected._id) : prev.map((a) => a._id === selected._id ? { ...a, status } : a));
@@ -185,7 +185,7 @@ export default function DiscordStaffPage() {
     if (!q) return appeals;
     return appeals.filter((a) => [a.discordUsername, a.robloxUsername, a.reportedUser, a.discordId, a.caseNumber ? `#${a.caseNumber}` : "", String(a.caseNumber || ""), TYPE_LABELS[a.type] || a.type, a.status].some((v) => String(v || "").toLowerCase().includes(q)));
   })();
-  if (!checked) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking access…</p>;
+  if (!checked) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking access...</p>;
   if (!canView) {
     return (
       <div className="card p-8 max-w-lg mx-auto text-center mt-10">
@@ -202,7 +202,7 @@ export default function DiscordStaffPage() {
         <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Gavel className="w-6 h-6 text-rose-400" /> Discord Staff</h1>
         <p className="text-zinc-500 text-sm mt-1">
           Ban/kick/blacklist appeals submitted on the public <span className="text-zinc-300 font-bold">/appeals</span> page, plus recent Discord moderations and a user mod-history lookup.
-          {!canReview && !canReviewErlc && <span className="text-amber-300/90"> You have view-only access — only Ownership and the appeal reviewer roles can approve or deny.</span>}
+          {!canReview && !canReviewErlc && <span className="text-amber-300/90"> You have view-only access - only Ownership and the appeal reviewer roles can approve or deny.</span>}
         </p>
       </div>
 
@@ -220,8 +220,8 @@ export default function DiscordStaffPage() {
         <h2 className="text-white font-extrabold flex items-center gap-2 mb-1"><Search className="w-4 h-4 text-rose-400" /> User lookup</h2>
         <p className="text-zinc-500 text-xs mb-3">Check a user before you decide: account age, server membership + roles, bot mod-case history, prior appeals, ticket blacklist and any active ER:LC ban. Paste an ID or a mention.</p>
         <div className="flex gap-2">
-          <input value={lookupInput} onChange={(e) => setLookupInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") doLookup(); }} placeholder="Discord user ID or <@…> mention" className={`${INPUT} font-mono`} />
-          <button onClick={() => doLookup()} disabled={lookupLoading} className={`${BTN} bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl text-sm shrink-0`}><Search className="w-4 h-4" /> {lookupLoading ? "Looking…" : "Look up"}</button>
+          <input value={lookupInput} onChange={(e) => setLookupInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") doLookup(); }} placeholder="Discord user ID or <@...> mention" className={`${INPUT} font-mono`} />
+          <button onClick={() => doLookup()} disabled={lookupLoading} className={`${BTN} bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl text-sm shrink-0`}><Search className="w-4 h-4" /> {lookupLoading ? "Looking..." : "Look up"}</button>
         </div>
         {lookupError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2 mt-3">{lookupError}</p>}
         {lookupData && (
@@ -239,7 +239,7 @@ export default function DiscordStaffPage() {
               <span className={`ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${lookupData.member?.inGuild ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-zinc-500/10 text-zinc-400 border-zinc-500/20"}`}>{lookupData.member?.inGuild ? "In server" : "Not in server"}</span>
             </div>
             <p className="text-zinc-500 text-xs">
-              Account created <span className="text-zinc-200 font-semibold">{lookupData.accountCreatedAt ? new Date(lookupData.accountCreatedAt).toLocaleDateString() : "—"}</span>
+              Account created <span className="text-zinc-200 font-semibold">{lookupData.accountCreatedAt ? new Date(lookupData.accountCreatedAt).toLocaleDateString() : "-"}</span>
               {lookupData.member?.joinedAt ? <> · Joined <span className="text-zinc-200 font-semibold">{new Date(lookupData.member.joinedAt).toLocaleDateString()}</span></> : null}
               {" · Roblox: "}{lookupData.verification ? <span className="text-zinc-200 font-semibold">{lookupData.verification.robloxUsername || lookupData.verification.robloxId || "linked"}</span> : <span className="text-zinc-600">not linked</span>}
             </p>
@@ -250,10 +250,10 @@ export default function DiscordStaffPage() {
               </div>
             )}
             {lookupData.blacklist && (
-              <p className="flex items-start gap-2 text-amber-300 text-xs bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2"><TriangleAlert className="w-4 h-4 shrink-0" /><span>Ticket-blacklisted{lookupData.blacklist.reason ? ` — ${lookupData.blacklist.reason}` : ""}{lookupData.blacklist.blacklistedBy ? <> by <span className="font-mono">&lt;@{lookupData.blacklist.blacklistedBy}&gt;</span></> : ""}{lookupData.blacklist.at ? ` · ${new Date(lookupData.blacklist.at).toLocaleString()}` : ""}</span></p>
+              <p className="flex items-start gap-2 text-amber-300 text-xs bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2"><TriangleAlert className="w-4 h-4 shrink-0" /><span>Ticket-blacklisted{lookupData.blacklist.reason ? ` - ${lookupData.blacklist.reason}` : ""}{lookupData.blacklist.blacklistedBy ? <> by <span className="font-mono">&lt;@{lookupData.blacklist.blacklistedBy}&gt;</span></> : ""}{lookupData.blacklist.at ? ` · ${new Date(lookupData.blacklist.at).toLocaleString()}` : ""}</span></p>
             )}
             {(lookupData.erlcBans || []).map((b) => (
-              <p key={b.punishmentId} className="flex items-start gap-2 text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"><Ban className="w-4 h-4 shrink-0" /><span>Active ER:LC ban <span className="font-mono">{b.punishmentId}</span>{b.reason ? ` — ${b.reason}` : ""}{b.timestamp ? ` · ${new Date(b.timestamp).toLocaleString()}` : ""}</span></p>
+              <p key={b.punishmentId} className="flex items-start gap-2 text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"><Ban className="w-4 h-4 shrink-0" /><span>Active ER:LC ban <span className="font-mono">{b.punishmentId}</span>{b.reason ? ` - ${b.reason}` : ""}{b.timestamp ? ` · ${new Date(b.timestamp).toLocaleString()}` : ""}</span></p>
             ))}
             <div>
               <h3 className="text-zinc-300 text-xs font-bold uppercase tracking-widest mb-2 flex items-center gap-1.5"><History className="w-3.5 h-3.5 text-rose-400" /> Mod history ({lookupData.modCases?.length || 0})</h3>
@@ -314,10 +314,10 @@ export default function DiscordStaffPage() {
         )}
         <div className="relative mb-3">
           <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input value={appealSearch} onChange={(e) => setAppealSearch(e.target.value)} placeholder="Search appeals by username, Roblox name, case # or ID…" className={`${INPUT} pl-10`} />
+          <input value={appealSearch} onChange={(e) => setAppealSearch(e.target.value)} placeholder="Search appeals by username, Roblox name, case # or ID..." className={`${INPUT} pl-10`} />
         </div>
         {loading ? (
-          <p className="text-zinc-500 text-sm italic py-6 text-center">Loading appeals…</p>
+          <p className="text-zinc-500 text-sm italic py-6 text-center">Loading appeals...</p>
         ) : visibleAppeals.length === 0 ? (
           <p className="text-zinc-500 text-sm italic py-6 text-center">{appealSearch.trim() ? "No appeals match your search." : <>No {statusFilter === "all" ? "" : `${statusFilter} `}appeals right now.</>}</p>
         ) : (
@@ -376,7 +376,7 @@ export default function DiscordStaffPage() {
       {subTab === "infractions" && <DsInfractionsTab canManage={canManage} />}
       {subTab === "promotions" && <DsPromotionsTab canManage={canManage} />}
       {subTab === "banrequests" && canReview && <DsBanRequestsTab onChanged={() => loadBanReqCount()} />}
-      {subTab === "handbook" && <HandbookSection area="discordstaff" heading="Discord Staff Handbook" description="Discord Staff handbooks — created and edited by Administration, readable by everyone with Discord Staff access." />}
+      {subTab === "handbook" && <HandbookSection area="discordstaff" heading="Discord Staff Handbook" description="Discord Staff handbooks - created and edited by Administration, readable by everyone with Discord Staff access." />}
 
       {selected && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50" onClick={() => setSelected(null)}>
@@ -392,13 +392,13 @@ export default function DiscordStaffPage() {
               {selected.caseNumber && <p className="text-zinc-400">Case: <span className="font-mono text-zinc-100">#{selected.caseNumber}</span></p>}
               <p className="text-zinc-500 text-xs">Submitted {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : ""}</p>
             </div>
-            <p className="text-zinc-500 text-xs mb-3">Discord account created: <span className="text-zinc-200 font-bold">{selected.discordAccountCreatedAt ? new Date(selected.discordAccountCreatedAt).toLocaleDateString() : "—"}</span></p>
+            <p className="text-zinc-500 text-xs mb-3">Discord account created: <span className="text-zinc-200 font-bold">{selected.discordAccountCreatedAt ? new Date(selected.discordAccountCreatedAt).toLocaleDateString() : "-"}</span></p>
             <button onClick={() => { const id = selected.discordId; setSelected(null); setLookupInput(id); doLookup(id); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-300 hover:text-rose-200 mb-4 transition-colors"><History className="w-3.5 h-3.5" /> View mod history for this user</button>
             {selected.latestModCase ? (
               <div className="bg-amber-500/[0.06] border border-amber-500/20 rounded-xl p-4 mb-4">
                 <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest mb-1">Mod case on record</p>
                 <p className="text-zinc-200 text-sm">Case <span className="font-mono font-bold">{selected.latestModCase.caseId}</span> ({selected.latestModCase.action}){selected.latestModCase.moderatorId ? <> by <span className="font-mono">&lt;@{selected.latestModCase.moderatorId}&gt;</span></> : ""}{selected.latestModCase.timestamp ? <> · {new Date(selected.latestModCase.timestamp).toLocaleString()}</> : ""}</p>
-                <p className="text-zinc-300 text-sm mt-1 whitespace-pre-wrap break-words">“{selected.latestModCase.reason}”</p>
+                <p className="text-zinc-300 text-sm mt-1 whitespace-pre-wrap break-words">"{selected.latestModCase.reason}"</p>
               </div>
             ) : (
               <p className="text-zinc-500 text-xs mb-4 italic">No matching mod case found for this user in the bot records.</p>
@@ -455,7 +455,7 @@ export default function DiscordStaffPage() {
             ) : (canReview || (selected.type === "erlc_ban" && canReviewErlc)) ? (
               <div className="space-y-3">
                 {reviewError && <p className="text-rose-300 text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">{reviewError}</p>}
-                <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional — included in the DM to the appellant)" className={`${INPUT} resize-y`} />
+                <textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} maxLength={1000} placeholder="Review note (optional - included in the DM to the appellant)" className={`${INPUT} resize-y`} />
                 {selected.type === "other" && (
                   <div className="bg-amber-500/[0.06] border border-amber-500/20 rounded-xl p-3 space-y-2">
                     <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest">Punishment if approved</p>
@@ -479,7 +479,7 @@ export default function DiscordStaffPage() {
                   </div>
                 )}
                 <div className="flex gap-2">
-                  <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working…" : selected.type === "other" ? "Action report" : "Approve"}</button>
+                  <button onClick={() => review("approved")} disabled={reviewing} className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><CheckCircle2 className="w-4 h-4" /> {reviewing ? "Working..." : selected.type === "other" ? "Action report" : "Approve"}</button>
                   <button onClick={() => review("denied")} disabled={reviewing} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl text-sm flex-1`}><XCircle className="w-4 h-4" /> {selected.type === "other" ? "Dismiss" : "Deny"}</button>
                 </div>
                 {selected.type === "ban" && <p className="text-zinc-600 text-[11px]">Approving unbans this user from the Discord server and removes the ban record.</p>}
@@ -517,7 +517,7 @@ const DS_STATUS_STYLE = {
   lifted: "bg-amber-500/10 text-amber-400 border-amber-500/25",
   voided: "bg-zinc-800 text-zinc-500 border-zinc-700",
 };
-const dsFmtD = (d) => (d ? new Date(d).toLocaleString() : "—");
+const dsFmtD = (d) => (d ? new Date(d).toLocaleString() : "-");
 function dsOrdinal(n) {
   const v = Number(n) || 0;
   if (!v) return "";
@@ -560,13 +560,13 @@ function DsMemberVerify({ memberId, setMemberId, memberInfo, setMemberInfo }) {
   return (
     <div>
       <label className="text-zinc-400 text-xs font-bold block mb-2">Discord Staff member (roster only)</label>
-      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search roster by name, rank or ID…" className={`${INPUT} mb-2`} disabled={roster === null} />
+      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search roster by name, rank or ID..." className={`${INPUT} mb-2`} disabled={roster === null} />
       <select value={selectedId} onChange={(e) => choose(e.target.value)} className={INPUT} disabled={roster === null}>
-        <option value="">{roster === null ? "Loading Discord Staff roster…" : rosterError ? "Roster unavailable" : roster.length ? "Select a Discord Staff member…" : "No Discord Staff members found"}</option>
+        <option value="">{roster === null ? "Loading Discord Staff roster..." : rosterError ? "Roster unavailable" : roster.length ? "Select a Discord Staff member..." : "No Discord Staff members found"}</option>
         {visible.map((m) => {
           const id = String(m.userId || m.id);
           const labelName = m.globalName || m.username || id;
-          return <option key={id} value={id}>{m.rankName ? `${labelName} — ${m.rankName}` : labelName}</option>;
+          return <option key={id} value={id}>{m.rankName ? `${labelName} - ${m.rankName}` : labelName}</option>;
         })}
       </select>
       {rosterError && <p className="text-rose-400 text-xs mt-2">{rosterError}</p>}
@@ -636,7 +636,7 @@ function DsInfractionsTab({ canManage }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-white font-bold text-lg flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({visibleRows.length})</h2>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reason, case # or member…" className={`${INPUT} !w-56`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reason, case # or member..." className={`${INPUT} !w-56`} />
           <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
           {canManage && <button onClick={() => setCreating(true)} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>}
@@ -651,7 +651,7 @@ function DsInfractionsTab({ canManage }) {
         </div>
       )}
       {loading ? (
-        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading infractions…</p>
+        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading infractions...</p>
       ) : error ? (
         <p className="text-rose-400 text-sm text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Couldn’t load infractions: {error}</p>
       ) : (
@@ -682,7 +682,7 @@ function DsInfractionsTab({ canManage }) {
                   <div className="flex gap-1.5">
                     {r.type === "investigation" && <button onClick={() => endInfraction(r, "completed")} title="Complete the investigation" className={`${BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] px-2.5 py-1 rounded-lg`}><CheckCircle2 className="w-3 h-3" /> Complete</button>}
                     <button onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className={`${BTN} bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] px-2.5 py-1 rounded-lg`}>Lift</button>
-                    <button onClick={() => endInfraction(r, "voided")} title="Void — as if it never happened" className={`${BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] px-2.5 py-1 rounded-lg`}><Ban className="w-3 h-3" /> Void</button>
+                    <button onClick={() => endInfraction(r, "voided")} title="Void - as if it never happened" className={`${BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] px-2.5 py-1 rounded-lg`}><Ban className="w-3 h-3" /> Void</button>
                   </div>
                 )}
               </div>
@@ -704,7 +704,7 @@ function DsInfractionModal({ onClose, onCreated }) {
   const [saving, setSaving] = useState(false);
 
   const uploadEvidence = async (fileList) => {
-    // Discord Staff evidence is stored on the dashboard only — files are
+    // Discord Staff evidence is stored on the dashboard only - files are
     // kept as data URLs on the case and are NEVER uploaded to Discord.
     const files = [...(fileList || [])].filter(Boolean).slice(0, 5 - evidenceFiles.length);
     if (!files.length) return;
@@ -713,7 +713,7 @@ function DsInfractionModal({ onClose, onCreated }) {
       const uploaded = [];
       for (const file of files) {
         if (!/^(image|video)\//.test(file.type || "")) { notify(`"${file.name}" is not an image or video.`, "error"); continue; }
-        if (file.size > 2 * 1024 * 1024) { notify(`"${file.name}" is over the 2MB limit — Discord Staff evidence is stored on the dashboard only, so use small screenshots or paste a link for larger files.`, "error"); continue; }
+        if (file.size > 2 * 1024 * 1024) { notify(`"${file.name}" is over the 2MB limit - Discord Staff evidence is stored on the dashboard only, so use small screenshots or paste a link for larger files.`, "error"); continue; }
         const dataUrl = await new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "")); rd.onerror = reject; rd.readAsDataURL(file); });
         if (!dataUrl.startsWith("data:")) continue;
         uploaded.push({ name: file.name, url: dataUrl });
@@ -752,13 +752,13 @@ function DsInfractionModal({ onClose, onCreated }) {
         <div className="space-y-4">
           <DsMemberVerify memberId={memberId} setMemberId={setMemberId} memberInfo={memberInfo} setMemberInfo={setMemberInfo} />
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
-          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts a banner-less embed to the Discord Staff log channel and DMs the member — same rules as normal staff infractions. Demotions &amp; terminations stay in Discord for now.</p>
+          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1-30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts a banner-less embed to the Discord Staff log channel and DMs the member - same rules as normal staff infractions. Demotions &amp; terminations stay in Discord for now.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
             <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
-              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Attaching…" : "Attach screenshots / clips (dashboard only)"}
+              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Attaching..." : "Attach screenshots / clips (dashboard only)"}
               <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={(e) => { uploadEvidence(e.target.files); e.target.value = ""; }} />
             </label>
             {evidenceFiles.length > 0 && (
@@ -772,13 +772,13 @@ function DsInfractionModal({ onClose, onCreated }) {
                 ))}
               </div>
             )}
-            <input value={form.evidenceUrls} onChange={(e) => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="…or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
-            <p className="text-zinc-600 text-[11px] mt-1.5">Attached files stay on the dashboard only — never uploaded to Discord (max 2MB each, up to 5). Proof links you paste still show in the log embed.</p>
+            <input value={form.evidenceUrls} onChange={(e) => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="...or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
+            <p className="text-zinc-600 text-[11px] mt-1.5">Attached files stay on the dashboard only - never uploaded to Discord (max 2MB each, up to 5). Proof links you paste still show in the log embed.</p>
           </div>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200`}>Cancel</button>
-          <button onClick={save} disabled={saving || uploadingEvidence || !memberInfo || !form.reason} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-rose-600 hover:bg-rose-500 text-white`}><Save className="w-4 h-4" />{saving ? "Saving…" : "Create"}</button>
+          <button onClick={save} disabled={saving || uploadingEvidence || !memberInfo || !form.reason} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-rose-600 hover:bg-rose-500 text-white`}><Save className="w-4 h-4" />{saving ? "Saving..." : "Create"}</button>
         </div>
       </div>
     </div>
@@ -807,7 +807,7 @@ function DsPromotionsTab({ canManage }) {
       </div>
       <p className="text-zinc-600 text-[11px]">Same flow as normal staff promotions: the role is swapped in Discord, a banner-less embed goes to the Discord Staff log channel, the member is DM'd, and the 7-day promotion cooldown applies (Ownership can override).</p>
       {loading ? (
-        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading promotions…</p>
+        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading promotions...</p>
       ) : error ? (
         <p className="text-rose-400 text-sm text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Couldn’t load promotions: {error}</p>
       ) : (
@@ -860,15 +860,15 @@ function DsPromotionModal({ onClose, onCreated }) {
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Discord Staff Promotion</h3><button onClick={onClose} className="p-1.5 rounded-md text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
           <DsMemberVerify memberId={memberId} setMemberId={setMemberId} memberInfo={memberInfo} setMemberInfo={setMemberInfo} />
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank</label><select value={form.newRankId} onChange={(e) => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select new rank…</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank</label><select value={form.newRankId} onChange={(e) => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select new rank...</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Previous rank <span className="text-zinc-600 font-normal">(blank = auto-detect from their current Discord Staff roles)</span></label><select value={form.oldRankId} onChange={(e) => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why are they being promoted?" /></div>
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Notes <span className="text-zinc-600 font-normal">(optional)</span></label><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={INPUT} placeholder="Anything else worth recording…" /></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Notes <span className="text-zinc-600 font-normal">(optional)</span></label><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={INPUT} placeholder="Anything else worth recording..." /></div>
           <p className="text-zinc-600 text-[11px] leading-relaxed">Swaps the role in Discord immediately, posts a banner-less embed to the Discord Staff log channel and DMs the member. 7-day cooldown between promotions (Ownership can override).</p>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200`}>Cancel</button>
-          <button onClick={save} disabled={saving || !memberInfo || !form.newRankId || !form.reason} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-rose-600 hover:bg-rose-500 text-white`}><Save className="w-4 h-4" />{saving ? "Saving…" : "Promote"}</button>
+          <button onClick={save} disabled={saving || !memberInfo || !form.newRankId || !form.reason} className={`${BTN} flex-1 py-2.5 rounded-xl text-sm bg-rose-600 hover:bg-rose-500 text-white`}><Save className="w-4 h-4" />{saving ? "Saving..." : "Promote"}</button>
         </div>
       </div>
     </div>
@@ -897,14 +897,14 @@ function DsBanRequestsTab({ onChanged }) {
   });
   const decide = async (req, decision) => {
     const reason = await promptAction(decision === "approve"
-      ? { title: "Approve ban request", message: `Approve the ban for ${req.targetName || req.userId} (Case ${req.caseId})? They get the ban DM with the appeals link first, then they are banned — exactly like the bot. Enter the official ban reason:`, placeholder: "Official reason for this ban…", confirmText: "Approve & ban", required: true, danger: true }
-      : { title: "Deny ban request", message: `Deny the ban request for ${req.targetName || req.userId} (Case ${req.caseId})? The case is removed and the Discord embed is updated. Enter the reason for denial:`, placeholder: "Reason this ban request is being denied…", confirmText: "Deny request", required: true, danger: true });
+      ? { title: "Approve ban request", message: `Approve the ban for ${req.targetName || req.userId} (Case ${req.caseId})? They get the ban DM with the appeals link first, then they are banned - exactly like the bot. Enter the official ban reason:`, placeholder: "Official reason for this ban...", confirmText: "Approve & ban", required: true, danger: true }
+      : { title: "Deny ban request", message: `Deny the ban request for ${req.targetName || req.userId} (Case ${req.caseId})? The case is removed and the Discord embed is updated. Enter the reason for denial:`, placeholder: "Reason this ban request is being denied...", confirmText: "Deny request", required: true, danger: true });
     if (!reason) return;
     try {
       const r = await apiFetch(`/api/discord-staff/ban-requests/${encodeURIComponent(req.caseId)}/decide`, { method: "POST", body: JSON.stringify({ decision, reason }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.success) { notify(d.error || "Could not decide this ban request.", "error"); return; }
-      notify(decision === "approve" ? `Case ${req.caseId} approved — user banned (DM sent first).` : `Case ${req.caseId} denied.`, "success");
+      notify(decision === "approve" ? `Case ${req.caseId} approved - user banned (DM sent first).` : `Case ${req.caseId} denied.`, "success");
       setSelected(null);
       load();
       if (onChanged) onChanged();
@@ -914,11 +914,11 @@ function DsBanRequestsTab({ onChanged }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-white font-bold text-lg flex items-center gap-2 flex-wrap"><ShieldAlert className="w-5 h-5 text-rose-400" /> Ban requests ({visible.length})</h2>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search user, case ID or reason…" className={`${INPUT} !w-64`} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search user, case ID or reason..." className={`${INPUT} !w-64`} />
       </div>
-      <p className="text-zinc-600 text-[11px]">Submitted in Discord via <span className="text-zinc-400">/ban-request</span>. Approving DMs the user the ban notice with the appeals link, then bans them, and edits the Discord embed — same as the bot buttons. Denying removes the case and updates the embed.</p>
+      <p className="text-zinc-600 text-[11px]">Submitted in Discord via <span className="text-zinc-400">/ban-request</span>. Approving DMs the user the ban notice with the appeals link, then bans them, and edits the Discord embed - same as the bot buttons. Denying removes the case and updates the embed.</p>
       {loading ? (
-        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading ban requests…</p>
+        <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading ban requests...</p>
       ) : error ? (
         <p className="text-rose-400 text-sm text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Couldn’t load ban requests: {error}</p>
       ) : (
@@ -931,7 +931,7 @@ function DsBanRequestsTab({ onChanged }) {
                   <span className="text-white text-sm font-bold truncate">{r.targetName || r.userId}</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">{r.caseId}</span>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-amber-500/10 text-amber-400 border-amber-500/25">Pending</span>
-                  {!r.messageFound && <span className="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-rose-500/10 text-rose-400 border-rose-500/25" title="Its Discord message could not be located — decide in Discord">Not in channel scan</span>}
+                  {!r.messageFound && <span className="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-rose-500/10 text-rose-400 border-rose-500/25" title="Its Discord message could not be located - decide in Discord">Not in channel scan</span>}
                 </div>
                 <p className="text-zinc-400 text-sm mt-1 break-words">{r.reason}</p>
                 <p className="text-zinc-600 text-[10px] mt-1">{dsFmtD(r.timestamp)} · requested by {r.requestedByName || r.requestedById || "unknown"} · <span className="font-mono">{r.userId}</span></p>
@@ -982,7 +982,7 @@ function DsBanRequestModal({ req, onClose, onDecide }) {
           <p className="text-zinc-400">Requested by: <span className="text-zinc-100 font-bold">{req.requestedByName || req.requestedById || "unknown"}</span></p>
           <p className="text-zinc-400">Submitted: <span className="text-zinc-100 font-bold">{dsFmtD(req.timestamp)}</span></p>
           <p className="text-zinc-400">Submitted reason:</p>
-          <p className="text-zinc-200 text-sm bg-white/[0.03] border border-white/[0.06] rounded-xl p-3 whitespace-pre-wrap break-words">“{req.reason}”</p>
+          <p className="text-zinc-200 text-sm bg-white/[0.03] border border-white/[0.06] rounded-xl p-3 whitespace-pre-wrap break-words">"{req.reason}"</p>
         </div>
         {req.evidenceUrl && (
           <div className="mb-4">
@@ -997,11 +997,11 @@ function DsBanRequestModal({ req, onClose, onDecide }) {
         ) : (
           <div className="border border-white/10 rounded-2xl p-4 mb-4 bg-black/30">
             <p className="text-zinc-300 text-xs font-black uppercase tracking-widest mb-3">User info</p>
-            {infoLoading ? <p className="text-zinc-500 text-sm italic">Loading user info…</p> : infoError ? <p className="text-rose-400 text-sm">{infoError}</p> : info && (
+            {infoLoading ? <p className="text-zinc-500 text-sm italic">Loading user info...</p> : infoError ? <p className="text-rose-400 text-sm">{infoError}</p> : info && (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Username</p><p className="text-zinc-100 font-bold break-words">{info.user?.globalName || info.user?.username || "—"}{info.user?.username ? <span className="text-zinc-500 font-normal"> @{info.user.username}</span> : null}</p></div>
-                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Account created</p><p className="text-zinc-100 font-bold">{info.accountCreatedAt ? new Date(info.accountCreatedAt).toLocaleDateString() : "—"}</p></div>
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Username</p><p className="text-zinc-100 font-bold break-words">{info.user?.globalName || info.user?.username || "-"}{info.user?.username ? <span className="text-zinc-500 font-normal"> @{info.user.username}</span> : null}</p></div>
+                  <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Account created</p><p className="text-zinc-100 font-bold">{info.accountCreatedAt ? new Date(info.accountCreatedAt).toLocaleDateString() : "-"}</p></div>
                   <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Joined server</p><p className="text-zinc-100 font-bold">{info.member?.inGuild ? (info.member.joinedAt ? new Date(info.member.joinedAt).toLocaleDateString() : "Yes") : <span className="text-amber-300">Not in this server</span>}</p></div>
                   <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Messages tracked</p><p className="text-zinc-100 font-bold tabular-nums">{Number(info.messageCount) || 0}</p></div>
                   <div><p className="text-zinc-600 text-[10px] font-bold uppercase tracking-wider">Roblox linked</p><p className="text-zinc-100 font-bold break-words">{info.verification?.robloxUsername || info.verification?.robloxId || "None"}</p></div>
@@ -1037,7 +1037,7 @@ function DsBanRequestModal({ req, onClose, onDecide }) {
           <button onClick={() => doDecide("deny")} disabled={deciding} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm flex-1`}><Ban className="w-4 h-4" /> Deny request</button>
           <button onClick={onClose} disabled={deciding} className={`${BTN} bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 px-5 py-2.5 rounded-xl text-sm`}>Close</button>
         </div>
-        {!req.messageFound && <p className="text-amber-300/90 text-xs mt-3">Note: this request's Discord message couldn't be located in the channel scan, so deciding here will be refused — decide it in Discord instead.</p>}
+        {!req.messageFound && <p className="text-amber-300/90 text-xs mt-3">Note: this request's Discord message couldn't be located in the channel scan, so deciding here will be refused - decide it in Discord instead.</p>}
       </div>
     </div>
   );

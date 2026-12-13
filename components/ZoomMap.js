@@ -63,7 +63,7 @@ export default function ZoomMap({ children, className = "", svgClassName = "", f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [follow?.x, follow?.y, following, centerOn]);
 
-  // Wheel zoom — native listener so page scroll/zoom can be prevented.
+  // Wheel zoom - native listener so page scroll/zoom can be prevented.
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
@@ -180,7 +180,7 @@ export default function ZoomMap({ children, className = "", svgClassName = "", f
         <button type="button" title="Zoom out" onClick={() => zoomStep(-1)} className={btnCls}><Minus className="h-4 w-4" /></button>
         <button type="button" title="Reset view" onClick={reset} className={btnCls}><Maximize className="h-4 w-4" /></button>
         {follow && (
-          <button type="button" title={following ? "Following — click to stop" : "Follow point"} onClick={toggleFollow} className={`${btnCls} ${following ? "border-sky-400/60 bg-sky-500/30 text-sky-200" : ""}`}><Crosshair className="h-4 w-4" /></button>
+          <button type="button" title={following ? "Following - click to stop" : "Follow point"} onClick={toggleFollow} className={`${btnCls} ${following ? "border-sky-400/60 bg-sky-500/30 text-sky-200" : ""}`}><Crosshair className="h-4 w-4" /></button>
         )}
       </div>
       {scale > 1.05 && <div className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-md bg-zinc-950/80 px-2 py-0.5 text-[10px] font-bold text-zinc-300">{scale.toFixed(1)}×</div>}

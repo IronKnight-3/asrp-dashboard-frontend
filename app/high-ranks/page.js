@@ -9,8 +9,8 @@ import { notify, confirmAction } from "@/lib/dialog";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 const BTN_PRIMARY = "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 font-bold transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-2";
 const BTN_GHOST = "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 font-bold transition-all cursor-pointer inline-flex items-center gap-2";
-const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
-const fmtDT = (d) => d ? new Date(d).toLocaleString() : "—";
+const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-";
+const fmtDT = (d) => d ? new Date(d).toLocaleString() : "-";
 const GUILD_ID = "1459609014475166024";
 
 function EntryList({ obj }) {
@@ -110,13 +110,13 @@ function InfractionsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-white font-extrabold flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-400" /> Staff Infractions ({visibleRows.length})</h3>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #…" className={`${INPUT} !w-52`} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reason or case #..." className={`${INPUT} !w-52`} />
           <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
           <button onClick={() => setCreating(true)} className={`${BTN_PRIMARY} px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>
         </div>
       </div>
-      <p className="text-zinc-500 text-xs">Same records the Discord bot uses — issuing here posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord.</p>
+      <p className="text-zinc-500 text-xs">Same records the Discord bot uses - issuing here posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord.</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {visibleRows.length === 0 ? <p className="text-zinc-500 text-sm italic text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">No infractions found.</p> : visibleRows.map(r => (
           <div key={r._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4 hover:border-zinc-700 transition-colors flex flex-col">
@@ -144,7 +144,7 @@ function InfractionsPanel() {
                 {r.status === "active" && <>
                   {r.type === "investigation" && <button disabled={busyId === r._id} onClick={() => endInfraction(r, "completed")} title="Complete the investigation" className="inline-flex items-center gap-1 bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><CheckCircle className="w-3 h-3" /> Complete</button>}
                   <button disabled={busyId === r._id} onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className="bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer">Lift</button>
-                  <button disabled={busyId === r._id} onClick={() => endInfraction(r, "voided")} title="Void — as if it never happened" className="inline-flex items-center gap-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><Ban className="w-3 h-3" /> Void</button>
+                  <button disabled={busyId === r._id} onClick={() => endInfraction(r, "voided")} title="Void - as if it never happened" className="inline-flex items-center gap-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><Ban className="w-3 h-3" /> Void</button>
                 </>}
                 <button disabled={busyId === r._id} onClick={() => resyncInfraction(r)} title="Re-render the Discord announcement + log embeds from the current case status (and unrestrict the investigation ticket if needed)" className="inline-flex items-center gap-1 bg-zinc-600/10 hover:bg-zinc-600 text-zinc-300 hover:text-white border border-zinc-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><RefreshCw className="w-3 h-3" /> Resync</button>
               </div>
@@ -200,7 +200,7 @@ function InfractionModal({ onClose, onCreated }) {
       };
       const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
       const d = await r.json();
-      if (d.pendingApproval) { notify("Termination request sent to Management for approval in Discord — no roles have been changed yet."); onCreated(); onClose(); }
+      if (d.pendingApproval) { notify("Termination request sent to Management for approval in Discord - no roles have been changed yet."); onCreated(); onClose(); }
       else if (d.success) {
         const del = d.delivered || {};
         const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
@@ -216,16 +216,16 @@ function InfractionModal({ onClose, onCreated }) {
       <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Infraction</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => setForm({ ...form, staffId: e.target.value })} className={INPUT}><option value="">Select…</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => setForm({ ...form, staffId: e.target.value })} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).filter(([k]) => k !== "demotion").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
-          {form.type === "termination" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Also blacklist them from staff?</label><select value={form.blacklisted} onChange={e => setForm({ ...form, blacklisted: e.target.value })} className={INPUT}><option value="">Choose…</option><option value="yes">Yes — blacklist</option><option value="no">No</option></select><p className="text-zinc-600 text-[11px] mt-1">A blacklist blocks them from rejoining staff. As High Rank, your terminations need Management approval in Discord before they apply.</p></div>}
-          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions stay in Discord (<code>/infraction</code>) — they need rank changes.</p>
+          {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1-30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
+          {form.type === "termination" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Also blacklist them from staff?</label><select value={form.blacklisted} onChange={e => setForm({ ...form, blacklisted: e.target.value })} className={INPUT}><option value="">Choose...</option><option value="yes">Yes - blacklist</option><option value="no">No</option></select><p className="text-zinc-600 text-[11px] mt-1">A blacklist blocks them from rejoining staff. As High Rank, your terminations need Management approval in Discord before they apply.</p></div>}
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions stay in Discord (<code>/infraction</code>) - they need rank changes.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
             <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
-              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
+              <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading..." : "Upload screenshots / clips"}
               <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={e => { uploadEvidence(e.target.files); e.target.value = ""; }} />
             </label>
             {evidenceFiles.length > 0 && (
@@ -239,13 +239,13 @@ function InfractionModal({ onClose, onCreated }) {
                 ))}
               </div>
             )}
-            <input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="…or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
+            <input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="...or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
             <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered in the infraction log (up to 5 files).</p>
           </div>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
-          <button onClick={save} disabled={saving || uploadingEvidence || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}>{saving ? "Saving…" : "Create"}</button>
+          <button onClick={save} disabled={saving || uploadingEvidence || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}>{saving ? "Saving..." : "Create"}</button>
         </div>
       </div>
     </div>
@@ -296,7 +296,7 @@ function TicketsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-white font-extrabold flex items-center gap-2"><TicketIcon className="w-5 h-5 text-rose-400" /> Ticket Overview</h3>
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search opener or ticket #…" className={`${INPUT} !w-56`} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search opener or ticket #..." className={`${INPUT} !w-56`} />
           <select value={status} onChange={e => setStatus(e.target.value)} className={`${INPUT} !w-36`}><option value="">All statuses</option><option value="open">Open</option><option value="claimed">Claimed</option><option value="pending">Pending</option><option value="closed">Closed</option></select>
           <button onClick={load} disabled={loading} className={`${BTN_GHOST} px-3 py-2 rounded-xl text-xs`}><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
         </div>
@@ -311,7 +311,7 @@ function TicketsPanel() {
         </div>
       )}
 
-      {loading && tickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">Loading tickets…</p>
+      {loading && tickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">Loading tickets...</p>
         : tickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">No tickets match.</p>
         : (
           <div className="space-y-2">
@@ -319,7 +319,7 @@ function TicketsPanel() {
               <div key={t._id} className="bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap hover:border-zinc-700 transition-colors">
                 <div className="min-w-0">
                   <p className="text-sm text-zinc-200 truncate">
-                    <span className="font-mono text-zinc-500">#{t.ticketNumber ?? "—"}</span>{" "}
+                    <span className="font-mono text-zinc-500">#{t.ticketNumber ?? "-"}</span>{" "}
                     <span className="font-bold">{t.typeKey || t.type || "Ticket"}</span>{" "}
                     <span className="text-zinc-500">· {t.openerUsername || t.openerId || "Unknown"}</span>
                   </p>
@@ -338,7 +338,7 @@ function TicketsPanel() {
             ))}
           </div>
         )}
-      <p className="text-zinc-600 text-[11px]">Read-only overview for High Ranks — claim, reply and close tickets in Discord (Management can also close from the web). Directive tickets are Management-only and hidden here.</p>
+      <p className="text-zinc-600 text-[11px]">Read-only overview for High Ranks - claim, reply and close tickets in Discord (Management can also close from the web). Directive tickets are Management-only and hidden here.</p>
       {transcriptTicket && <TicketTranscriptModal ticket={transcriptTicket} onClose={() => setTranscriptTicket(null)} />}
     </div>
   );
@@ -358,15 +358,15 @@ function FeedbackPanel() {
   return (
     <div className="card p-5 mt-6">
       <h2 className="text-white font-extrabold flex items-center gap-2.5 text-lg"><Star className="w-5 h-5 text-amber-300" /> Staff Feedback</h2>
-      <p className="text-zinc-500 text-xs mt-1 mb-4">Anonymous ratings from the bot&apos;s /feedback command — submitters are never shown. Flagged staff have 3+ ratings in 30 days averaging 2.5 or lower. Full notes live in Management → Staff Feedback and Member 360.</p>
-      {staff === null ? <p className="text-zinc-500 text-sm italic">Loading feedback…</p> : staff.length === 0 ? <p className="text-zinc-600 text-sm italic">No staff feedback yet.</p> : (
+      <p className="text-zinc-500 text-xs mt-1 mb-4">Anonymous ratings from the bot&apos;s /feedback command - submitters are never shown. Flagged staff have 3+ ratings in 30 days averaging 2.5 or lower. Full notes live in Management → Staff Feedback and Member 360.</p>
+      {staff === null ? <p className="text-zinc-500 text-sm italic">Loading feedback...</p> : staff.length === 0 ? <p className="text-zinc-600 text-sm italic">No staff feedback yet.</p> : (
         <div className="space-y-4">
           <div>
             <p className="text-rose-300 text-xs font-extrabold uppercase tracking-wider mb-2 flex items-center gap-1.5"><Flag className="w-3.5 h-3.5" /> Flagged ({flaggedCount})</p>
             {flagged.length ? flagged.map((s) => (
               <div key={s.discordId} className="flex flex-wrap items-center gap-3 bg-rose-500/5 border border-rose-500/30 rounded-xl px-4 py-3 mb-2">
                 <span className="text-zinc-100 font-bold text-sm flex-1 min-w-[140px]">{s.name}</span>
-                <span className="text-rose-300 text-xs font-bold">{s.avg30d !== null && s.avg30d !== undefined ? Number(s.avg30d).toFixed(1) : "—"} / 5 · 30d</span>
+                <span className="text-rose-300 text-xs font-bold">{s.avg30d !== null && s.avg30d !== undefined ? Number(s.avg30d).toFixed(1) : "-"} / 5 · 30d</span>
                 <span className="text-zinc-500 text-xs">{s.count30d} ratings in 30d · {s.count} total</span>
               </div>
             )) : <p className="text-zinc-600 text-sm italic">Nobody is flagged right now.</p>}
@@ -435,14 +435,14 @@ export default function HighRanksPage() {
 
   useEffect(() => { if (access) load(); }, [access, load]);
 
-  if (access === null) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking your access…</p>;
+  if (access === null) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking your access...</p>;
 
   if (!access) {
     return (
       <div className="card p-10 text-center max-w-lg mx-auto mt-10">
         <Lock className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
         <h3 className="text-white font-extrabold">High Ranks only</h3>
-        <p className="text-zinc-500 text-sm mt-1.5">Application review, infractions and the ticket overview require your Discord role to be at or above the High Rank role — the same gate the bot uses.</p>
+        <p className="text-zinc-500 text-sm mt-1.5">Application review, infractions and the ticket overview require your Discord role to be at or above the High Rank role - the same gate the bot uses.</p>
       </div>
     );
   }
@@ -456,7 +456,7 @@ export default function HighRanksPage() {
       const r = await apiFetch(`/api/highranks/applications/${encodeURIComponent(app.id)}/decide`, { method: "POST", body: JSON.stringify({ decision, reason: reason || undefined }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok && d.success !== false) {
-        notify(decision === "approve" ? "Application approved — roles assigned and applicant DMed." : "Application denied — applicant DMed with the reason.");
+        notify(decision === "approve" ? "Application approved - roles assigned and applicant DMed." : "Application denied - applicant DMed with the reason.");
         if (d.editWarning) notify("Note: the Discord review message could not be updated.", "error");
         setDenyFor(null); setDenyReason(""); load();
       } else notify(d.error || "Decision failed.", "error");
@@ -473,7 +473,7 @@ export default function HighRanksPage() {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-2xl font-extrabold text-white flex items-center gap-2.5"><Medal className="w-6 h-6 text-rose-400" /> High Ranks</h2>
-          <p className="text-zinc-500 text-sm mt-1.5">Application review, staff infractions and a ticket overview — gated by your Discord role being at or above High Rank, exactly like the bot.</p>
+          <p className="text-zinc-500 text-sm mt-1.5">Application review, staff infractions and a ticket overview - gated by your Discord role being at or above High Rank, exactly like the bot.</p>
         </div>
         {section === "applications" && (
           <button onClick={load} disabled={loading} className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
@@ -491,7 +491,7 @@ export default function HighRanksPage() {
       {section === "infractions" && <InfractionsPanel />}
       {section === "tickets" && <TicketsPanel />}
       {section === "feedback" && <FeedbackPanel />}
-      {section === "handbook" && <HandbookSection area="highranks" heading="High Ranks Handbook" description="High Rank handbooks — created and edited by Administration, readable by everyone with High Rank access." />}
+      {section === "handbook" && <HandbookSection area="highranks" heading="High Ranks Handbook" description="High Rank handbooks - created and edited by Administration, readable by everyone with High Rank access." />}
 
       {section === "applications" && (
         <>
@@ -500,7 +500,7 @@ export default function HighRanksPage() {
             <button onClick={() => setView("recent")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${view === "recent" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}>Recent decisions</button>
           </div>
 
-          {loading ? <p className="text-zinc-500 text-sm italic py-10 text-center">Loading applications…</p>
+          {loading ? <p className="text-zinc-500 text-sm italic py-10 text-center">Loading applications...</p>
             : apps.length === 0 ? <p className="text-zinc-500 text-sm italic py-10 text-center">{view === "pending" ? "No applications waiting for review." : "No reviewed applications yet."}</p>
             : (
               <div className="space-y-4">
@@ -539,7 +539,7 @@ export default function HighRanksPage() {
 
                     {denyFor === a.id && (
                       <div className="flex gap-2 mt-3.5">
-                        <input value={denyReason} onChange={(e) => setDenyReason(e.target.value)} placeholder="Denial reason (required, at least 3 characters) — sent to the applicant" className={INPUT} />
+                        <input value={denyReason} onChange={(e) => setDenyReason(e.target.value)} placeholder="Denial reason (required, at least 3 characters) - sent to the applicant" className={INPUT} />
                         <button disabled={busyId === a.id || denyReason.trim().length < 3} onClick={() => decide(a, "deny")} className="text-xs font-bold px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shrink-0 disabled:opacity-50 cursor-pointer">Confirm deny</button>
                       </div>
                     )}

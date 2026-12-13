@@ -4,7 +4,7 @@ import { History, Search, ChevronLeft, ChevronRight, RotateCcw } from "lucide-re
 import { apiFetch } from "@/lib/api";
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
-const fmtDateTime = (d) => (d ? new Date(d).toLocaleString() : "—");
+const fmtDateTime = (d) => (d ? new Date(d).toLocaleString() : "-");
 
 const PREFIX_COLORS = {
   cad: "bg-sky-500/15 text-sky-300 border-sky-500/30",
@@ -67,11 +67,11 @@ export default function AuditLogTab() {
     <div className="space-y-4">
       <div className="card p-5">
         <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><History className="w-5 h-5 text-rose-400" /> Audit Log</h3>
-        <p className="text-zinc-500 text-xs mb-4">Every recorded staff action across the dashboard and CAD — who did what, and when. Ownership tier only.</p>
+        <p className="text-zinc-500 text-xs mb-4">Every recorded staff action across the dashboard and CAD - who did what, and when. Ownership tier only.</p>
         <form onSubmit={apply} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-2">
           <div className="relative xl:col-span-2">
             <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input className={`${INPUT} pl-9`} placeholder="Search action, target, text…" value={draft.q} onChange={set("q")} />
+            <input className={`${INPUT} pl-9`} placeholder="Search action, target, text..." value={draft.q} onChange={set("q")} />
           </div>
           <input className={INPUT} placeholder="Actor Discord ID" inputMode="numeric" value={draft.actorId} onChange={set("actorId")} />
           <select className={INPUT} value={draft.action} onChange={set("action")}>
@@ -91,7 +91,7 @@ export default function AuditLogTab() {
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
-          <p className="text-zinc-400 text-xs font-bold">{loading ? "Loading…" : `${total} entries`}</p>
+          <p className="text-zinc-400 text-xs font-bold">{loading ? "Loading..." : `${total} entries`}</p>
           <div className="flex items-center gap-1.5">
             <button disabled={loading || page <= 1} onClick={() => load(page - 1)} className="inline-flex items-center gap-1 bg-white/5 hover:bg-white/10 disabled:opacity-40 text-zinc-200 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all"><ChevronLeft className="w-3.5 h-3.5" /> Prev</button>
             <span className="text-zinc-500 text-xs px-1">Page {page} / {pages}</span>
@@ -120,7 +120,7 @@ export default function AuditLogTab() {
                     </td>
                     <td className="px-4 py-2.5"><span className={`inline-block text-[11px] font-bold font-mono px-2 py-0.5 rounded-md border ${badgeFor(r.action)}`}>{r.action}</span></td>
                     <td className="px-4 py-2.5">
-                      <span className="text-zinc-300 block leading-tight">{r.targetType || "—"}</span>
+                      <span className="text-zinc-300 block leading-tight">{r.targetType || "-"}</span>
                       <span className="text-zinc-500 text-[11px] font-mono break-all">{r.targetId || ""}</span>
                     </td>
                     <td className="px-4 py-2.5 text-right">

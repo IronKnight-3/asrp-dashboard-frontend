@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, Clock, Database, Gamepad2, RefreshCw, Server, Users, ListOrdered, Rocket, CalendarDays } from "lucide-react";
 import { useRealtime } from "@/lib/realtime";
 
-// Public status page — no login required. Shows dashboard API health,
+// Public status page - no login required. Shows dashboard API health,
 // database connection, the live ER:LC server (players / queue), a
 // 24h player-count chart, an 84-day bot uptime heatmap and recent
 // bot deploys. Live via the realtime bus (public `status` topic);
@@ -11,7 +11,7 @@ import { useRealtime } from "@/lib/realtime";
 const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
 
 function fmtUptime(sec) {
-  if (typeof sec !== "number") return "—";
+  if (typeof sec !== "number") return "-";
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
@@ -29,7 +29,7 @@ function Row({ icon: Icon, label, value, ok }) {
 
 function PlayerChart({ history }) {
   const pts = (history || []).filter((h) => h.online);
-  if (pts.length < 2) return <p className="text-zinc-500 text-sm italic py-6 text-center">Not enough player data in the last 24 hours yet — samples are taken every minute while the server is up.</p>;
+  if (pts.length < 2) return <p className="text-zinc-500 text-sm italic py-6 text-center">Not enough player data in the last 24 hours yet - samples are taken every minute while the server is up.</p>;
   const W = 640, H = 180, PAD = 8;
   const max = Math.max(10, ...pts.map((p) => p.players || 0), ...pts.map((p) => p.queue || 0));
   const X = (i) => PAD + (i / (pts.length - 1)) * (W - PAD * 2);
@@ -85,7 +85,7 @@ function UptimeHeatmap({ days }) {
     const key = d.toISOString().slice(0, 10);
     const pct = byDate.has(key) ? byDate.get(key) : null;
     cells.push(
-      <span key={key} title={`${key} — ${pct == null ? "no data" : `${pct}% up`}`} className={`w-3 h-3 rounded-[3px] ${heatColor(pct)}`} />
+      <span key={key} title={`${key} - ${pct == null ? "no data" : `${pct}% up`}`} className={`w-3 h-3 rounded-[3px] ${heatColor(pct)}`} />
     );
   }
   return (
@@ -130,17 +130,17 @@ export default function StatusPage() {
         <div className="text-center">
           <img src="/logo.svg" alt="Arkansas State Roleplay" className="w-16 h-16 mx-auto mb-3 rounded-2xl" />
           <h1 className="text-2xl font-extrabold tracking-tight flex items-center justify-center gap-2"><Activity className="w-6 h-6 text-rose-500" /> Server Status</h1>
-          <p className="text-zinc-400 text-sm mt-1">Arkansas State Roleplay — live systems check</p>
+          <p className="text-zinc-400 text-sm mt-1">Arkansas State Roleplay - live systems check</p>
         </div>
 
         <div className="bg-[#18181b]/80 backdrop-blur-2xl border border-zinc-800 rounded-2xl p-5 space-y-2.5 shadow-2xl">
-          <Row icon={Server} label="Dashboard API" value={loading ? "Checking…" : data ? "Online" : "Unreachable"} ok={data ? true : error ? false : undefined} />
+          <Row icon={Server} label="Dashboard API" value={loading ? "Checking..." : data ? "Online" : "Unreachable"} ok={data ? true : error ? false : undefined} />
           <Row icon={Clock} label="API uptime" value={fmtUptime(data?.apiUptimeSec)} />
-          <Row icon={Activity} label="Bot uptime (30d)" value={data?.botUptime30d != null ? `${data.botUptime30d}%` : "—"} ok={data?.botUptime30d != null ? data.botUptime30d >= 99 : undefined} />
-          <Row icon={Database} label="Database" value={data ? (data.mongoConnected ? "Connected" : "Disconnected") : "—"} ok={data?.mongoConnected} />
-          <Row icon={Gamepad2} label="ER:LC server" value={loading ? "Checking…" : erlc ? (erlc.name || "Online") : "Offline / no session"} ok={erlc ? true : data ? false : undefined} />
-          <Row icon={Users} label="Players" value={erlc && erlc.players != null ? `${erlc.players}${erlc.maxPlayers != null ? ` / ${erlc.maxPlayers}` : ""}` : "—"} />
-          <Row icon={ListOrdered} label="In queue" value={erlc && erlc.queue != null ? String(erlc.queue) : "—"} />
+          <Row icon={Activity} label="Bot uptime (30d)" value={data?.botUptime30d != null ? `${data.botUptime30d}%` : "-"} ok={data?.botUptime30d != null ? data.botUptime30d >= 99 : undefined} />
+          <Row icon={Database} label="Database" value={data ? (data.mongoConnected ? "Connected" : "Disconnected") : "-"} ok={data?.mongoConnected} />
+          <Row icon={Gamepad2} label="ER:LC server" value={loading ? "Checking..." : erlc ? (erlc.name || "Online") : "Offline / no session"} ok={erlc ? true : data ? false : undefined} />
+          <Row icon={Users} label="Players" value={erlc && erlc.players != null ? `${erlc.players}${erlc.maxPlayers != null ? ` / ${erlc.maxPlayers}` : ""}` : "-"} />
+          <Row icon={ListOrdered} label="In queue" value={erlc && erlc.queue != null ? String(erlc.queue) : "-"} />
           {error && <p className="text-rose-400 text-sm text-center pt-1">{error}</p>}
           <div className="flex items-center justify-between pt-2">
             <span className="text-zinc-500 text-xs">{data?.at ? `Checked ${new Date(data.at).toLocaleString()}` : ""}</span>
@@ -151,7 +151,7 @@ export default function StatusPage() {
         </div>
 
         <div className="bg-[#18181b]/80 backdrop-blur-2xl border border-zinc-800 rounded-2xl p-5 shadow-2xl">
-          <h2 className="text-white font-extrabold flex items-center gap-2 mb-3"><Activity className="w-4 h-4 text-rose-400" /> Players — last 24 hours</h2>
+          <h2 className="text-white font-extrabold flex items-center gap-2 mb-3"><Activity className="w-4 h-4 text-rose-400" /> Players - last 24 hours</h2>
           <PlayerChart history={data?.playerHistory} />
         </div>
 
@@ -166,7 +166,7 @@ export default function StatusPage() {
             <div className="space-y-1.5">
               {data.recentDeploys.map((d, i) => (
                 <div key={i} className="flex items-center justify-between bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-sm">
-                  <span className="text-zinc-400">{d.at ? `${fmtDay(d.at)} · ${fmtTime(d.at)}` : "—"}</span>
+                  <span className="text-zinc-400">{d.at ? `${fmtDay(d.at)} · ${fmtTime(d.at)}` : "-"}</span>
                   <span className="font-mono text-zinc-300">{d.version || d.commit || "unknown"}</span>
                 </div>
               ))}

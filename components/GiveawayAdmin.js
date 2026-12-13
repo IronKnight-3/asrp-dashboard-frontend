@@ -5,17 +5,17 @@ import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
 // Administration → Giveaways. Creates giveaways in the bot's normal
-// giveaway system (shared `giveaways` collection — the bot posts/ends/
+// giveaway system (shared `giveaways` collection - the bot posts/ends/
 // announces, entries click the bot's Join button in Discord), and can end any
 // giveaway early. Duration is entered in hours or days.
 const GUILD_ID = "1459609014475166024";
-// Role the bot's /giveaway "Role Ping" uses — the default ping role here too.
+// Role the bot's /giveaway "Role Ping" uses - the default ping role here too.
 const GIVEAWAY_PING_ROLE_ID = "1482023429719724225";
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const CARD = "border border-white/10 bg-white/[0.02] rounded-xl p-4";
 const BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 
-// Bot prizes can contain raw Discord mentions (<@&roleId>) — render those
+// Bot prizes can contain raw Discord mentions (<@&roleId>) - render those
 // readably instead of showing the raw markup.
 export function cleanPrize(prize) {
   return String(prize || "Giveaway")
@@ -29,7 +29,7 @@ export function messageLink(g) {
 }
 export function endsIn(endTime) {
   const ms = new Date(endTime) - Date.now();
-  if (ms <= 0) return "ending shortly…";
+  if (ms <= 0) return "ending shortly...";
   const m = Math.round(ms / 60000);
   if (m < 60) return `${m}m left`;
   const h = Math.floor(m / 60), rem = m % 60;
@@ -75,12 +75,12 @@ export default function GiveawayAdminTab() {
   };
 
   const endNow = async (g) => {
-    if (!(await confirmAction({ title: "End giveaway", message: `End the “${cleanPrize(g.prize)}” giveaway now? The bot will pick the winner(s) right away.`, confirmText: "End giveaway", danger: true }))) return;
+    if (!(await confirmAction({ title: "End giveaway", message: `End the "${cleanPrize(g.prize)}" giveaway now? The bot will pick the winner(s) right away.`, confirmText: "End giveaway", danger: true }))) return;
     try {
       const r = await apiFetch(`/api/giveaways/${g._id}/end`, { method: "POST", body: JSON.stringify({}) });
       const d = await r.json();
       if (d.error) throw new Error(d.error);
-      notify("Giveaway ending — the bot will announce the winner shortly.", "success");
+      notify("Giveaway ending - the bot will announce the winner shortly.", "success");
       load();
     } catch (e) { notify(e.message, "error"); }
   };
@@ -91,10 +91,10 @@ export default function GiveawayAdminTab() {
     <div className="space-y-4">
       <div className="border border-white/10 bg-white/[0.02] rounded-xl p-4 space-y-3">
         <h3 className="text-white font-bold text-sm flex items-center gap-2"><Plus className="w-4 h-4 text-rose-400" /> Start a giveaway</h3>
-        <p className="text-zinc-500 text-xs -mt-1">Posts into the normal bot giveaway system — members enter with the button on the Discord post, and the bot ends + announces winners automatically.</p>
+        <p className="text-zinc-500 text-xs -mt-1">Posts into the normal bot giveaway system - members enter with the button on the Discord post, and the bot ends + announces winners automatically.</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <select value={form.channelId} onChange={e => setForm(f => ({ ...f, channelId: e.target.value }))} className={INPUT}>
-            <option value="">Select channel…</option>
+            <option value="">Select channel...</option>
             {channels.map(c => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
           </select>
           <input value={form.prize} onChange={e => setForm(f => ({ ...f, prize: e.target.value }))} placeholder="Prize (e.g. 10,000 in-game cash)" className={INPUT} />
@@ -127,12 +127,12 @@ export default function GiveawayAdminTab() {
           </label>
         </div>
         <button onClick={create} disabled={busy} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white text-sm px-4 py-2.5 rounded-xl hover:scale-[1.02]`}>
-          <PartyPopper className="w-4 h-4" /> {busy ? "Posting…" : "Post giveaway"}
+          <PartyPopper className="w-4 h-4" /> {busy ? "Posting..." : "Post giveaway"}
         </button>
       </div>
 
       <h3 className="text-white font-bold text-sm flex items-center gap-2 pt-1"><Gift className="w-4 h-4 text-rose-400" /> Giveaways {list && `(${active.length} active · ${list.length} total)`}</h3>
-      {!list ? <p className="text-zinc-500 text-sm text-center py-10">Loading…</p> : list.length === 0 ? (
+      {!list ? <p className="text-zinc-500 text-sm text-center py-10">Loading...</p> : list.length === 0 ? (
         <p className="text-zinc-500 text-sm italic text-center py-10 border border-dashed border-white/10 rounded-xl">No giveaways yet.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -156,7 +156,7 @@ export default function GiveawayAdminTab() {
                   <p className="text-zinc-400 text-sm mt-1">Winner{g.winners.length === 1 ? "" : "s"}: {g.winners.map(w => `<@${w}>`).join(", ")}</p>
                 )}
                 <div className="flex items-center justify-between mt-3 gap-2">
-                  <span className="text-zinc-600 text-xs">Started {g.createdAt ? new Date(g.createdAt).toLocaleString() : "—"}</span>
+                  <span className="text-zinc-600 text-xs">Started {g.createdAt ? new Date(g.createdAt).toLocaleString() : "-"}</span>
                   <span className="flex items-center gap-2">
                     {link && (
                       <a href={link} target="_blank" rel="noreferrer" className={`${BTN} bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 text-xs px-3 py-1.5 rounded-lg`}>

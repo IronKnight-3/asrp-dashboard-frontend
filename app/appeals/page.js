@@ -5,8 +5,8 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
-// Public appeals page — open to ANYONE signed in with Discord (including
-// banned users who are no longer in the guild — that's the point). The
+// Public appeals page - open to ANYONE signed in with Discord (including
+// banned users who are no longer in the guild - that's the point). The
 // form asks why you were banned, when, and what you'd do if somebody else
 // did it; the appeal automatically includes your basic Discord info and
 // the mod case on record for you. Submissions post to the Discord Staff
@@ -92,7 +92,7 @@ export default function AppealsPage() {
   const submit = async (e) => {
     e.preventDefault();
     const isReport = form.type === "other";
-    if (isReport && form.reportedUser.trim().length < 2) { notify("Please tell us who you're reporting — their Discord username or user ID.", "error"); return; }
+    if (isReport && form.reportedUser.trim().length < 2) { notify("Please tell us who you're reporting - their Discord username or user ID.", "error"); return; }
     if (form.whyBanned.trim().length < 10) { notify(isReport ? "Please describe what happened (at least 10 characters)." : "Please tell us why you were banned (at least 10 characters).", "error"); return; }
     if (!isReport && form.whatWouldYouDo.trim().length < 10) { notify("Please tell us what you would do if somebody else did the same (at least 10 characters).", "error"); return; }
     setSubmitting(true);
@@ -122,9 +122,9 @@ export default function AppealsPage() {
       <div>
         <h1 className="text-white text-2xl font-extrabold flex items-center gap-2.5"><Scale className="w-6 h-6 text-rose-400" /> Appeals &amp; User Reports</h1>
         <p className="text-zinc-500 text-sm mt-1">
-          Banned or blacklisted from tickets? File an appeal below — you don&apos;t need to be in the Discord
+          Banned or blacklisted from tickets? File an appeal below - you don&apos;t need to be in the Discord
           anymore, signing in here is enough. It goes straight to the Discord Staff team&apos;s appeal log, and
-          you&apos;ll be DM&apos;d when it&apos;s reviewed. Need to report a Discord user instead? Choose &quot;Report a Discord user&quot; in the form — it goes to the Discord Staff team too. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
+          you&apos;ll be DM&apos;d when it&apos;s reviewed. Need to report a Discord user instead? Choose &quot;Report a Discord user&quot; in the form - it goes to the Discord Staff team too. {user && <>Signed in as <span className="text-zinc-300 font-bold">@{user.username}</span>.</>}
         </p>
       </div>
 
@@ -149,11 +149,11 @@ export default function AppealsPage() {
               <p className="text-zinc-400 mt-1">
                 Latest mod case on record for you: <span className="font-mono text-zinc-200">{mc.caseId}</span> ({mc.action})
                 {mc.timestamp && <span className="text-zinc-500"> · {new Date(mc.timestamp).toLocaleDateString()}</span>}
-                <span className="block text-zinc-400 mt-0.5">“{mc.reason}”</span>
+                <span className="block text-zinc-400 mt-0.5">"{mc.reason}"</span>
                 <span className="text-zinc-600 text-xs">This case gets attached to your appeal automatically so staff see exactly what happened.</span>
               </p>
             ) : (
-              <p className="text-zinc-500 mt-1">No mod case found for your account — if you were banned a long time ago it may have aged out of the records. Staff will still see your answers below.</p>
+              <p className="text-zinc-500 mt-1">No mod case found for your account - if you were banned a long time ago it may have aged out of the records. Staff will still see your answers below.</p>
             )}
           </div>
         </div>
@@ -171,7 +171,7 @@ export default function AppealsPage() {
               })}
             </select>
             {form.type !== "other" && context?.eligibility && context.eligibility[form.type] === false && (
-              <p className="text-amber-300/90 text-[11px] mt-1.5">No matching record for this type — if someone broke the rules, use &quot;Report a Discord user&quot; below.</p>
+              <p className="text-amber-300/90 text-[11px] mt-1.5">No matching record for this type - if someone broke the rules, use &quot;Report a Discord user&quot; below.</p>
             )}
           </div>
           {isReport ? (
@@ -196,7 +196,7 @@ export default function AppealsPage() {
         <div>
           <label className="text-zinc-400 text-xs font-bold block mb-1.5">{isReport ? "What did they do?" : "Why were you banned?"}</label>
           <textarea value={form.whyBanned} onChange={(e) => setForm({ ...form, whyBanned: e.target.value })} rows={4} maxLength={2000}
-            placeholder={isReport ? "Describe what the reported user did wrong — what happened, where, and why staff should look at it." : "In your own words: what happened, and why do you believe you were banned (or why it was a mistake)?"}
+            placeholder={isReport ? "Describe what the reported user did wrong - what happened, where, and why staff should look at it." : "In your own words: what happened, and why do you believe you were banned (or why it was a mistake)?"}
             className={`${INPUT} resize-y`} />
         </div>
 
@@ -218,14 +218,14 @@ export default function AppealsPage() {
         <div>
           <label className="text-zinc-400 text-xs font-bold block mb-1.5">Anything else? <span className="text-zinc-600 font-normal">(optional)</span></label>
           <textarea value={form.statement} onChange={(e) => setForm({ ...form, statement: e.target.value })} rows={3} maxLength={4000}
-            placeholder="Anything else staff should know — links, context, apologies, proof, etc."
+            placeholder="Anything else staff should know - links, context, apologies, proof, etc."
             className={`${INPUT} resize-y`} />
         </div>
 
         <div>
-          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Evidence <span className="text-zinc-600 font-normal">(optional — screenshots or clips that support your {isReport ? "report" : "appeal"})</span></label>
+          <label className="text-zinc-400 text-xs font-bold block mb-1.5">Evidence <span className="text-zinc-600 font-normal">(optional - screenshots or clips that support your {isReport ? "report" : "appeal"})</span></label>
           <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
-            <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "Upload screenshots / clips"}
+            <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading..." : "Upload screenshots / clips"}
             <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={(e) => { uploadEvidence(e.target.files); e.target.value = ""; }} />
           </label>
           {evidenceFiles.length > 0 && (
@@ -243,7 +243,7 @@ export default function AppealsPage() {
         </div>
 
         <button type="submit" disabled={submitting || uploadingEvidence} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02] px-5 py-2.5 rounded-xl text-sm w-full sm:w-auto`}>
-          <Send className="w-4 h-4" /> {submitting ? "Submitting…" : isReport ? "Submit report" : "Submit appeal"}
+          <Send className="w-4 h-4" /> {submitting ? "Submitting..." : isReport ? "Submit report" : "Submit appeal"}
         </button>
         <p className="text-zinc-600 text-[11px]">{isReport ? "One pending report at a time. Reports go to the Discord Staff team, who will DM you the outcome." : "One pending appeal at a time. After a denial there's a 7-day wait before you can appeal again."}</p>
       </form>
@@ -254,7 +254,7 @@ export default function AppealsPage() {
           <button onClick={loadMine} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300" title="Refresh"><RefreshCw className="w-4 h-4" /></button>
         </div>
         {loadingMine ? (
-          <p className="text-zinc-500 text-sm italic py-4 text-center">Loading your appeals…</p>
+          <p className="text-zinc-500 text-sm italic py-4 text-center">Loading your appeals...</p>
         ) : mine.length === 0 ? (
           <p className="text-zinc-500 text-sm italic py-4 text-center">You haven&apos;t submitted any appeals or reports yet.</p>
         ) : (

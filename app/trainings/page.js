@@ -23,8 +23,8 @@ const DEFAULT_CHECKLIST_ITEMS = [
   { key: "rules", label: "Understands key rules (RDM/VDM/SEV, scenes)" },
 ];
 
-const fmtDT = (d) => (d ? new Date(d).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
-const fmtD = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—");
+const fmtDT = (d) => (d ? new Date(d).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "-");
+const fmtD = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-");
 function toLocalInput(d) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -95,7 +95,7 @@ function AttendeeRow({ training, attendee, canManage, onSaved, checklistItems })
       </div>
       {canManage ? (
         <div className="mt-2.5">
-          <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">End-of-training checklist — untick anything not met</p>
+          <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">End-of-training checklist - untick anything not met</p>
           <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1.5 mb-2.5">
             {items.map((it) => (
               <label key={it.key} className="flex items-start gap-2 text-xs text-zinc-300 cursor-pointer">
@@ -108,32 +108,32 @@ function AttendeeRow({ training, attendee, canManage, onSaved, checklistItems })
           <label className="text-left">
             <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Result</span>
             <select value={result} onChange={(e) => { setResult(e.target.value); setDirty(true); }} className={`${INPUT} !w-auto py-1.5 text-xs`}>
-              <option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option>
+              <option value="">-</option><option value="pass">Pass</option><option value="fail">Fail</option>
             </select>
           </label>
           {[["driving", "Driving"], ["spag", "SPaG"], ["modcallHandling", "Modcall"], ["professionalism", "Professionalism"]].map(([k, label]) => (
             <label key={k} className="text-left">
               <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">{label}</span>
-              <input type="number" min="0" max="100" placeholder="–" value={scores[k]} onChange={(e) => { setScores((s) => ({ ...s, [k]: e.target.value })); setDirty(true); }} className={SCORE_INPUT} />
+              <input type="number" min="0" max="100" placeholder="-" value={scores[k]} onChange={(e) => { setScores((s) => ({ ...s, [k]: e.target.value })); setDirty(true); }} className={SCORE_INPUT} />
             </label>
           ))}
-          <input value={notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} placeholder="Trainer notes…" className="flex-1 min-w-[160px] bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-rose-500/50" />
+          <input value={notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} placeholder="Trainer notes..." className="flex-1 min-w-[160px] bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-rose-500/50" />
           {notesTemplate && <button type="button" title="Insert my notes template (Personal Settings)" onClick={() => { setNotes((n) => (n ? `${n} ${notesTemplate}` : notesTemplate)); setDirty(true); }} className={`${BTN_GHOST} px-2.5 py-1.5 text-xs`}>Template</button>}
-          <button onClick={save} disabled={busy || !dirty} className={`${BTN_PRIMARY} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> {busy ? "Saving…" : "Save result"}</button>
+          <button onClick={save} disabled={busy || !dirty} className={`${BTN_PRIMARY} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> {busy ? "Saving..." : "Save result"}</button>
         </div>
         </div>
       ) : (
         <div className="mt-1.5 text-xs text-zinc-400 flex flex-wrap gap-x-3 gap-y-1">
           {attendee.result && <>
-            <span>Driving: <b className="text-zinc-200">{attendee.scores?.driving ?? "–"}</b></span>
-            <span>SPaG: <b className="text-zinc-200">{attendee.scores?.spag ?? "–"}</b></span>
-            <span>Modcall handling: <b className="text-zinc-200">{attendee.scores?.modcallHandling ?? "–"}</b></span>
-            <span>Professionalism: <b className="text-zinc-200">{attendee.scores?.professionalism ?? "–"}</b></span>
+            <span>Driving: <b className="text-zinc-200">{attendee.scores?.driving ?? "-"}</b></span>
+            <span>SPaG: <b className="text-zinc-200">{attendee.scores?.spag ?? "-"}</b></span>
+            <span>Modcall handling: <b className="text-zinc-200">{attendee.scores?.modcallHandling ?? "-"}</b></span>
+            <span>Professionalism: <b className="text-zinc-200">{attendee.scores?.professionalism ?? "-"}</b></span>
           </>}
           {attendee.checklist && <span className="basis-full flex flex-wrap gap-x-3 gap-y-0.5 mt-1">{items.map((it) => attendee.checklist[it.key] === false
             ? <span key={it.key} className="text-rose-300 font-semibold">✗ {it.label}</span>
             : <span key={it.key} className="text-emerald-300/80">✓ {it.label}</span>)}</span>}
-          {attendee.notes && <span className="text-zinc-500 italic">“{attendee.notes}”</span>}
+          {attendee.notes && <span className="text-zinc-500 italic">"{attendee.notes}"</span>}
           {attendee.resultSubmittedAt && <span className="text-zinc-600">submitted {fmtDT(attendee.resultSubmittedAt)}</span>}
         </div>
       )}
@@ -158,10 +158,10 @@ function PassportCard() {
   if (!p) return null;
   const rec = p.recert || {};
   const recCls = rec.status === "overdue" ? "border-rose-500/40 bg-rose-500/10 text-rose-200" : rec.status === "due-soon" ? "border-amber-500/40 bg-amber-500/10 text-amber-200" : rec.status === "current" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-200" : "border-white/10 bg-white/5 text-zinc-300";
-  const recTxt = rec.status === "overdue" ? `Recertification OVERDUE — was due ${fmtDT(rec.dueAt)}. Join a training to renew.`
-    : rec.status === "due-soon" ? `Recertification due ${fmtDT(rec.dueAt)} — join a training soon to renew.`
-    : rec.status === "current" ? `Recertification current — next due ${fmtDT(rec.dueAt)} (${rec.days}-day cycle).`
-    : "No passed training yet — join a training to start your passport.";
+  const recTxt = rec.status === "overdue" ? `Recertification OVERDUE - was due ${fmtDT(rec.dueAt)}. Join a training to renew.`
+    : rec.status === "due-soon" ? `Recertification due ${fmtDT(rec.dueAt)} - join a training soon to renew.`
+    : rec.status === "current" ? `Recertification current - next due ${fmtDT(rec.dueAt)} (${rec.days}-day cycle).`
+    : "No passed training yet - join a training to start your passport.";
   const passedEntries = (p.entries || []).filter((e) => e.result === "pass").slice(0, 8);
   return (
     <div className="card p-5">
@@ -201,8 +201,8 @@ function TrainerQuizSummary() {
   if (!attempts) return null;
   return (
     <div className="card p-5">
-      <h3 className="text-white font-extrabold text-sm mb-1">Quiz results — your trainees</h3>
-      <p className="text-zinc-500 text-xs mb-3">Quiz attempts by trainees who attended YOUR trainings (management sees all). Click an attempt to see their answers. The quiz is only one part of a training — record each attendee&apos;s overall result on the training itself.</p>
+      <h3 className="text-white font-extrabold text-sm mb-1">Quiz results - your trainees</h3>
+      <p className="text-zinc-500 text-xs mb-3">Quiz attempts by trainees who attended YOUR trainings (management sees all). Click an attempt to see their answers. The quiz is only one part of a training - record each attendee&apos;s overall result on the training itself.</p>
       {attempts.length === 0 ? (
         <p className="text-zinc-600 text-sm italic">No quiz attempts from your trainees yet. Open the quiz on a training and attendees will appear here after they submit.</p>
       ) : (
@@ -226,7 +226,7 @@ function TrainerQuizSummary() {
                           {ans.correct ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-px" /> : <X className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-px" />}
                           <span>{ans.prompt}</span>
                         </p>
-                        <p className="text-zinc-500 ml-5 mt-0.5">You said: “{ans.yourAnswer || "—"}”</p>
+                        <p className="text-zinc-500 ml-5 mt-0.5">You said: "{ans.yourAnswer || "-"}"</p>
                         {!ans.correct && ans.answerLabel && <p className="text-zinc-400 ml-5 mt-0.5">Correct: <span className="text-zinc-200">{ans.answerLabel}</span></p>}
                       </div>
                     ))}
@@ -241,7 +241,7 @@ function TrainerQuizSummary() {
   );
 }
 
-// Trainee training request — web mirror of the bot's /training
+// Trainee training request - web mirror of the bot's /training
 // request: posts the same embed to the training requests channel,
 // pings the Training Team, 1/hour, only during a Session startup.
 function RequestTrainingCard({ trainingRequest, onRequested }) {
@@ -256,7 +256,7 @@ function RequestTrainingCard({ trainingRequest, onRequested }) {
       const r = await apiFetch("/api/trainings/request", { method: "POST", body: JSON.stringify({}) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { notify(d.error || "Could not send the request.", "error"); return; }
-      notify("Training requested — the Training Team has been pinged in the requests channel.");
+      notify("Training requested - the Training Team has been pinged in the requests channel.");
       onRequested?.();
     } catch (e) {
       notify(e.message || "Could not send the request.", "error");
@@ -265,13 +265,13 @@ function RequestTrainingCard({ trainingRequest, onRequested }) {
   return (
     <div className="card p-5">
       <h2 className="text-white font-extrabold flex items-center gap-2"><ClipboardList className="w-5 h-5 text-rose-400" /> Request a training</h2>
-      <p className="text-zinc-500 text-xs mt-1.5">Need a training session? Request one and the Training Team gets pinged in the training requests channel — same as the bot&apos;s <span className="font-mono text-zinc-300">/training request</span>. One request per hour.</p>
+      <p className="text-zinc-500 text-xs mt-1.5">Need a training session? Request one and the Training Team gets pinged in the training requests channel - same as the bot&apos;s <span className="font-mono text-zinc-300">/training request</span>. One request per hour.</p>
       {!trainingRequest.sessionActive ? (
-        <p className="text-amber-300 text-xs font-bold mt-3 flex items-center gap-2"><Lock className="w-3.5 h-3.5" /> Requests are closed right now — they open while a Session Management startup is active.</p>
+        <p className="text-amber-300 text-xs font-bold mt-3 flex items-center gap-2"><Lock className="w-3.5 h-3.5" /> Requests are closed right now - they open while a Session Management startup is active.</p>
       ) : onCooldown ? (
         <p className="text-zinc-400 text-xs font-bold mt-3">You can request another training at {nextAt.toLocaleString()}.</p>
       ) : (
-        <button onClick={request} disabled={busy} className={`${BTN_PRIMARY} px-4 py-2.5 text-sm mt-3`}>{busy ? "Sending…" : "Request training"}</button>
+        <button onClick={request} disabled={busy} className={`${BTN_PRIMARY} px-4 py-2.5 text-sm mt-3`}>{busy ? "Sending..." : "Request training"}</button>
       )}
     </div>
   );
@@ -290,7 +290,7 @@ export default function TrainingsPage() {
   const showHandbook = view === "handbook";
   const showQuiz = view === "quiz";
 
-  // Tab clicks must sync the URL hash (selectView below) — otherwise
+  // Tab clicks must sync the URL hash (selectView below) - otherwise
   // the hash poll reverts the view within ~300ms because the hash
   // never changed. Empty hash = ignore (initial /trainings).
   // Tabs: "feed" = Trainings (notices/results board for trainees +
@@ -341,7 +341,7 @@ export default function TrainingsPage() {
   // Pop-up: when a trainer opens the quiz on a training this user
   // attends, surface it immediately (once per training per session)
   // instead of relying on the trainee noticing the tab change.
-  // NOTE: hooks must live up here with the other top-level hooks —
+  // NOTE: hooks must live up here with the other top-level hooks -
   // the loading/denied early returns below would change hook order
   // between renders and crash the page.
   const [quizPopup, setQuizPopup] = useState(null);
@@ -375,7 +375,7 @@ export default function TrainingsPage() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { setAnnounceErr(d.error || "Could not save the training."); return; }
-      notify("Training saved privately — use “Make visible to trainees” when you are ready to publish it.");
+      notify("Training saved privately - use 'Make visible to trainees' when you are ready to publish it.");
       setForm((f) => ({ ...f, capacity: "" }));
       await load();
       if (d.training?._id) setSelectedId(d.training._id);
@@ -394,7 +394,7 @@ export default function TrainingsPage() {
       const r = await apiFetch(`/api/trainings/${t._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { notify(d.error || `Could not ${verb} the training.`, "error"); return; }
-      notify(action === "cancel" ? "Training cancelled." : action === "publish" ? "Training is now visible to trainees and posted to the training notices channel." : action === "quiz-open" ? "Quiz opened — attendees of this training can now take it from the Training Quiz tab." : action === "quiz-close" ? "Quiz closed for this training's attendees." : "Training completed.");
+      notify(action === "cancel" ? "Training cancelled." : action === "publish" ? "Training is now visible to trainees and posted to the training notices channel." : action === "quiz-open" ? "Quiz opened - attendees of this training can now take it from the Training Quiz tab." : action === "quiz-close" ? "Quiz closed for this training's attendees." : "Training completed.");
       await load();
     } catch { notify(`Could not ${verb} the training.`, "error"); }
     finally { setBusyId(null); }
@@ -412,7 +412,7 @@ export default function TrainingsPage() {
     finally { setBusyId(null); }
   }
 
-  if (loading) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading trainings…</p></div>;
+  if (loading) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading trainings...</p></div>;
   if (denied || !data) return (
     <div className="card p-8 text-center">
       <Lock className="w-8 h-8 text-rose-400 mx-auto mb-3" />
@@ -492,7 +492,7 @@ export default function TrainingsPage() {
     <div className="card p-5">
       <h3 className="text-white font-extrabold text-sm mb-1">Training details</h3>
       <p className="text-zinc-500 text-xs mb-3">Hosted by <b className="text-zinc-300">{selected.trainerName || selected.trainerId}</b> · {fmtDT(selected.startAt)} · {selected.status} · {(selected.attendees || []).length}/{selected.capacity} trainees</p>
-      {selected.visibleToTrainees === false && selected.canManage && <p className="text-amber-300 text-xs font-semibold mb-3">Hidden from trainees — only you and management can see this training until you click “Make visible to trainees”.</p>}
+      {selected.visibleToTrainees === false && selected.canManage && <p className="text-amber-300 text-xs font-semibold mb-3">Hidden from trainees - only you and management can see this training until you click "Make visible to trainees".</p>}
       {(selected.attendees || []).length ? (
         <div className="space-y-2.5">
           {(selected.attendees || []).map((a) => (
@@ -516,7 +516,7 @@ export default function TrainingsPage() {
           <div className="card p-6 max-w-md w-full text-center space-y-3">
             <GraduationCap className="w-10 h-10 mx-auto text-rose-400" />
             <h3 className="text-white font-extrabold text-lg">Your training quiz is open</h3>
-            <p className="text-zinc-400 text-sm">Your trainer opened the quiz for the staff training on <span className="text-zinc-200 font-semibold">{fmtD(quizPopup.startAt)}</span> hosted by {quizPopup.trainerName || "your trainer"}. Answer every question carefully — your quiz result and answers are shared with your trainer.</p>
+            <p className="text-zinc-400 text-sm">Your trainer opened the quiz for the staff training on <span className="text-zinc-200 font-semibold">{fmtD(quizPopup.startAt)}</span> hosted by {quizPopup.trainerName || "your trainer"}. Answer every question carefully - your quiz result and answers are shared with your trainer.</p>
             <div className="flex gap-2 justify-center pt-1">
               <button onClick={() => { dismissQuizPopup(quizPopup.trainingId); selectView("quiz"); }} className={BTN_PRIMARY}><ClipboardList className="w-4 h-4" /> Take the quiz</button>
               <button onClick={() => dismissQuizPopup(quizPopup.trainingId)} className={BTN_GHOST}>Later</button>
@@ -525,7 +525,7 @@ export default function TrainingsPage() {
         </div>
       )}
       {showHandbook && canSeeHandbook ? (
-        <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by the Training Team only. Trainees do not see this handbook." />
+        <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks - created and edited by Administration, readable by the Training Team only. Trainees do not see this handbook." />
       ) : showQuiz && canSeeQuiz ? (
         <TrainingQuiz />
       ) : showFeed ? (<>
@@ -533,7 +533,7 @@ export default function TrainingsPage() {
       <RequestTrainingCard trainingRequest={data.trainingRequest} onRequested={load} />
       <div className="card p-5">
         <h3 className="text-white font-extrabold text-sm mb-1">Training notices</h3>
-        <p className="text-zinc-500 text-xs mb-3">Announced trainings — the same notices the bot posts to the training notices channel. Reserve your spot here or with the Discord Attend button; sign-ups sync both ways.</p>
+        <p className="text-zinc-500 text-xs mb-3">Announced trainings - the same notices the bot posts to the training notices channel. Reserve your spot here or with the Discord Attend button; sign-ups sync both ways.</p>
         {notices.length ? <div className="space-y-2.5">{notices.map((t) => <TrainingCard key={t._id} t={t} />)}</div>
           : <p className="text-zinc-600 text-sm italic">No trainings are announced right now. Trainers announce here or with the bot&apos;s <span className="font-mono">/training announce</span> command.</p>}
       </div>
@@ -549,8 +549,8 @@ export default function TrainingsPage() {
                   <span className="text-zinc-200 font-semibold">{fmtD(t.startAt)}</span>
                   <span className="text-zinc-500 text-xs">with {t.trainerName || t.trainerId}</span>
                   <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 uppercase ${mine.result === "pass" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>{mine.result}</span>
-                  <span className="text-zinc-500 text-xs">Driving {mine.scores?.driving ?? "–"} · SPaG {mine.scores?.spag ?? "–"} · Modcall {mine.scores?.modcallHandling ?? "–"} · Professionalism {mine.scores?.professionalism ?? "–"}</span>
-                  {mine.notes && <span className="text-zinc-500 text-xs italic">“{mine.notes}”</span>}
+                  <span className="text-zinc-500 text-xs">Driving {mine.scores?.driving ?? "-"} · SPaG {mine.scores?.spag ?? "-"} · Modcall {mine.scores?.modcallHandling ?? "-"} · Professionalism {mine.scores?.professionalism ?? "-"}</span>
+                  {mine.notes && <span className="text-zinc-500 text-xs italic">"{mine.notes}"</span>}
                 </div>
               );
             })}
@@ -559,7 +559,7 @@ export default function TrainingsPage() {
       )}
       <div className="card p-5">
         <h3 className="text-white font-extrabold text-sm mb-1">Training results</h3>
-        <p className="text-zinc-500 text-xs mb-3">Recently completed trainings and how trainees did — the same results the bot posts to the training results channel.</p>
+        <p className="text-zinc-500 text-xs mb-3">Recently completed trainings and how trainees did - the same results the bot posts to the training results channel.</p>
         {completed.length ? (
           <div className="space-y-2.5">
             {completed.slice(0, 20).map((t) => {
@@ -583,7 +583,7 @@ export default function TrainingsPage() {
           <h2 className="text-white font-extrabold flex items-center gap-2 flex-1"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h2>
           <button onClick={load} className={`${BTN_GHOST} px-3 py-1.5 text-xs`}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>
-        <p className="text-zinc-500 text-xs mt-1.5">Hosted through the same training module as the bot&apos;s <span className="font-mono text-zinc-300">/training</span> command. Trainings you create here start <b className="text-zinc-300">hidden from trainees</b> so you can plan ahead — click <b className="text-zinc-300">“Make visible to trainees”</b> on a training when you&apos;re ready. Publishing posts it to the training notices channel with the bot&apos;s Attend button (ER:LC needs at least {data.trainingSettings?.minPlayers ?? 30} players at that point) and sign-ups sync both ways. Trainings announced with the bot&apos;s <span className="font-mono text-zinc-300">/training announce</span> are published straight away, and a trainer can only have one published open announcement at a time.</p>
+        <p className="text-zinc-500 text-xs mt-1.5">Hosted through the same training module as the bot&apos;s <span className="font-mono text-zinc-300">/training</span> command. Trainings you create here start <b className="text-zinc-300">hidden from trainees</b> so you can plan ahead - click <b className="text-zinc-300">"Make visible to trainees"</b> on a training when you&apos;re ready. Publishing posts it to the training notices channel with the bot&apos;s Attend button (ER:LC needs at least {data.trainingSettings?.minPlayers ?? 30} players at that point) and sign-ups sync both ways. Trainings announced with the bot&apos;s <span className="font-mono text-zinc-300">/training announce</span> are published straight away, and a trainer can only have one published open announcement at a time.</p>
         {viewer.isTrainer && (
           <form onSubmit={announce} className="flex flex-wrap items-end gap-3 mt-4">
             <label className="text-left">
@@ -594,7 +594,7 @@ export default function TrainingsPage() {
               <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Trainee capacity</span>
               <input type="number" min="1" max="50" required placeholder="e.g. 10" value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} className={`${INPUT} !w-28`} />
             </label>
-            <button type="submit" disabled={announcing} className={`${BTN_PRIMARY} px-5 py-2.5 text-sm`}><Plus className="w-4 h-4" /> {announcing ? "Saving…" : "Create training"}</button>
+            <button type="submit" disabled={announcing} className={`${BTN_PRIMARY} px-5 py-2.5 text-sm`}><Plus className="w-4 h-4" /> {announcing ? "Saving..." : "Create training"}</button>
           </form>
         )}
         {announceErr && <p className="text-rose-300 text-xs font-semibold mt-3 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3.5 py-2.5">{announceErr}</p>}

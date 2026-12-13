@@ -8,12 +8,12 @@ const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5
 const LABEL = "block text-sm font-bold text-zinc-200 mb-1.5";
 const BTN_PRIMARY = "inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02] px-4 py-2.5 text-sm";
 const BTN_GHOST = "inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 px-4 py-2.5 text-sm";
-const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
+const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
 
 // The knowledge quiz is ONE PART of a training: it lives in its own
 // tab on /trainings and only opens for a trainee once the trainer
 // clicks "Open quiz to attendees" on that trainee's training in
-// Manage Trainings. Passing it awards NO role — the trainer records
+// Manage Trainings. Passing it awards NO role - the trainer records
 // each attendee's overall result on the training.
 export default function TrainingQuiz() {
   const [questions, setQuestions] = useState(null);
@@ -56,7 +56,7 @@ export default function TrainingQuiz() {
       setRetaking(false);
       loadMine();
       if (d.passed) notify(`Passed ${d.score}/${d.total}!`);
-      else notify(`Scored ${d.score}/${d.total} — review the corrections and try again in a couple of minutes.`, "error");
+      else notify(`Scored ${d.score}/${d.total} - review the corrections and try again in a couple of minutes.`, "error");
     } catch (e) {
       notify(e.message || "Submit failed.", "error");
     } finally {
@@ -79,7 +79,7 @@ export default function TrainingQuiz() {
       <div>
         <h3 className="text-white font-extrabold text-sm flex items-center gap-2"><GraduationCap size={16} className="text-rose-400" /> Training quiz</h3>
         <p className="text-zinc-500 text-xs mt-1">
-          {total} staff-knowledge questions, auto-graded — you need {need} correct to pass. The quiz is one part of the training: passing it does not award any role, and your trainer still records your overall result on the training itself. Answers are written in your own words.
+          {total} staff-knowledge questions, auto-graded - you need {need} correct to pass. The quiz is one part of the training: passing it does not award any role, and your trainer still records your overall result on the training itself. Answers are written in your own words.
         </p>
       </div>
 
@@ -87,8 +87,8 @@ export default function TrainingQuiz() {
         <div className="rounded-xl border border-white/10 bg-black/40 px-4 py-3 flex items-center gap-3">
           <Lock size={18} className="text-zinc-400 shrink-0" />
           <div>
-            <p className="text-zinc-200 font-bold text-sm">Quiz locked — your trainer has not opened it for your training yet</p>
-            <p className="text-zinc-500 text-xs mt-0.5">The quiz opens only when your trainer clicks “Open quiz to attendees” on your training in Manage Trainings — and only trainees attending that training get access.</p>
+            <p className="text-zinc-200 font-bold text-sm">Quiz locked - your trainer has not opened it for your training yet</p>
+            <p className="text-zinc-500 text-xs mt-0.5">The quiz opens only when your trainer clicks "Open quiz to attendees" on your training in Manage Trainings - and only trainees attending that training get access.</p>
           </div>
         </div>
       )}
@@ -110,13 +110,13 @@ export default function TrainingQuiz() {
             <div key={q.id}>
               <label className={LABEL}>{i + 1}. {q.prompt}</label>
               {q.type === "keywords" ? (
-                <textarea className={INPUT} rows={3} value={answers[q.id] || ""} onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))} placeholder="Write your answer…" />
+                <textarea className={INPUT} rows={3} value={answers[q.id] || ""} onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))} placeholder="Write your answer..." />
               ) : (
                 <input className={INPUT} value={answers[q.id] || ""} onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))} placeholder="Your answer" />
               )}
             </div>
           ))}
-          <button onClick={submit} disabled={busy} className={BTN_PRIMARY}>{busy ? "Grading…" : "Submit quiz"}</button>
+          <button onClick={submit} disabled={busy} className={BTN_PRIMARY}>{busy ? "Grading..." : "Submit quiz"}</button>
         </div>
       )}
 
@@ -126,8 +126,8 @@ export default function TrainingQuiz() {
             {result.passed ? <Trophy size={18} className="text-emerald-300 shrink-0" /> : <X size={18} className="text-rose-300 shrink-0" />}
             <p className={`font-bold text-sm ${result.passed ? "text-emerald-200" : "text-rose-200"}`}>
               {result.passed
-                ? `Passed — ${result.score}/${result.total}`
-                : `Not passed — ${result.score}/${result.total}. Check the corrections below.`}
+                ? `Passed - ${result.score}/${result.total}`
+                : `Not passed - ${result.score}/${result.total}. Check the corrections below.`}
             </p>
             <button onClick={retake} className={`${BTN_GHOST} ml-auto`}><RefreshCw size={14} /> Retake</button>
           </div>
@@ -138,7 +138,7 @@ export default function TrainingQuiz() {
                   {r.correct ? <Check size={16} className="text-emerald-300 shrink-0 mt-0.5" /> : <X size={16} className="text-rose-300 shrink-0 mt-0.5" />}
                   <span>{r.prompt}</span>
                 </p>
-                <p className="text-zinc-500 text-xs mt-1 ml-6">You said: {r.yourAnswer ? `“${r.yourAnswer}”` : "—"}</p>
+                <p className="text-zinc-500 text-xs mt-1 ml-6">You said: {r.yourAnswer ? `"${r.yourAnswer}"` : "-"}</p>
                 {!r.correct && <p className="text-zinc-200 text-xs mt-1 ml-6"><span className="font-bold">Correct:</span> {r.answerLabel}</p>}
               </div>
             ))}

@@ -179,7 +179,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
     try {
       const d = await j("/api/cad/admin/money", { method: "POST", body: JSON.stringify({ discordId: String(moneyForm.discordId || "").trim(), robloxName: String(moneyForm.robloxName || "").trim(), amount, reason: String(moneyForm.reason || "").trim() }) });
       if (d.error) return notify(d.error, "error");
-      notify(`Added $${amount.toLocaleString()} — new balance $${Number(d.balance || 0).toLocaleString()}.`);
+      notify(`Added $${amount.toLocaleString()} - new balance $${Number(d.balance || 0).toLocaleString()}.`);
       setMoneyForm({ discordId: "", robloxName: "", amount: "", reason: "" });
     } catch (e) { notify(e.message || "Could not add money.", "error"); }
     finally { setBusy(""); }
@@ -216,7 +216,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
       const civChar = group.characters.find((c) => c.division === "civ") || group.characters[0];
       const d = await j("/api/cad/admin/money", { method: "POST", body: JSON.stringify({ discordId: group.discordId || "", robloxName: civChar?.robloxUsername || "", amount, reason: String(form.reason || "").trim(), mode }) });
       if (d.error) return notify(d.error, "error");
-      notify(`${mode === "remove" ? "Removed" : "Added"} $${amount.toLocaleString()} — new balance $${Number(d.balance || 0).toLocaleString()}.`);
+      notify(`${mode === "remove" ? "Removed" : "Added"} $${amount.toLocaleString()} - new balance $${Number(d.balance || 0).toLocaleString()}.`);
       setCharMoney({ ...charMoney, [key]: { amount: "", reason: "" } });
       loadCharacters();
     } catch (e) { notify(e.message || "Could not adjust money.", "error"); }
@@ -226,7 +226,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   async function saveBodycamAccess() {
     const raw = bcLevelInput.trim();
     const minLevel = raw === "" ? null : Number(raw);
-    if (minLevel != null && (!Number.isInteger(minLevel) || minLevel < 0 || minLevel > 999)) return notify("Enter a rank level (0–999) or leave blank for heads/management only.", "error");
+    if (minLevel != null && (!Number.isInteger(minLevel) || minLevel < 0 || minLevel > 999)) return notify("Enter a rank level (0-999) or leave blank for heads/management only.", "error");
     setBusy("bc-save");
     try {
       const d = await j("/api/cad/admin/bodycam-access", { method: "PATCH", body: JSON.stringify({ division: tab, minLevel }) });
@@ -243,7 +243,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
     try {
       const d = await j("/api/cad/admin/bodycam-channel", { method: "POST", body: JSON.stringify({ channelId }) });
       if (d.error) return notify(d.error, "error");
-      notify(`Bodycam storage channel saved${d.channelName ? ` (#${d.channelName})` : ""} — recordings will save there.`);
+      notify(`Bodycam storage channel saved${d.channelName ? ` (#${d.channelName})` : ""} - recordings will save there.`);
       loadState();
     } finally { setBusy(""); }
   }
@@ -269,7 +269,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   async function deleteRank(rank) {
     const ok = await confirmAction({
       title: "Delete rank?",
-      message: `“${rank.name}” will be removed. Roster members holding it lose their rank (they stay on the roster).`,
+      message: `"${rank.name}" will be removed. Roster members holding it lose their rank (they stay on the roster).`,
       confirmText: "Delete rank",
       danger: true,
     });
@@ -340,7 +340,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   }
 
   if (loading) {
-    return <div className="min-h-[50vh] flex items-center justify-center text-zinc-400"><Settings2 className="w-6 h-6 animate-pulse mr-2" /> Loading CAD Admin…</div>;
+    return <div className="min-h-[50vh] flex items-center justify-center text-zinc-400"><Settings2 className="w-6 h-6 animate-pulse mr-2" /> Loading CAD Admin...</div>;
   }
 
   const deptDenied = requireDeptAdmin && state && !state.isDeptAdmin;
@@ -412,9 +412,9 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
           {/* Ranks */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <h2 className="font-semibold text-white flex items-center gap-2"><GraduationCap className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Ranks</h2>
-            <p className="text-xs text-zinc-400 mt-1">Tick each rank&apos;s permissions — roster members holding the rank get them in CAD. Department head &amp; management always have every permission. Ranks saved before permissions existed default to Read reports only until you re-save them.</p>
+            <p className="text-xs text-zinc-400 mt-1">Tick each rank&apos;s permissions - roster members holding the rank get them in CAD. Department head &amp; management always have every permission. Ranks saved before permissions existed default to Read reports only until you re-save them.</p>
             <div className="mt-3 space-y-2">
-              {ranks.length === 0 && <p className="text-sm text-zinc-400">No ranks yet — add the first one below (lowest level first).</p>}
+              {ranks.length === 0 && <p className="text-sm text-zinc-400">No ranks yet - add the first one below (lowest level first).</p>}
               {ranks.map((r) => {
                 const edit = rankEdits[r._id] || {};
                 const rowPerms = edit.perms ?? (Array.isArray(r.permissions) ? r.permissions : ["readReports"]);
@@ -462,7 +462,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
             <h2 className="font-semibold text-white flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Dispatchers</h2>
             <p className="text-xs text-zinc-400 mt-1">Human dispatchers get full dispatch powers on this board (create &amp; assign calls, see every unit, run the radio panel) without being the department head. Assign more than one so dispatch is covered around the clock.</p>
             <div className="mt-3 space-y-2">
-              {(state.dispatchers?.[tab] || []).length === 0 && <p className="text-sm text-zinc-400">No human dispatchers yet — AI dispatch only.</p>}
+              {(state.dispatchers?.[tab] || []).length === 0 && <p className="text-sm text-zinc-400">No human dispatchers yet - AI dispatch only.</p>}
               {(state.dispatchers?.[tab] || []).map((r) => (
                 <div key={r._id} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
                   <span className="text-sm text-white flex-1 truncate">{r.username || "Unknown user"} <span className="text-zinc-500 text-xs font-mono">({r.discordId})</span></span>
@@ -497,8 +497,8 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
               ) : null}
               <span className={`text-xs ${state.bodycamConfigured ? "text-emerald-400" : "text-amber-400"}`}>
                 {state.bodycamConfigured
-                  ? `Configured${state.bodycamChannelId ? ` — channel ${state.bodycamChannelId}` : ""} (recordings save here; make sure the bot can post files in it)`
-                  : "Not configured — management: create a private footage channel, paste its ID here and save (or set CAD_BODYCAM_CHANNEL_ID on the API). Recordings stay disabled until then."}
+                  ? `Configured${state.bodycamChannelId ? ` - channel ${state.bodycamChannelId}` : ""} (recordings save here; make sure the bot can post files in it)`
+                  : "Not configured - management: create a private footage channel, paste its ID here and save (or set CAD_BODYCAM_CHANNEL_ID on the API). Recordings stay disabled until then."}
               </span>
             </div>
           </div>
@@ -507,7 +507,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
           {state.isMgmt && (
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
               <h2 className="font-semibold text-white flex items-center gap-2"><Megaphone className="w-4 h-4 text-rose-400" /> Deployment ping roles</h2>
-              <p className="text-xs text-zinc-400 mt-1">Deployments post to the Discord channel <span className="font-mono text-zinc-300">{state.deploymentChannelId}</span> and ping these roles. Defaults are each team&apos;s CAD access roles — change them if the team that should be pinged differs (comma-separated role IDs, right-click a role in Discord → Copy Role ID).</p>
+              <p className="text-xs text-zinc-400 mt-1">Deployments post to the Discord channel <span className="font-mono text-zinc-300">{state.deploymentChannelId}</span> and ping these roles. Defaults are each team&apos;s CAD access roles - change them if the team that should be pinged differs (comma-separated role IDs, right-click a role in Discord → Copy Role ID).</p>
               <div className="mt-3 space-y-2">
                 {["le", "fd", "dot"].map((d) => (
                   <div key={d} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
@@ -535,7 +535,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
               <input value={rosterForm.notes} onChange={(e) => setRosterForm({ ...rosterForm, notes: e.target.value })} placeholder="Notes (optional)" className={`${inpCls} flex-1 min-w-[140px]`} />
               <button disabled={busy === "roster-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add to roster</button>
             </form>
-            <p className="text-[11px] text-zinc-500 mt-1.5">If the person has a CAD character on this division it links automatically. Changing division moves them (rank clears — set the new rank after).</p>
+            <p className="text-[11px] text-zinc-500 mt-1.5">If the person has a CAD character on this division it links automatically. Changing division moves them (rank clears - set the new rank after).</p>
 
             <div className="mt-3 space-y-2">
               {roster.length === 0 && <p className="text-sm text-zinc-400">Nobody on this roster yet.</p>}
@@ -564,9 +564,9 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
           {/* All characters (grouped by person) */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <h2 className="font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4 text-rose-400" /> All characters</h2>
-            <p className="text-xs text-zinc-400 mt-1">Every CAD character ever created, grouped by person — a department character and their linked civilian mirror count as one person — the linked civilian mirror isn&rsquo;t listed separately, so nobody shows up twice. Expand a person for their full character info (licenses, mirror links, created date) and add or remove money on their civilian balance.</p>
+            <p className="text-xs text-zinc-400 mt-1">Every CAD character ever created, grouped by person - a department character and their linked civilian mirror count as one person - the linked civilian mirror isn&rsquo;t listed separately, so nobody shows up twice. Expand a person for their full character info (licenses, mirror links, created date) and add or remove money on their civilian balance.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); loadCharacters(); }}>
-              <input value={charQuery} onChange={(e) => setCharQuery(e.target.value)} placeholder="Search name, callsign, Roblox username or Discord ID…" className={`${inpCls} flex-1 min-w-[220px]`} />
+              <input value={charQuery} onChange={(e) => setCharQuery(e.target.value)} placeholder="Search name, callsign, Roblox username or Discord ID..." className={`${inpCls} flex-1 min-w-[220px]`} />
               <select value={charDiv} onChange={(e) => setCharDiv(e.target.value)} className={selCls}>
                 <option value="">All divisions</option>
                 {DIVS.map((d) => <option key={d} value={d}>{DIV_LABELS[d]}</option>)}
@@ -574,7 +574,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
               <button className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500">Search</button>
             </form>
             <div className="mt-3 space-y-2 max-h-[520px] overflow-y-auto pr-1">
-              {charGroups === null && <p className="text-sm text-zinc-400">Loading characters…</p>}
+              {charGroups === null && <p className="text-sm text-zinc-400">Loading characters...</p>}
               {charGroups && charGroups.length === 0 && <p className="text-sm text-zinc-400">No characters found.</p>}
               {(charGroups || []).map((g) => {
                 const key = g.discordId || g.displayName;
@@ -601,9 +601,9 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
                         {g.characters.map((c) => (
                           <div key={c._id} className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-400 space-y-1">
                             <p className="text-sm text-white font-medium">{c.name} <span className="text-zinc-500">· {c.callsign} · {DIV_LABELS[c.division] || c.division}{c.isMirror ? " · linked civilian mirror" : ""}</span></p>
-                            <p>Roblox: <span className="text-zinc-200">{c.robloxUsername || "—"}</span>{c.discordName ? <> · Discord: <span className="text-zinc-200">{c.discordName}</span></> : null}{c.job ? <> · Job: <span className="text-zinc-200">{c.job}</span></> : null}</p>
-                            <p>Licenses — Driver: {licBadge(c.licenses?.drivers)} · Firearms: {licBadge(c.licenses?.firearms)} · Business: {licBadge(c.licenses?.business)} · Watercraft: {licBadge(c.licenses?.watercraft)}</p>
-                            <p>Created: {c.createdAt ? new Date(c.createdAt).toLocaleString() : "—"}{c.isMirror && c.linkedCharacterId ? ` · Linked to department character ${c.linkedCharacterId}` : ""}</p>
+                            <p>Roblox: <span className="text-zinc-200">{c.robloxUsername || "-"}</span>{c.discordName ? <> · Discord: <span className="text-zinc-200">{c.discordName}</span></> : null}{c.job ? <> · Job: <span className="text-zinc-200">{c.job}</span></> : null}</p>
+                            <p>Licenses - Driver: {licBadge(c.licenses?.drivers)} · Firearms: {licBadge(c.licenses?.firearms)} · Business: {licBadge(c.licenses?.business)} · Watercraft: {licBadge(c.licenses?.watercraft)}</p>
+                            <p>Created: {c.createdAt ? new Date(c.createdAt).toLocaleString() : "-"}{c.isMirror && c.linkedCharacterId ? ` · Linked to department character ${c.linkedCharacterId}` : ""}</p>
                           </div>
                         ))}
                         {(g.discordId || g.characters.some((c) => c.robloxUsername)) && (

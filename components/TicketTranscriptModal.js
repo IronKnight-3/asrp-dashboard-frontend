@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
 // Parse the bot's plain-text transcript format:
-//   Ticket #N — type
+//   Ticket #N - type
 //   Opened by: ...
 //   Opened at: ...
 //   Closed at: ...
@@ -82,10 +82,10 @@ export default function TicketTranscriptModal({ ticket, onClose }) {
   const copyAll = async () => {
     if (!data?.transcript) return;
     try { await navigator.clipboard.writeText(data.transcript); notify("Transcript copied.", "success"); }
-    catch { notify("Copy failed — download instead.", "error"); }
+    catch { notify("Copy failed - download instead.", "error"); }
   };
 
-  const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
+  const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
@@ -94,11 +94,11 @@ export default function TicketTranscriptModal({ ticket, onClose }) {
           <FileText className="w-5 h-5 text-rose-400 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-white font-extrabold truncate">
-              Ticket #{data?.ticketNumber ?? ticket.ticketNumber ?? "—"} transcript
+              Ticket #{data?.ticketNumber ?? ticket.ticketNumber ?? "-"} transcript
               {data?.typeKey && <span className="text-zinc-500 font-bold text-xs ml-2 uppercase">{data.typeKey}</span>}
             </p>
             <p className="text-zinc-500 text-[11px]">
-              {data ? `Opened by ${data.openerUsername || data.openerId || "unknown"} · ${fmt(data.createdAt)}${data.closedAt ? ` · closed ${fmt(data.closedAt)}` : ""}${data.closedBy ? ` by <@${data.closedBy}>` : ""}` : error ? "Couldn't load transcript" : "Loading…"}
+              {data ? `Opened by ${data.openerUsername || data.openerId || "unknown"} · ${fmt(data.createdAt)}${data.closedAt ? ` · closed ${fmt(data.closedAt)}` : ""}${data.closedBy ? ` by <@${data.closedBy}>` : ""}` : error ? "Couldn't load transcript" : "Loading..."}
             </p>
           </div>
           {data?.rating != null && (
@@ -111,7 +111,7 @@ export default function TicketTranscriptModal({ ticket, onClose }) {
           <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-white/10">
             <div className="relative flex-1 min-w-[180px]">
               <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search transcript…" className="w-full bg-black/40 border border-white/10 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search transcript..." className="w-full bg-black/40 border border-white/10 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50" />
             </div>
             <span className="text-zinc-600 text-[11px] font-mono">{entries.length} message{entries.length === 1 ? "" : "s"}</span>
             <button onClick={copyAll} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 cursor-pointer"><Copy className="w-3.5 h-3.5" /> Copy</button>
@@ -121,7 +121,7 @@ export default function TicketTranscriptModal({ ticket, onClose }) {
 
         <div className="overflow-y-auto px-5 py-4 space-y-1 bg-[#313338]">
           {loading ? (
-            <p className="text-zinc-400 text-sm italic py-10 text-center">Loading transcript…</p>
+            <p className="text-zinc-400 text-sm italic py-10 text-center">Loading transcript...</p>
           ) : error ? (
             <p className="text-rose-300 text-sm py-10 text-center">{error}</p>
           ) : !data?.transcript ? (
@@ -142,7 +142,7 @@ export default function TicketTranscriptModal({ ticket, onClose }) {
                 </div>
               )}
               {entries.length === 0 ? (
-                <p className="text-zinc-400 text-sm italic py-10 text-center">No messages match “{q}”.</p>
+                <p className="text-zinc-400 text-sm italic py-10 text-center">No messages match "{q}".</p>
               ) : entries.map((e, i) => (
                 <div key={i} className="flex gap-3 px-2 py-1.5 rounded-lg hover:bg-black/20">
                   <div className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-white text-xs font-extrabold" style={{ backgroundColor: e.author ? authorColor(e.author) : "#52525b" }}>

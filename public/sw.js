@@ -3,7 +3,7 @@
  *  - Page navigations: network-first, fall back to the cached /offline page.
  *  - Hashed Next.js assets (/_next/static/): cache-first.
  *  - Other same-origin GETs (icons, logo): stale-while-revalidate.
- *  - /api/* and cross-origin requests are NEVER intercepted or cached —
+ *  - /api/* and cross-origin requests are NEVER intercepted or cached -
  *    dashboard data is live and auth-sensitive by design. */
 const STATIC_CACHE = "aksrp-static-v1";
 const RUNTIME_CACHE = "aksrp-runtime-v1";

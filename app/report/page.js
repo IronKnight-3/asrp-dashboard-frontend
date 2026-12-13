@@ -55,7 +55,7 @@ export default function ReportPage() {
       return;
     }
     if (evidenceFiles.length === 0 && !/^https?:\/\//i.test(form.evidence.trim())) {
-      notify("Evidence is required — paste a clip/screenshot link or upload at least one file.", "error");
+      notify("Evidence is required - paste a clip/screenshot link or upload at least one file.", "error");
       return;
     }
     setSubmitting(true);
@@ -63,7 +63,7 @@ export default function ReportPage() {
       const r = await apiFetch("/api/member/report", { method: "POST", body: JSON.stringify({ player: form.player.trim(), rule: form.rule.trim(), description: form.description.trim(), evidence: form.evidence.trim() || undefined, evidenceUrls: evidenceFiles.map((f) => f.url) }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok && d.success !== false) {
-        notify("Report submitted — staff will review it in Discord.");
+        notify("Report submitted - staff will review it in Discord.");
         setForm({ player: "", rule: "", description: "", evidence: "" });
         setEvidenceFiles([]);
       } else notify(d.error || "Could not submit the report.", "error");
@@ -75,7 +75,7 @@ export default function ReportPage() {
     <div className="max-w-2xl mx-auto space-y-6">
       <div>
         <h2 className="text-2xl font-extrabold text-white flex items-center gap-2.5"><Flag className="w-6 h-6 text-rose-400" /> Report a Player</h2>
-        <p className="text-zinc-500 text-sm mt-1.5">Saw someone breaking rules in-game? Send a report straight to the staff review channel — the same flow as the bot&apos;s report command. Staff decisions are handled in Discord.</p>
+        <p className="text-zinc-500 text-sm mt-1.5">Saw someone breaking rules in-game? Send a report straight to the staff review channel - the same flow as the bot&apos;s report command. Staff decisions are handled in Discord.</p>
       </div>
 
       <div className="card p-6 space-y-3">
@@ -85,17 +85,17 @@ export default function ReportPage() {
         </div>
         <div>
           <label className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Rule broken *</label>
-          <input className={`${INPUT} mt-1.5`} placeholder="e.g. RDM, FRP, Fail RP traffic stop…" value={form.rule} onChange={(e) => setForm({ ...form, rule: e.target.value })} />
+          <input className={`${INPUT} mt-1.5`} placeholder="e.g. RDM, FRP, Fail RP traffic stop..." value={form.rule} onChange={(e) => setForm({ ...form, rule: e.target.value })} />
         </div>
         <div>
           <label className="text-zinc-400 text-xs font-bold uppercase tracking-widest">What happened *</label>
-          <textarea className={`${INPUT} mt-1.5`} rows={5} placeholder="Describe the incident: where, when, and what they did…" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <textarea className={`${INPUT} mt-1.5`} rows={5} placeholder="Describe the incident: where, when, and what they did..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </div>
         <div>
           <label className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Evidence *</label>
           <input className={`${INPUT} mt-1.5`} placeholder="Clip / screenshot / video link" value={form.evidence} onChange={(e) => setForm({ ...form, evidence: e.target.value })} />
           <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors mt-2">
-            <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "…or upload screenshots / clips"}
+            <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading..." : "...or upload screenshots / clips"}
             <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={(e) => { uploadEvidence(e.target.files); e.target.value = ""; }} />
           </label>
           {evidenceFiles.length > 0 && (
@@ -109,9 +109,9 @@ export default function ReportPage() {
               ))}
             </div>
           )}
-          <p className="text-zinc-600 text-[11px] mt-1.5">Evidence is required — paste a clip/screenshot/video link or upload at least one file. Uploaded proof is posted spoilered on the staff report card (up to 5 files, 25MB each).</p>
+          <p className="text-zinc-600 text-[11px] mt-1.5">Evidence is required - paste a clip/screenshot/video link or upload at least one file. Uploaded proof is posted spoilered on the staff report card (up to 5 files, 25MB each).</p>
         </div>
-        <button disabled={submitting || uploadingEvidence} onClick={submit} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"><Send className="w-4 h-4" /> {submitting ? "Sending…" : "Submit report"}</button>
+        <button disabled={submitting || uploadingEvidence} onClick={submit} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"><Send className="w-4 h-4" /> {submitting ? "Sending..." : "Submit report"}</button>
         <p className="text-zinc-600 text-[11px]">False reports may be acted on. Staff review every report in the staff channel together with the evidence you provided.</p>
       </div>
     </div>

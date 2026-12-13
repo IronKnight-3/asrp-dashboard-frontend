@@ -4,7 +4,7 @@ import { ScrollText, Pin, Megaphone, CalendarClock, Wrench, Sparkles, ArrowLeft 
 import Link from "next/link";
 import DiscordMarkdown from "@/components/DiscordMarkdown";
 
-// Public changelog — no login required. Lists published entries from
+// Public changelog - no login required. Lists published entries from
 // GET /api/public/changelog (managed in Administration → Changelog).
 const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
 
@@ -37,8 +37,8 @@ export default function ChangelogPage() {
         </div>
 
         {error && <p className="text-rose-400 text-sm text-center">{error}</p>}
-        {!entries && !error && <p className="text-zinc-500 text-sm italic text-center">Loading changelog…</p>}
-        {entries && entries.length === 0 && <p className="text-zinc-500 text-sm italic text-center">Nothing posted yet — check back soon.</p>}
+        {!entries && !error && <p className="text-zinc-500 text-sm italic text-center">Loading changelog...</p>}
+        {entries && entries.length === 0 && <p className="text-zinc-500 text-sm italic text-center">Nothing posted yet - check back soon.</p>}
 
         {(entries || []).map((e) => {
           const tag = TAG_STYLE[e.tag] || TAG_STYLE.update;
