@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Map as MapIcon, Play, Pause, RefreshCw, Flame, Clock3 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
+import ZoomMap from "@/components/ZoomMap";
 
 // Official ER:LC postals map (api.erlc.gg, 5355x5355) — same backdrop as
 // the CAD live map. Override with NEXT_PUBLIC_CAD_MAP_URL.
@@ -107,38 +108,43 @@ export default function MapHistoryPage() {
 
       <div className="card p-4 space-y-3">
         <div className="relative rounded-2xl border border-white/10 bg-zinc-950/70 overflow-hidden">
-          <svg viewBox="0 0 800 500" className="w-full h-auto block">
-            {mapImgOk ? (
+          <ZoomMap>
+            {({ scale }) => (
               <>
-                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setMapImgOk(false); }} />
-                <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
-              </>
-            ) : (
-              <>
-                {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
-                {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
-                <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
-                <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
-                <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                {mapImgOk ? (
+                  <>
+                    <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setMapImgOk(false); }} />
+                    <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
+                  </>
+                ) : (
+                  <>
+                    {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
+                    {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
+                    <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
+                    <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                    <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                  </>
+                )}
+                {showHeat && heatmap && (heatmap.cells || []).map((c, i) => {
+                  const cx = (Number(c.x) / ERLC_MAP_SIZE) * 800 - cellW / 2;
+                  const cy = (Number(c.z) / ERLC_MAP_SIZE) * 500 - cellH / 2;
+                  const intensity = heatmap.max ? c.count / heatmap.max : 0;
+                  return <rect key={i} x={cx} y={cy} width={cellW} height={cellH} fill="#f43f5e" opacity={0.06 + intensity * 0.5} />;
+                })}
+                {!showHeat && (current?.points || []).map((p, i) => {
+                  const xy = playerXY(p);
+                  return (
+                    <g key={i}>
+                      <title>{p.n}</title>
+                      <circle cx={xy.x} cy={xy.y} r={4 / scale} fill="#e2e8f0" fillOpacity="0.9" stroke="#000" strokeOpacity="0.5" strokeWidth={0.75 / scale} />
+                    </g>
+                  );
+                })}
               </>
             )}
-            {showHeat && heatmap && (heatmap.cells || []).map((c, i) => {
-              const cx = (Number(c.x) / ERLC_MAP_SIZE) * 800 - cellW / 2;
-              const cy = (Number(c.z) / ERLC_MAP_SIZE) * 500 - cellH / 2;
-              const intensity = heatmap.max ? c.count / heatmap.max : 0;
-              return <rect key={i} x={cx} y={cy} width={cellW} height={cellH} fill="#f43f5e" opacity={0.06 + intensity * 0.5} />;
-            })}
-            {!showHeat && (current?.points || []).map((p, i) => {
-              const xy = playerXY(p);
-              return (
-                <g key={i}>
-                  <title>{p.n}</title>
-                  <circle cx={xy.x} cy={xy.y} r="4" fill="#e2e8f0" fillOpacity="0.9" stroke="#000" strokeOpacity="0.5" strokeWidth="0.75" />
-                </g>
-              );
-            })}
-          </svg>
+          </ZoomMap>
         </div>
+        <p className="text-[11px] text-zinc-500">Scroll or pinch to zoom into the postals/streets map, drag to pan. Double-click zooms in on a spot.</p>
 
         <div className="flex flex-wrap items-center gap-3">
           <button

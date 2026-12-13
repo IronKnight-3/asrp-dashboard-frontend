@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import ZoomMap from "@/components/ZoomMap";
 import { apiFetch } from "@/lib/api";
 import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -99,6 +100,7 @@ export default function CadPage() {
   const [livePlayers, setLivePlayers] = useState([]);
   const [locInfo, setLocInfo] = useState({ at: null, total: 0 });
   const [hoverP, setHoverP] = useState(null);
+  const [mapView, setMapView] = useState({ x: 0, y: 0, w: 800, h: 500 });
   const charByRoblox = (name) => units.find((u) => (u.robloxUsername || "").toLowerCase() === String(name || "").toLowerCase());
   const seenPanicIdsRef = useRef(new Set());
   const [units, setUnits] = useState([]);
@@ -1509,56 +1511,60 @@ export default function CadPage() {
               : "ER:LC server offline or empty — live positions appear here within 15s of players joining."}
           </p>
           <div className="relative">
-          <svg viewBox="0 0 800 500" className="w-full rounded-xl border border-white/10 bg-[#0a0f14]">
-            {mapImgOk ? (
+          <ZoomMap svgClassName="rounded-xl border border-white/10 bg-[#0a0f14]" onViewChange={setMapView}>
+            {({ scale }) => (
               <>
-                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setMapImgOk(false); }} />
-                <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
-              </>
-            ) : (
-              <>
-                {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
-                {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
-                <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
-                <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
-                <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                {mapImgOk ? (
+                  <>
+                    <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setMapImgOk(false); }} />
+                    <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
+                  </>
+                ) : (
+                  <>
+                    {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
+                    {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
+                    <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
+                    <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                    <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                  </>
+                )}
+                {/* town name labels removed per request — live player dots render below */}
+                {calls.filter((c) => c.status !== "closed").map((c) => {
+                  const p = matchPlace(`${c.location} ${c.description || ""}`);
+                  if (!p) return null;
+                  return (
+                    <g key={c._id} onClick={() => notify(`${c.type} — ${c.location} (${c.status})${c.assignedCallsign ? ` · ${c.assignedCallsign}` : ""}`)} className="cursor-pointer">
+                      <circle cx={p.x} cy={p.y - 12 / scale} r={8 / scale} fill={PIN_COLORS[c.status] || "#eab308"} stroke="#000" strokeOpacity="0.4" strokeWidth={1 / scale} />
+                      <text x={p.x} y={p.y - 8 / scale} fontSize={9 / scale} fontWeight="bold" fill="#000" textAnchor="middle">{(c.assignedCallsign || "!").slice(0, 4)}</text>
+                    </g>
+                  );
+                })}
+                {livePlayers.map((p, i) => {
+                  const xy = playerXY(p);
+                  const ch = charByRoblox(p.username);
+                  const col = ch ? (DIV_DOT[tab] || "#34d399") : "#a1a1aa";
+                  return (
+                    <g key={`${p.username}-${i}`} className="cursor-pointer" onMouseEnter={() => setHoverP({ p, ch, x: xy.x, y: xy.y })} onMouseLeave={() => setHoverP(null)} onClick={() => setHoverP((h) => (h && h.p.username === p.username ? null : { p, ch, x: xy.x, y: xy.y }))}>
+                      <title>{p.username}</title>
+                      {p.wantedStars > 0 && <circle cx={xy.x} cy={xy.y} r={8.5 / scale} fill="none" stroke="#ef4444" strokeWidth={1.5 / scale} opacity="0.85" />}
+                      <circle cx={xy.x} cy={xy.y} r={(ch ? 4.5 : 3.5) / scale} fill={col} fillOpacity={ch ? 1 : 0.55} stroke="#000" strokeOpacity="0.5" strokeWidth={0.75 / scale} />
+                    </g>
+                  );
+                })}
               </>
             )}
-            {/* town name labels removed per request — live player dots render below */}
-            {calls.filter((c) => c.status !== "closed").map((c) => {
-              const p = matchPlace(`${c.location} ${c.description || ""}`);
-              if (!p) return null;
-              return (
-                <g key={c._id} onClick={() => notify(`${c.type} — ${c.location} (${c.status})${c.assignedCallsign ? ` · ${c.assignedCallsign}` : ""}`)} className="cursor-pointer">
-                  <circle cx={p.x} cy={p.y - 12} r="8" fill={PIN_COLORS[c.status] || "#eab308"} stroke="#000" strokeOpacity="0.4" />
-                  <text x={p.x} y={p.y - 8} fontSize="9" fontWeight="bold" fill="#000" textAnchor="middle">{(c.assignedCallsign || "!").slice(0, 4)}</text>
-                </g>
-              );
-            })}
-            {livePlayers.map((p, i) => {
-              const xy = playerXY(p);
-              const ch = charByRoblox(p.username);
-              const col = ch ? (DIV_DOT[tab] || "#34d399") : "#a1a1aa";
-              return (
-                <g key={`${p.username}-${i}`} className="cursor-pointer" onMouseEnter={() => setHoverP({ p, ch, x: xy.x, y: xy.y })} onMouseLeave={() => setHoverP(null)} onClick={() => setHoverP((h) => (h && h.p.username === p.username ? null : { p, ch, x: xy.x, y: xy.y }))}>
-                  <title>{p.username}</title>
-                  {p.wantedStars > 0 && <circle cx={xy.x} cy={xy.y} r="8.5" fill="none" stroke="#ef4444" strokeWidth="1.5" opacity="0.85" />}
-                  <circle cx={xy.x} cy={xy.y} r={ch ? 4.5 : 3.5} fill={col} fillOpacity={ch ? 1 : 0.55} stroke="#000" strokeOpacity="0.5" strokeWidth="0.75" />
-                </g>
-              );
-            })}
-          </svg>
-          {hoverP && (
-            <div className="absolute z-10 pointer-events-none rounded-xl border border-white/15 bg-zinc-950/95 px-3 py-2 text-[12px] shadow-xl max-w-[260px]" style={{ left: `${Math.min(72, Math.max(1, (hoverP.x / 800) * 100))}%`, top: `${Math.max(2, (hoverP.y / 500) * 100)}%`, transform: "translate(12px,-115%)" }}>
+          </ZoomMap>
+          {hoverP && (() => { const hx = ((hoverP.x - mapView.x) / mapView.w) * 100; const hy = ((hoverP.y - mapView.y) / mapView.h) * 100; if (hx < -10 || hx > 110 || hy < -10 || hy > 110) return null; return (
+            <div className="absolute z-10 pointer-events-none rounded-xl border border-white/15 bg-zinc-950/95 px-3 py-2 text-[12px] shadow-xl max-w-[260px]" style={{ left: `${Math.min(72, Math.max(1, hx))}%`, top: `${Math.max(2, hy)}%`, transform: "translate(12px,-115%)" }}>
               <p className="text-white font-extrabold">{hoverP.p.username}{hoverP.p.callsign ? <span className="text-rose-300 font-bold"> · {hoverP.p.callsign}</span> : null}</p>
               <p className="text-zinc-300">{[hoverP.p.street, hoverP.p.postal ? `Postal ${hoverP.p.postal}` : "", hoverP.p.building ? `#${hoverP.p.building}` : ""].filter(Boolean).join(" · ") || "Location not reported"}</p>
               {hoverP.p.team ? <p className="text-zinc-500">ER:LC team: {hoverP.p.team}</p> : null}
               {hoverP.ch ? <p className="text-emerald-300 font-semibold">CAD: {hoverP.ch.firstName} {hoverP.ch.lastName}{hoverP.ch.callsign ? ` · ${hoverP.ch.callsign}` : ""}</p> : <p className="text-zinc-500">Not on this board&apos;s roster</p>}
               {hoverP.p.wantedStars > 0 ? <p className="text-red-400 font-bold flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-red-400" /> {hoverP.p.wantedStars} wanted star{hoverP.p.wantedStars > 1 ? "s" : ""}</p> : null}
             </div>
-          )}
+          ); })()}
           </div>
-          <p className="text-zinc-500 text-[11px]">Live dots = players in-game now (colored = on this board&apos;s roster, gray = in-game but not on this board, red ring = wanted). Hover/tap a dot for name + street. Call pins match place names — click a pin for details. {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).length > 0 && <>Unlocated: {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).map((c) => c.location).join(" · ")}</>}</p>
+          <p className="text-zinc-500 text-[11px]">Live dots = players in-game now (colored = on this board&apos;s roster, gray = in-game but not on this board, red ring = wanted). Hover/tap a dot for name + street. Scroll or pinch to zoom the map (postals/streets readable when zoomed), drag to pan. Call pins match place names — click a pin for details. {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).length > 0 && <>Unlocated: {calls.filter((c) => c.status !== "closed" && !matchPlace(`${c.location} ${c.description || ""}`)).map((c) => c.location).join(" · ")}</>}</p>
         </div>
       )}
 

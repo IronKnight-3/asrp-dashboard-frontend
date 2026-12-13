@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench, Scale, MapPin } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
+import ZoomMap from "@/components/ZoomMap";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
 
@@ -807,30 +808,34 @@ export default function StaffPage() {
                 <button onClick={() => setLocPlayer(null)} className="p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white shrink-0 cursor-pointer"><X className="w-4 h-4" /></button>
               </div>
               <div className="relative rounded-xl overflow-hidden border border-white/10 bg-[#0a0f14]">
-                <svg viewBox="0 0 800 500" className="w-full h-auto block">
-                  {locImgOk ? (
+                <ZoomMap follow={xy ? { x: xy.x, y: xy.y } : null} followZoom={3.2}>
+                  {({ scale }) => (
                     <>
-                      <image href={ERLC_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setLocImgOk(false); }} />
-                      <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
+                      {locImgOk ? (
+                        <>
+                          <image href={ERLC_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setLocImgOk(false); }} />
+                          <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
+                        </>
+                      ) : (
+                        <rect x="0" y="0" width="800" height="500" fill="#0a0f14" />
+                      )}
+                      {(locData?.others || []).filter((p) => hasCoords(p) && p !== shown).map((p, i) => {
+                        const o = playerXY(p);
+                        return <circle key={i} cx={o.x} cy={o.y} r={3 / scale} fill="#e2e8f0" fillOpacity="0.35" stroke="#000" strokeOpacity="0.4" strokeWidth={0.5 / scale} />;
+                      })}
+                      {xy && (
+                        <g>
+                          <circle cx={xy.x} cy={xy.y} r={14 / scale} fill="#38bdf8" fillOpacity={cur ? 0.25 : 0.12} />
+                          <circle cx={xy.x} cy={xy.y} r={6 / scale} fill={cur ? "#38bdf8" : "#71717a"} fillOpacity="0.95" stroke="#000" strokeOpacity="0.6" strokeWidth={1.25 / scale} />
+                          <text x={xy.x} y={xy.y - 20 / scale} fontSize={13 / scale} fontWeight="bold" fill="#fff" stroke="#000" strokeWidth={3 / scale} paintOrder="stroke" textAnchor="middle">{locPlayer.name}</text>
+                        </g>
+                      )}
                     </>
-                  ) : (
-                    <rect x="0" y="0" width="800" height="500" fill="#0a0f14" />
                   )}
-                  {(locData?.others || []).filter((p) => hasCoords(p) && p !== shown).map((p, i) => {
-                    const o = playerXY(p);
-                    return <circle key={i} cx={o.x} cy={o.y} r="3" fill="#e2e8f0" fillOpacity="0.35" stroke="#000" strokeOpacity="0.4" strokeWidth="0.5" />;
-                  })}
-                  {xy && (
-                    <g>
-                      <circle cx={xy.x} cy={xy.y} r="14" fill="#38bdf8" fillOpacity={cur ? 0.25 : 0.12} />
-                      <circle cx={xy.x} cy={xy.y} r="6" fill={cur ? "#38bdf8" : "#71717a"} fillOpacity="0.95" stroke="#000" strokeOpacity="0.6" strokeWidth="1.25" />
-                      <text x={xy.x} y={xy.y - 20} fontSize="13" fontWeight="bold" fill="#fff" stroke="#000" strokeWidth="3" paintOrder="stroke" textAnchor="middle">{locPlayer.name}</text>
-                    </g>
-                  )}
-                </svg>
+                </ZoomMap>
                 {!xy && <p className="absolute inset-0 flex items-center justify-center text-zinc-400 text-sm italic">No live position available for this player right now.</p>}
               </div>
-              <p className="text-[11px] text-zinc-500 mt-2">Other in-game players shown faint. Coordinates from the ER:LC API — the marker re-pins every 15 seconds while this popup is open.</p>
+              <p className="text-[11px] text-zinc-500 mt-2">Scroll or pinch to zoom into the postals/streets map, drag to pan. The crosshair button follows the player as they move; the marker re-pins every 15 seconds. Other in-game players shown faint.</p>
             </div>
           </div>
         );
