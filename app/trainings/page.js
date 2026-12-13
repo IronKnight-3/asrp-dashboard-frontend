@@ -283,7 +283,7 @@ export default function TrainingsPage() {
   const [denied, setDenied] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [busyId, setBusyId] = useState(null);
-  const [form, setForm] = useState({ startAt: toLocalInput(new Date(Date.now() + 60 * 60 * 1000)), capacity: "" });
+  const [form, setForm] = useState({ startAt: toLocalInput(new Date(Date.now() + 10 * 60 * 1000)), capacity: "" }); // default start: 10 min from now (trainer can change it)
   const [announceErr, setAnnounceErr] = useState("");
   const [announcing, setAnnouncing] = useState(false);
   const [view, setView] = useState("manage");
