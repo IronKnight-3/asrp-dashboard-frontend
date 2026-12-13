@@ -638,6 +638,15 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
     } catch (e) { notify(e.message, "error"); }
   };
 
+  const resyncInfraction = async (r) => {
+    try {
+      const res = await apiFetch(`/api/management/infractions/${r._id}/resync`, { method: "POST", body: "{}" });
+      const d = await res.json();
+      if (d.success) notify(`Case #${r.caseNumber} Discord embeds refreshed.${d.ticketUnrestricted ? " Investigation ticket unrestricted." : ""}`, "success");
+      else notify(d.error || "Resync failed", "error");
+    } catch (e) { notify(e.message, "error"); }
+  };
+
   const nameOf = (id, enriched) => enriched || nameById[id] || id;
   // Voided cases are hidden everywhere except an explicit Voided filter —
   // once voided, a case is gone from the working lists (bot parity).
@@ -722,13 +731,14 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
             {r.type === "suspension" && r.endsAt && r.status === "active" && <p className="text-amber-400/90 text-xs mb-2">Suspended until {new Date(r.endsAt).toLocaleString()}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-3 border-t border-zinc-800/50">
               <p className="text-zinc-600 text-[10px]">{new Date(r.timestamp || r.createdAt).toLocaleString()} · by {nameOf(r.issuedById, r.issuerName)}</p>
-              {r.status === "active" && (
-                <div className="flex gap-1.5">
+              <div className="flex gap-1.5">
+                {r.status === "active" && <>
                   {r.type === "investigation" && <button onClick={() => endInfraction(r, "completed")} title="Complete the investigation" className={`${BASE_BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] px-2.5 py-1 rounded`}><CheckCircle className="w-3 h-3" /> Complete</button>}
                   <button onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className={`${BASE_BTN} bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] px-2.5 py-1 rounded`}>Lift</button>
                   <button onClick={() => endInfraction(r, "voided")} title="Void — as if it never happened" className={`${BASE_BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] px-2.5 py-1 rounded`}><Ban className="w-3 h-3" /> Void</button>
-                </div>
-              )}
+                </>}
+                <button onClick={() => resyncInfraction(r)} title="Re-render the Discord announcement + log embeds from the current case status (and unrestrict the investigation ticket if needed)" className={`${BASE_BTN} bg-zinc-600/10 hover:bg-zinc-600 text-zinc-300 hover:text-white border border-zinc-600/30 text-[10px] px-2.5 py-1 rounded`}><RefreshCw className="w-3 h-3" /> Resync</button>
+              </div>
             </div>
           </div>
         ))}
