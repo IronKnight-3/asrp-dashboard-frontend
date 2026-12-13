@@ -338,6 +338,21 @@ export default function TrainingsPage() {
     return () => { clearInterval(iv); window.removeEventListener("focus", onFocus); };
   }, [load]);
 
+  // Pop-up: when a trainer opens the quiz on a training this user
+  // attends, surface it immediately (once per training per session)
+  // instead of relying on the trainee noticing the tab change.
+  // NOTE: hooks must live up here with the other top-level hooks —
+  // the loading/denied early returns below would change hook order
+  // between renders and crash the page.
+  const [quizPopup, setQuizPopup] = useState(null);
+  const dismissQuizPopup = (trainingId) => { try { sessionStorage.setItem(`aksrp:quizpop:${trainingId}`, "1"); } catch {} setQuizPopup(null); };
+  useEffect(() => {
+    if (view === "quiz") { setQuizPopup(null); return; }
+    const list = data?.trainings || [];
+    const open = list.find((t) => t.quizOpen && t.mine && t.status === "announced" && !sessionStorage.getItem(`aksrp:quizpop:${t.trainingId}`));
+    setQuizPopup(open || null);
+  }, [data, view]);
+
   // Landing default (no hash): trainees land on the Trainings feed;
   // trainers/management land on the console. Runs once, only when
   // there is no explicit hash to honor.
@@ -426,16 +441,6 @@ export default function TrainingsPage() {
   const quizForMe = trainings.some((t) => t.quizOpen && t.mine && t.status === "announced");
   const canSeeQuiz = effectiveTrainee ? quizForMe : true;
 
-  // Pop-up: when a trainer opens the quiz on a training this user
-  // attends, surface it immediately (once per training per session)
-  // instead of relying on the trainee noticing the tab change.
-  const [quizPopup, setQuizPopup] = useState(null);
-  const dismissQuizPopup = (trainingId) => { try { sessionStorage.setItem(`aksrp:quizpop:${trainingId}`, "1"); } catch {} setQuizPopup(null); };
-  useEffect(() => {
-    if (view === "quiz") { setQuizPopup(null); return; }
-    const open = trainings.find((t) => t.quizOpen && t.mine && t.status === "announced" && !sessionStorage.getItem(`aksrp:quizpop:${t.trainingId}`));
-    setQuizPopup(open || null);
-  }, [trainings, view]);
   const showFeed = view === "feed" || (view === "quiz" && !canSeeQuiz) || (!canManageConsole && view !== "quiz" && view !== "handbook");
   const notices = upcoming.filter((t) => t.visibleToTrainees !== false);
   const completed = past.filter((t) => t.status === "completed");
