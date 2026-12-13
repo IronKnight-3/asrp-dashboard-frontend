@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import { useRealtime } from "@/lib/realtime";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -597,17 +598,19 @@ function DiscordInfractionAppealsSection() {
   const [reviewFor, setReviewFor] = useState(null);
   const [reviewReason, setReviewReason] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const r = await apiFetch("/api/management/discord-infraction-appeals");
       const d = await r.json();
       setAppeals(d.appeals || []);
-      if (!r.ok && d.error) notify(d.error, "error");
-    } catch (e) { notify(e.message, "error"); }
-    finally { setLoading(false); }
+      if (!r.ok && d.error && !silent) notify(d.error, "error");
+    } catch (e) { if (!silent) notify(e.message, "error"); }
+    finally { if (!silent) setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useRealtime(["infractions"], () => { load(true); });
+  useEffect(() => { const t = setInterval(() => load(true), 60000); return () => clearInterval(t); }, [load]);
 
   const submitReview = async () => {
     if (!reviewFor) return;
@@ -674,17 +677,19 @@ function InfractionAppealsTab() {
   const [reviewFor, setReviewFor] = useState(null);
   const [reviewReason, setReviewReason] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const r = await apiFetch("/api/management/infraction-appeals");
       const d = await r.json();
       setAppeals(d.appeals || []);
-      if (!r.ok && d.error) notify(d.error, "error");
-    } catch (e) { notify(e.message, "error"); }
-    finally { setLoading(false); }
+      if (!r.ok && d.error && !silent) notify(d.error, "error");
+    } catch (e) { if (!silent) notify(e.message, "error"); }
+    finally { if (!silent) setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useRealtime(["infractions"], () => { load(true); });
+  useEffect(() => { const t = setInterval(() => load(true), 60000); return () => clearInterval(t); }, [load]);
 
   const submitReview = async () => {
     if (!reviewFor) return;
@@ -774,6 +779,8 @@ function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {
     apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error"));
   };
   useEffect(load, [q, statusFilter, typeFilter, staffFilter]);
+  useRealtime(["infractions"], () => load());
+  useEffect(() => { const t = setInterval(() => load(), 60000); return () => clearInterval(t); }, [q, statusFilter, typeFilter, staffFilter]);
 
   const endInfraction = async (r, status) => {
     const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";

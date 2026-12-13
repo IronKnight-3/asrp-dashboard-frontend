@@ -7,6 +7,7 @@ import HandbookSection from "@/components/HandbookSection";
 import ZoomMap from "@/components/ZoomMap";
 import AppealInfractionSelect from "@/components/AppealInfractionSelect";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import { useRealtime } from "@/lib/realtime";
 import { isHighRank } from "@/lib/roles";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -63,6 +64,10 @@ export default function StaffPage() {
       if (r2.ok) setDiscordAppealData(d2);
     } catch {}
   };
+  // Keep the appeal pickers + own-appeal statuses fresh without a
+  // manual refresh (realtime ping + slow polling backstop).
+  useRealtime(["infractions"], () => { loadAppeals(); });
+  useEffect(() => { const t = setInterval(() => loadAppeals(), 60000); return () => clearInterval(t); }, []);
   const submitDiscordAppeal = async () => {
     setDiscordAppealBusy(true);
     try {
