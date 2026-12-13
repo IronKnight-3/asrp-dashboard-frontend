@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Zap, Plus, Trash2, Power, Pencil, X, MessageSquare, Mail, UserPlus, UserMinus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Zap, Plus, Trash2, Power, Pencil, X, MessageSquare, Mail, UserPlus, UserMinus, ChevronDown, Check } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
@@ -11,17 +11,35 @@ const BTN_GHOST = "inline-flex items-center gap-1.5 rounded-xl border border-whi
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "never");
 
 const TRIGGERS = [
-  { value: "ticket.created", label: "New ticket created", params: [{ key: "typeKey", label: "Ticket type key (blank = all tickets)", type: "text", def: "" }], vars: ["ticketNumber", "ticketType", "channelMention", "channelId", "openerId", "openerUsername", "createdAt"] },
-  { value: "ticket.unclaimed", label: "Ticket left unclaimed", params: [{ key: "minutes", label: "Unclaimed for at least (minutes)", type: "number", def: 10 }], vars: ["ticketNumber", "ticketType", "channelMention", "waitingMinutes", "openerUsername", "openerId"] },
-  { value: "report.created", label: "New player report submitted", params: [], vars: ["player", "robloxId", "reporterId", "reason", "evidence"] },
-  { value: "loa.ending", label: "LOA ending soon", params: [{ key: "hours", label: "Ends within (hours)", type: "number", def: 24 }], vars: ["actorId", "endsAt", "days", "reason"] },
-  { value: "watchdog.alert", label: "New watchdog alert", params: [], vars: ["targetUsername", "targetRobloxId", "alertType", "reason"] },
-  { value: "member.verified", label: "Member verified (Roblox linked)", params: [], vars: ["actorId", "robloxId", "verifiedAt"] },
-  { value: "session.started", label: "Shift session started", params: [], vars: ["actorId", "startedAt"] },
-  { value: "erlc.playersAbove", label: "ER:LC player count reaches", params: [{ key: "count", label: "Player count at least", type: "number", def: 30 }], vars: ["players", "maxPlayers", "threshold"] },
-  { value: "court.caseFiled", label: "Court case filed", params: [], vars: ["caseNumber", "defendantName", "division", "charges", "hearingAt", "judgeName", "lawyerName"] },
-  { value: "court.hearingSoon", label: "Court hearing coming up", params: [{ key: "hours", label: "Hearing within (hours)", type: "number", def: 24 }], vars: ["caseNumber", "defendantName", "hearingAt", "judgeName", "lawyerName", "charges"] },
-  { value: "court.verdict", label: "Court verdict recorded", params: [], vars: ["caseNumber", "defendantName", "outcome", "sentenceMinutes", "fineAmount", "licensePoints"] },
+  { value: "ticket.created", label: "New ticket created", group: "Tickets", params: [{ key: "typeKey", label: "Ticket type key (blank = all tickets)", type: "text", def: "" }], vars: ["mentionable", "ticketNumber", "ticketType", "channelMention", "channelId", "openerId", "openerUsername", "createdAt"] },
+  { value: "ticket.unclaimed", label: "Ticket left unclaimed", group: "Tickets", params: [{ key: "minutes", label: "Unclaimed for at least (minutes)", type: "number", def: 10 }], vars: ["mentionable", "ticketNumber", "ticketType", "channelMention", "waitingMinutes", "openerUsername", "openerId"] },
+  { value: "ticket.claimed", label: "Ticket claimed by staff", group: "Tickets", params: [], vars: ["mentionable", "ticketNumber", "ticketType", "channelMention", "openerUsername", "claimedAt"] },
+  { value: "ticket.closed", label: "Ticket closed", group: "Tickets", params: [], vars: ["mentionable", "ticketNumber", "ticketType", "channelMention", "openerUsername", "closedAt", "closeReason"] },
+  { value: "appeal.submitted", label: "New appeal submitted", group: "Appeals & applications", params: [], vars: ["mentionable", "appealType", "caseNumber", "robloxUsername", "createdAt"] },
+  { value: "appeal.decided", label: "Appeal decided", group: "Appeals & applications", params: [], vars: ["mentionable", "appealType", "caseNumber", "appealStatus", "reviewNote", "reviewedAt"] },
+  { value: "application.submitted", label: "Staff application submitted", group: "Appeals & applications", params: [], vars: ["mentionable", "applicationType", "submittedAt"] },
+  { value: "application.decided", label: "Staff application decided", group: "Appeals & applications", params: [], vars: ["mentionable", "applicationType", "decision", "reviewReason", "reviewedAt"] },
+  { value: "report.created", label: "New player report submitted", group: "Reports & moderation", params: [], vars: ["mentionable", "player", "robloxId", "reporterId", "reason", "evidence"] },
+  { value: "report.decided", label: "Player report decided", group: "Reports & moderation", params: [], vars: ["mentionable", "player", "robloxId", "status", "reason", "reviewedAt"] },
+  { value: "infraction.issued", label: "Staff infraction issued", group: "Reports & moderation", params: [], vars: ["mentionable", "caseNumber", "infractionType", "reason", "issuedById", "timestamp"] },
+  { value: "modcase.created", label: "Member punishment recorded (warn/timeout/kick/ban)", group: "Reports & moderation", params: [], vars: ["mentionable", "caseId", "action", "reason", "moderatorId", "timestamp"] },
+  { value: "promotion.recorded", label: "Promotion recorded", group: "Reports & moderation", params: [], vars: ["mentionable", "oldRankName", "newRankName", "promotedById", "reason", "timestamp"] },
+  { value: "watchdog.alert", label: "New watchdog alert", group: "Reports & moderation", params: [], vars: ["targetUsername", "targetRobloxId", "alertType", "reason"] },
+  { value: "member.verified", label: "Member verified (Roblox linked)", group: "Members, shifts & LOA", params: [], vars: ["mentionable", "robloxId", "verifiedAt", "actorId"] },
+  { value: "session.started", label: "Shift session started", group: "Members, shifts & LOA", params: [], vars: ["mentionable", "startedAt", "actorId"] },
+  { value: "shift.ended", label: "Shift ended", group: "Members, shifts & LOA", params: [], vars: ["mentionable", "startedAt", "endedAt", "hours", "durationMs", "source"] },
+  { value: "loa.ending", label: "LOA ending soon", group: "Members, shifts & LOA", params: [{ key: "hours", label: "Ends within (hours)", type: "number", def: 24 }], vars: ["mentionable", "endsAt", "days", "reason", "actorId"] },
+  { value: "loa.overdue", label: "LOA overdue (ended but still on LOA)", group: "Members, shifts & LOA", params: [], vars: ["mentionable", "endsAt", "overdueDays", "days", "reason"] },
+  { value: "training.announced", label: "Training announced", group: "Trainings", params: [], vars: ["mentionable", "trainingId", "startAt", "capacity", "traineeCount"] },
+  { value: "training.completed", label: "Training completed", group: "Trainings", params: [], vars: ["mentionable", "trainingId", "completedAt", "traineeCount", "passedCount", "failedCount"] },
+  { value: "training.result", label: "Training result submitted", group: "Trainings", params: [], vars: ["mentionable", "trainingId", "result", "trainerNotes", "resultSubmittedAt"] },
+  { value: "court.caseFiled", label: "Court case filed", group: "Court", params: [], vars: ["mentionable", "caseNumber", "defendantName", "division", "charges", "hearingAt", "judgeName", "lawyerName"] },
+  { value: "court.hearingSoon", label: "Court hearing coming up", group: "Court", params: [{ key: "hours", label: "Hearing within (hours)", type: "number", def: 24 }], vars: ["mentionable", "caseNumber", "defendantName", "hearingAt", "judgeName", "lawyerName", "charges"] },
+  { value: "court.verdict", label: "Court verdict recorded", group: "Court", params: [], vars: ["mentionable", "caseNumber", "defendantName", "outcome", "sentenceMinutes", "fineAmount", "licensePoints"] },
+  { value: "erlc.playersAbove", label: "ER:LC player count reaches", group: "ER:LC & giveaways", params: [{ key: "count", label: "Player count at least", type: "number", def: 30 }], vars: ["players", "maxPlayers", "threshold"] },
+  { value: "giveaway.endingSoon", label: "Giveaway ending soon", group: "ER:LC & giveaways", params: [{ key: "hours", label: "Ending within (hours)", type: "number", def: 1 }], vars: ["mentionable", "prize", "entries", "endsAt"] },
+  { value: "marketplace.pending", label: "Marketplace ad waiting for review", group: "Marketplace & changelog", params: [], vars: ["mentionable", "robloxId", "gamepassId", "prize", "queuedAt"] },
+  { value: "changelog.published", label: "Changelog entry published", group: "Marketplace & changelog", params: [], vars: ["mentionable", "title", "tag", "publishedAt"] },
 ];
 const TRIGGER_MAP = Object.fromEntries(TRIGGERS.map((t) => [t.value, t]));
 const NO_ACTOR_TRIGGERS = ["watchdog.alert", "erlc.playersAbove"];
@@ -37,6 +55,63 @@ const defaultParams = (triggerType) => {
   return out;
 };
 const emptyForm = () => ({ name: "", enabled: true, triggerType: "ticket.created", triggerParams: defaultParams("ticket.created"), cooldownMinutes: 0, actions: [emptyAction()] });
+
+// Website-styled dropdown (replaces native <select>s in the builder):
+// dark panel, rose highlight for the current choice, optional group
+// headings, outside-click / Escape to close.
+function SelectMenu({ value, onChange, options, placeholder = "Select…", className = "" }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  const selected = (options || []).find((o) => String(o.value) === String(value));
+  let lastGroup = null;
+  return (
+    <div ref={ref} className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white transition hover:border-white/20 focus:border-rose-500/50 focus:outline-none"
+      >
+        <span className={`truncate ${selected ? "" : "text-zinc-500"}`}>{selected ? selected.label : placeholder}</span>
+        <ChevronDown size={16} className={`shrink-0 text-zinc-500 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div role="listbox" className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 min-w-full overflow-y-auto rounded-xl border border-white/10 bg-zinc-950 p-1.5 shadow-2xl shadow-black/70">
+          {(options || []).map((o) => {
+            const isSel = String(o.value) === String(value);
+            const groupHead = o.group && o.group !== lastGroup ? o.group : null;
+            lastGroup = o.group || lastGroup;
+            return (
+              <div key={String(o.value)}>
+                {groupHead && <div className="px-2.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 first:pt-1">{groupHead}</div>}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={isSel}
+                  onClick={() => { onChange(o.value); setOpen(false); }}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition ${isSel ? "bg-rose-600/15 font-semibold text-rose-200" : "text-zinc-300 hover:bg-white/5 hover:text-white"}`}
+                >
+                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  {isSel && <Check size={15} className="shrink-0 text-rose-400" />}
+                </button>
+              </div>
+            );
+          })}
+          {(options || []).length === 0 && <div className="px-2.5 py-2 text-sm text-zinc-500">Nothing available</div>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function actionSummary(a, channels) {
   if (a.type === "message.channel") {
@@ -56,6 +131,7 @@ function triggerSummary(rule) {
   if (rule.triggerType === "loa.ending") extra = ` · within ${p.hours ?? 24}h`;
   if (rule.triggerType === "erlc.playersAbove") extra = ` · ${p.count ?? 30}+ players`;
   if (rule.triggerType === "ticket.created" && p.typeKey) extra = ` · type ${p.typeKey}`;
+  if (rule.triggerType === "giveaway.endingSoon") extra = ` · within ${p.hours ?? 1}h`;
   return `${t ? t.label : rule.triggerType}${extra}`;
 }
 
@@ -215,9 +291,7 @@ export default function AutomationTab() {
 
           <div>
             <label className={LABEL}>When this happens</label>
-            <select className={INPUT} value={form.triggerType} onChange={(e) => setTrigger(e.target.value)}>
-              {TRIGGERS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
+            <SelectMenu value={form.triggerType} onChange={setTrigger} options={TRIGGERS} placeholder="Pick a trigger…" />
             {(triggerDef?.params || []).map((p) => (
               <div key={p.key} className="mt-3 max-w-xs">
                 <label className={LABEL}>{p.label}</label>
@@ -248,12 +322,17 @@ export default function AutomationTab() {
               {form.actions.map((a, i) => (
                 <div key={i} className="rounded-xl border border-white/10 bg-black/30 p-3 space-y-3">
                   <div className="flex items-center gap-2">
-                    <select className={`${INPUT} max-w-xs`} value={a.type} onChange={(e) => setActionType(i, e.target.value)}>
-                      <option value="message.channel">Send message to a channel</option>
-                      <option value="message.dm">DM a member</option>
-                      <option value="role.add">Add a role to the member</option>
-                      <option value="role.remove">Remove a role from the member</option>
-                    </select>
+                    <SelectMenu
+                      className="max-w-xs flex-1"
+                      value={a.type}
+                      onChange={(v) => setActionType(i, v)}
+                      options={[
+                        { value: "message.channel", label: "Send message to a channel" },
+                        { value: "message.dm", label: "DM a member" },
+                        { value: "role.add", label: "Add a role to the member" },
+                        { value: "role.remove", label: "Remove a role from the member" },
+                      ]}
+                    />
                     <button onClick={() => removeAction(i)} className="ml-auto text-zinc-500 hover:text-rose-400 transition" title="Remove action"><Trash2 size={15} /></button>
                   </div>
 
@@ -262,10 +341,7 @@ export default function AutomationTab() {
                       <div>
                         <label className={LABEL}>Channel</label>
                         {channels.length > 0 ? (
-                          <select className={INPUT} value={a.channelId} onChange={(e) => patchAction(i, { channelId: e.target.value })}>
-                            <option value="">Select a channel…</option>
-                            {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
-                          </select>
+                          <SelectMenu value={a.channelId} onChange={(v) => patchAction(i, { channelId: v })} options={channels.map((c) => ({ value: String(c.id), label: `#${c.name}` }))} placeholder="Select a channel…" />
                         ) : (
                           <input className={INPUT} value={a.channelId} onChange={(e) => patchAction(i, { channelId: e.target.value })} placeholder="Channel ID" />
                         )}
@@ -282,10 +358,7 @@ export default function AutomationTab() {
                       <div className="grid gap-3 md:grid-cols-2">
                         <div>
                           <label className={LABEL}>Who gets the DM</label>
-                          <select className={INPUT} value={a.target} onChange={(e) => patchAction(i, { target: e.target.value })}>
-                            <option value="actor">The member who triggered it</option>
-                            <option value="explicit">A specific user</option>
-                          </select>
+                          <SelectMenu value={a.target} onChange={(v) => patchAction(i, { target: v })} options={[{ value: "actor", label: "The member who triggered it" }, { value: "explicit", label: "A specific user" }]} />
                         </div>
                         {a.target === "explicit" && (
                           <div>
