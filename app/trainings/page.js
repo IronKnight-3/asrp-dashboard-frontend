@@ -161,10 +161,15 @@ export default function TrainingsPage() {
   const showHandbook = view === "handbook";
   const showQuiz = view === "quiz";
 
+  // Tab clicks must sync the URL hash (selectView below) — otherwise
+  // the hash poll reverts the view to Trainings within ~300ms because
+  // the hash never changed. Empty hash = ignore (initial /trainings).
+  const selectView = (v) => { setView(v); try { window.history.replaceState(null, "", v === "trainings" ? "#trainings" : `#${v}`); } catch {} };
+
   // Sidebar deep-links (/trainings#handbook, /trainings#quiz): Next.js
   // swaps #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const applyHash = (raw) => { const h = String(raw ?? (window.location.hash || "").replace("#", "")); setView(h === "handbook" ? "handbook" : h === "quiz" ? "quiz" : "trainings"); };
+    const applyHash = (raw) => { const h = String(raw ?? (window.location.hash || "").replace("#", "")); if (!h) return; setView(h === "handbook" ? "handbook" : h === "quiz" ? "quiz" : "trainings"); };
     const fromEvent = (e) => applyHash(e?.detail);
     const poll = () => applyHash();
     applyHash();
@@ -293,9 +298,9 @@ export default function TrainingsPage() {
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        <button onClick={() => setView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
-        <button onClick={() => setView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>
-        <button onClick={() => setView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
+        <button onClick={() => selectView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
+        <button onClick={() => selectView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>
+        <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
       </div>
       {showHandbook ? (
         <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by everyone with Trainings access." />
