@@ -34,6 +34,25 @@ function ago(iso) {
   return m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`;
 }
 
+// The 1s clock lives in its own component so the ticking time (and the
+// "sync age" readout derived from it) re-renders ONLY this strip — not
+// the whole MDT page every second.
+function MdtClock({ lastSync }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  const clock = now.toLocaleTimeString([], { hour12: false });
+  const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
+  return (
+    <>
+      <span className="flex-1 text-center text-[13px] font-bold tabular-nums text-zinc-200 tracking-[0.25em]">{clock}</span>
+      <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-widest text-zinc-400">
+        <span className={`w-1.5 h-1.5 rounded-full ${syncAge !== null && syncAge < 20 ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
+        {syncAge !== null ? (syncAge < 3 ? "LIVE" : `${syncAge}s`) : "—"}
+      </span>
+    </>
+  );
+}
+
 export default function MdtPage() {
   const [loading, setLoading] = useState(true);
   const [access, setAccess] = useState(null);
@@ -60,15 +79,12 @@ export default function MdtPage() {
   const [reportDrafts, setReportDrafts] = useState({});
   const [reportsByCall, setReportsByCall] = useState({});
   const [lastSync, setLastSync] = useState(null);
-  const [now, setNow] = useState(() => new Date());
   const sessionRef = useRef(null);
   useEffect(() => { sessionRef.current = session; }, [session]);
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
 
   const ch = session?.character || null;
   const div = ch?.division || null;
   const DivIcon = DIV_ICONS[div] || Radio;
-  const clock = now.toLocaleTimeString([], { hour12: false });
 
   const loadAccess = async () => {
     const d = await j("/api/cad/access").catch(() => ({}));
@@ -253,7 +269,6 @@ export default function MdtPage() {
   const pendingCalls = calls.filter((c) => c.status === "pending" && !c.assignedCharacterId);
   const visibleCalls = calls.filter((c) => c.status !== "closed");
   const unitChars = (access?.characters || []).filter((c) => c.division !== "civ");
-  const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
 
   const callDetail = (c) => (
     <div className="mt-2 space-y-1.5 text-[13px] font-mono">
@@ -405,11 +420,7 @@ export default function MdtPage() {
       <span className="text-[11px] font-extrabold tracking-[0.22em] text-emerald-300/90">MDT-07</span>
       <span className="text-[10px] tracking-widest text-zinc-500 hidden md:inline">{ch ? (DIV_LABELS[div] || div || "").toUpperCase() : "FIELD TERMINAL"}</span>
       {sess && <span className={`hidden sm:inline-flex items-center gap-1 text-[9px] font-bold tracking-widest border rounded-sm px-1.5 py-0.5 ${serverDown ? "text-red-300 border-red-500/50 bg-red-500/10" : "text-zinc-400 border-white/10"}`}>{serverDown ? "ER:LC OFFLINE" : `${sess.players} IN-GAME · ${sess.queue} QUEUE`}</span>}
-      <span className="flex-1 text-center text-[13px] font-bold tabular-nums text-zinc-200 tracking-[0.25em]">{clock}</span>
-      <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-widest text-zinc-400">
-        <span className={`w-1.5 h-1.5 rounded-full ${syncAge !== null && syncAge < 20 ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
-        {syncAge !== null ? (syncAge < 3 ? "LIVE" : `${syncAge}s`) : "—"}
-      </span>
+      <MdtClock lastSync={lastSync} />
       <Signal className="w-3.5 h-3.5 text-zinc-400" />
       <BatteryFull className="w-4 h-4 text-zinc-400" />
     </div>

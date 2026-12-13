@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
@@ -14,6 +15,10 @@ import GiveawayAdminTab from "@/components/GiveawayAdmin";
 import WebControlAdminTab from "@/components/WebControlAdmin";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import WatchdogStats from "@/components/WatchdogStats";
+
+// Bot Control tab is owner-only and heavy (~230 lines) — lazy-load it so
+// staff who never open it don't pay its parse/eval cost on this page.
+const BotControlTab = dynamic(() => import("@/components/BotControlTab"), { ssr: false });
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 // Ownership-only Administration panel, tabbed:
@@ -160,7 +165,7 @@ export default function AdministrationPage() {
       {tab === "changelog" && <ChangelogAdminTab />}
       {tab === "handbook" && <HandbookSection area="administration" heading="Administration Handbook" description="Administration handbooks — created and edited by Administration, readable by everyone with Administration access." />}
       {tab === "webcontrol" && (isServerOwner || isDeveloper) && <WebControlAdminTab isServerOwner={isServerOwner} />}
-      {tab === "botcontrol" && (isServerOwner || isDeveloper) && <BotControlTab />}
+      {tab === "botcontrol" && (isServerOwner || isDeveloper) && <BotControlTab ticketTypeLabels={TICKET_TYPE_LABELS} />}
       {tab === "preview" && <RolePreviewTab />}
     </div>
   );
@@ -2648,234 +2653,3 @@ function AnalyticsTab() {
 }
 
 // ───────────────────────── BOT CONTROL (server owner only) ─────────────────────────
-function BotControlTab() {
-const APPLICATION_TYPE_OPTIONS = [
-  { key: "erlc_staff", label: "Staff (ER:LC)" },
-  { key: "discord_staff", label: "Discord Staff" },
-  { key: "partnership_manager", label: "Partnership Manager" },
-];
-  const [meta, setMeta] = useState(null);
-  const [control, setControl] = useState({ disabledCommands: [], disabledSystems: [], disabledTicketTypes: [], maintenance: { enabled: false, eta: "", message: "" }, applications: { enabled: true, disabledTypes: [] } });
-  const [cmdSearch, setCmdSearch] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  const load = () => {
-    apiFetch("/api/admin/bot-control")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.error) { notify(d.error, "error"); setLoading(false); return; }
-        setMeta(d);
-        setControl({
-          disabledCommands: d.control.disabledCommands || [],
-          disabledSystems: d.control.disabledSystems || [],
-          disabledTicketTypes: d.control.disabledTicketTypes || [],
-          maintenance: { enabled: !!d.control.maintenance?.enabled, eta: d.control.maintenance?.eta || "", message: d.control.maintenance?.message || "" },
-          applications: { enabled: d.control.applications?.enabled !== false, disabledTypes: Array.isArray(d.control.applications?.disabledTypes) ? d.control.applications.disabledTypes : [] },
-        });
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  };
-  useEffect(load, []);
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const res = await apiFetch("/api/admin/bot-control", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(control) });
-      const d = await res.json().catch(() => ({}));
-      if (res.ok) notify("Bot control saved — the bot applies changes within ~30 seconds.", "success");
-      else notify(d.error || "Save failed", "error");
-    } catch (e) { notify(e.message, "error"); }
-    setSaving(false);
-  };
-
-  const exportData = async () => {
-    try {
-      notify("Preparing export…");
-      const res = await apiFetch("/api/admin/export");
-      if (!res.ok) { const d = await res.json().catch(() => ({})); return notify(d.error || "Export failed", "error"); }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `aksrp-export-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      notify("Export downloaded.");
-    } catch (e) { notify(e.message || "Export failed", "error"); }
-  };
-
-  const toggleIn = (key, val) => {
-    setControl((c) => ({ ...c, [key]: c[key].includes(val) ? c[key].filter((x) => x !== val) : [...c[key], val] }));
-  };
-
-  const commands = (meta?.commands || []).filter((c) => c.includes(cmdSearch.trim().toLowerCase()));
-  const systems = Object.entries(meta?.systems || {});
-  const ticketTypes = meta?.ticketTypes || [];
-
-  if (loading) return <p className="text-zinc-500 text-sm italic">Loading bot control…</p>;
-
-  return (
-    <div className="space-y-4">
-      <div className="card p-5 border-emerald-500/20">
-        <h2 className="text-white font-extrabold">Full data export</h2>
-        <p className="text-zinc-500 text-xs mt-1">Download every collection (staff, cases, tickets, CAD, marketplace, appeals…) as one JSON file. Take a backup before risky changes.</p>
-        <button onClick={exportData} className={`${BTN_GHOST} px-3 py-2 mt-3`}>Export all data (JSON)</button>
-      </div>
-      <div className="card p-5 border-amber-500/20">
-        <div className="flex items-start justify-between flex-wrap gap-3">
-          <div>
-            <h2 className="text-white font-extrabold flex items-center gap-2"><Crown className="w-5 h-5 text-amber-400" /> Bot Control — server owner only</h2>
-            {meta?.bot && (
-              <p className="text-zinc-400 text-xs mt-1">
-                Running bot: <b className="text-zinc-200">{meta.bot.version ? <code className="font-mono">{meta.bot.version}</code> : "version unknown"}</b>
-                {meta.bot.startedAt && <> · started {new Date(meta.bot.startedAt).toLocaleString()}</>}
-                {meta.bot.heartbeatAt && <> · last heartbeat {new Date(meta.bot.heartbeatAt).toLocaleTimeString()}</>}
-              </p>
-            )}
-            {meta?.backlog && (
-              <div className="flex flex-wrap gap-1.5 mt-3">
-                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">Watchdog pending: {meta.backlog.watchdogPending}</span>
-                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">Appeals pending: {meta.backlog.appealsPending}</span>
-                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">LOAs pending: {meta.backlog.loaPending}</span>
-                <span className="text-xs font-bold bg-white/[0.06] text-zinc-200 px-2.5 py-1 rounded-lg">Unclaimed tickets: {meta.backlog.ticketsUnclaimed}</span>
-              </div>
-            )}
-            {meta?.crashLoop && (
-              <p className="text-rose-300 text-xs font-bold bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2 mt-3">Possible crash loop — 5+ bot restarts in the last 30 minutes. Check the Wispbyte console for the failing deploy.</p>
-            )}
-            {meta?.deploys?.length > 0 && (
-              <div className="mt-3">
-                <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Recent deploys{meta.longestGapMs ? ` · longest gap between restarts ${Math.round(meta.longestGapMs / 3600000 * 10) / 10}h` : ""}</p>
-                {meta.deploys.slice(0, 5).map((d, i) => (
-                  <p key={i} className="text-zinc-400 text-xs font-mono">{d.commit || "unknown"} · {d.startedAt ? new Date(d.startedAt).toLocaleString() : "—"}</p>
-                ))}
-              </div>
-            )}
-            <p className="text-zinc-500 text-xs mt-1 max-w-2xl">
-              Everything here is enforced by the bot itself (checked on every interaction, refreshed every ~30 seconds). <b className="text-zinc-300">You, as server owner, bypass maintenance and all disables.</b> Turning maintenance on makes the bot answer commands/buttons with a maintenance embed instead of running them.
-            </p>
-          </div>
-          <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50 shrink-0">{saving ? "Saving…" : "Save all bot settings"}</button>
-        </div>
-      </div>
-
-      {/* Maintenance */}
-      <div className="card p-5">
-        <h3 className="text-white font-extrabold flex items-center gap-2 mb-3"><ShieldAlert className="w-5 h-5 text-amber-400" /> Maintenance Mode</h3>
-        <label className="flex items-center gap-2.5 text-sm text-zinc-200 font-bold mb-3 cursor-pointer">
-          <input type="checkbox" checked={control.maintenance.enabled} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, enabled: e.target.checked } })} className="accent-rose-500 w-4 h-4" />
-          Maintenance mode ON — bot stops taking commands
-        </label>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1.5">ETA (shown in the embed)</p>
-            <input className={INPUT} placeholder="e.g. about 2 hours / back by 8pm" value={control.maintenance.eta} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, eta: e.target.value } })} />
-          </div>
-          <div>
-            <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1.5">Custom note (optional)</p>
-            <input className={INPUT} placeholder="Anything members should know…" value={control.maintenance.message} onChange={(e) => setControl({ ...control, maintenance: { ...control.maintenance, message: e.target.value } })} />
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-        <div className="space-y-4">
-      {/* Applications open/closed */}
-      <div className="card p-5">
-        <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><Users className="w-5 h-5 text-rose-400" /> Applications</h3>
-        <p className="text-zinc-500 text-xs mb-3">Close applications globally or per team. The bot re-renders the Discord application panel within ~60 seconds: closed teams get greyed-out <b className="text-zinc-300">Closed</b> buttons (and a “currently closed” note when everything is off), and the bot refuses to start new applications for closed teams.</p>
-        <label className="flex items-center gap-2.5 text-sm text-zinc-200 font-bold mb-3 cursor-pointer">
-          <input type="checkbox" checked={control.applications.enabled} onChange={(e) => setControl({ ...control, applications: { ...control.applications, enabled: e.target.checked } })} className="accent-rose-500 w-4 h-4" />
-          Applications master switch {!control.applications.enabled && <span className="text-rose-300">— ALL CLOSED</span>}
-        </label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {APPLICATION_TYPE_OPTIONS.map((t) => {
-            const isClosed = !control.applications.enabled || control.applications.disabledTypes.includes(t.key);
-            return (
-              <label key={t.key} className={`flex items-center gap-2.5 bg-black/40 border rounded-xl px-3 py-2.5 text-sm font-bold cursor-pointer ${isClosed ? "border-rose-500/30 text-rose-200" : "border-white/5 text-zinc-200"}`}>
-                <input
-                  type="checkbox"
-                  checked={!isClosed}
-                  disabled={control.applications.enabled === false}
-                  onChange={(e) => {
-                    const disabledTypes = e.target.checked
-                      ? control.applications.disabledTypes.filter((x) => x !== t.key)
-                      : [...control.applications.disabledTypes, t.key];
-                    setControl({ ...control, applications: { ...control.applications, disabledTypes } });
-                  }}
-                  className="accent-rose-500 w-4 h-4 shrink-0"
-                />
-                <span className="min-w-0 flex-1 truncate">{t.label}</span>
-                <span className={`text-[10px] font-bold uppercase shrink-0 ${isClosed ? "text-rose-300" : "text-emerald-300"}`}>{isClosed ? "Closed" : "Open"}</span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-
-        <div className="card p-5">
-          <h3 className="text-white font-extrabold mb-1">Disable ticket types</h3>
-          <p className="text-zinc-500 text-xs mb-3">Disabled types show as greyed-out “Disabled” on the Discord ticket panel (the bot edits the panel message) and opening one is refused. Existing tickets are untouched.</p>
-          <div className="space-y-2">
-            {ticketTypes.map((t) => (
-              <label key={t} className="flex items-center gap-2.5 bg-black/40 border border-white/5 rounded-xl px-3 py-2.5 cursor-pointer">
-                <input type="checkbox" checked={control.disabledTicketTypes.includes(t)} onChange={() => toggleIn("disabledTicketTypes", t)} className="accent-rose-500 w-4 h-4" />
-                <span className="text-zinc-100 text-sm font-bold">{TICKET_TYPE_LABELS[t] || t}</span>
-                {control.disabledTicketTypes.includes(t) && <span className="ml-auto text-rose-300 text-[10px] font-bold">DISABLED</span>}
-              </label>
-            ))}
-          </div>
-        </div>
-        {/* Disabled commands */}
-        <div className="card p-5">
-          <h3 className="text-white font-extrabold mb-1">Disable individual commands <span className="text-zinc-500 text-xs font-normal">({control.disabledCommands.length} disabled)</span></h3>
-          <p className="text-zinc-500 text-xs mb-3">Tick a command to make the bot refuse it with a friendly message. Fine-grained alternative to whole systems.</p>
-          <div className="relative mb-3">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input className={`${INPUT} pl-9`} placeholder="Search commands…" value={cmdSearch} onChange={(e) => setCmdSearch(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-96 overflow-y-auto pr-1">
-            {commands.map((c) => (
-              <label key={c} className="flex items-center gap-2 bg-black/40 border border-white/5 rounded-lg px-2.5 py-2 cursor-pointer text-sm">
-                <input type="checkbox" checked={control.disabledCommands.includes(c)} onChange={() => toggleIn("disabledCommands", c)} className="accent-rose-500" />
-                <span className={`font-mono text-xs ${control.disabledCommands.includes(c) ? "text-rose-300" : "text-zinc-200"}`}>/{c}</span>
-              </label>
-            ))}
-            {commands.length === 0 && <p className="text-zinc-500 text-xs italic">No commands match.</p>}
-          </div>
-        </div>
-        </div>
-
-        <div className="space-y-4">
-        {/* Disabled systems */}
-        <div className="card p-5">
-          <h3 className="text-white font-extrabold mb-1">Disable whole systems</h3>
-          <p className="text-zinc-500 text-xs mb-3">Switching one off blocks its commands AND its buttons/panels.</p>
-          <div className="space-y-2">
-            {systems.map(([key, s]) => (
-              <label key={key} className="flex items-start gap-2.5 bg-black/40 border border-white/5 rounded-xl p-3 cursor-pointer">
-                <input type="checkbox" checked={control.disabledSystems.includes(key)} onChange={() => toggleIn("disabledSystems", key)} className="accent-rose-500 mt-0.5 w-4 h-4" />
-                <span>
-                  <span className="text-zinc-100 text-sm font-bold block">{s.label}{control.disabledSystems.includes(key) && <span className="ml-2 text-rose-300 text-[10px] font-bold">DISABLED</span>}</span>
-                  <span className="text-zinc-500 text-[11px]">
-                    {s.commands?.length ? `/${s.commands.join(", /")}` : "Buttons/panels"}{s.prefixes?.length ? ` · ${s.prefixes.join(", ")}` : ""}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-
-                  </div>
-
-        </div>
-      </div>
-
-      <div className="sticky bottom-4 flex items-center justify-between gap-3 bg-[#18181b]/90 backdrop-blur border border-zinc-800 rounded-2xl px-4 py-3 shadow-2xl">
-        <p className="text-zinc-500 text-xs">Changes apply in the bot within ~30 seconds of saving.</p>
-        <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{saving ? "Saving…" : "Save all bot settings"}</button>
-      </div>
-    </div>
-  );
-}
