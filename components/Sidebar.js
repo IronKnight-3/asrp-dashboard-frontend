@@ -217,6 +217,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Changelog", href: "/administration#changelog", icon: ScrollText },
         { name: "Handbook", href: "/administration#handbook", icon: BookOpen },
         { name: "Role Preview", href: "/administration#preview", icon: Eye },
+        { name: "Audit Log", href: "/administration#auditlog", icon: History },
+        { name: "Automations", href: "/administration#automations", icon: Zap },
         { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
         { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
       ]},
@@ -253,6 +255,15 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     const h = idx >= 0 ? c.href.slice(idx) : "";
     return pathname === base && hash === h;
   };
+  // Sidebar deep-link click: update active styling AND notify the target
+  // page immediately (same-page hash nav via Next Link can lag the URL
+  // swap, which used to leave tab pages stuck on their default tab until
+  // a second click). Pages listen for "aksrp:nav-hash" to switch instantly.
+  const navHash = (href) => {
+    const id = href.includes("#") ? href.slice(href.indexOf("#") + 1) : "";
+    setHash(id ? `#${id}` : "");
+    if (id) { try { window.dispatchEvent(new CustomEvent("aksrp:nav-hash", { detail: id })); } catch {} }
+  };
   const groupActive = (g) => g.children.some((c) => pathname === c.href.split("#")[0]);
   const isOpen = (g) => openGroups[g.name] ?? groupActive(g);
 
@@ -269,13 +280,13 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       if (collapsed) {
         return (
           <div key={t.name} className="space-y-1">
-            <Link href={t.children[0].href} title={t.name} className={`${linkCls(active)} relative`}>
+            <Link href={t.children[0].href} title={t.name} onClick={() => navHash(t.children[0].href)} className={`${linkCls(active)} relative`}>
               <t.icon className={`w-4 h-4 shrink-0 ${active ? "text-rose-400" : "text-zinc-500"}`} />
               {t.name === "Management" && pendingCounts?.total > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
               {t.name === "Discord Staff" && pendingCounts?.dsTotal > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`Discord Staff pending — ${pendingCounts.userReports || 0} user report(s), ${pendingCounts.banRequests || 0} ban request(s)`}>{pendingCounts.dsTotal > 99 ? "99+" : pendingCounts.dsTotal}</span>}
             </Link>
             {t.children.map((c) => (
-              <Link key={c.name} href={c.href} title={c.name} onClick={() => setHash(c.href.includes("#") ? c.href.slice(c.href.indexOf("#")) : "")} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
+              <Link key={c.name} href={c.href} title={c.name} onClick={() => navHash(c.href)} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
                 <c.icon className="w-3.5 h-3.5 shrink-0" />
               </Link>
             ))}
@@ -305,7 +316,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
                     key={c.name}
                     href={c.href}
                     title={c.name}
-                    onClick={() => setHash(c.href.includes("#") ? c.href.slice(c.href.indexOf("#")) : "")}
+                    onClick={() => navHash(c.href)}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all duration-200 ${
                       ca ? "bg-rose-500/10 text-rose-300" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
                     }`}

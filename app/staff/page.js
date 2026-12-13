@@ -39,9 +39,9 @@ export default function StaffPage() {
   const [showHandbook, setShowHandbook] = useState(false);
   useEffect(() => {
     let last = null;
-    const applyHash = () => {
-      const h = (window.location.hash || "").replace("#", "");
-      if (h === last) return;
+    const applyHash = (raw, force) => {
+      const h = String(raw ?? (window.location.hash || "").replace("#", ""));
+      if (!force && h === last) return;
       last = h;
       // Handbook lives in its own page-level sub-tab (Staff Tools |
       // Handbook), NOT in the Create Log tabs. #punish/#bolo pick the
@@ -49,10 +49,14 @@ export default function StaffPage() {
       setShowHandbook(h === "handbook");
       if (h === "punish" || h === "bolo") setTab(h);
     };
+    const fromEvent = (e) => applyHash(e?.detail, true);
+    const poll = () => applyHash();
     applyHash();
-    const iv = setInterval(applyHash, 300);
-    window.addEventListener("hashchange", applyHash);
-    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+    const iv = setInterval(poll, 300);
+    window.addEventListener("hashchange", poll);
+    window.addEventListener("pageshow", poll);
+    window.addEventListener("aksrp:nav-hash", fromEvent);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", poll); window.removeEventListener("pageshow", poll); window.removeEventListener("aksrp:nav-hash", fromEvent); };
   }, []);
   const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
   const [boloForm, setBoloForm] = useState({ user: "", reason: "" });

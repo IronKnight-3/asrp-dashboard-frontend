@@ -127,11 +127,15 @@ export default function TrainingsPage() {
   // Sidebar deep-link (/trainings#handbook): Next.js swaps #hash via
   // pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const applyHash = () => setShowHandbook((window.location.hash || "").replace("#", "") === "handbook");
+    const applyHash = (raw) => setShowHandbook(String(raw ?? (window.location.hash || "").replace("#", "")) === "handbook");
+    const fromEvent = (e) => applyHash(e?.detail);
+    const poll = () => applyHash();
     applyHash();
-    const iv = setInterval(applyHash, 300);
-    window.addEventListener("hashchange", applyHash);
-    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+    const iv = setInterval(poll, 300);
+    window.addEventListener("hashchange", poll);
+    window.addEventListener("pageshow", poll);
+    window.addEventListener("aksrp:nav-hash", fromEvent);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", poll); window.removeEventListener("pageshow", poll); window.removeEventListener("aksrp:nav-hash", fromEvent); };
   }, []);
 
   const load = useCallback(async () => {

@@ -106,20 +106,26 @@ export default function AdministrationPage() {
   const [tab, setTab] = useState("overview");
 
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
-  // #hash via pushState (no hashchange event), so also poll.
+  // #hash via pushState (no hashchange event), so also poll — guard-free:
+  // always converge the tab to the URL hash (the old "last seen" guard
+  // could stick on Overview when the hash was applied late by the
+  // router). The sidebar also fires "aksrp:nav-hash" on click for an
+  // instant same-page switch. TabBar clicks sync the hash (below), so
+  // polling never fights user tab clicks.
   useEffect(() => {
     const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations"];
-    let last = null;
-    const applyHash = () => {
-      const h = (window.location.hash || "").replace("#", "");
-      if (h === last) return;
-      last = h;
+    const applyHash = (raw) => {
+      const h = String(raw ?? (window.location.hash || "").replace("#", "")).trim();
       if (h && VALID.includes(h)) setTab(h);
     };
+    const fromHash = () => applyHash();
+    const fromEvent = (e) => applyHash(e?.detail);
     applyHash();
-    const iv = setInterval(applyHash, 300);
-    window.addEventListener("hashchange", applyHash);
-    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+    const iv = setInterval(fromHash, 150);
+    window.addEventListener("hashchange", fromHash);
+    window.addEventListener("pageshow", fromHash);
+    window.addEventListener("aksrp:nav-hash", fromEvent);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", fromHash); window.removeEventListener("pageshow", fromHash); window.removeEventListener("aksrp:nav-hash", fromEvent); };
   }, []);
 
   useEffect(() => {

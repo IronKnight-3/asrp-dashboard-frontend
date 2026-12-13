@@ -59,17 +59,22 @@ export default function ManagementPage() {
   useEffect(() => {
     fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.role)).catch(() => {});
     // Next.js swaps #hash via pushState (no hashchange event), so also poll.
+    // Sidebar clicks also fire "aksrp:nav-hash" → force-apply instantly.
     let last = null;
-    const applyHash = () => {
-      const h = (window.location.hash || "").replace("#", "");
-      if (h === last) return;
+    const applyHash = (raw, force) => {
+      const h = String(raw ?? (window.location.hash || "").replace("#", ""));
+      if (!force && h === last) return;
       last = h;
       setTab(h || "overview");
     };
+    const fromEvent = (e) => applyHash(e?.detail, true);
+    const poll = () => applyHash();
     applyHash();
-    const iv = setInterval(applyHash, 250);
-    window.addEventListener("hashchange", applyHash);
-    return () => { clearInterval(iv); window.removeEventListener("hashchange", applyHash); };
+    const iv = setInterval(poll, 250);
+    window.addEventListener("hashchange", poll);
+    window.addEventListener("pageshow", poll);
+    window.addEventListener("aksrp:nav-hash", fromEvent);
+    return () => { clearInterval(iv); window.removeEventListener("hashchange", poll); window.removeEventListener("pageshow", poll); window.removeEventListener("aksrp:nav-hash", fromEvent); };
   }, []);
   useEffect(() => {
     let alive = true;
