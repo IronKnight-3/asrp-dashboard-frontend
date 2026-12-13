@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Crown, ShieldAlert, Users, Search } from "lucide-react";
+import { Crown, ShieldAlert, Users, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { notify } from "@/lib/dialog";
+import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const BTN = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.95] disabled:opacity-50";
@@ -19,6 +19,8 @@ const APPLICATION_TYPE_OPTIONS = [
   const [cmdSearch, setCmdSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [wipePassword, setWipePassword] = useState("");
+  const [wiping, setWiping] = useState(false);
 
   const load = () => {
     apiFetch("/api/admin/bot-control")
@@ -48,6 +50,28 @@ const APPLICATION_TYPE_OPTIONS = [
       else notify(d.error || "Save failed", "error");
     } catch (e) { notify(e.message, "error"); }
     setSaving(false);
+  };
+
+  const wipeAll = async () => {
+    if (!wipePassword) return notify("Enter your owner password to wipe everything.", "error");
+    const ok = await confirmAction({
+      title: "Wipe ALL records?",
+      message: "This permanently deletes every staff infraction, Discord Staff infraction, infraction appeal, blacklist entry, ER:LC punishment log, ban appeal, player report, promotion, staff session/shift, quota streak, LOA record, watchdog alert, dossier note and CAD duty span, and restarts infraction case numbers at #1. Tickets, applications, CAD characters/economy, settings and the audit log are kept. This CANNOT be undone.",
+      confirmText: "Wipe everything",
+      danger: true,
+    });
+    if (!ok) return;
+    setWiping(true);
+    try {
+      const res = await apiFetch("/api/admin/wipe-everything", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: wipePassword }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return notify(d.error || "Wipe failed", "error");
+      const total = Object.values(d.counts || {}).reduce((a, b) => a + Number(b || 0), 0);
+      notify(`Wipe complete - ${total.toLocaleString()} records deleted. Everything starts from 0.`, "success");
+      setWipePassword("");
+      load();
+    } catch (e) { notify(e.message, "error"); }
+    setWiping(false);
   };
 
   const exportData = async () => {
@@ -229,6 +253,16 @@ const APPLICATION_TYPE_OPTIONS = [
 
                   </div>
 
+        </div>
+      </div>
+
+      {/* Danger zone: wipe all staff/moderation records (physical server owner + owner password) */}
+      <div className="card p-5 mt-4 !border-red-500/40">
+        <h3 className="text-white font-extrabold mb-1 flex items-center gap-2"><Trash2 className="w-4 h-4 text-red-400" /> Danger zone - Wipe everything</h3>
+        <p className="text-zinc-400 text-xs mb-3">Starts staff/moderation history from 0. Permanently deletes: staff + Discord Staff infractions and their appeals, the staff blacklist, ER:LC punishment logs, ban appeals, player reports, promotions, staff sessions/shifts + quota streaks and logs, LOA records, watchdog alerts, dossier notes, CAD duty spans - and restarts infraction case numbers at #1. Tickets, applications, CAD characters/economy, server settings and the audit log are <b className="text-zinc-200">not</b> touched. Server owner + your owner password required. This cannot be undone - use Export data first if you need a backup.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input type="password" value={wipePassword} onChange={(e) => setWipePassword(e.target.value)} placeholder="Owner password" className={`${INPUT} w-64`} autoComplete="off" />
+          <button onClick={wipeAll} disabled={wiping} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{wiping ? "Wiping..." : "Wipe everything"}</button>
         </div>
       </div>
 
