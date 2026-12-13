@@ -5,7 +5,7 @@ import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
   BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
-  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ScrollText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown, Globe,
+  MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ScrollText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown, Globe, GraduationCap,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -52,6 +52,62 @@ const fmtDur = (mins) => {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 };
 
+// Training hosting requirements — read by both the bot's /training
+// announce and the dashboard publish button + quiz grading. Defaults:
+// 30 players in ER:LC to publish, all quiz questions correct to pass.
+function TrainingRequirementsTab() {
+  const [cfg, setCfg] = useState(null);
+  const [minPlayers, setMinPlayers] = useState("");
+  const [quizPassScore, setQuizPassScore] = useState("");
+  const [saving, setSaving] = useState(false);
+  const load = async () => {
+    try {
+      const r = await apiFetch("/api/admin/training-settings");
+      const d = await r.json().catch(() => ({}));
+      if (d.error) { notify(d.error, "error"); return; }
+      setCfg(d);
+      setMinPlayers(String(d.minPlayers ?? d.defaults?.minPlayers ?? 30));
+      setQuizPassScore(String(d.quizPassScore ?? d.defaults?.quizPassScore ?? 5));
+    } catch { notify("Could not load training requirements.", "error"); }
+  };
+  useEffect(() => { load(); }, []);
+  async function save() {
+    setSaving(true);
+    try {
+      const r = await apiFetch("/api/admin/training-settings", { method: "PUT", body: JSON.stringify({ minPlayers: Number(minPlayers), quizPassScore: Number(quizPassScore) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not save.", "error"); return; }
+      notify("Training requirements saved — the bot and dashboard use them immediately.");
+      load();
+    } catch { notify("Could not save training requirements.", "error"); }
+    finally { setSaving(false); }
+  }
+  const inputCls = "w-40 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50";
+  return (
+    <div className="card p-5 space-y-4">
+      <div>
+        <h3 className="text-white font-extrabold flex items-center gap-2"><GraduationCap className="w-4 h-4 text-rose-400" /> Training requirements</h3>
+        <p className="text-zinc-500 text-xs mt-1">Rules for hosting staff trainings, shared by the bot&apos;s <span className="font-mono text-zinc-300">/training announce</span> command and the dashboard. The knowledge quiz is only one part of a training — passing it never awards a role.</p>
+      </div>
+      {!cfg ? <p className="text-zinc-500 text-sm italic">Loading…</p> : (
+        <div className="space-y-4">
+          <label className="block">
+            <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider mb-1.5">Minimum players in ER:LC to host/publish a training</span>
+            <input type="number" min="0" max="500" value={minPlayers} onChange={(e) => setMinPlayers(e.target.value)} className={inputCls} />
+            <span className="block text-zinc-500 text-xs mt-1">A training cannot be published to trainees until the server has at least this many players. Default {cfg.defaults?.minPlayers ?? 30}.</span>
+          </label>
+          <label className="block">
+            <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider mb-1.5">Quiz pass mark (correct answers needed)</span>
+            <input type="number" min="1" max={cfg.totalQuestions || 5} value={quizPassScore} onChange={(e) => setQuizPassScore(e.target.value)} className={inputCls} />
+            <span className="block text-zinc-500 text-xs mt-1">Out of {cfg.totalQuestions || 5} questions on the training knowledge quiz. Default is all of them.</span>
+          </label>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{saving ? "Saving…" : "Save requirements"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
   const tabs = [
     { id: "overview", label: "Overview", icon: Gauge },
@@ -73,6 +129,7 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
     { id: "preview", label: "Role Preview", icon: Eye },
     { id: "auditlog", label: "Audit Log", icon: History },
     { id: "automations", label: "Automations", icon: Zap },
+    { id: "trainingsettings", label: "Training Requirements", icon: GraduationCap },
     ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
@@ -113,7 +170,7 @@ export default function AdministrationPage() {
   // instant same-page switch. TabBar clicks sync the hash (below), so
   // polling never fights user tab clicks.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations"];
+    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations", "trainingsettings"];
     const applyHash = (raw) => {
       const h = String(raw ?? (window.location.hash || "").replace("#", "")).trim();
       if (h && VALID.includes(h)) setTab(h);
@@ -179,6 +236,7 @@ export default function AdministrationPage() {
       {tab === "botcontrol" && (isServerOwner || isDeveloper) && <BotControlTab ticketTypeLabels={TICKET_TYPE_LABELS} />}
       {tab === "preview" && <RolePreviewTab />}
       {tab === "auditlog" && <AuditLogTab />}
+      {tab === "trainingsettings" && <TrainingRequirementsTab />}
       {tab === "automations" && <AutomationTab />}
     </div>
   );

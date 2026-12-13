@@ -152,6 +152,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
       { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
         { name: "Overview", href: "/trainings", icon: GraduationCap },
+        { name: "Training Quiz", href: "/trainings#quiz", icon: ClipboardList },
         { name: "Handbook", href: "/trainings#handbook", icon: BookOpen },
       ]},
       { name: "Leaderboards", href: "/leaderboard", icon: Trophy, roles: STAFF },
@@ -219,6 +220,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Role Preview", href: "/administration#preview", icon: Eye },
         { name: "Audit Log", href: "/administration#auditlog", icon: History },
         { name: "Automations", href: "/administration#automations", icon: Zap },
+        { name: "Training Requirements", href: "/administration#trainingsettings", icon: GraduationCap },
         { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
         { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
       ]},

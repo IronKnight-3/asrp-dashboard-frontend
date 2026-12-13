@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen, Eye } from "lucide-react";
+import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen, Eye, ClipboardList } from "lucide-react";
 import HandbookSection from "@/components/HandbookSection";
 import TrainingQuiz from "@/components/TrainingQuiz";
 import { apiFetch } from "@/lib/api";
@@ -113,6 +113,41 @@ function AttendeeRow({ training, attendee, canManage, onSaved }) {
   );
 }
 
+// Trainer summary (moved out of the quiz tab): recent quiz attempts
+// across all trainees. Only rendered for trainers/management.
+function TrainerQuizSummary() {
+  const [attempts, setAttempts] = useState(null);
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await apiFetch("/api/trainings/quiz/attempts");
+        const d = await r.json().catch(() => ({}));
+        if (!d.error) setAttempts(d.attempts || []);
+      } catch { /* staff-only section stays hidden */ }
+    })();
+  }, []);
+  if (!attempts) return null;
+  return (
+    <div className="card p-5">
+      <h3 className="text-white font-extrabold text-sm mb-1">Trainer summary — recent quiz attempts</h3>
+      <p className="text-zinc-500 text-xs mb-3">Latest knowledge-quiz attempts from trainees. The quiz is only one part of a training — record each attendee&apos;s overall result on the training itself.</p>
+      {attempts.length === 0 ? (
+        <p className="text-zinc-600 text-sm italic">No attempts yet.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {attempts.slice(0, 20).map((a) => (
+            <div key={a._id} className="flex flex-wrap items-center gap-2 text-xs bg-black/40 border border-white/5 rounded-lg px-3 py-2">
+              <span className="text-zinc-100 font-semibold">{a.username || a.discordId}</span>
+              <span className={`font-bold ${a.passed ? "text-emerald-300" : "text-rose-300"}`}>{a.score}/{a.total} {a.passed ? "Passed" : "Failed"}</span>
+              <span className="text-zinc-500 ml-auto">{fmtDT(a.at)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TrainingsPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -122,12 +157,14 @@ export default function TrainingsPage() {
   const [form, setForm] = useState({ startAt: toLocalInput(new Date(Date.now() + 60 * 60 * 1000)), capacity: "" });
   const [announceErr, setAnnounceErr] = useState("");
   const [announcing, setAnnouncing] = useState(false);
-  const [showHandbook, setShowHandbook] = useState(false);
+  const [view, setView] = useState("trainings");
+  const showHandbook = view === "handbook";
+  const showQuiz = view === "quiz";
 
-  // Sidebar deep-link (/trainings#handbook): Next.js swaps #hash via
-  // pushState (no hashchange event), so also poll.
+  // Sidebar deep-links (/trainings#handbook, /trainings#quiz): Next.js
+  // swaps #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const applyHash = (raw) => setShowHandbook(String(raw ?? (window.location.hash || "").replace("#", "")) === "handbook");
+    const applyHash = (raw) => { const h = String(raw ?? (window.location.hash || "").replace("#", "")); setView(h === "handbook" ? "handbook" : h === "quiz" ? "quiz" : "trainings"); };
     const fromEvent = (e) => applyHash(e?.detail);
     const poll = () => applyHash();
     applyHash();
@@ -173,7 +210,7 @@ export default function TrainingsPage() {
   async function patchTraining(t, action) {
     const verb = action === "cancel" ? "cancel" : action === "publish" ? "publish" : "complete";
     if (action === "cancel" && !(await confirmAction(`Cancel this training announcement? Trainees who signed up will see it as cancelled.`, { confirmLabel: "Yes, cancel it" }))) return;
-    if (action === "publish" && !(await confirmAction(`Make this training visible to trainees?\n\nIt posts to the training notices channel (ER:LC needs 30+ players) and trainees can reserve spots.`, { confirmLabel: "Make visible" }))) return;
+    if (action === "publish" && !(await confirmAction(`Make this training visible to trainees?\n\nIt posts to the training notices channel (ER:LC needs at least ${data?.trainingSettings?.minPlayers ?? 30} players) and trainees can reserve spots.`, { confirmLabel: "Make visible" }))) return;
     setBusyId(t._id);
     try {
       const r = await apiFetch(`/api/trainings/${t._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
@@ -256,18 +293,21 @@ export default function TrainingsPage() {
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        <button onClick={() => setShowHandbook(false)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${!showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
-        <button onClick={() => setShowHandbook(true)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
+        <button onClick={() => setView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
+        <button onClick={() => setView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>
+        <button onClick={() => setView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
       </div>
       {showHandbook ? (
         <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by everyone with Trainings access." />
+      ) : showQuiz ? (
+        <TrainingQuiz />
       ) : (<>
       <div className="card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-white font-extrabold flex items-center gap-2 flex-1"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h2>
           <button onClick={load} className={`${BTN_GHOST} px-3 py-1.5 text-xs`}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>
-        <p className="text-zinc-500 text-xs mt-1.5">Hosted through the same training module as the bot&apos;s <span className="font-mono text-zinc-300">/training</span> command. Trainings you create here start <b className="text-zinc-300">hidden from trainees</b> so you can plan ahead — click <b className="text-zinc-300">“Make visible to trainees”</b> on a training when you&apos;re ready. Publishing posts it to the training notices channel with the bot&apos;s Attend button (ER:LC needs at least 30 players at that point) and sign-ups sync both ways. Trainings announced with the bot&apos;s <span className="font-mono text-zinc-300">/training announce</span> are published straight away, and a trainer can only have one published open announcement at a time.</p>
+        <p className="text-zinc-500 text-xs mt-1.5">Hosted through the same training module as the bot&apos;s <span className="font-mono text-zinc-300">/training</span> command. Trainings you create here start <b className="text-zinc-300">hidden from trainees</b> so you can plan ahead — click <b className="text-zinc-300">“Make visible to trainees”</b> on a training when you&apos;re ready. Publishing posts it to the training notices channel with the bot&apos;s Attend button (ER:LC needs at least {data.trainingSettings?.minPlayers ?? 30} players at that point) and sign-ups sync both ways. Trainings announced with the bot&apos;s <span className="font-mono text-zinc-300">/training announce</span> are published straight away, and a trainer can only have one published open announcement at a time.</p>
         {viewer.isTrainer && (
           <form onSubmit={announce} className="flex flex-wrap items-end gap-3 mt-4">
             <label className="text-left">
@@ -332,8 +372,8 @@ export default function TrainingsPage() {
           {past.length > 20 && <p className="text-zinc-600 text-xs mt-2">Showing the 20 most recent. Full history lives in the Management → Trainings mirror.</p>}
         </div>
       )}
+      {viewer.isTrainer && <TrainerQuizSummary />}
       </>)}
-      <TrainingQuiz />
     </div>
   );
 }
