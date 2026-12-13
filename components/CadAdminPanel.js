@@ -564,7 +564,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
           {/* All characters (grouped by person) */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <h2 className="font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4 text-rose-400" /> All characters</h2>
-            <p className="text-xs text-zinc-400 mt-1">Every CAD character ever created, grouped by person — a department character and their linked civilian mirror count as one person with both characters listed, never twice. Expand a person for their full character info (licenses, mirror links, created date) and add or remove money on their civilian balance.</p>
+            <p className="text-xs text-zinc-400 mt-1">Every CAD character ever created, grouped by person — a department character and their linked civilian mirror count as one person — the linked civilian mirror isn&rsquo;t listed separately, so nobody shows up twice. Expand a person for their full character info (licenses, mirror links, created date) and add or remove money on their civilian balance.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); loadCharacters(); }}>
               <input value={charQuery} onChange={(e) => setCharQuery(e.target.value)} placeholder="Search name, callsign, Roblox username or Discord ID…" className={`${inpCls} flex-1 min-w-[220px]`} />
               <select value={charDiv} onChange={(e) => setCharDiv(e.target.value)} className={selCls}>
