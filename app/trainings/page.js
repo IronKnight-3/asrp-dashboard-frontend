@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen } from "lucide-react";
+import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen, Eye } from "lucide-react";
 import HandbookSection from "@/components/HandbookSection";
 import TrainingQuiz from "@/components/TrainingQuiz";
 import { apiFetch } from "@/lib/api";
@@ -157,24 +157,25 @@ export default function TrainingsPage() {
         body: JSON.stringify({ startAt: new Date(form.startAt).toISOString(), capacity: Number(form.capacity) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || d.error) { setAnnounceErr(d.error || "Could not announce the training."); return; }
-      notify("Training announced — posted to the training notices channel.");
+      if (!r.ok || d.error) { setAnnounceErr(d.error || "Could not save the training."); return; }
+      notify("Training saved privately — use “Make visible to trainees” when you are ready to publish it.");
       setForm((f) => ({ ...f, capacity: "" }));
       await load();
       if (d.training?._id) setSelectedId(d.training._id);
-    } catch { setAnnounceErr("Could not announce the training."); }
+    } catch { setAnnounceErr("Could not save the training."); }
     finally { setAnnouncing(false); }
   }
 
   async function patchTraining(t, action) {
-    const verb = action === "cancel" ? "cancel" : "complete";
+    const verb = action === "cancel" ? "cancel" : action === "publish" ? "publish" : "complete";
     if (action === "cancel" && !(await confirmAction(`Cancel this training announcement? Trainees who signed up will see it as cancelled.`, { confirmLabel: "Yes, cancel it" }))) return;
+    if (action === "publish" && !(await confirmAction(`Make this training visible to trainees?\n\nIt posts to the training notices channel (ER:LC needs 30+ players) and trainees can reserve spots.`, { confirmLabel: "Make visible" }))) return;
     setBusyId(t._id);
     try {
       const r = await apiFetch(`/api/trainings/${t._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { notify(d.error || `Could not ${verb} the training.`, "error"); return; }
-      notify(`Training ${action === "cancel" ? "cancelled" : "completed"}.`);
+      notify(action === "cancel" ? "Training cancelled." : action === "publish" ? "Training is now visible to trainees and posted to the training notices channel." : "Training completed.");
       await load();
     } catch { notify(`Could not ${verb} the training.`, "error"); }
     finally { setBusyId(null); }
@@ -218,6 +219,8 @@ export default function TrainingsPage() {
           <GraduationCap className="w-4 h-4 text-rose-400 shrink-0" />
           <span className="text-zinc-100 font-bold text-sm">Staff Training</span>
           <span className={`text-[10px] font-bold rounded-full border px-2 py-0.5 uppercase ${STATUS_CHIP[t.status] || STATUS_CHIP.expired}`}>{t.status}</span>
+          {t.visibleToTrainees === false && <span className="text-[10px] font-bold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 uppercase">Hidden from trainees</span>}
+          {t.visibleToTrainees !== false && viewer.isTrainer && <span className="text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 uppercase">Visible to trainees</span>}
           {t.mine && <span className="text-[10px] font-bold rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 uppercase">You&apos;re in</span>}
           <span className="flex-1" />
           <span className="text-zinc-500 text-xs flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> {fmtDT(t.startAt)}{started && t.status === "announced" ? " · started" : ""}</span>
@@ -232,10 +235,11 @@ export default function TrainingsPage() {
             <button onClick={() => setSelectedId(selectedId === t._id ? null : t._id)} className={`${BTN_GHOST} px-3.5 py-1.5 text-xs`}>
               {selectedId === t._id ? <X className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />} {selectedId === t._id ? "Hide details" : "Details & results"}
             </button>
-            {viewer.isTrainee && t.status === "announced" && !t.mine && !full && (
+            {viewer.isTrainee && t.status === "announced" && t.visibleToTrainees !== false && !t.mine && !full && (
               <button onClick={() => enroll(t)} disabled={busyId === t._id} className={`${BTN_GREEN} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> Reserve my spot</button>
             )}
             {t.canManage && t.status === "announced" && <>
+              {t.visibleToTrainees === false && <button onClick={() => patchTraining(t, "publish")} disabled={busyId === t._id} className={`${BTN_PRIMARY} px-3.5 py-1.5 text-xs`}><Eye className="w-3.5 h-3.5" /> Make visible to trainees</button>}
               <button onClick={() => patchTraining(t, "complete")} disabled={busyId === t._id} className={`${BTN_GREEN} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> Complete training</button>
               <button onClick={() => patchTraining(t, "cancel")} disabled={busyId === t._id} className={`${BTN_GHOST} px-3.5 py-1.5 text-xs !text-rose-300 !border-rose-500/40`}><X className="w-3.5 h-3.5" /> Cancel</button>
             </>}
@@ -259,7 +263,7 @@ export default function TrainingsPage() {
           <h2 className="text-white font-extrabold flex items-center gap-2 flex-1"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h2>
           <button onClick={load} className={`${BTN_GHOST} px-3 py-1.5 text-xs`}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>
-        <p className="text-zinc-500 text-xs mt-1.5">Hosted through the same training module as the bot&apos;s <span className="font-mono text-zinc-300">/training</span> command — announcements post to the training notices channel with the bot&apos;s Attend button, and sign-ups sync both ways. Announcements need at least 30 players in ER:LC, and a trainer can only have one open announcement at a time.</p>
+        <p className="text-zinc-500 text-xs mt-1.5">Hosted through the same training module as the bot&apos;s <span className="font-mono text-zinc-300">/training</span> command. Trainings you create here start <b className="text-zinc-300">hidden from trainees</b> so you can plan ahead — click <b className="text-zinc-300">“Make visible to trainees”</b> on a training when you&apos;re ready. Publishing posts it to the training notices channel with the bot&apos;s Attend button (ER:LC needs at least 30 players at that point) and sign-ups sync both ways. Trainings announced with the bot&apos;s <span className="font-mono text-zinc-300">/training announce</span> are published straight away, and a trainer can only have one published open announcement at a time.</p>
         {viewer.isTrainer && (
           <form onSubmit={announce} className="flex flex-wrap items-end gap-3 mt-4">
             <label className="text-left">
@@ -270,7 +274,7 @@ export default function TrainingsPage() {
               <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Trainee capacity</span>
               <input type="number" min="1" max="50" required placeholder="e.g. 10" value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} className={`${INPUT} !w-28`} />
             </label>
-            <button type="submit" disabled={announcing} className={`${BTN_PRIMARY} px-5 py-2.5 text-sm`}><Plus className="w-4 h-4" /> {announcing ? "Announcing…" : "Announce training"}</button>
+            <button type="submit" disabled={announcing} className={`${BTN_PRIMARY} px-5 py-2.5 text-sm`}><Plus className="w-4 h-4" /> {announcing ? "Saving…" : "Create training"}</button>
           </form>
         )}
         {announceErr && <p className="text-rose-300 text-xs font-semibold mt-3 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3.5 py-2.5">{announceErr}</p>}
@@ -286,6 +290,7 @@ export default function TrainingsPage() {
         <div className="card p-5">
           <h3 className="text-white font-extrabold text-sm mb-1">Training details</h3>
           <p className="text-zinc-500 text-xs mb-3">Hosted by <b className="text-zinc-300">{selected.trainerName || selected.trainerId}</b> · {fmtDT(selected.startAt)} · {selected.status} · {(selected.attendees || []).length}/{selected.capacity} trainees</p>
+          {selected.visibleToTrainees === false && selected.canManage && <p className="text-amber-300 text-xs font-semibold mb-3">Hidden from trainees — only you and management can see this training until you click “Make visible to trainees”.</p>}
           {(selected.attendees || []).length ? (
             <div className="space-y-2.5">
               {(selected.attendees || []).map((a) => (
