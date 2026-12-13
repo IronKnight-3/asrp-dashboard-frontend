@@ -153,7 +153,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
         { name: "Overview", href: "/trainings", icon: GraduationCap },
         { name: "Training Quiz", href: "/trainings#quiz", icon: ClipboardList },
-        { name: "Handbook", href: "/trainings#handbook", icon: BookOpen },
+        { name: "Handbook", href: "/trainings#handbook", icon: BookOpen, flag: (u) => !!u?.isTrainer },
       ]},
       { name: "Leaderboards", href: "/leaderboard", icon: Trophy, roles: STAFF },
     ]},

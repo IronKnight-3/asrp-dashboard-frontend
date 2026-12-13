@@ -117,7 +117,7 @@ export default function AppShell({ children }) {
         setWebControl(data.webControl || { siteLocked: false, lockedModules: [] });
         if (!data.user) { setUser(null); setLoading(false); return; }
         const actualRole = data.role || null;
-        let merged = { ...data.user, role: actualRole, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, webControl: data.webControl || null };
+        let merged = { ...data.user, role: actualRole, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, isTrainer: !!data.isTrainer, webControl: data.webControl || null };
         // Role preview (Administration → Role Preview): Administration /
         // Ownership can visually preview the site as another tier. Visual
         // only — the API still enforces the real role server-side.
@@ -125,7 +125,7 @@ export default function AppShell({ children }) {
           const stored = sessionStorage.getItem("aksrp-role-preview");
           const canPreview = actualRole === "administration" || actualRole === "ownership" || !!data.isServerOwner;
           if (stored && canPreview && stored !== actualRole) {
-            merged = { ...merged, role: stored, isMember: stored === "member" || stored === "trainee", isServerOwner: false, canViewDiscordStaff: stored === "administration" || stored === "ownership", canReviewAppeals: false, highRankAccess: false, canAccessTrainings: stored === "trainee" ? true : !!data.canAccessTrainings };
+            merged = { ...merged, role: stored, isMember: stored === "member" || stored === "trainee", isServerOwner: false, canViewDiscordStaff: stored === "administration" || stored === "ownership", canReviewAppeals: false, highRankAccess: false, canAccessTrainings: stored === "trainee" ? true : !!data.canAccessTrainings, isTrainer: stored === "ownership" || stored === "management" };
             setPreviewRole(stored);
           }
         } catch {}

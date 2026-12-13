@@ -298,12 +298,12 @@ export default function TrainingsPage() {
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        <button onClick={() => selectView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
+        <button onClick={() => selectView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" || (showHandbook && !viewer.isTrainer) ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
         <button onClick={() => selectView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>
-        <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>
+        {viewer.isTrainer && <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>}
       </div>
-      {showHandbook ? (
-        <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by everyone with Trainings access." />
+      {showHandbook && viewer.isTrainer ? (
+        <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by the Training Team only. Trainees do not see this handbook." />
       ) : showQuiz ? (
         <TrainingQuiz />
       ) : (<>
