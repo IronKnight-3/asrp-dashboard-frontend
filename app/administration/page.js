@@ -466,6 +466,19 @@ function VerifiedTab() {
   useEffect(() => {
     apiFetch("/api/admin/verifications").then((r) => r.json()).then((d) => { if (!d.error) setRows(d.verifications || []); else setRows([]); }).catch(() => setRows([]));
   }, []);
+  const [busyId, setBusyId] = useState("");
+  const removeVerification = async (r) => {
+    const name = r.discordUsername || r.discordId;
+    if (!(await confirmAction({ title: `Remove verification for ${name}?`, message: "This deletes their linked Roblox account, strips the Verified role (and resets their nickname), and puts them back to Unverified. They will have to verify again from the panel to regain access.", confirmText: "Remove verification", danger: true }))) return;
+    setBusyId(r.discordId);
+    try {
+      const res = await apiFetch(`/api/admin/verifications/${r.discordId}`, { method: "DELETE" });
+      const d = await res.json().catch(() => ({}));
+      if (d.success) { notify(`Verification removed for ${name}.`); setRows((prev) => (prev || []).filter((x) => x.discordId !== r.discordId)); }
+      else notify(d.error || "Could not remove verification.", "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusyId(""); }
+  };
   const filtered = useMemo(() => {
     if (!rows) return [];
     const s = q.trim().toLowerCase();
@@ -477,7 +490,7 @@ function VerifiedTab() {
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-white font-extrabold flex items-center gap-2"><BadgeCheck className="w-4 h-4 text-rose-400" /> Verified Members</h2>
-          <p className="text-zinc-500 text-xs mt-1">Everyone who ran Discord verification — the linked Roblox account and when they verified.{rows ? ` ${rows.length} total.` : ""}</p>
+          <p className="text-zinc-500 text-xs mt-1">Everyone who ran Discord verification — the linked Roblox account and when they verified. Removing a verification strips the Verified role and deletes the link, so they must verify again.{rows ? ` ${rows.length} total.` : ""}</p>
         </div>
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -490,9 +503,9 @@ function VerifiedTab() {
         <p className="text-zinc-500 text-sm italic">No verified members match your search.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[640px]">
+          <table className="w-full text-left text-sm min-w-[760px]">
             <thead><tr className="text-zinc-500 text-[11px] uppercase tracking-wide border-b border-white/5">
-              <th className="py-2 pr-3">Discord</th><th className="py-2 pr-3">Roblox account</th><th className="py-2">Verified</th>
+              <th className="py-2 pr-3">Discord</th><th className="py-2 pr-3">Roblox account</th><th className="py-2 pr-3">Verified</th><th className="py-2 text-right">Actions</th>
             </tr></thead>
             <tbody>
               {filtered.map((r) => (
@@ -505,7 +518,10 @@ function VerifiedTab() {
                     <a href={`https://www.roblox.com/users/${r.robloxId}/profile`} target="_blank" rel="noreferrer" className="text-rose-300 font-bold hover:underline inline-flex items-center gap-1">{r.robloxUsername || r.robloxId} <ExternalLink className="w-3 h-3" /></a>
                     <span className="block text-zinc-600 text-[11px]">ID {r.robloxId}</span>
                   </td>
-                  <td className="py-2 text-zinc-400 tabular-nums">{r.verifiedAt ? fmtDateTime(r.verifiedAt) : "—"}</td>
+                  <td className="py-2 pr-3 text-zinc-400 tabular-nums whitespace-nowrap">{r.verifiedAt ? fmtDateTime(r.verifiedAt) : "—"}</td>
+                  <td className="py-2 text-right whitespace-nowrap">
+                    <button disabled={busyId === r.discordId} onClick={() => removeVerification(r)} className={`${BTN_RED} disabled:opacity-50`}>{busyId === r.discordId ? "Removing…" : "Remove verification"}</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
