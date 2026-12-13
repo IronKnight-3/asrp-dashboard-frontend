@@ -943,12 +943,16 @@ function ShiftEditModal({ shift, onClose, onSaved }) {
 
 function InfractionModal({ onClose, onCreated }) {
   const [staffList, setStaffList] = useState([]);
-  const [form, setForm] = useState({ staffId: "", type: "warning", reason: "", durationDays: 3, evidenceUrls: "", blacklisted: "" });
+  const [rankRoles, setRankRoles] = useState([]);
+  const [form, setForm] = useState({ staffId: "", type: "warning", reason: "", durationDays: 3, evidenceUrls: "", blacklisted: "", newRankId: "" });
   const [evidenceFiles, setEvidenceFiles] = useState([]);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {}); }, []);
+  useEffect(() => {
+    apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {});
+    apiFetch("/api/management/infraction-ranks").then(r => r.json()).then(d => Array.isArray(d) && setRankRoles(d)).catch(() => {});
+  }, []);
 
   const uploadEvidence = async (fileList) => {
     const files = [...(fileList || [])].filter(Boolean).slice(0, 5 - evidenceFiles.length);
@@ -972,6 +976,7 @@ function InfractionModal({ onClose, onCreated }) {
 
   const save = async () => {
     if (form.type === "termination" && !["yes", "no"].includes(form.blacklisted)) return notify("For a termination, choose whether they are also blacklisted (yes or no).", "error");
+    if (form.type === "demotion" && !form.newRankId) return notify("Choose the lower rank to demote them to.", "error");
     setSaving(true);
     try {
       const body = {
@@ -981,6 +986,7 @@ function InfractionModal({ onClose, onCreated }) {
         evidenceUrls: [...evidenceFiles.map((f) => f.url), ...form.evidenceUrls.split(/[\s,]+/).filter(Boolean)].slice(0, 5),
         ...(form.type === "suspension" ? { durationDays: Number(form.durationDays) || 3 } : {}),
         ...(form.type === "termination" ? { blacklisted: form.blacklisted === "yes" } : {}),
+        ...(form.type === "demotion" ? { newRankId: form.newRankId } : {}),
       };
       const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
       const d = await r.json();
@@ -1001,10 +1007,11 @@ function InfractionModal({ onClose, onCreated }) {
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Infraction</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => { const s = staffList.find(x => x.discordId === e.target.value); setForm({ ...form, staffId: e.target.value, staffName: s?.username || "" }); }} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).filter(([k]) => k !== "demotion").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1-30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
+          {form.type === "demotion" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank (must be below their current rank)</label><select value={form.newRankId} onChange={e => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select new rank...</option>{rankRoles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>}
           {form.type === "termination" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Also blacklist them from staff?</label><select value={form.blacklisted} onChange={e => setForm({ ...form, blacklisted: e.target.value })} className={INPUT}><option value="">Choose...</option><option value="yes">Yes - blacklist</option><option value="no">No</option></select><p className="text-zinc-600 text-[11px] mt-1">A blacklist blocks them from rejoining staff. Terminations issued by High Rank need Management approval in Discord before they apply.</p></div>}
-          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions stay in Discord (<code>/infraction</code>) - they need rank changes.</p>
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions swap their rank roles exactly like <code>/infraction</code> in Discord - voiding a demotion puts their old rank back.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
