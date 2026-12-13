@@ -54,6 +54,10 @@ export default function ReportPage() {
       notify("Player username, rule broken and a description are required.", "error");
       return;
     }
+    if (evidenceFiles.length === 0 && !/^https?:\/\//i.test(form.evidence.trim())) {
+      notify("Evidence is required — paste a clip/screenshot link or upload at least one file.", "error");
+      return;
+    }
     setSubmitting(true);
     try {
       const r = await apiFetch("/api/member/report", { method: "POST", body: JSON.stringify({ player: form.player.trim(), rule: form.rule.trim(), description: form.description.trim(), evidence: form.evidence.trim() || undefined, evidenceUrls: evidenceFiles.map((f) => f.url) }) });
@@ -88,7 +92,7 @@ export default function ReportPage() {
           <textarea className={`${INPUT} mt-1.5`} rows={5} placeholder="Describe the incident: where, when, and what they did…" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </div>
         <div>
-          <label className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Evidence link (optional)</label>
+          <label className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Evidence *</label>
           <input className={`${INPUT} mt-1.5`} placeholder="Clip / screenshot / video link" value={form.evidence} onChange={(e) => setForm({ ...form, evidence: e.target.value })} />
           <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors mt-2">
             <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading…" : "…or upload screenshots / clips"}
@@ -105,10 +109,10 @@ export default function ReportPage() {
               ))}
             </div>
           )}
-          <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered on the staff report card (up to 5 files, 25MB each).</p>
+          <p className="text-zinc-600 text-[11px] mt-1.5">Evidence is required — paste a clip/screenshot/video link or upload at least one file. Uploaded proof is posted spoilered on the staff report card (up to 5 files, 25MB each).</p>
         </div>
         <button disabled={submitting || uploadingEvidence} onClick={submit} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"><Send className="w-4 h-4" /> {submitting ? "Sending…" : "Submit report"}</button>
-        <p className="text-zinc-600 text-[11px]">False reports may be acted on. Staff review every report in the staff channel; if action is taken you may be contacted for evidence.</p>
+        <p className="text-zinc-600 text-[11px]">False reports may be acted on. Staff review every report in the staff channel together with the evidence you provided.</p>
       </div>
     </div>
   );
