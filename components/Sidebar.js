@@ -177,6 +177,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Sessions", href: "/management#sessions", icon: Server },
         { name: "Staff", href: "/management#staff", icon: Users },
         { name: "Infractions", href: "/management#infractions", icon: FileWarning },
+        { name: "Infraction Appeals", href: "/management#infraction-appeals", icon: Scale },
         { name: "Promotions", href: "/management#promotions", icon: TrendingUp },
         { name: "Quotas", href: "/management#quotas", icon: Target },
         { name: "LOA", href: "/management#loa", icon: CalendarOff },

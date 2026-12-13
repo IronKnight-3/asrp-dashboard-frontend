@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, UserCheck, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen, TriangleAlert
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen, TriangleAlert, Scale
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
@@ -24,6 +24,7 @@ const TABS = [
   { id: "sessions", label: "Sessions", icon: Server },
   { id: "staff", label: "Staff", icon: Users },
   { id: "infractions", label: "Infractions", icon: FileWarning },
+  { id: "infraction-appeals", label: "Infraction Appeals", icon: Scale },
   { id: "promotions", label: "Promotions", icon: TrendingUp },
   { id: "quotas", label: "Quotas", icon: Target },
   { id: "loa", label: "LOA", icon: CalendarOff },
@@ -130,6 +131,7 @@ export default function ManagementPage() {
           {tab === "sessions" && <SessionsTab />}
           {tab === "staff" && <StaffTab onViewInfractions={(discordId) => { setStaffFilter(discordId); setTab("infractions"); }} />}
           {tab === "infractions" && <InfractionsTab staffFilter={staffFilter} onClearStaffFilter={() => setStaffFilter("")} />}
+          {tab === "infraction-appeals" && <InfractionAppealsTab />}
           {tab === "promotions" && <PromotionsTab />}
           {tab === "quotas" && <QuotasTab />}
           {tab === "loa" && <LoaTab />}
@@ -586,6 +588,82 @@ function ordinalShort(n) {
   const s = ["th", "st", "nd", "rd"];
   const m = v % 100;
   return v + (s[(m >= 11 && m <= 13) ? 0 : (v % 10 > 3 ? 0 : v % 10)] || "th");
+}
+
+function InfractionAppealsTab() {
+  const [appeals, setAppeals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+  const [reviewFor, setReviewFor] = useState(null);
+  const [reviewReason, setReviewReason] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await apiFetch("/api/management/infraction-appeals");
+      const d = await r.json();
+      setAppeals(d.appeals || []);
+      if (!r.ok && d.error) notify(d.error, "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const submitReview = async () => {
+    if (!reviewFor) return;
+    setBusyId(reviewFor.appeal._id);
+    try {
+      const r = await apiFetch(`/api/management/infraction-appeals/${reviewFor.appeal._id}/review`, { method: "POST", body: JSON.stringify({ decision: reviewFor.decision, reason: reviewReason }) });
+      const d = await r.json();
+      if (d.success) {
+        notify(reviewFor.decision === "approve" ? `Appeal approved — Case #${reviewFor.appeal.caseNumber} lifted.` : `Appeal denied — Case #${reviewFor.appeal.caseNumber} stays as-is.`, "success");
+        setReviewFor(null); setReviewReason(""); load();
+      } else notify(d.error || "Review failed", "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusyId(null); }
+  };
+
+  if (loading) return <p className="text-zinc-500 text-sm italic py-16 text-center">Loading appeals…</p>;
+
+  return (
+    <div>
+      <p className="text-zinc-500 text-xs mb-4 leading-relaxed">Staff appeals of their own infractions (appealable 2+ weeks after issue). <b className="text-zinc-300">Approving lifts the infraction</b> — roles restored, embeds and log updated like a manual lift, member DM'd. <b className="text-zinc-300">Denying</b> leaves it exactly as-is and DMs the member.</p>
+      {appeals.length === 0 ? <p className="text-zinc-500 text-sm italic py-16 text-center border border-dashed border-zinc-800 rounded-xl">No infraction appeals yet.</p> : (
+        <div className="space-y-3">
+          {appeals.map((a) => (
+            <div key={a._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-white text-sm font-bold">{a.staffName || a.appellantId}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">Case #{a.caseNumber}</span>
+                  {a.infractionTypeLabel && <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-orange-500/10 text-orange-400 border-orange-500/25 uppercase">{a.infractionTypeLabel}</span>}
+                  {a.infractionStatus && <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${INFRACTION_STATUS_STYLE[a.infractionStatus] || INFRACTION_STATUS_STYLE.active}`}>Infraction: {a.infractionStatus}</span>}
+                </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${a.status === "pending" ? "bg-amber-500/10 text-amber-400 border-amber-500/25" : a.status === "approved" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25" : "bg-rose-500/10 text-rose-400 border-rose-500/25"}`}>{a.status}</span>
+              </div>
+              <p className="text-zinc-500 text-xs mb-1">Infraction (by {a.issuerName || a.issuedById || "—"}): <span className="text-zinc-400">{a.infractionReason || "—"}</span></p>
+              <p className="text-zinc-300 text-sm mb-2">{a.reason}</p>
+              <p className="text-zinc-600 text-[10px]">{new Date(a.createdAt).toLocaleString()}{a.reviewedById ? ` · Reviewed by ${a.reviewedById}${a.reviewReason ? `: ${a.reviewReason}` : ""}` : ""}</p>
+              {a.status === "pending" && (reviewFor?.appeal._id === a._id ? (
+                <div className="mt-3 pt-3 border-t border-zinc-800">
+                  <textarea value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} rows={2} placeholder={reviewFor.decision === "approve" ? "Reason for approving (optional, shown on the case log)…" : "Reason for denying (sent to the member)…"} className={`${INPUT} mb-2`} />
+                  <div className="flex gap-2">
+                    <button disabled={busyId === a._id} onClick={submitReview} className={`${BASE_BTN} ${reviewFor.decision === "approve" ? "bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30" : "bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30"} text-[11px] px-3 py-1.5 disabled:opacity-50`}>{busyId === a._id ? "Working…" : reviewFor.decision === "approve" ? "Confirm approval — lift infraction" : "Confirm denial"}</button>
+                    <button disabled={busyId === a._id} onClick={() => { setReviewFor(null); setReviewReason(""); }} className={`${BASE_BTN} bg-zinc-600/10 hover:bg-zinc-600 text-zinc-300 hover:text-white border border-zinc-600/30 text-[11px] px-3 py-1.5`}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2 mt-3 pt-3 border-t border-zinc-800">
+                  <button disabled={busyId === a._id} onClick={() => { setReviewFor({ appeal: a, decision: "approve" }); setReviewReason(""); }} className={`${BASE_BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[11px] px-3 py-1.5 disabled:opacity-50`}><CheckCircle className="w-3.5 h-3.5" /> Approve — lift infraction</button>
+                  <button disabled={busyId === a._id} onClick={() => { setReviewFor({ appeal: a, decision: "deny" }); setReviewReason(""); }} className={`${BASE_BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[11px] px-3 py-1.5 disabled:opacity-50`}><Ban className="w-3.5 h-3.5" /> Deny</button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function InfractionsTab({ staffFilter = "", onClearStaffFilter }) {

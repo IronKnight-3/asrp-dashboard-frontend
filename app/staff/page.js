@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench, Scale } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -24,6 +24,27 @@ export default function StaffPage() {
   const [playerSearch, setPlayerSearch] = useState("");
   const [quota, setQuota] = useState(null);
   const [playerMenu, setPlayerMenu] = useState(null);
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealData, setAppealData] = useState(null);
+  const [appealForm, setAppealForm] = useState({ infractionId: "", reason: "" });
+  const [appealBusy, setAppealBusy] = useState(false);
+  const loadAppeals = async () => {
+    try {
+      const r = await apiFetch("/api/staff/infraction-appeals");
+      const d = await r.json();
+      if (r.ok) setAppealData(d);
+    } catch {}
+  };
+  const submitAppeal = async () => {
+    setAppealBusy(true);
+    try {
+      const r = await apiFetch("/api/staff/infraction-appeals", { method: "POST", body: JSON.stringify({ infractionId: appealForm.infractionId, reason: appealForm.reason }) });
+      const d = await r.json();
+      if (d.success) { notify("Appeal submitted — Management will review it.", "success"); setAppealForm({ infractionId: "", reason: "" }); loadAppeals(); }
+      else notify(d.error || "Could not submit appeal", "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setAppealBusy(false); }
+  };
   const [punishTarget, setPunishTarget] = useState(null);
   const [quickPunish, setQuickPunish] = useState({ action: "warn", reason: "" });
   const [reports, setReports] = useState([]);
@@ -400,6 +421,53 @@ export default function StaffPage() {
               <Link href="/staff/loa" className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all border border-zinc-800">
                 <CalendarOff className="w-4 h-4 text-emerald-400" /> Manage LOA
               </Link>
+              <button onClick={() => { setAppealOpen(true); loadAppeals(); }} className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all border border-zinc-800 w-full">
+                <Scale className="w-4 h-4 text-amber-400" /> Appeal an Infraction
+              </button>
+              {appealOpen && (
+                <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setAppealOpen(false)}>
+                  <div className="bg-[#18181b] border border-zinc-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-start justify-between mb-1">
+                      <h3 className="text-white text-lg font-bold">Appeal an infraction</h3>
+                      <button onClick={() => setAppealOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+                    </div>
+                    <p className="text-zinc-500 text-xs leading-relaxed mb-4">Pick one of your infractions and explain why it should be lifted. Appeals open <b className="text-zinc-300">2 weeks after</b> the infraction was issued and go to Management — approving lifts it, denying leaves it as-is.</p>
+                    {!appealData ? <p className="text-zinc-500 text-sm italic">Loading your infractions…</p> : (<>
+                      <label className="text-zinc-400 text-xs font-bold block mb-2">Infraction</label>
+                      {appealData.infractions.length === 0 ? <p className="text-zinc-500 text-sm italic mb-4">You have no active infractions to appeal.</p> : (
+                        <select value={appealForm.infractionId} onChange={(e) => setAppealForm({ ...appealForm, infractionId: e.target.value })} className={`${INPUT} mb-4`}>
+                          <option value="">Choose an infraction…</option>
+                          {appealData.infractions.map((i) => (
+                            <option key={i._id} value={i._id} disabled={!i.eligible}>
+                              Case #{i.caseNumber} — {i.typeLabel}{i.eligible ? "" : ` (appealable from ${i.eligibleAt ? new Date(i.eligibleAt).toLocaleDateString() : "soon"})`}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <label className="text-zinc-400 text-xs font-bold block mb-2">Why should this be appealed?</label>
+                      <textarea value={appealForm.reason} onChange={(e) => setAppealForm({ ...appealForm, reason: e.target.value })} rows={4} placeholder="Explain the circumstances — what happened, what's changed since, why it should be lifted…" className={`${INPUT} mb-4`} />
+                      <button disabled={appealBusy || !appealForm.infractionId || appealForm.reason.trim().length < 10} onClick={submitAppeal} className="w-full bg-amber-600 hover:bg-amber-500 text-white py-3 rounded-xl font-bold transition-all disabled:opacity-40">{appealBusy ? "Submitting…" : "Submit appeal to Management"}</button>
+                      {appealData.appeals.length > 0 && (
+                        <div className="mt-6">
+                          <p className="text-zinc-400 text-xs font-bold uppercase tracking-widest mb-3">Your appeals</p>
+                          <div className="space-y-2">
+                            {appealData.appeals.map((a) => (
+                              <div key={a._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-3">
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <span className="text-white text-sm font-bold">Case #{a.caseNumber}</span>
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${a.status === "pending" ? "bg-amber-500/10 text-amber-400 border-amber-500/25" : a.status === "approved" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25" : "bg-rose-500/10 text-rose-400 border-rose-500/25"}`}>{a.status}</span>
+                                </div>
+                                <p className="text-zinc-400 text-xs line-clamp-2">{a.reason}</p>
+                                <p className="text-zinc-600 text-[10px] mt-1">{new Date(a.createdAt).toLocaleString()}{a.reviewReason ? ` · Reviewer note: ${a.reviewReason}` : ""}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>)}
+                  </div>
+                </div>
+              )}
               {hasAdminAccess && (
                 <button onClick={requestStaffHelp} disabled={loading} className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white px-4 py-3 rounded-xl text-sm font-bold transition-all w-full border border-zinc-800">
                   <Send className="w-4 h-4 text-blue-400" /> {loading ? "Sending..." : "Request Staff Help"}
