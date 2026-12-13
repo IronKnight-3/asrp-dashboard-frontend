@@ -1,10 +1,11 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench, Scale, MapPin, ChevronDown } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench, Scale, MapPin } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import ZoomMap from "@/components/ZoomMap";
+import AppealInfractionSelect from "@/components/AppealInfractionSelect";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
 
@@ -22,51 +23,8 @@ const playerXY = (p) => ({
 });
 const hasCoords = (p) => !!(p && p.x != null && p.z != null && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)));
 
-// Custom dropdown menu for picking the infraction to appeal. The native
-// select popup renders as a browser/OS widget and ignores the dashboard
-// theme, so this renders an in-app menu instead. Closes on outside
-// click or Escape; ineligible and already-pending options are disabled.
-function AppealInfractionSelect({ options, value, pendingIds, onChange }) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [open]);
-  const selected = options.find((o) => String(o._id) === String(value));
-  const labelFor = (o) => `${o.caseLabel || `Case #${o.caseNumber}`} - ${o.typeLabel}`;
-  const suffixFor = (o) => {
-    if (pendingIds && pendingIds.has(String(o._id))) return " (appeal pending)";
-    if (!o.eligible) return ` (appealable from ${o.eligibleAt ? new Date(o.eligibleAt).toLocaleDateString() : "soon"})`;
-    return "";
-  };
-  return (
-    <div ref={wrapRef} className="relative mb-4">
-      <button type="button" onClick={() => setOpen((v) => !v)} className={`${INPUT} flex items-center justify-between gap-2 text-left ${open ? "border-rose-500/50 ring-1 ring-rose-500/50" : ""}`}>
-        <span className={`truncate ${selected ? "text-white" : "text-zinc-500"}`}>{selected ? labelFor(selected) : "Choose an infraction..."}</span>
-        <ChevronDown className={`w-4 h-4 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-zinc-800 bg-[#09090b] py-1 shadow-2xl">
-          {options.length === 0 ? <p className="px-4 py-2.5 text-sm text-zinc-500 italic">No infractions.</p> : options.map((o) => {
-            const disabled = !o.eligible || (pendingIds && pendingIds.has(String(o._id)));
-            const isSel = String(o._id) === String(value);
-            return (
-              <button key={o._id} type="button" disabled={disabled} onClick={() => { onChange(String(o._id)); setOpen(false); }} className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm ${disabled ? "text-zinc-600 cursor-not-allowed" : "text-zinc-200 hover:bg-white/5"} ${isSel ? "bg-white/5" : ""}`}>
-                <span className="flex-1 truncate">{labelFor(o)}{suffixFor(o)}</span>
-                {isSel && <Check className="w-4 h-4 shrink-0 text-amber-400" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
+// AppealInfractionSelect is shared with the Discord Staff page - see
+// components/AppealInfractionSelect.js.
 
 export default function StaffPage() {
   const [user, setUser] = useState(null);
@@ -110,7 +68,7 @@ export default function StaffPage() {
     try {
       const r = await apiFetch("/api/staff/discord-infraction-appeals", { method: "POST", body: JSON.stringify({ infractionId: discordAppealForm.infractionId, reason: discordAppealForm.reason }) });
       const d = await r.json();
-      if (d.success) { notify("Appeal submitted - Management will review it on the dashboard.", "success"); setDiscordAppealForm({ infractionId: "", reason: "" }); loadAppeals(); }
+      if (d.success) { notify("Appeal submitted - Discord Staff high ranks or Management will review it on the dashboard.", "success"); setDiscordAppealForm({ infractionId: "", reason: "" }); loadAppeals(); }
       else notify(d.error || "Could not submit appeal", "error");
     } catch (e) { notify(e.message || "Could not submit appeal", "error"); }
     finally { setDiscordAppealBusy(false); }
@@ -563,7 +521,7 @@ export default function StaffPage() {
                       )}
                       <div className="mt-6 pt-5 border-t border-zinc-800">
                         <p className="text-white text-sm font-bold mb-1">Discord staff infractions</p>
-                        <p className="text-zinc-500 text-xs leading-relaxed mb-4">Appeals for Discord Staff cases stay on the dashboard only - nothing is posted to Discord. Same {discordAppealData?.appealMinDays === 0 ? "immediate" : `${discordAppealData?.appealMinDays ?? 14}-day`} wait and Management review.</p>
+                        <p className="text-zinc-500 text-xs leading-relaxed mb-4">Appeals for Discord Staff cases stay on the dashboard only - nothing is posted to Discord. Same {discordAppealData?.appealMinDays === 0 ? "immediate" : `${discordAppealData?.appealMinDays ?? 14}-day`} wait and review by Discord Staff high ranks or Management.</p>
                         {!discordAppealData ? <p className="text-zinc-500 text-sm italic">Loading your Discord infractions...</p> : (<>
                           <label className="text-zinc-400 text-xs font-bold block mb-2">Discord infraction</label>
                           {discordAppealData.infractions.length === 0 ? <p className="text-zinc-500 text-sm italic mb-4">You have no active Discord staff infractions.</p> : (

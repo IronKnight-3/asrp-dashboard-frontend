@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert, BookOpen, Paperclip, FileWarning, Plus, X, Upload, Save, TrendingUp } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert, BookOpen, Paperclip, FileWarning, Plus, X, Upload, Save, Scale, TrendingUp } from "lucide-react";
+import AppealInfractionSelect from "@/components/AppealInfractionSelect";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -580,9 +581,106 @@ function DsMemberVerify({ memberId, setMemberId, memberInfo, setMemberInfo }) {
   );
 }
 
+function DsInfractionAppealsReview({ onReviewed }) {
+  const [appeals, setAppeals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [reviewFor, setReviewFor] = useState(null);
+  const [reviewReason, setReviewReason] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await apiFetch("/api/management/discord-infraction-appeals");
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Could not load Discord Staff appeals.");
+      setAppeals(Array.isArray(d.appeals) ? d.appeals : []);
+      setLoadError("");
+    } catch (e) {
+      setLoadError(e.message || "Could not load Discord Staff appeals.");
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const submitReview = async () => {
+    if (!reviewFor) return;
+    setBusyId(reviewFor.appeal._id);
+    try {
+      const r = await apiFetch(`/api/management/discord-infraction-appeals/${reviewFor.appeal._id}/review`, { method: "POST", body: JSON.stringify({ decision: reviewFor.decision, reason: reviewReason }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.success) {
+        notify(reviewFor.decision === "approve" ? `Appeal approved - DC-${reviewFor.appeal.caseNumber} lifted.` : `Appeal denied - DC-${reviewFor.appeal.caseNumber} stays as-is.`, "success");
+        setReviewFor(null);
+        setReviewReason("");
+        load();
+        if (onReviewed) onReviewed();
+      } else notify(d.error || "Review failed", "error");
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusyId(null); }
+  };
+
+  const sortedAppeals = [...appeals].sort((a, b) => {
+    const rank = (x) => (x.status === "pending" ? 0 : 1);
+    return rank(a) - rank(b) || new Date(b.createdAt) - new Date(a.createdAt);
+  });
+
+  if (loading) return <p className="text-zinc-500 text-sm italic py-10 mt-8 text-center border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Loading Discord Staff appeals...</p>;
+
+  return (
+    <div className="mt-8 pt-6 border-t border-zinc-800">
+      <h3 className="text-white font-bold mb-1">Discord Staff Infraction Appeals - Review</h3>
+      <p className="text-zinc-500 text-xs mb-4 leading-relaxed">Appeals submitted from this page and the staff page. Web-only - nothing is posted to Discord. <b className="text-zinc-300">Approving lifts the case</b> - roles are restored and the case embed updates like a manual lift. <b className="text-zinc-300">Denying</b> leaves it exactly as-is.</p>
+      {loadError ? (
+        <p className="text-rose-400 text-sm text-center py-10 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">Could not load Discord Staff appeals: {loadError}</p>
+      ) : sortedAppeals.length === 0 ? (
+        <p className="text-zinc-500 text-sm italic py-10 text-center border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">No Discord Staff infraction appeals yet.</p>
+      ) : (
+        <div className="space-y-3">
+          {sortedAppeals.map((a) => (
+            <div key={a._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-white text-sm font-bold">{a.staffName || a.appellantId}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-800 text-zinc-300 border-zinc-700">DC-{a.caseNumber}</span>
+                  {a.infractionTypeLabel && <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-orange-500/10 text-orange-400 border-orange-500/25 uppercase">{a.infractionTypeLabel}</span>}
+                  {a.infractionStatus && <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${DS_STATUS_STYLE[a.infractionStatus] || DS_STATUS_STYLE.active}`}>Infraction: {a.infractionStatus}</span>}
+                </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${a.status === "pending" ? "bg-amber-500/10 text-amber-400 border-amber-500/25" : a.status === "approved" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25" : "bg-rose-500/10 text-rose-400 border-rose-500/25"}`}>{a.status}</span>
+              </div>
+              <p className="text-zinc-500 text-xs mb-1">Infraction (by {a.issuerName || a.issuedById || "-"}): <span className="text-zinc-400">{a.infractionReason || "-"}</span></p>
+              <p className="text-zinc-300 text-sm mb-2">{a.reason}</p>
+              <p className="text-zinc-600 text-[10px]">{new Date(a.createdAt).toLocaleString()}{a.reviewedById ? ` - Reviewed by ${a.reviewedById}${a.reviewReason ? `: ${a.reviewReason}` : ""}` : ""}</p>
+              {a.status === "pending" && (reviewFor?.appeal._id === a._id ? (
+                <div className="mt-3 pt-3 border-t border-zinc-800">
+                  <textarea value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} rows={2} placeholder={reviewFor.decision === "approve" ? "Reason for approving (optional, shown on the case log)..." : "Reason for denying (stored on the appeal)..."} className={`${INPUT} mb-2`} />
+                  <div className="flex flex-wrap gap-2">
+                    <button disabled={busyId === a._id} onClick={submitReview} className={`${BTN} ${reviewFor.decision === "approve" ? "bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30" : "bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30"} text-[11px] px-3 py-1.5`}>{busyId === a._id ? "Working..." : reviewFor.decision === "approve" ? "Confirm approval - lift infraction" : "Confirm denial"}</button>
+                    <button disabled={busyId === a._id} onClick={() => { setReviewFor(null); setReviewReason(""); }} className={`${BTN} bg-zinc-600/10 hover:bg-zinc-600 text-zinc-300 hover:text-white border border-zinc-600/30 text-[11px] px-3 py-1.5`}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-zinc-800">
+                  <button disabled={busyId === a._id || (a.infractionStatus && a.infractionStatus !== "active")} title={a.infractionStatus && a.infractionStatus !== "active" ? "This infraction is no longer active, so it cannot be lifted" : "Approve and lift the infraction"} onClick={() => { setReviewFor({ appeal: a, decision: "approve" }); setReviewReason(""); }} className={`${BTN} bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[11px] px-3 py-1.5`}><CheckCircle2 className="w-3.5 h-3.5" /> Approve - lift infraction</button>
+                  <button disabled={busyId === a._id} onClick={() => { setReviewFor({ appeal: a, decision: "deny" }); setReviewReason(""); }} className={`${BTN} bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[11px] px-3 py-1.5`}><Ban className="w-3.5 h-3.5" /> Deny</button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DsInfractionsTab({ canManage }) {
   const [rows, setRows] = useState([]);
   const [stats, setStats] = useState(null);
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealData, setAppealData] = useState(null);
+  const [appealError, setAppealError] = useState("");
+  const [appealForm, setAppealForm] = useState({ infractionId: "", reason: "" });
+  const [appealBusy, setAppealBusy] = useState(false);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -599,6 +697,29 @@ function DsInfractionsTab({ canManage }) {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+
+  const loadAppeals = async () => {
+    try {
+      const r = await apiFetch("/api/staff/discord-infraction-appeals");
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Could not load your infractions.");
+      setAppealData(d);
+      setAppealError("");
+    } catch (e) { setAppealError(e.message || "Could not load your infractions."); }
+  };
+  const submitAppeal = async () => {
+    setAppealBusy(true);
+    try {
+      const r = await apiFetch("/api/staff/discord-infraction-appeals", { method: "POST", body: JSON.stringify({ infractionId: appealForm.infractionId, reason: appealForm.reason }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.success) {
+        notify("Appeal submitted - Discord Staff high ranks will review it here on the dashboard.", "success");
+        setAppealForm({ infractionId: "", reason: "" });
+        loadAppeals();
+      } else notify(d.error || "Could not submit appeal", "error");
+    } catch (e) { notify(e.message || "Could not submit appeal", "error"); }
+    finally { setAppealBusy(false); }
+  };
 
   const endInfraction = async (r, status) => {
     const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";
@@ -639,6 +760,7 @@ function DsInfractionsTab({ canManage }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reason, case # or member..." className={`${INPUT} !w-56`} />
           <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
+          <button onClick={() => { setAppealOpen(true); loadAppeals(); }} className={`${BTN} bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl text-sm`}><Scale className="w-4 h-4" /> Appeal an Infraction</button>
           {canManage && <button onClick={() => setCreating(true)} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>}
         </div>
       </div>
@@ -691,6 +813,51 @@ function DsInfractionsTab({ canManage }) {
         </div>
       )}
       {creating && <DsInfractionModal onClose={() => setCreating(false)} onCreated={load} />}
+      {appealOpen && (
+        <div className={DS_MODAL_WRAP} onClick={() => setAppealOpen(false)}>
+          <div className={DS_MODAL_BOX} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between mb-1">
+              <h3 className="text-white text-lg font-bold">Appeal a Discord Staff infraction</h3>
+              <button onClick={() => setAppealOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-zinc-500 text-xs leading-relaxed mb-4">Pick one of your Discord Staff infractions and explain why it should be lifted. Appeals open <b className="text-zinc-300">{appealData?.appealMinDays === 0 ? "immediately" : `${appealData?.appealMinDays ?? 14} day${(appealData?.appealMinDays ?? 14) === 1 ? "" : "s"} after`}</b> the infraction was issued and are reviewed by Discord Staff high ranks on this page - approving lifts it, denying leaves it as-is. Nothing about appeals is posted to Discord.</p>
+            {!appealData ? (
+              appealError ? (
+                <div className="mb-4">
+                  <p className="text-rose-400 text-sm mb-3">Could not load your infractions: {appealError}</p>
+                  <button onClick={loadAppeals} className={`${BTN} bg-zinc-800 hover:bg-zinc-700 text-white px-4 py-2 rounded-xl text-sm`}>Try again</button>
+                </div>
+              ) : <p className="text-zinc-500 text-sm italic mb-4">Loading your infractions...</p>
+            ) : (<>
+              <label className="text-zinc-400 text-xs font-bold block mb-2">Infraction</label>
+              {(appealData.infractions || []).length === 0 ? <p className="text-zinc-500 text-sm italic mb-4">You have no active Discord Staff infractions to appeal.</p> : (
+                <AppealInfractionSelect options={appealData.infractions || []} value={appealForm.infractionId} pendingIds={new Set((appealData.appeals || []).filter((a) => a.status === "pending").map((a) => String(a.infractionId)))} onChange={(id) => setAppealForm({ ...appealForm, infractionId: id })} />
+              )}
+              <label className="text-zinc-400 text-xs font-bold block mb-2">Why should this be appealed?</label>
+              <textarea value={appealForm.reason} onChange={(e) => setAppealForm({ ...appealForm, reason: e.target.value })} rows={4} placeholder="Explain the circumstances - what happened, what has changed since, and why it should be lifted..." className={`${INPUT} mb-4`} />
+              <button disabled={appealBusy || !appealForm.infractionId || appealForm.reason.trim().length < 10} onClick={submitAppeal} className="w-full bg-amber-600 hover:bg-amber-500 text-white py-3 rounded-xl font-bold transition-all disabled:opacity-40">{appealBusy ? "Submitting..." : "Submit appeal"}</button>
+              {(appealData.appeals || []).length > 0 && (
+                <div className="mt-6">
+                  <p className="text-zinc-400 text-xs font-bold uppercase tracking-widest mb-3">Your appeals</p>
+                  <div className="space-y-2">
+                    {appealData.appeals.map((a) => (
+                      <div key={a._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-3">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-white text-sm font-bold">DC-{a.caseNumber}</span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${a.status === "pending" ? "bg-amber-500/10 text-amber-400 border-amber-500/25" : a.status === "approved" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25" : "bg-rose-500/10 text-rose-400 border-rose-500/25"}`}>{a.status}</span>
+                        </div>
+                        <p className="text-zinc-400 text-xs line-clamp-2">{a.reason}</p>
+                        <p className="text-zinc-600 text-[10px] mt-1">{new Date(a.createdAt).toLocaleString()}{a.reviewReason ? ` - Reviewer note: ${a.reviewReason}` : ""}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>)}
+          </div>
+        </div>
+      )}
+      {canManage && <DsInfractionAppealsReview onReviewed={load} />}
     </div>
   );
 }
