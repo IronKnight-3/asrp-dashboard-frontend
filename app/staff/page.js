@@ -1,13 +1,23 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench, Scale } from "lucide-react";
+import { Play, Square, Pause, CalendarOff, Search, Send, Shield, Check, X, FileWarning, Server, Users, Clock, Pencil, Trash2, Info, Save, Gamepad2, RefreshCw, ExternalLink, Navigation, Skull, Lock, Gavel, MoreVertical, Target, Flag, ShieldAlert, Paperclip, BookOpen, Wrench, Scale, MapPin } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
+
+// Official ER:LC map backdrop (same as the CAD live map) + coord transform
+// for the Players In-Game live-location popup.
+const ERLC_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "/erlc-map.jpg";
+const ERLC_HALF = 2677.5;
+const playerXY = (p) => ({
+  x: Math.min(800, Math.max(0, ((Number(p.x) / ERLC_HALF) + 1) / 2 * 800)),
+  y: Math.min(500, Math.max(0, ((Number(p.z) / ERLC_HALF) + 1) / 2 * 500)),
+});
+const hasCoords = (p) => !!(p && p.x != null && p.z != null && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)));
 
 export default function StaffPage() {
   const [user, setUser] = useState(null);
@@ -24,6 +34,9 @@ export default function StaffPage() {
   const [playerSearch, setPlayerSearch] = useState("");
   const [quota, setQuota] = useState(null);
   const [playerMenu, setPlayerMenu] = useState(null);
+  const [locPlayer, setLocPlayer] = useState(null); // { name, rid } — live-location popup target
+  const [locData, setLocData] = useState(null); // { player, lastPlayer, others, at, online }
+  const [locImgOk, setLocImgOk] = useState(true);
   const [appealOpen, setAppealOpen] = useState(false);
   const [appealData, setAppealData] = useState(null);
   const [appealForm, setAppealForm] = useState({ infractionId: "", reason: "" });
@@ -186,6 +199,30 @@ export default function StaffPage() {
     // thumbnails.roblox.com sends no CORS headers, so the old browser-
     // side fetch always failed silently and rows showed letter tiles.
   }).catch(() => {});
+
+  const openLocPopup = (name, rid) => {
+    setPlayerMenu(null);
+    const seed = players.find((p) => (rid && String(p.robloxId || p.roblox_id || p.id || "") === String(rid)) || String(p.username || p.player || p.name || "").toLowerCase() === String(name || "").toLowerCase());
+    setLocData({ player: seed || null, lastPlayer: seed || null, others: players, at: Date.now(), online: true });
+    setLocPlayer({ name, rid: rid || null });
+  };
+
+  // Live-location popup sync: re-pull the in-game player list every 15s
+  // while open and re-pin the marker to the player's fresh ER:LC coords.
+  useEffect(() => {
+    if (!locPlayer) return;
+    let alive = true;
+    const unameOf = (p) => String(p.username || p.player || p.name || "").toLowerCase();
+    const load = () => apiFetch("/api/erlc/players").then((r) => r.json()).then((d) => {
+      if (!alive) return;
+      const list = Array.isArray(d.players) ? d.players : [];
+      const me = list.find((p) => locPlayer.rid && String(p.robloxId || p.roblox_id || p.id || "") === String(locPlayer.rid)) || list.find((p) => unameOf(p) === String(locPlayer.name).toLowerCase());
+      setLocData((prev) => ({ player: me || null, lastPlayer: me || prev?.lastPlayer || null, others: list, at: Date.now(), online: d.isOnline !== false }));
+    }).catch(() => {});
+    load();
+    const iv = setInterval(load, 15000);
+    return () => { alive = false; clearInterval(iv); };
+  }, [locPlayer]);
 
   const shiftAction = async (a) => {
     setLoading(true);
@@ -650,7 +687,7 @@ export default function StaffPage() {
                     const name = p.username || p.player || p.name || "Unknown";
                     const rid = p.robloxId || p.roblox_id || p.id;
                     return (
-                      <div key={`${rid || name}-${idx}`} onContextMenu={(e) => { e.preventDefault(); openPlayerMenu(e.clientX, e.clientY, name); }} className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors">
+                      <div key={`${rid || name}-${idx}`} onClick={() => openLocPopup(name, rid)} onContextMenu={(e) => { e.preventDefault(); openPlayerMenu(e.clientX, e.clientY, name); }} title="View live location" className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors cursor-pointer">
                         {p.avatarUrl ? (
                           <img src={p.avatarUrl} alt="" className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-800" />
                         ) : (
@@ -660,8 +697,11 @@ export default function StaffPage() {
                           <p className="text-white text-sm font-bold truncate">{name}</p>
                           {rid && <p className="text-zinc-500 text-[11px] font-mono truncate">Roblox ID: {rid}</p>}
                         </div>
+                        <button onClick={(e) => { e.stopPropagation(); openLocPopup(name, rid); }} title="View live location" className="shrink-0 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-sky-400 hover:text-sky-300 transition-colors cursor-pointer">
+                          <MapPin className="w-3.5 h-3.5" />
+                        </button>
                         {rid && (
-                          <a href={`https://www.roblox.com/users/${rid}/profile`} target="_blank" rel="noopener noreferrer" title="View Roblox profile" className="shrink-0 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors">
+                          <a onClick={(e) => e.stopPropagation()} href={`https://www.roblox.com/users/${rid}/profile`} target="_blank" rel="noopener noreferrer" title="View Roblox profile" className="shrink-0 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors">
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
@@ -723,6 +763,9 @@ export default function StaffPage() {
         <div className="fixed inset-0 z-[70]" onClick={() => setPlayerMenu(null)} onContextMenu={(e) => { e.preventDefault(); setPlayerMenu(null); }}>
           <div className="absolute w-56 bg-[#18181b] border border-zinc-700 rounded-2xl shadow-2xl shadow-black/60 p-1.5 animate-fade-in" style={{ left: playerMenu.x, top: playerMenu.y }} onClick={(e) => e.stopPropagation()}>
             <p className="px-3 pt-2 pb-1.5 text-[11px] font-bold text-zinc-400 truncate">{playerMenu.name}</p>
+            <button onClick={() => openLocPopup(playerMenu.name, null)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
+              <MapPin className="w-4 h-4 text-sky-400" /> Live location
+            </button>
             <button onClick={() => runPlayerAction("teleport", playerMenu.name)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
               <Navigation className="w-4 h-4 text-sky-400" /> Teleport to them
             </button>
@@ -739,6 +782,57 @@ export default function StaffPage() {
           </div>
         </div>
       )}
+
+      {/* ─── LIVE LOCATION POPUP (Players In-Game → click a player) ─── */}
+      {locPlayer && (() => {
+        const cur = locData?.player || null;
+        const shown = cur || locData?.lastPlayer || null;
+        const xy = hasCoords(shown) ? playerXY(shown) : null;
+        const place = [shown?.building, shown?.street, shown?.postal ? `Postal ${shown.postal}` : null].filter(Boolean).join(" · ");
+        return (
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[85] animate-fade-in" onClick={() => setLocPlayer(null)}>
+            <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-4 w-full max-w-3xl shadow-2xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-start justify-between gap-3 mb-2">
+                <div className="min-w-0">
+                  <h3 className="text-white font-bold text-lg flex items-center gap-2 truncate"><MapPin className="w-5 h-5 text-sky-400 shrink-0" /> {locPlayer.name}</h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    {cur ? <>Live · synced every 15s{locData?.at ? ` · last synced ${new Date(locData.at).toLocaleTimeString()}` : ""}</> : locData?.online === false ? "ER:LC server offline — no live position." : "No longer in-game — showing last known position."}
+                    {place ? <> · {place}</> : null}
+                    {shown?.team ? <> · {shown.team}</> : null}
+                    {Number(shown?.wantedStars || 0) > 0 ? <> · <span className="text-red-300 font-bold">{shown.wantedStars} wanted star{Number(shown.wantedStars) === 1 ? "" : "s"}</span></> : null}
+                  </p>
+                </div>
+                <button onClick={() => setLocPlayer(null)} className="p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white shrink-0 cursor-pointer"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="relative rounded-xl overflow-hidden border border-white/10 bg-[#0a0f14]">
+                <svg viewBox="0 0 800 500" className="w-full h-auto block">
+                  {locImgOk ? (
+                    <>
+                      <image href={ERLC_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={() => setLocImgOk(false)} />
+                      <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
+                    </>
+                  ) : (
+                    <rect x="0" y="0" width="800" height="500" fill="#0a0f14" />
+                  )}
+                  {(locData?.others || []).filter((p) => hasCoords(p) && p !== shown).map((p, i) => {
+                    const o = playerXY(p);
+                    return <circle key={i} cx={o.x} cy={o.y} r="3" fill="#e2e8f0" fillOpacity="0.35" stroke="#000" strokeOpacity="0.4" strokeWidth="0.5" />;
+                  })}
+                  {xy && (
+                    <g>
+                      <circle cx={xy.x} cy={xy.y} r="14" fill="#38bdf8" fillOpacity={cur ? 0.25 : 0.12} />
+                      <circle cx={xy.x} cy={xy.y} r="6" fill={cur ? "#38bdf8" : "#71717a"} fillOpacity="0.95" stroke="#000" strokeOpacity="0.6" strokeWidth="1.25" />
+                      <text x={xy.x} y={xy.y - 20} fontSize="13" fontWeight="bold" fill="#fff" stroke="#000" strokeWidth="3" paintOrder="stroke" textAnchor="middle">{locPlayer.name}</text>
+                    </g>
+                  )}
+                </svg>
+                {!xy && <p className="absolute inset-0 flex items-center justify-center text-zinc-400 text-sm italic">No live position available for this player right now.</p>}
+              </div>
+              <p className="text-[11px] text-zinc-500 mt-2">Other in-game players shown faint. Coordinates from the ER:LC API — the marker re-pins every 15 seconds while this popup is open.</p>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ─── QUICK PUNISH DIALOG ─── */}
       {punishTarget && (
