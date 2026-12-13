@@ -89,6 +89,7 @@ function AttendeeRow({ training, attendee, canManage, onSaved, checklistItems })
     <div className="bg-black/40 border border-white/5 rounded-xl px-3.5 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-zinc-100 font-bold text-sm flex-1 min-w-[120px]">{attendee.name || attendee.discordId}</span>
+        {attendee.quiz && <span className={`text-[10px] font-bold rounded-full border px-2 py-0.5 uppercase ${attendee.quiz.passed ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-rose-500/15 text-rose-300 border-rose-500/30"}`} title={`Quiz ${attendee.quiz.score}/${attendee.quiz.total} · ${fmtDT(attendee.quiz.at)}`}>Quiz {attendee.quiz.score}/{attendee.quiz.total} {attendee.quiz.passed ? "Passed" : "Failed"}</span>}
         {!canManage && resultChip}
         <span className="text-zinc-600 text-[11px]">signed up {fmtDT(attendee.signedUpAt)}</span>
       </div>
@@ -187,6 +188,7 @@ function PassportCard() {
 
 function TrainerQuizSummary() {
   const [attempts, setAttempts] = useState(null);
+  const [openId, setOpenId] = useState(null);
   useEffect(() => {
     (async () => {
       try {
@@ -199,19 +201,40 @@ function TrainerQuizSummary() {
   if (!attempts) return null;
   return (
     <div className="card p-5">
-      <h3 className="text-white font-extrabold text-sm mb-1">Trainer summary — recent quiz attempts</h3>
-      <p className="text-zinc-500 text-xs mb-3">Latest knowledge-quiz attempts from trainees. The quiz is only one part of a training — record each attendee&apos;s overall result on the training itself.</p>
+      <h3 className="text-white font-extrabold text-sm mb-1">Quiz results — your trainees</h3>
+      <p className="text-zinc-500 text-xs mb-3">Quiz attempts by trainees who attended YOUR trainings (management sees all). Click an attempt to see their answers. The quiz is only one part of a training — record each attendee&apos;s overall result on the training itself.</p>
       {attempts.length === 0 ? (
-        <p className="text-zinc-600 text-sm italic">No attempts yet.</p>
+        <p className="text-zinc-600 text-sm italic">No quiz attempts from your trainees yet. Open the quiz on a training and attendees will appear here after they submit.</p>
       ) : (
         <div className="space-y-1.5">
-          {attempts.slice(0, 20).map((a) => (
-            <div key={a._id} className="flex flex-wrap items-center gap-2 text-xs bg-black/40 border border-white/5 rounded-lg px-3 py-2">
-              <span className="text-zinc-100 font-semibold">{a.username || a.discordId}</span>
-              <span className={`font-bold ${a.passed ? "text-emerald-300" : "text-rose-300"}`}>{a.score}/{a.total} {a.passed ? "Passed" : "Failed"}</span>
-              <span className="text-zinc-500 ml-auto">{fmtDT(a.at)}</span>
-            </div>
-          ))}
+          {attempts.slice(0, 20).map((a) => {
+            const open = openId === a._id;
+            return (
+              <div key={a._id} className="bg-black/40 border border-white/5 rounded-lg px-3 py-2">
+                <button type="button" onClick={() => setOpenId(open ? null : a._id)} className="w-full flex flex-wrap items-center gap-2 text-xs cursor-pointer text-left">
+                  <span className="text-zinc-100 font-semibold">{a.username || a.discordId}</span>
+                  <span className={`font-bold ${a.passed ? "text-emerald-300" : "text-rose-300"}`}>{a.score}/{a.total} {a.passed ? "Passed" : "Failed"}</span>
+                  {a.trainingId && <span className="text-zinc-500">training <span className="font-mono">{a.trainingId}</span></span>}
+                  <span className="text-zinc-500 ml-auto">{fmtDT(a.at)}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} />
+                </button>
+                {open && (
+                  <div className="mt-2 space-y-2 border-t border-white/5 pt-2">
+                    {(a.answers || []).map((ans) => (
+                      <div key={ans.id} className="text-xs">
+                        <p className="flex items-start gap-1.5 text-zinc-200 font-semibold">
+                          {ans.correct ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-px" /> : <X className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-px" />}
+                          <span>{ans.prompt}</span>
+                        </p>
+                        <p className="text-zinc-500 ml-5 mt-0.5">You said: “{ans.yourAnswer || "—"}”</p>
+                        {!ans.correct && ans.answerLabel && <p className="text-zinc-400 ml-5 mt-0.5">Correct: <span className="text-zinc-200">{ans.answerLabel}</span></p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
