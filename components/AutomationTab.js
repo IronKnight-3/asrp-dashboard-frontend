@@ -19,6 +19,9 @@ const TRIGGERS = [
   { value: "member.verified", label: "Member verified (Roblox linked)", params: [], vars: ["actorId", "robloxId", "verifiedAt"] },
   { value: "session.started", label: "Shift session started", params: [], vars: ["actorId", "startedAt"] },
   { value: "erlc.playersAbove", label: "ER:LC player count reaches", params: [{ key: "count", label: "Player count at least", type: "number", def: 30 }], vars: ["players", "maxPlayers", "threshold"] },
+  { value: "court.caseFiled", label: "Court case filed", params: [], vars: ["caseNumber", "defendantName", "division", "charges", "hearingAt", "judgeName", "lawyerName"] },
+  { value: "court.hearingSoon", label: "Court hearing coming up", params: [{ key: "hours", label: "Hearing within (hours)", type: "number", def: 24 }], vars: ["caseNumber", "defendantName", "hearingAt", "judgeName", "lawyerName", "charges"] },
+  { value: "court.verdict", label: "Court verdict recorded", params: [], vars: ["caseNumber", "defendantName", "outcome", "sentenceMinutes", "fineAmount", "licensePoints"] },
 ];
 const TRIGGER_MAP = Object.fromEntries(TRIGGERS.map((t) => [t.value, t]));
 const NO_ACTOR_TRIGGERS = ["watchdog.alert", "erlc.playersAbove"];

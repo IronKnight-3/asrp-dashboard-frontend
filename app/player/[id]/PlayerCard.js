@@ -56,7 +56,7 @@ export default function PlayerCard({ profile: p, id }) {
           </div>
         )}
 
-        <Section icon={CreditCard} title="Licenses" empty="No licenses on record.">
+        <Section icon={CreditCard} title="Licenses" empty={(p.licenses || []).length === 0 ? "No licenses on record." : undefined}>
           <div className="space-y-1.5">
             {(p.licenses || []).map((l, i) => (
               <div key={i} className="flex items-center justify-between gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-sm">
@@ -67,10 +67,13 @@ export default function PlayerCard({ profile: p, id }) {
                 </span>
               </div>
             ))}
+            {p.licensePoints > 0 && (
+              <p className="text-xs text-rose-300 font-semibold px-1 pt-1">{p.licensePoints} license demerit point{p.licensePoints === 1 ? "" : "s"} on record</p>
+            )}
           </div>
         </Section>
 
-        <Section icon={Car} title="Vehicles" empty="No vehicles currently registered in the city.">
+        <Section icon={Car} title="Vehicles" empty={(p.vehicles || []).length === 0 ? "No vehicles currently registered in the city." : undefined}>
           <div className="space-y-1.5">
             {(p.vehicles || []).map((v, i) => (
               <div key={i} className="flex items-center justify-between gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-sm">
@@ -84,7 +87,7 @@ export default function PlayerCard({ profile: p, id }) {
           </div>
         </Section>
 
-        <Section icon={Building2} title="Businesses" empty="No owned businesses.">
+        <Section icon={Building2} title="Businesses" empty={(p.businesses || []).length === 0 ? "No owned businesses." : undefined}>
           <div className="space-y-1.5">
             {(p.businesses || []).map((b, i) => (
               <div key={i} className="flex items-center justify-between gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-sm">
@@ -95,7 +98,7 @@ export default function PlayerCard({ profile: p, id }) {
           </div>
         </Section>
 
-        <Section icon={Gavel} title="Court record" empty="No court record on file.">
+        <Section icon={Gavel} title="Court record" empty={!(p.sentences || []).length && !(p.courtCases || []).length ? "No court record on file." : undefined}>
           <div className="space-y-1.5">
             {(p.sentences || []).map((s, i) => (
               <div key={i} className="flex items-center justify-between gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-sm">
@@ -104,6 +107,20 @@ export default function PlayerCard({ profile: p, id }) {
                   <span className="text-zinc-500 text-xs">{s.subjectName} · {s.durationMin != null ? `${s.durationMin} min` : ""} · {fmtDate(s.at)}</span>
                 </span>
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-md border bg-white/5 text-zinc-300 border-white/10 shrink-0">{s.status}</span>
+              </div>
+            ))}
+            {(p.courtCases || []).map((c, i) => (
+              <div key={`case-${i}`} className="flex items-center justify-between gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <span className="font-bold block truncate">{c.caseNumber ? `Case ${c.caseNumber} · ` : ""}{(c.charges || []).join(", ") || "Court case"}</span>
+                  <span className="text-zinc-500 text-xs">
+                    {c.status === "decided"
+                      ? `${c.outcome === "guilty" ? "Guilty" : c.outcome === "not_guilty" ? "Not guilty" : "Dismissed"}${c.sentenceMinutes ? ` · ${c.sentenceMinutes} min jail` : ""}${c.fineAmount ? ` · $${Number(c.fineAmount).toLocaleString()} fine` : ""}`
+                      : c.hearingAt ? `Hearing ${new Date(c.hearingAt).toLocaleString()}` : "Awaiting hearing"}
+                    {` · ${fmtDate(c.at)}`}
+                  </span>
+                </span>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${c.status === "decided" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-violet-500/15 text-violet-300 border-violet-500/30"}`}>{c.status === "decided" ? "Decided" : "Open"}</span>
               </div>
             ))}
           </div>

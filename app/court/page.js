@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Gavel, Check, X, RefreshCw, Scale } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import CourtCases from "@/components/CourtCases";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
 const CHARGES = ["Failure to appear", "Evading arrest", "Resisting arrest", "Assault on an officer", "Felony speeding", "Reckless driving", "DUI", "Criminal mischief", "Disorderly conduct", "Other"];
@@ -173,6 +174,8 @@ export default function CourtPage() {
           </div>
         ))}
       </div>
+
+      <CourtCases division={division} />
     </div>
   );
 }
