@@ -1511,7 +1511,7 @@ export default function CadPage() {
             </div>
           ))}
           {jailList.recent.length > 0 && (
-            <p className="text-zinc-600 text-[11px]">Recently released: {jailList.recent.slice(0, 5).map((s) => `${s.subjectName} (${s.releaseReason || "completed"})`).join(" · ")}</p>
+            <p className="text-zinc-600 text-[11px]">Recently released: {jailList.recent.slice(0, 5).map((s) => `${s.subjectName} (${s.releaseReason || "completed"}${s.releasedByName ? ` by ${s.releasedByName}` : ""})`).join(" · ")}</p>
           )}
         </div>
       )}
