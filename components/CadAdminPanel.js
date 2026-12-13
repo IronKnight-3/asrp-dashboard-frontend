@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign } from "lucide-react";
+import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign, Clock, Flag } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -41,6 +41,10 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   const [bcLevelInput, setBcLevelInput] = useState("");
   const [bcChannelInput, setBcChannelInput] = useState("");
   const [busy, setBusy] = useState("");
+  const [shiftForm, setShiftForm] = useState({ minShiftMinutes: "30", weeklyMinMinutes: "120" });
+  useEffect(() => {
+    if (state?.shiftSettings) setShiftForm({ minShiftMinutes: String(state.shiftSettings.minShiftMinutes ?? 30), weeklyMinMinutes: String(state.shiftSettings.weeklyMinMinutes ?? 120) });
+  }, [state?.shiftSettings]);
 
   useEffect(() => {
     const v = state?.bodycamMinLevels?.[tab];
@@ -183,6 +187,38 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
       setMoneyForm({ discordId: "", robloxName: "", amount: "", reason: "" });
     } catch (e) { notify(e.message || "Could not add money.", "error"); }
     finally { setBusy(""); }
+  }
+
+  async function saveShiftSettings() {
+    const minShiftMinutes = Math.round(Number(shiftForm.minShiftMinutes));
+    const weeklyMinMinutes = Math.round(Number(shiftForm.weeklyMinMinutes));
+    if (!Number.isInteger(minShiftMinutes) || minShiftMinutes < 0 || minShiftMinutes > 1440) return notify("Enter a minimum shift time between 0 and 1440 minutes.", "error");
+    if (!Number.isInteger(weeklyMinMinutes) || weeklyMinMinutes < 0 || weeklyMinMinutes > 10080) return notify("Enter a weekly expectation between 0 and 10080 minutes.", "error");
+    setBusy("shift-settings");
+    try {
+      const d = await j("/api/cad/admin/shift-settings", { method: "POST", body: JSON.stringify({ minShiftMinutes, weeklyMinMinutes }) });
+      if (d.error) return notify(d.error, "error");
+      notify("CAD shift expectations saved.");
+      loadState();
+    } finally { setBusy(""); }
+  }
+  async function forceEndShift(unit) {
+    const mins = Math.floor(Number(unit.sinceMinutes) || 0);
+    const ok = await confirmAction({
+      title: "Force-end this CAD shift?",
+      message: `${unit.callsign || unit.name} (${unit.username || unit.discordId}) has been on duty ${Math.floor(mins / 60)}h ${mins % 60}m. Force-ending takes them off duty now and records the shift under your name.`,
+      confirmText: "Force end shift",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(`shift-force-${unit.characterId}`);
+    try {
+      const d = await j("/api/cad/admin/force-end-shift", { method: "POST", body: JSON.stringify({ characterId: unit.characterId }) });
+      if (d.error) return notify(d.error, "error");
+      const spanMins = Math.floor((Number(d.span?.durationMs) || 0) / 60000);
+      notify(`Shift ended (${Math.floor(spanMins / 60)}h ${spanMins % 60}m${d.span?.counted ? ", counted" : ", below the minimum - not counted"}).`);
+      loadState();
+    } finally { setBusy(""); }
   }
 
   const loadCharacters = useCallback(async () => {
@@ -388,6 +424,65 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
                 <span className="text-zinc-500">{t.at ? new Date(t.at).toLocaleString() : ""}</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* CAD shifts: force-end, minimum shift time, weekly expectations (Department Administration only) */}
+      {(state.isDeptAdmin || state.isMgmt || (state.headOf || []).length > 0) && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <h2 className="font-semibold text-white flex items-center gap-2"><Clock className="w-4 h-4 text-rose-400" /> CAD Shifts &amp; Expectations</h2>
+          <p className="text-xs text-zinc-500 mt-1">Mirrors staff quota: duty spans shorter than the minimum shift time do not count toward the weekly expectation. CAD admins (management / Department Administration) can force-end a stuck shift below, and admins plus department heads can edit the expectations. Members under this week&apos;s expectation are flagged (staff quota exemptions and approved LOA are honored).</p>
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="text-xs text-zinc-400 font-medium">Minimum shift time (minutes)
+              <input value={shiftForm.minShiftMinutes} onChange={(e) => setShiftForm({ ...shiftForm, minShiftMinutes: e.target.value.replace(/[^\d]/g, "").slice(0, 4) })} inputMode="numeric" className={`${inpCls} w-28 block mt-1`} />
+            </label>
+            <label className="text-xs text-zinc-400 font-medium">Weekly expectation (minutes)
+              <input value={shiftForm.weeklyMinMinutes} onChange={(e) => setShiftForm({ ...shiftForm, weeklyMinMinutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) })} inputMode="numeric" className={`${inpCls} w-32 block mt-1`} />
+            </label>
+            <button disabled={busy === "shift-settings"} onClick={saveShiftSettings} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">{busy === "shift-settings" ? "Saving..." : "Save expectations"}</button>
+          </div>
+
+          <h3 className="text-sm font-semibold text-zinc-200 mt-5">On duty now ({(state.onDutyNow || []).length})</h3>
+          {(state.onDutyNow || []).length === 0 ? (
+            <p className="text-sm text-zinc-500 mt-1">Nobody is on duty in CAD right now.</p>
+          ) : (
+            <div className="mt-2 space-y-1.5">
+              {(state.onDutyNow || []).map((u) => (
+                <div key={u.characterId} className="flex flex-wrap items-center gap-2 rounded-lg bg-zinc-950/60 border border-zinc-800 px-3 py-1.5 text-sm">
+                  <span className="text-zinc-100 font-medium">{u.callsign || u.name} <span className="text-zinc-500">({u.username || u.discordId})</span></span>
+                  <span className="text-[11px] font-semibold rounded-full border border-zinc-700 bg-zinc-800/70 text-zinc-300 px-2 py-0.5">{DIV_LABELS[u.division] || u.division}</span>
+                  <span className="text-zinc-400 text-xs">On duty {Math.floor((Number(u.sinceMinutes) || 0) / 60)}h {(Number(u.sinceMinutes) || 0) % 60}m</span>
+                  {(state.isDeptAdmin || state.isMgmt) && <button disabled={busy === `shift-force-${u.characterId}`} onClick={() => forceEndShift(u)} className="ml-auto rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 disabled:opacity-50">Force end shift</button>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <h3 className="text-sm font-semibold text-zinc-200 mt-5 flex items-center gap-1.5"><Flag className="w-3.5 h-3.5 text-amber-400" /> This week&apos;s expectations ({(state.shiftExpectations || []).filter((x) => x.flagged).length} flagged)</h3>
+          <div className="mt-2 space-y-1.5 max-h-96 overflow-y-auto pr-1">
+            {(state.shiftExpectations || []).length === 0 ? (
+              <p className="text-sm text-zinc-500">No department characters yet.</p>
+            ) : (state.shiftExpectations || []).map((x) => {
+              const target = Math.max(1, Number(x.targetMinutes) || 0);
+              const pct = Math.min(100, Math.round(((Number(x.countedMinutes) || 0) / target) * 100));
+              return (
+                <div key={x.discordId} className={`rounded-lg border px-3 py-2 text-sm ${x.flagged ? "border-amber-500/40 bg-amber-500/10" : "border-zinc-800 bg-zinc-950/60"}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-zinc-100 font-medium">{x.username || x.discordId}</span>
+                    <span className="text-zinc-500 text-xs">{(x.divisions || []).map((d) => DIV_LABELS[d] || d).join(" · ")}</span>
+                    {x.exempt && <span className="text-[10px] font-bold uppercase rounded border border-zinc-600 bg-zinc-800 text-zinc-300 px-1.5 py-0.5">Quota exempt</span>}
+                    {x.onLoa && <span className="text-[10px] font-bold uppercase rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 px-1.5 py-0.5">On LOA</span>}
+                    {x.flagged && <span className="text-[10px] font-bold uppercase rounded border border-amber-500/50 bg-amber-500/20 text-amber-300 px-1.5 py-0.5">Below expectation</span>}
+                    <span className="ml-auto text-xs text-zinc-300">{Math.floor((Number(x.countedMinutes) || 0) / 60)}h {(Number(x.countedMinutes) || 0) % 60}m / {Math.floor(target / 60)}h {target % 60}m</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                    <div className={`h-full rounded-full ${x.flagged ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-1">{x.totalShifts} shift{x.totalShifts === 1 ? "" : "s"} this week{x.shortShifts > 0 ? ` · ${x.shortShifts} below the minimum (not counted)` : ""}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
