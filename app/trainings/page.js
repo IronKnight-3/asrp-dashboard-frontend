@@ -335,15 +335,17 @@ export default function TrainingsPage() {
   }
 
   async function patchTraining(t, action) {
-    const verb = action === "cancel" ? "cancel" : action === "publish" ? "publish" : "complete";
+    const verb = action === "cancel" ? "cancel" : action === "publish" ? "publish" : action === "quiz-open" ? "open the quiz on" : action === "quiz-close" ? "close the quiz on" : "complete";
     if (action === "cancel" && !(await confirmAction(`Cancel this training announcement? Trainees who signed up will see it as cancelled.`, { confirmLabel: "Yes, cancel it" }))) return;
     if (action === "publish" && !(await confirmAction(`Make this training visible to trainees?\n\nIt posts to the training notices channel (ER:LC needs at least ${data?.trainingSettings?.minPlayers ?? 30} players) and trainees can reserve spots.`, { confirmLabel: "Make visible" }))) return;
+    if (action === "quiz-open" && !(await confirmAction(`Open the training quiz for this training?\n\nOnly trainees attending THIS training will then be able to see and take the quiz (Training Quiz tab).`, { confirmLabel: "Open quiz" }))) return;
+    if (action === "quiz-close" && !(await confirmAction(`Close the quiz for this training?\n\nAttendees will no longer be able to access it.`, { confirmLabel: "Close quiz" }))) return;
     setBusyId(t._id);
     try {
       const r = await apiFetch(`/api/trainings/${t._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { notify(d.error || `Could not ${verb} the training.`, "error"); return; }
-      notify(action === "cancel" ? "Training cancelled." : action === "publish" ? "Training is now visible to trainees and posted to the training notices channel." : "Training completed.");
+      notify(action === "cancel" ? "Training cancelled." : action === "publish" ? "Training is now visible to trainees and posted to the training notices channel." : action === "quiz-open" ? "Quiz opened — attendees of this training can now take it from the Training Quiz tab." : action === "quiz-close" ? "Quiz closed for this training's attendees." : "Training completed.");
       await load();
     } catch { notify(`Could not ${verb} the training.`, "error"); }
     finally { setBusyId(null); }
@@ -383,7 +385,11 @@ export default function TrainingsPage() {
   const myResults = trainings.filter((t) => t.mine && (t.attendees || []).some((a) => a.result)).sort((a, b) => new Date(b.startAt) - new Date(a.startAt));
   const canManageConsole = !!viewer.isTrainer && !previewAsTrainee;
   const effectiveTrainee = previewAsTrainee || (!!viewer.isTrainee && !viewer.isTrainer);
-  const showFeed = view === "feed" || (!canManageConsole && view !== "quiz" && view !== "handbook");
+  // The quiz tab only appears for a trainee once a trainer has opened
+  // the quiz on a training they attend (Manage Trainings button).
+  const quizForMe = trainings.some((t) => t.quizOpen && t.mine && t.status !== "cancelled");
+  const canSeeQuiz = effectiveTrainee ? quizForMe : true;
+  const showFeed = view === "feed" || (view === "quiz" && !canSeeQuiz) || (!canManageConsole && view !== "quiz" && view !== "handbook");
   const notices = upcoming.filter((t) => t.visibleToTrainees !== false);
   const completed = past.filter((t) => t.status === "completed");
 
@@ -418,6 +424,9 @@ export default function TrainingsPage() {
             )}
             {t.canManage && t.status === "announced" && <>
               {t.visibleToTrainees === false && <button onClick={() => patchTraining(t, "publish")} disabled={busyId === t._id} className={`${BTN_PRIMARY} px-3.5 py-1.5 text-xs`}><Eye className="w-3.5 h-3.5" /> Make visible to trainees</button>}
+              {t.quizOpen
+                ? <><span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-2.5 py-1.5">Quiz open to {(t.attendees || []).length} attendee{(t.attendees || []).length === 1 ? "" : "s"}</span><button onClick={() => patchTraining(t, "quiz-close")} disabled={busyId === t._id} className={`${BTN_GHOST} px-3.5 py-1.5 text-xs`}><Lock className="w-3.5 h-3.5" /> Close quiz</button></>
+                : <button onClick={() => patchTraining(t, "quiz-open")} disabled={busyId === t._id} className={`${BTN_GHOST} px-3.5 py-1.5 text-xs`}><ClipboardList className="w-3.5 h-3.5" /> Open quiz to attendees</button>}
               <button onClick={() => patchTraining(t, "complete")} disabled={busyId === t._id} className={`${BTN_GREEN} px-3.5 py-1.5 text-xs`}><Check className="w-3.5 h-3.5" /> Complete training</button>
               <button onClick={() => patchTraining(t, "cancel")} disabled={busyId === t._id} className={`${BTN_GHOST} px-3.5 py-1.5 text-xs !text-rose-300 !border-rose-500/40`}><X className="w-3.5 h-3.5" /> Cancel</button>
             </>}
@@ -447,12 +456,12 @@ export default function TrainingsPage() {
       <div className="flex gap-2 flex-wrap">
         <button onClick={() => selectView("feed")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showFeed ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><Megaphone className="w-3.5 h-3.5" /> Trainings</button>
         {canManageConsole && <button onClick={() => selectView("manage")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "manage" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Manage Trainings</button>}
-        <button onClick={() => selectView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>
+        {canSeeQuiz && <button onClick={() => selectView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>}
         {canSeeHandbook && <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>}
       </div>
       {showHandbook && canSeeHandbook ? (
         <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by the Training Team only. Trainees do not see this handbook." />
-      ) : showQuiz ? (
+      ) : showQuiz && canSeeQuiz ? (
         <TrainingQuiz />
       ) : showFeed ? (<>
       {effectiveTrainee && <PassportCard />}

@@ -10,10 +10,11 @@ const BTN_PRIMARY = "inline-flex items-center justify-center gap-2 font-bold rou
 const BTN_GHOST = "inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 px-4 py-2.5 text-sm";
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
 
-// The knowledge quiz is ONE PART of a hosted training: it lives in its
-// own tab on /trainings, is only available while a training is being
-// hosted (published + announced), and passing it awards NO role — the
-// trainer records each attendee's overall result on the training.
+// The knowledge quiz is ONE PART of a training: it lives in its own
+// tab on /trainings and only opens for a trainee once the trainer
+// clicks "Open quiz to attendees" on that trainee's training in
+// Manage Trainings. Passing it awards NO role — the trainer records
+// each attendee's overall result on the training.
 export default function TrainingQuiz() {
   const [questions, setQuestions] = useState(null);
   const [passScore, setPassScore] = useState(null);
@@ -86,8 +87,8 @@ export default function TrainingQuiz() {
         <div className="rounded-xl border border-white/10 bg-black/40 px-4 py-3 flex items-center gap-3">
           <Lock size={18} className="text-zinc-400 shrink-0" />
           <div>
-            <p className="text-zinc-200 font-bold text-sm">Quiz locked — no training being hosted right now</p>
-            <p className="text-zinc-500 text-xs mt-0.5">The quiz unlocks while a training is being hosted. When a trainer publishes a training, it will appear here.</p>
+            <p className="text-zinc-200 font-bold text-sm">Quiz locked — your trainer has not opened it for your training yet</p>
+            <p className="text-zinc-500 text-xs mt-0.5">The quiz opens only when your trainer clicks “Open quiz to attendees” on your training in Manage Trainings — and only trainees attending that training get access.</p>
           </div>
         </div>
       )}
