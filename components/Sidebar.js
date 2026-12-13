@@ -236,7 +236,17 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   // flagged item (Department Administration) additionally requires its
   // flag, so nothing leaks to plain members.
   const MEMBER_ALLOWED = new Set(["Play", "CAD", "Department Administration", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways", "Changelog"]);
-  const itemVisible = (t) => (role === "member" ? MEMBER_ALLOWED.has(t.name) && (!t.flag || t.flag(user)) : (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user)));
+  const itemVisible = (t) => {
+    if (role === "member" || role === "trainee") {
+      // Members see only the allowlist. Trainees (real: member role +
+      // canAccessTrainings from the Discord Trainee role; preview:
+      // the "trainee" pseudo-tier) additionally see Trainings — quizzes
+      // and trainings they can join.
+      const trainingsOk = role === "trainee" || !!user?.canAccessTrainings;
+      return (MEMBER_ALLOWED.has(t.name) || (t.name === "Trainings" && trainingsOk)) && (!t.flag || t.flag(user));
+    }
+    return (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user));
+  };
   const childActive = (c) => {
     const idx = c.href.indexOf("#");
     const base = idx >= 0 ? c.href.slice(0, idx) : c.href;
@@ -395,7 +405,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
             )}
           </div>
           )}
-          {role !== "member" && (
+          {role !== "member" && role !== "trainee" && (
           <Link
             href="/settings"
             title="Personal settings"

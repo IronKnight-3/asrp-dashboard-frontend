@@ -187,6 +187,7 @@ function RolePreviewTab() {
   useEffect(() => { try { setCurrent(sessionStorage.getItem("aksrp-role-preview")); } catch {} }, []);
   const TIERS = [
     { role: "member", sees: "Play, CAD, Suggestions, Appeals, Report Player only" },
+    { role: "trainee", sees: "Everything members see + Trainings (quizzes & active trainings they can join)" },
     { role: "moderation", sees: "Staff Panel, My Staff, Leaderboards + member items" },
     { role: "internal_affairs", sees: "Staff-tier items (same sidebar as Moderation)" },
     { role: "administration", sees: "Staff items + Discord Staff page + Administration" },
@@ -196,7 +197,7 @@ function RolePreviewTab() {
   const start = (r) => {
     try { sessionStorage.setItem("aksrp-role-preview", r); } catch {}
     notify(`Previewing the site as ${ROLE_LABELS[r] || r}…`, "success");
-    window.location.href = r === "member" ? "/play" : "/";
+    window.location.href = r === "member" ? "/play" : r === "trainee" ? "/trainings" : "/";
   };
   const stop = () => { try { sessionStorage.removeItem("aksrp-role-preview"); } catch {} window.location.reload(); };
   return (
