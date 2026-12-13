@@ -2229,7 +2229,8 @@ const TICKET_TYPE_LABELS = {
 function ChangelogAdminTab() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ title: "", body: "", tag: "update", pinned: false, published: true });
+  const [form, setForm] = useState({ title: "", body: "", tag: "update", audience: "public", pinned: false, published: true });
+  const [audFilter, setAudFilter] = useState("all");
   const [saving, setSaving] = useState(false);
   const load = () => { setLoading(true); apiFetch("/api/admin/changelog").then((r) => r.json()).then((d) => { if (!d.error) setEntries(d.entries || []); }).catch(() => {}).finally(() => setLoading(false)); };
   useEffect(load, []);
@@ -2238,23 +2239,28 @@ function ChangelogAdminTab() {
     try {
       const r = await apiFetch("/api/admin/changelog", { method: "POST", body: JSON.stringify(form) });
       const d = await r.json();
-      if (d.entry) { notify(form.published ? "Changelog entry saved — the bot will post it to the Discord changelog channel shortly." : "Changelog entry saved as a draft."); setForm({ title: "", body: "", tag: "update", pinned: false, published: true }); load(); }
+      if (d.entry) { notify(form.published ? (form.audience === "staff" ? "Staff changelog entry saved — the bot will post it to the staff changelog channel shortly." : "Changelog entry saved — the bot will post it to the Discord changelog channel shortly.") : "Changelog entry saved as a draft."); setForm({ title: "", body: "", tag: "update", audience: "public", pinned: false, published: true }); load(); }
       else notify(d.error || "Could not save the entry.", "error");
     } catch (err) { notify(err.message, "error"); }
     setSaving(false);
   };
-  const patch = async (id, fields) => { try { const r = await apiFetch(`/api/admin/changelog/${id}`, { method: "PATCH", body: JSON.stringify(fields) }); const d = await r.json(); if (d.entry) { if (fields.published === true) notify("Published — the bot will post it to the Discord changelog channel shortly."); load(); } else notify(d.error || "Update failed.", "error"); } catch (e) { notify(e.message, "error"); } };
-  const remove = async (id) => { if (!(await confirmAction({ title: "Delete this changelog entry?", message: "It will be removed from the public changelog page permanently.", confirmText: "Delete entry", danger: true }))) return; try { await apiFetch(`/api/admin/changelog/${id}`, { method: "DELETE" }); load(); } catch (e) { notify(e.message, "error"); } };
+  const patch = async (id, fields) => { try { const r = await apiFetch(`/api/admin/changelog/${id}`, { method: "PATCH", body: JSON.stringify(fields) }); const d = await r.json(); if (d.entry) { if (fields.published === true) notify(d.entry.audience === "staff" ? "Published — the bot will post it to the staff changelog channel shortly." : "Published — the bot will post it to the Discord changelog channel shortly."); load(); } else notify(d.error || "Update failed.", "error"); } catch (e) { notify(e.message, "error"); } };
+  const remove = async (id) => { if (!(await confirmAction({ title: "Delete this changelog entry?", message: "It will be removed from the web changelog permanently.", confirmText: "Delete entry", danger: true }))) return; try { await apiFetch(`/api/admin/changelog/${id}`, { method: "DELETE" }); load(); } catch (e) { notify(e.message, "error"); } };
+  const isStaff = (en) => en.audience === "staff";
+  const visibleEntries = entries.filter((en) => audFilter === "all" || (audFilter === "staff" ? isStaff(en) : !isStaff(en)));
   return (
     <div className="space-y-4">
       <div className="card p-5">
-        <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><ScrollText className="w-5 h-5 text-rose-400" /> Public Changelog</h3>
-        <p className="text-zinc-500 text-xs mb-4">Entries appear on the public <span className="font-mono text-zinc-300">/changelog</span> page (no login needed). Unpublished entries stay hidden. Published entries are also posted by the bot to the Discord changelog channel shortly after publishing, and later web edits update that Discord post.</p>
+        <h3 className="text-white font-extrabold flex items-center gap-2 mb-1"><ScrollText className="w-5 h-5 text-rose-400" /> Changelog</h3>
+        <p className="text-zinc-500 text-xs mb-4"><b className="text-zinc-300">Public</b> entries appear on the public <span className="font-mono text-zinc-300">/changelog</span> page (no login needed) and are posted by the bot to the Discord changelog channel. <b className="text-zinc-300">Staff</b> entries never appear publicly — the bot posts them to the staff changelog Discord channel instead. Unpublished entries stay hidden; later web edits update the Discord post.</p>
         <form onSubmit={create} className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_170px_190px] gap-3">
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Entry title — e.g. New MDT tablet in CAD" className={INPUT} required />
             <select value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} className={INPUT}>
               <option value="update">Update</option><option value="event">Event</option><option value="fix">Fix</option><option value="announcement">Announcement</option>
+            </select>
+            <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className={INPUT}>
+              <option value="public">Public changelog</option><option value="staff">Staff changelog (internal)</option>
             </select>
           </div>
           <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"What changed? Discord markdown works here: **bold**, *italic*, > quote, - lists, `code`, ||spoiler||, <:emoji:id>."} className={`${INPUT} min-h-[110px] font-mono text-[13px]`} required />
@@ -2272,13 +2278,18 @@ function ChangelogAdminTab() {
         </form>
       </div>
       <div className="card p-5">
-        <h4 className="text-white font-bold text-sm mb-3">Entries ({entries.length})</h4>
-        {loading && entries.length === 0 ? <p className="text-zinc-500 text-sm italic">Loading…</p> : entries.length === 0 ? <p className="text-zinc-500 text-sm italic">No entries yet.</p> : (
+        <div className="flex items-center gap-2 flex-wrap mb-3">
+          <h4 className="text-white font-bold text-sm mr-1">Entries ({entries.length})</h4>
+          {[["all", "All"], ["public", "Public"], ["staff", "Staff"]].map(([v, label]) => (
+            <button key={v} type="button" onClick={() => setAudFilter(v)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${audFilter === v ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"}`}>{label}</button>
+          ))}
+        </div>
+        {loading && entries.length === 0 ? <p className="text-zinc-500 text-sm italic">Loading…</p> : visibleEntries.length === 0 ? <p className="text-zinc-500 text-sm italic">No entries{entries.length ? " in this filter" : " yet"}.</p> : (
           <div className="space-y-2">
-            {entries.map((en) => (
+            {visibleEntries.map((en) => (
               <div key={en._id} className="flex items-start justify-between gap-3 bg-black/40 border border-white/5 rounded-xl px-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm text-zinc-100 font-bold truncate">{en.title} <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">{en.tag || "update"}</span>{en.pinned && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Pinned</span>}{!en.published && <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">Draft</span>}{en.discordRelayedAt && <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 border border-emerald-500/30 bg-emerald-500/10 rounded px-1.5 py-0.5 ml-1">Discord posted</span>}{en.discordRelayError && !en.discordRelayedAt && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Discord failed</span>}</p>
+                  <p className="text-sm text-zinc-100 font-bold truncate">{en.title} <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">{en.tag || "update"}</span>{isStaff(en) && <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300 border border-sky-500/30 bg-sky-500/10 rounded px-1.5 py-0.5 ml-1">Staff</span>}{en.pinned && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Pinned</span>}{!en.published && <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400 border border-white/10 bg-white/5 rounded px-1.5 py-0.5 ml-1">Draft</span>}{en.discordRelayedAt && <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 border border-emerald-500/30 bg-emerald-500/10 rounded px-1.5 py-0.5 ml-1">Discord posted</span>}{en.discordRelayError && !en.discordRelayedAt && <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded px-1.5 py-0.5 ml-1">Discord failed</span>}</p>
                   <p className="text-xs text-zinc-500 truncate mt-0.5">{String(en.body || "").slice(0, 140)} · {fmtDate(en.createdAt)}</p>
                 </div>
                 <div className="flex gap-1.5 shrink-0">
