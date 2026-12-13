@@ -348,7 +348,7 @@ export default function CadPage() {
     j("/api/cad/expungements").then((d) => setJudgeExpungements(d && !d.error ? (d.requests || []) : [])).catch(() => {});
   };
   const [jailList, setJailList] = useState({ serving: [], recent: [] });
-  const [jailForm, setJailForm] = useState({ subject: "", charge: "", minutes: "30" });
+  const [jailForm, setJailForm] = useState({ subject: "", charge: "", minutes: "10" });
   const [fineAmt, setFineAmt] = useState("");
   const [fineReason, setFineReason] = useState("");
   const [arrestCharge, setArrestCharge] = useState("");
@@ -550,10 +550,11 @@ export default function CadPage() {
   }
   async function arrestToJail() {
     if (!jailForm.subject.trim()) return notify("Enter the subject's name.");
-    const d = await j("/api/cad/jail", { method: "POST", body: JSON.stringify({ subjectName: jailForm.subject.trim(), charge: jailForm.charge.trim(), durationMin: Number(jailForm.minutes || 30) }) });
+    const mins = Math.max(1, Math.min(12, Number(jailForm.minutes || 10))); // hard cap: max 12 minutes served
+    const d = await j("/api/cad/jail", { method: "POST", body: JSON.stringify({ subjectName: jailForm.subject.trim(), charge: jailForm.charge.trim(), durationMin: mins }) });
     if (d.error) return notify(d.error);
-    notify(`${jailForm.subject.trim()} jailed for ${jailForm.minutes || 30} minute(s).`);
-    setJailForm({ subject: "", charge: "", minutes: "30" });
+    notify(`${jailForm.subject.trim()} jailed for ${d.sentence?.durationMin || mins} minute(s)${d.jailQueued ? ` — in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : " — in-game jail NOT queued (no Roblox username on file)"}.`);
+    setJailForm({ subject: "", charge: "", minutes: "10" });
     loadJail();
   }
   async function releaseSentence(s) {
@@ -587,7 +588,7 @@ export default function CadPage() {
     try {
       const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
       if (d.error) return notify(d.error);
-      notify(`Arrest logged — ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${minutes > 0 && !d.jailQueued ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` · ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` · bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
+      notify(`Arrest logged — ${subjectName}: ${charge}${minutes > 0 ? ` (${d.sentence?.durationMin || minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${minutes > 0 && !d.jailQueued ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` · ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` · bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
       setArrestCharge(""); setArrestMins("");
       runCheck();
     } finally { setArresting(false); }
@@ -1492,11 +1493,11 @@ export default function CadPage() {
       {/* Jail (LEO board) */}
       {tab === "le" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
-          <h2 className="text-white font-extrabold flex items-center gap-2"><Shield className="w-4 h-4 text-rose-400" /> Jail — in custody</h2>
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Shield className="w-4 h-4 text-rose-400" /> Jail — in custody · max 12 min</h2>
           <div className="flex flex-wrap gap-2">
             <input value={jailForm.subject} onChange={(e) => setJailForm({ ...jailForm, subject: e.target.value })} placeholder="Subject name" className={`${INPUT} max-w-[200px]`} />
             <input value={jailForm.charge} onChange={(e) => setJailForm({ ...jailForm, charge: e.target.value })} placeholder="Charge" className={`${INPUT} max-w-[200px]`} />
-            <input value={jailForm.minutes} onChange={(e) => setJailForm({ ...jailForm, minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) })} inputMode="numeric" placeholder="Minutes" className={`${INPUT} max-w-[100px]`} />
+            <input value={jailForm.minutes} onChange={(e) => setJailForm({ ...jailForm, minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) })} inputMode="numeric" placeholder="Min (max 12)" className={`${INPUT} max-w-[100px]`} />
             <button onClick={arrestToJail} className="px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Arrest &amp; jail</button>
           </div>
           {jailList.serving.length === 0 ? (

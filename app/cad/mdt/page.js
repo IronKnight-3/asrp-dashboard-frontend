@@ -267,7 +267,7 @@ export default function MdtPage() {
     try {
       const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
       if (d.error) return notify(d.error, "error");
-      notify(`Arrest logged \u2014 ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${minutes > 0 && !d.jailQueued ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` \u00b7 ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` \u00b7 bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
+      notify(`Arrest logged \u2014 ${subjectName}: ${charge}${minutes > 0 ? ` (${d.sentence?.durationMin || minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${minutes > 0 && !d.jailQueued ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` \u00b7 ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` \u00b7 bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
       setArrestCharge(""); setArrestMins("");
       runCheck(subjectName);
     } finally { setArresting(false); }
