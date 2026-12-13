@@ -55,6 +55,87 @@ const fmtDur = (mins) => {
 // Training hosting requirements — read by both the bot's /training
 // announce and the dashboard publish button + quiz grading. Defaults:
 // 30 players in ER:LC to publish, all quiz questions correct to pass.
+function WatchdogSettingsTab() {
+  const [cfg, setCfg] = useState(null);
+  const [form, setForm] = useState({ pollSeconds: "20", heuristicMinKills: "2", massMinKills: "3", heuristicWindowMinutes: "10", aiKills: true, avatarScan: true, avatarVision: true, nameScan: true });
+  const [saving, setSaving] = useState(false);
+  const load = async () => {
+    try {
+      const r = await apiFetch("/api/admin/watchdog-settings");
+      const d = await r.json().catch(() => ({}));
+      if (d.error) { notify(d.error, "error"); return; }
+      setCfg(d);
+      const s = d.settings || {};
+      setForm({
+        pollSeconds: String(s.pollSeconds ?? 20),
+        heuristicMinKills: String(s.heuristicMinKills ?? 2),
+        massMinKills: String(s.massMinKills ?? 3),
+        heuristicWindowMinutes: String(s.heuristicWindowMinutes ?? 10),
+        aiKills: s.aiKills !== false,
+        avatarScan: s.avatarScan !== false,
+        avatarVision: s.avatarVision !== false,
+        nameScan: s.nameScan !== false,
+      });
+    } catch { notify("Could not load watchdog settings.", "error"); }
+  };
+  useEffect(() => { load(); }, []);
+  async function save() {
+    setSaving(true);
+    try {
+      const body = {
+        pollSeconds: Number(form.pollSeconds), heuristicMinKills: Number(form.heuristicMinKills),
+        massMinKills: Number(form.massMinKills), heuristicWindowMinutes: Number(form.heuristicWindowMinutes),
+        aiKills: !!form.aiKills, avatarScan: !!form.avatarScan, avatarVision: !!form.avatarVision, nameScan: !!form.nameScan,
+      };
+      const r = await apiFetch("/api/admin/watchdog-settings", { method: "PUT", body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not save.", "error"); return; }
+      notify("Watchdog settings saved — they apply on the bot's next poll, no redeploy needed.");
+      load();
+    } catch { notify("Could not save watchdog settings.", "error"); }
+    finally { setSaving(false); }
+  }
+  const inputCls = "w-40 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50";
+  const numField = (key, label, hint, min, max) => (
+    <label className="block">
+      <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider mb-1.5">{label}</span>
+      <input type="number" min={min} max={max} value={form[key]} onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))} className={inputCls} />
+      <span className="block text-zinc-500 text-xs mt-1">{hint}</span>
+    </label>
+  );
+  const toggle = (key, label, hint) => (
+    <label className="flex items-start gap-2.5 cursor-pointer">
+      <input type="checkbox" checked={!!form[key]} onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.checked }))} className="mt-0.5 accent-rose-500" />
+      <span><span className="block text-zinc-200 text-sm font-semibold">{label}</span><span className="block text-zinc-500 text-xs mt-0.5">{hint}</span></span>
+    </label>
+  );
+  return (
+    <div className="card p-5 space-y-4">
+      <div>
+        <h3 className="text-white font-extrabold flex items-center gap-2"><Shield className="w-4 h-4 text-rose-400" /> Watchdog tuning</h3>
+        <p className="text-zinc-500 text-xs mt-1">How the bot&apos;s watchdog hunts mass-RDM/RDM/VDM and bad avatars. Changes apply live on the next poll. The bot host&apos;s env off-switches (<span className="font-mono text-zinc-300">WATCHDOG_AVATAR_SCAN=off</span> etc.) always win over these toggles, and AI features additionally need a <span className="font-mono text-zinc-300">GROQ_API_KEY</span> on the bot host.</p>
+      </div>
+      {!cfg ? <p className="text-zinc-500 text-sm italic">Loading…</p> : (
+        <div className="space-y-5">
+          <div className="grid sm:grid-cols-2 gap-4">
+            {numField("pollSeconds", "Poll interval (seconds)", "How often the watchdog checks ER:LC kill logs. Default 20. Lower = faster alerts, more API calls.", 10, 300)}
+            {numField("heuristicWindowMinutes", "Heuristic window (minutes)", "Kills inside this window count toward the heuristic flag. Default 10.", 1, 60)}
+            {numField("heuristicMinKills", "Min kills to flag (heuristic)", "Same player reaching this many kills in the window flags RDM. Default 2.", 2, 20)}
+            {numField("massMinKills", "Min kills for Mass RDM", "At or above this many kills the flag becomes Mass RDM. Default 3.", 3, 50)}
+          </div>
+          <div className="space-y-3 border-t border-zinc-800/70 pt-4">
+            {toggle("aiKills", "AI kill-log analysis", "Groq analyzes new kills for RDM/VDM patterns. Off = heuristic counting only.")}
+            {toggle("avatarScan", "Avatar & name scanning", "Periodically scans online players for blocklisted avatar items and suspicious names.")}
+            {toggle("avatarVision", "Avatar vision check", "AI vision looks at each scanned player's full-body avatar render. Needs GROQ_API_KEY.")}
+            {toggle("nameScan", "Suspicious-name scan", "Flags in-game/Roblox names containing reserved targeting words.")}
+          </div>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{saving ? "Saving…" : "Save watchdog settings"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TrainingRequirementsTab() {
   const [cfg, setCfg] = useState(null);
   const [minPlayers, setMinPlayers] = useState("");
@@ -130,6 +211,7 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
     { id: "auditlog", label: "Audit Log", icon: History },
     { id: "automations", label: "Automations", icon: Zap },
     { id: "trainingsettings", label: "Training Requirements", icon: GraduationCap },
+    { id: "watchdog", label: "Watchdog", icon: Shield },
     ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
@@ -237,6 +319,7 @@ export default function AdministrationPage() {
       {tab === "preview" && <RolePreviewTab />}
       {tab === "auditlog" && <AuditLogTab />}
       {tab === "trainingsettings" && <TrainingRequirementsTab />}
+      {tab === "watchdog" && <WatchdogSettingsTab />}
       {tab === "automations" && <AutomationTab />}
     </div>
   );

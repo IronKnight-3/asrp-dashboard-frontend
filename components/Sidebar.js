@@ -221,6 +221,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Audit Log", href: "/administration#auditlog", icon: History },
         { name: "Automations", href: "/administration#automations", icon: Zap },
         { name: "Training Requirements", href: "/administration#trainingsettings", icon: GraduationCap },
+        { name: "Watchdog", href: "/administration#watchdog", icon: Shield },
         { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
         { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
       ]},
