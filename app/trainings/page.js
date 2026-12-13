@@ -148,6 +148,42 @@ function TrainerQuizSummary() {
   );
 }
 
+// Trainee training request — web mirror of the bot's /training
+// request: posts the same embed to the training requests channel,
+// pings the Training Team, 1/hour, only during a Session startup.
+function RequestTrainingCard({ trainingRequest, onRequested }) {
+  const [busy, setBusy] = useState(false);
+  if (!trainingRequest?.isTraineeRole) return null;
+  const nextAt = trainingRequest.nextAvailableAt ? new Date(trainingRequest.nextAvailableAt) : null;
+  const onCooldown = nextAt && nextAt.getTime() > Date.now();
+  async function request() {
+    if (!(await confirmAction("Request a staff training?\n\nYour request posts to the training requests channel and pings the Training Team. You can request again in 1 hour.", { confirmLabel: "Send request" }))) return;
+    setBusy(true);
+    try {
+      const r = await apiFetch("/api/trainings/request", { method: "POST", body: JSON.stringify({}) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { notify(d.error || "Could not send the request.", "error"); return; }
+      notify("Training requested — the Training Team has been pinged in the requests channel.");
+      onRequested?.();
+    } catch (e) {
+      notify(e.message || "Could not send the request.", "error");
+    } finally { setBusy(false); }
+  }
+  return (
+    <div className="card p-5">
+      <h2 className="text-white font-extrabold flex items-center gap-2"><ClipboardList className="w-5 h-5 text-rose-400" /> Request a training</h2>
+      <p className="text-zinc-500 text-xs mt-1.5">Need a training session? Request one and the Training Team gets pinged in the training requests channel — same as the bot&apos;s <span className="font-mono text-zinc-300">/training request</span>. One request per hour.</p>
+      {!trainingRequest.sessionActive ? (
+        <p className="text-amber-300 text-xs font-bold mt-3 flex items-center gap-2"><Lock className="w-3.5 h-3.5" /> Requests are closed right now — they open while a Session Management startup is active.</p>
+      ) : onCooldown ? (
+        <p className="text-zinc-400 text-xs font-bold mt-3">You can request another training at {nextAt.toLocaleString()}.</p>
+      ) : (
+        <button onClick={request} disabled={busy} className={`${BTN_PRIMARY} px-4 py-2.5 text-sm mt-3`}>{busy ? "Sending…" : "Request training"}</button>
+      )}
+    </div>
+  );
+}
+
 export default function TrainingsPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -312,6 +348,7 @@ export default function TrainingsPage() {
       ) : showQuiz ? (
         <TrainingQuiz />
       ) : (<>
+      <RequestTrainingCard trainingRequest={data.trainingRequest} onRequested={load} />
       <div className="card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-white font-extrabold flex items-center gap-2 flex-1"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h2>
