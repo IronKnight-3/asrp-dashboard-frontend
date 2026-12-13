@@ -375,6 +375,23 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
       </div>
       )}
 
+      {(state.largeTransfers || []).length > 0 && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+          <h2 className="font-semibold text-amber-200 flex items-center gap-2"><DollarSign className="w-4 h-4 text-amber-400" /> Large transfers over ${Number(state.largeTransferThreshold || 50000).toLocaleString()} - review</h2>
+          <p className="text-xs text-amber-200/70 mt-1">Recent civilian ledger entries at or over the threshold. Check for dupes or abuse.</p>
+          <div className="mt-3 space-y-1.5 max-h-64 overflow-y-auto pr-1">
+            {(state.largeTransfers || []).map((t, i) => (
+              <div key={`${t.at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-zinc-950/60 border border-amber-500/20 px-3 py-1.5 text-[12px]">
+                <span className={t.amount < 0 ? "text-rose-300 font-bold" : "text-emerald-300 font-bold"}>${Math.abs(t.amount).toLocaleString()}</span>
+                <span className="text-zinc-200 font-medium">{t.robloxName || "Unknown"}</span>
+                <span className="text-zinc-400 flex-1 min-w-[140px] truncate">{t.reason || t.kind || "-"}</span>
+                <span className="text-zinc-500">{t.at ? new Date(t.at).toLocaleString() : ""}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Department heads (management assigns) */}
       {state.isMgmt && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">

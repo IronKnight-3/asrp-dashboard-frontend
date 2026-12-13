@@ -85,7 +85,7 @@ export default function CadPage() {
   const [calls, setCalls] = useState([]);
   const [serverUp, setServerUp] = useState(null);
   const [panics, setPanics] = useState([]);
-  const [panicSound, setPanicSound] = useState(() => { try { return localStorage.getItem("cad-panic-sound") === "1"; } catch { return false; } });
+  const [panicSound, setPanicSound] = useState(() => { try { return localStorage.getItem("cad-panic-sound") !== "0"; } catch { return true; } });
   const panicSoundRef = useRef(false);
   useEffect(() => { panicSoundRef.current = panicSound; }, [panicSound]);
   const togglePanicSound = () => {
@@ -1560,6 +1560,16 @@ export default function CadPage() {
                     <g key={c._id} onClick={() => notify(`${c.type} - ${c.location} (${c.status})${c.assignedCallsign ? ` · ${c.assignedCallsign}` : ""}`)} className="cursor-pointer">
                       <circle cx={p.x} cy={p.y - 12 / scale} r={8 / scale} fill={PIN_COLORS[c.status] || "#eab308"} stroke="#000" strokeOpacity="0.4" strokeWidth={1 / scale} />
                       <text x={p.x} y={p.y - 8 / scale} fontSize={9 / scale} fontWeight="bold" fill="#000" textAnchor="middle">{(c.assignedCallsign || "!").slice(0, 4)}</text>
+                    </g>
+                  );
+                })}
+                {panics.filter((p) => typeof p.x === "number" && typeof p.z === "number").map((p) => {
+                  const xy = playerXY(p);
+                  return (
+                    <g key={`panic-${p._id}`} className="cursor-pointer" onClick={() => notify(`PANIC - ${p.callsign || ""} ${p.name || ""} - ${p.location || "location not provided"}`)}>
+                      <circle cx={xy.x} cy={xy.y} r={11 / scale} fill="none" stroke="#ef4444" strokeWidth={2 / scale} opacity="0.9" />
+                      <circle cx={xy.x} cy={xy.y} r={5 / scale} fill="#ef4444" stroke="#fff" strokeWidth={1 / scale} />
+                      <text x={xy.x} y={xy.y - 13 / scale} fontSize={10 / scale} fontWeight="bold" fill="#fca5a5" textAnchor="middle" stroke="#000" strokeWidth={2.5 / scale} paintOrder="stroke">{(p.callsign || "PANIC").slice(0, 8)}</text>
                     </g>
                   );
                 })}
