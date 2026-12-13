@@ -267,7 +267,7 @@ export default function MdtPage() {
     try {
       const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
       if (d.error) return notify(d.error, "error");
-      notify(`Arrest logged \u2014 ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.warrantsCleared ? ` \u00b7 ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` \u00b7 bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
+      notify(`Arrest logged \u2014 ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${minutes > 0 && !d.jailQueued ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` \u00b7 ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` \u00b7 bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
       setArrestCharge(""); setArrestMins("");
       runCheck(subjectName);
     } finally { setArresting(false); }
@@ -751,7 +751,7 @@ export default function MdtPage() {
                               )}
                               {div === "le" && (
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> LOG ARREST \u2014 \u201c{(checkQ.trim() || "\u2026").toUpperCase()}\u201d</span>
+                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> LOG ARREST — “{(checkQ.trim() || "…").toUpperCase()}”</span>
                                   <input value={arrestCharge} onChange={(e) => setArrestCharge(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") logArrestMdt(); }} placeholder="Charge (e.g. Reckless driving)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                   <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} !w-[150px]`} />
                                   <button onClick={logArrestMdt} disabled={arresting || !checkQ.trim() || !arrestCharge.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-400/50 bg-blue-600/80 hover:bg-blue-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">{arresting ? "LOGGING\u2026" : "LOG ARREST"}</button>

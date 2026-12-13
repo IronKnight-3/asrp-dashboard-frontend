@@ -587,7 +587,7 @@ export default function CadPage() {
     try {
       const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
       if (d.error) return notify(d.error);
-      notify(`Arrest logged — ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.warrantsCleared ? ` · ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` · bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
+      notify(`Arrest logged — ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${minutes > 0 && !d.jailQueued ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` · ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` · bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
       setArrestCharge(""); setArrestMins("");
       runCheck();
     } finally { setArresting(false); }
