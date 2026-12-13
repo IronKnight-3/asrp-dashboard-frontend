@@ -421,7 +421,9 @@ export default function TrainingsPage() {
   const effectiveTrainee = previewAsTrainee || (!!viewer.isTrainee && !viewer.isTrainer);
   // The quiz tab only appears for a trainee once a trainer has opened
   // the quiz on a training they attend (Manage Trainings button).
-  const quizForMe = trainings.some((t) => t.quizOpen && t.mine && t.status !== "cancelled");
+  // Quiz access ends when the training ends (completed/cancelled):
+  // the tab and pop-up only exist while it is still announced.
+  const quizForMe = trainings.some((t) => t.quizOpen && t.mine && t.status === "announced");
   const canSeeQuiz = effectiveTrainee ? quizForMe : true;
 
   // Pop-up: when a trainer opens the quiz on a training this user
@@ -431,7 +433,7 @@ export default function TrainingsPage() {
   const dismissQuizPopup = (trainingId) => { try { sessionStorage.setItem(`aksrp:quizpop:${trainingId}`, "1"); } catch {} setQuizPopup(null); };
   useEffect(() => {
     if (view === "quiz") { setQuizPopup(null); return; }
-    const open = trainings.find((t) => t.quizOpen && t.mine && t.status !== "cancelled" && !sessionStorage.getItem(`aksrp:quizpop:${t.trainingId}`));
+    const open = trainings.find((t) => t.quizOpen && t.mine && t.status === "announced" && !sessionStorage.getItem(`aksrp:quizpop:${t.trainingId}`));
     setQuizPopup(open || null);
   }, [trainings, view]);
   const showFeed = view === "feed" || (view === "quiz" && !canSeeQuiz) || (!canManageConsole && view !== "quiz" && view !== "handbook");
