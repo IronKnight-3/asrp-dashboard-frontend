@@ -109,7 +109,7 @@ const APPLICATION_TYPE_OPTIONS = [
               <div className="mt-3">
                 <p className="text-zinc-500 text-[10px] uppercase font-bold mb-1">Recent deploys{meta.longestGapMs ? ` · longest gap between restarts ${Math.round(meta.longestGapMs / 3600000 * 10) / 10}h` : ""}</p>
                 {meta.deploys.slice(0, 5).map((d, i) => (
-                  <p key={i} className="text-zinc-400 text-xs font-mono">{d.commit || "unknown"} · {d.startedAt ? new Date(d.startedAt).toLocaleString() : "—"}</p>
+                  <p key={i} className="text-zinc-400 text-xs font-mono">{d.version || d.commit || "unknown"} · {d.startedAt ? new Date(d.startedAt).toLocaleString() : "—"}</p>
                 ))}
               </div>
             )}

@@ -167,7 +167,7 @@ export default function StatusPage() {
               {data.recentDeploys.map((d, i) => (
                 <div key={i} className="flex items-center justify-between bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-sm">
                   <span className="text-zinc-400">{d.at ? `${fmtDay(d.at)} · ${fmtTime(d.at)}` : "—"}</span>
-                  <span className="font-mono text-zinc-300">{d.commit || "unknown"}</span>
+                  <span className="font-mono text-zinc-300">{d.version || d.commit || "unknown"}</span>
                 </div>
               ))}
             </div>
