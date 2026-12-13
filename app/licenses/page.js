@@ -23,6 +23,9 @@ const JOBS = [
   { key: "business_owner", label: "Business Owner", blurb: "Runs a local business" },
   { key: "real_estate_agent", label: "Real Estate Agent", blurb: "Sells property in-game" },
 ];
+// Jobs set automatically by CAD character creation (merged civilian
+// mirrors) — display labels only; not in the application list above.
+const AUTO_JOB_LABELS = { law_enforcement: "Law Enforcement", firefighter: "Firefighter", dot_worker: "DOT Worker" };
 const STATUS_STYLES = {
   pending: "bg-yellow-500/15 text-yellow-300 border-yellow-500/30",
   approved: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -211,7 +214,7 @@ export default function LicensesPage() {
         {heldJobs.filter((c) => c.job).length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {heldJobs.filter((c) => c.job).map((c) => (
-              <span key={c._id || c.callsign} className="text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{c.callsign} · {(JOBS.find((j) => j.key === c.job) || {}).label || c.job}</span>
+              <span key={c._id || c.callsign} className="text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{c.callsign} · {(JOBS.find((j) => j.key === c.job) || {}).label || AUTO_JOB_LABELS[c.job] || c.job}</span>
             ))}
           </div>
         )}

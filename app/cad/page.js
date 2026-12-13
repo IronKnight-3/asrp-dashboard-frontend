@@ -1051,7 +1051,7 @@ export default function CadPage() {
                     <Icon className="w-4 h-4 text-zinc-400 shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="text-sm text-white font-medium truncate">{c.callsign} · {c.name}</div>
-                      <div className="text-[11px] text-zinc-500">{DIV_LABELS[c.division]}{active ? (c.available ? " · Available" : " · Unavailable") : ""}</div>
+                      <div className="text-[11px] text-zinc-500">{DIV_LABELS[c.division]}{c.isMirror ? " · Civilian (same person as your department character)" : c.linkedCharacterId && c.division !== "civ" ? " · Also your Civilian character" : ""}{active ? (c.available ? " · Available" : " · Unavailable") : ""}</div>
                     </div>
                     {active && <span className="text-[11px] font-semibold text-rose-300 border border-rose-500/40 bg-rose-500/15 rounded-full px-2 py-0.5">LOGGED IN</span>}
                     <button onClick={() => deleteCharacter(c)} className="text-zinc-500 hover:text-red-400 p-1" title="Delete character"><Trash2 className="w-4 h-4" /></button>
@@ -1109,7 +1109,7 @@ export default function CadPage() {
                 <input value={newChar.pin2} onChange={(e) => setNewChar({ ...newChar, pin2: e.target.value.replace(/[^\d]/g, "").slice(0, 8) })} inputMode="numeric" type="password" placeholder="Repeat PIN" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               </div>
               <button disabled={creating} className="w-full rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">{creating ? "Creating…" : "Create character"}</button>
-              <p className="text-[11px] text-zinc-500">Character names and callsigns must be unique per division — no two characters can share a name or callsign. You need this PIN every time you log a character into CAD.</p>
+              <p className="text-[11px] text-zinc-500">Character names and callsigns must be unique per division — no two characters can share a name or callsign. You need this PIN every time you log a character into CAD. Law Enforcement, Fire/EMS and DOT characters are also your Civilian character — same name and PIN on the Civilian board, with your department as your civilian job.</p>
             </form>
           )}
         </div>
