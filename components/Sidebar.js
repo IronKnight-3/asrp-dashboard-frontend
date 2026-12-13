@@ -151,7 +151,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       ]},
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
       { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
-        { name: "Overview", href: "/trainings", icon: GraduationCap },
+        { name: "Trainings", href: "/trainings#trainings", icon: Megaphone },
+        { name: "Manage Trainings", href: "/trainings#manage", icon: GraduationCap, flag: (u) => !!u?.isTrainer },
         { name: "Training Quiz", href: "/trainings#quiz", icon: ClipboardList },
         { name: "Handbook", href: "/trainings#handbook", icon: BookOpen, flag: (u) => !!u?.isTrainer },
       ]},

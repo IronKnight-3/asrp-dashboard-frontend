@@ -1,6 +1,6 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
-import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen, Eye, ClipboardList } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen, Eye, ClipboardList, Megaphone } from "lucide-react";
 import HandbookSection from "@/components/HandbookSection";
 import TrainingQuiz from "@/components/TrainingQuiz";
 import { apiFetch } from "@/lib/api";
@@ -263,19 +263,23 @@ export default function TrainingsPage() {
   const [form, setForm] = useState({ startAt: toLocalInput(new Date(Date.now() + 60 * 60 * 1000)), capacity: "" });
   const [announceErr, setAnnounceErr] = useState("");
   const [announcing, setAnnouncing] = useState(false);
-  const [view, setView] = useState("trainings");
+  const [view, setView] = useState("manage");
   const showHandbook = view === "handbook";
   const showQuiz = view === "quiz";
 
   // Tab clicks must sync the URL hash (selectView below) — otherwise
-  // the hash poll reverts the view to Trainings within ~300ms because
-  // the hash never changed. Empty hash = ignore (initial /trainings).
-  const selectView = (v) => { setView(v); try { window.history.replaceState(null, "", v === "trainings" ? "#trainings" : `#${v}`); } catch {} };
+  // the hash poll reverts the view within ~300ms because the hash
+  // never changed. Empty hash = ignore (initial /trainings).
+  // Tabs: "feed" = Trainings (notices/results board for trainees +
+  // trainers, incl. the trainee-only passport), "manage" = trainer
+  // console. The feed keeps the legacy #trainings hash so old links
+  // and sidebar entries still land there.
+  const selectView = (v) => { setView(v); try { window.history.replaceState(null, "", v === "feed" ? "#trainings" : `#${v}`); } catch {} };
 
   // Sidebar deep-links (/trainings#handbook, /trainings#quiz): Next.js
   // swaps #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const applyHash = (raw) => { const h = String(raw ?? (window.location.hash || "").replace("#", "")); if (!h) return; setView(h === "handbook" ? "handbook" : h === "quiz" ? "quiz" : "trainings"); };
+    const applyHash = (raw) => { const h = String(raw ?? (window.location.hash || "").replace("#", "")); if (!h) return; setView(h === "handbook" ? "handbook" : h === "quiz" ? "quiz" : h === "manage" ? "manage" : "feed"); };
     const fromEvent = (e) => applyHash(e?.detail);
     const poll = () => applyHash();
     applyHash();
@@ -299,6 +303,18 @@ export default function TrainingsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Landing default (no hash): trainees land on the Trainings feed;
+  // trainers/management land on the console. Runs once, only when
+  // there is no explicit hash to honor.
+  const defaultedRef = useRef(false);
+  useEffect(() => {
+    if (!data || defaultedRef.current) return;
+    defaultedRef.current = true;
+    if (window.location.hash) return;
+    const v = data.viewer || {};
+    setView(v.isTrainee && !v.isTrainer ? "feed" : "manage");
+  }, [data]);
 
   async function announce(e) {
     e.preventDefault();
@@ -365,6 +381,11 @@ export default function TrainingsPage() {
   const past = trainings.filter((t) => t.status !== "announced").sort((a, b) => new Date(b.startAt) - new Date(a.startAt));
   const selected = trainings.find((t) => t._id === selectedId) || null;
   const myResults = trainings.filter((t) => t.mine && (t.attendees || []).some((a) => a.result)).sort((a, b) => new Date(b.startAt) - new Date(a.startAt));
+  const canManageConsole = !!viewer.isTrainer && !previewAsTrainee;
+  const effectiveTrainee = previewAsTrainee || (!!viewer.isTrainee && !viewer.isTrainer);
+  const showFeed = view === "feed" || (!canManageConsole && view !== "quiz" && view !== "handbook");
+  const notices = upcoming.filter((t) => t.visibleToTrainees !== false);
+  const completed = past.filter((t) => t.status === "completed");
 
   const TrainingCard = ({ t, compact }) => {
     const signedUp = (t.attendees || []).length;
@@ -406,10 +427,26 @@ export default function TrainingsPage() {
     );
   };
 
+  const detailsCard = selected ? (
+    <div className="card p-5">
+      <h3 className="text-white font-extrabold text-sm mb-1">Training details</h3>
+      <p className="text-zinc-500 text-xs mb-3">Hosted by <b className="text-zinc-300">{selected.trainerName || selected.trainerId}</b> · {fmtDT(selected.startAt)} · {selected.status} · {(selected.attendees || []).length}/{selected.capacity} trainees</p>
+      {selected.visibleToTrainees === false && selected.canManage && <p className="text-amber-300 text-xs font-semibold mb-3">Hidden from trainees — only you and management can see this training until you click “Make visible to trainees”.</p>}
+      {(selected.attendees || []).length ? (
+        <div className="space-y-2.5">
+          {(selected.attendees || []).map((a) => (
+            <AttendeeRow key={`${selected._id}-${a.discordId}`} training={selected} attendee={a} canManage={!!selected.canManage && selected.status !== "cancelled"} onSaved={load} checklistItems={data.checklistItems} />
+          ))}
+        </div>
+      ) : <p className="text-zinc-600 text-sm italic">No trainees have signed up yet. The Discord Attend button and this page feed the same list.</p>}
+    </div>
+  ) : null;
+
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        <button onClick={() => selectView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" || (showHandbook && !canSeeHandbook) ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
+      <div className="flex gap-2 flex-wrap">
+        <button onClick={() => selectView("feed")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showFeed ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><Megaphone className="w-3.5 h-3.5" /> Trainings</button>
+        {canManageConsole && <button onClick={() => selectView("manage")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "manage" ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Manage Trainings</button>}
         <button onClick={() => selectView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>
         {canSeeHandbook && <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>}
       </div>
@@ -417,8 +454,56 @@ export default function TrainingsPage() {
         <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by the Training Team only. Trainees do not see this handbook." />
       ) : showQuiz ? (
         <TrainingQuiz />
-      ) : (<>
+      ) : showFeed ? (<>
+      {effectiveTrainee && <PassportCard />}
       <RequestTrainingCard trainingRequest={data.trainingRequest} onRequested={load} />
+      <div className="card p-5">
+        <h3 className="text-white font-extrabold text-sm mb-1">Training notices</h3>
+        <p className="text-zinc-500 text-xs mb-3">Announced trainings — the same notices the bot posts to the training notices channel. Reserve your spot here or with the Discord Attend button; sign-ups sync both ways.</p>
+        {notices.length ? <div className="space-y-2.5">{notices.map((t) => <TrainingCard key={t._id} t={t} />)}</div>
+          : <p className="text-zinc-600 text-sm italic">No trainings are announced right now. Trainers announce here or with the bot&apos;s <span className="font-mono">/training announce</span> command.</p>}
+      </div>
+      {detailsCard}
+      {myResults.length > 0 && (
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold text-sm mb-3">My training results</h3>
+          <div className="space-y-2">
+            {myResults.map((t) => {
+              const mine = (t.attendees || []).find((a) => a.isMe && a.result) || (t.attendees || []).find((a) => a.result);
+              return (
+                <div key={t._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 text-sm">
+                  <span className="text-zinc-200 font-semibold">{fmtD(t.startAt)}</span>
+                  <span className="text-zinc-500 text-xs">with {t.trainerName || t.trainerId}</span>
+                  <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 uppercase ${mine.result === "pass" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>{mine.result}</span>
+                  <span className="text-zinc-500 text-xs">Driving {mine.scores?.driving ?? "–"} · SPaG {mine.scores?.spag ?? "–"} · Modcall {mine.scores?.modcallHandling ?? "–"} · Professionalism {mine.scores?.professionalism ?? "–"}</span>
+                  {mine.notes && <span className="text-zinc-500 text-xs italic">“{mine.notes}”</span>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div className="card p-5">
+        <h3 className="text-white font-extrabold text-sm mb-1">Training results</h3>
+        <p className="text-zinc-500 text-xs mb-3">Recently completed trainings and how trainees did — the same results the bot posts to the training results channel.</p>
+        {completed.length ? (
+          <div className="space-y-2.5">
+            {completed.slice(0, 20).map((t) => {
+              const atts = t.attendees || [];
+              const passed = atts.filter((a) => a.result === "pass").length;
+              const failed = atts.filter((a) => a.result === "fail").length;
+              const pending = atts.length - passed - failed;
+              return (
+                <div key={t._id}>
+                  <TrainingCard t={t} compact />
+                  <p className="text-xs text-zinc-500 mt-1.5 ml-1">{atts.length} attended · <span className="text-emerald-300 font-semibold">{passed} passed</span> · <span className="text-rose-300 font-semibold">{failed} failed</span>{pending > 0 ? ` · ${pending} awaiting result` : ""}</p>
+                </div>
+              );
+            })}
+          </div>
+        ) : <p className="text-zinc-600 text-sm italic">No completed trainings yet. Results appear here after a trainer completes a training.</p>}
+      </div>
+      </>) : (<>
       <div className="card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-white font-extrabold flex items-center gap-2 flex-1"><GraduationCap className="w-5 h-5 text-rose-400" /> Staff Trainings</h2>
@@ -447,40 +532,7 @@ export default function TrainingsPage() {
           : <p className="text-zinc-600 text-sm italic">No trainings are announced right now. Trainers announce here or with the bot&apos;s <span className="font-mono">/training announce</span> command.</p>}
       </div>
 
-      {selected && (
-        <div className="card p-5">
-          <h3 className="text-white font-extrabold text-sm mb-1">Training details</h3>
-          <p className="text-zinc-500 text-xs mb-3">Hosted by <b className="text-zinc-300">{selected.trainerName || selected.trainerId}</b> · {fmtDT(selected.startAt)} · {selected.status} · {(selected.attendees || []).length}/{selected.capacity} trainees</p>
-          {selected.visibleToTrainees === false && selected.canManage && <p className="text-amber-300 text-xs font-semibold mb-3">Hidden from trainees — only you and management can see this training until you click “Make visible to trainees”.</p>}
-          {(selected.attendees || []).length ? (
-            <div className="space-y-2.5">
-              {(selected.attendees || []).map((a) => (
-                <AttendeeRow key={`${selected._id}-${a.discordId}`} training={selected} attendee={a} canManage={!!selected.canManage && selected.status !== "cancelled"} onSaved={load} checklistItems={data.checklistItems} />
-              ))}
-            </div>
-          ) : <p className="text-zinc-600 text-sm italic">No trainees have signed up yet. The Discord Attend button and this page feed the same list.</p>}
-        </div>
-      )}
-
-      {myResults.length > 0 && (
-        <div className="card p-5">
-          <h3 className="text-white font-extrabold text-sm mb-3">My training results</h3>
-          <div className="space-y-2">
-            {myResults.map((t) => {
-              const mine = (t.attendees || []).find((a) => a.isMe && a.result) || (t.attendees || []).find((a) => a.result);
-              return (
-                <div key={t._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 text-sm">
-                  <span className="text-zinc-200 font-semibold">{fmtD(t.startAt)}</span>
-                  <span className="text-zinc-500 text-xs">with {t.trainerName || t.trainerId}</span>
-                  <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 uppercase ${mine.result === "pass" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>{mine.result}</span>
-                  <span className="text-zinc-500 text-xs">Driving {mine.scores?.driving ?? "–"} · SPaG {mine.scores?.spag ?? "–"} · Modcall {mine.scores?.modcallHandling ?? "–"} · Professionalism {mine.scores?.professionalism ?? "–"}</span>
-                  {mine.notes && <span className="text-zinc-500 text-xs italic">“{mine.notes}”</span>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {detailsCard}
 
       {past.length > 0 && (
         <div className="card p-5">
@@ -489,7 +541,6 @@ export default function TrainingsPage() {
           {past.length > 20 && <p className="text-zinc-600 text-xs mt-2">Showing the 20 most recent. Full history lives in the Management → Trainings mirror.</p>}
         </div>
       )}
-      <PassportCard />
       {viewer.isTrainer && <TrainerQuizSummary />}
       </>)}
     </div>
