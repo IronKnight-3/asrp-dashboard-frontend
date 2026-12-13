@@ -95,6 +95,7 @@ export default function CadPage() {
   const [canPanicAck, setCanPanicAck] = useState([]);
   const [mapImgOk, setMapImgOk] = useState(true);
   const [livePlayers, setLivePlayers] = useState([]);
+  const [locInfo, setLocInfo] = useState({ at: null, total: 0 });
   const [hoverP, setHoverP] = useState(null);
   const charByRoblox = (name) => units.find((u) => (u.robloxUsername || "").toLowerCase() === String(name || "").toLowerCase());
   const seenPanicIdsRef = useRef(new Set());
@@ -119,13 +120,25 @@ export default function CadPage() {
     w.document.close();
   };
 
-  // Live player dots poll (declared after `session` — deps array evaluates during render)
+  // Live player dots poll — every 15s while logged into a CAD character.
+  // MUST go through j(): apiFetch resolves to a fetch Response, so reading
+  // .players off it silently yielded [] and the live map never moved.
   useEffect(() => {
     if (!session?.character?._id) return;
     let alive = true;
-    const load = () => apiFetch("/api/cad/locations").then((d) => { if (alive) setLivePlayers(d.players || []); }).catch(() => {});
+    const load = () => j("/api/cad/locations").then((d) => {
+      if (!alive || !d) return;
+      const players = Array.isArray(d.players) ? d.players : [];
+      setLivePlayers(players);
+      setLocInfo({ at: d.at || null, total: typeof d.total === "number" ? d.total : players.length });
+      setHoverP((h) => {
+        if (!h?.p) return h;
+        const np = players.find((p) => (p.username || "").toLowerCase() === (h.p.username || "").toLowerCase());
+        return np ? { ...h, p: np, ...playerXY(np) } : h;
+      });
+    }).catch(() => {});
     load();
-    const iv = setInterval(load, 10000);
+    const iv = setInterval(load, 15000);
     return () => { alive = false; clearInterval(iv); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.character?._id]);
@@ -1488,6 +1501,11 @@ export default function CadPage() {
       {tab && tab !== "civmine" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
           <h2 className="text-white font-extrabold flex items-center gap-2"><MapPin className="w-4 h-4 text-rose-400" /> Live map — {DIV_LABELS[tab]}</h2>
+          <p className="text-[11px] text-zinc-400">
+            {locInfo.total > 0
+              ? <>{livePlayers.length} player{livePlayers.length === 1 ? "" : "s"} with live positions · syncs every 15s{locInfo.at ? ` · last synced ${new Date(locInfo.at).toLocaleTimeString()}` : ""}</>
+              : "ER:LC server offline or empty — live positions appear here within 15s of players joining."}
+          </p>
           <div className="relative">
           <svg viewBox="0 0 800 500" className="w-full rounded-xl border border-white/10 bg-[#0a0f14]">
             {mapImgOk ? (
