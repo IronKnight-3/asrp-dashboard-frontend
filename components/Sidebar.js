@@ -131,6 +131,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Licenses", href: "/licenses", icon: CreditCard },
         { name: "Businesses", href: "/businesses", icon: Store },
         { name: "Bank", href: "/bank", icon: Landmark },
+        { name: "Map History", href: "/map-history", icon: MapIcon },
         { name: "Court", href: "/court", icon: Gavel },
         { name: "CAD Admin", href: "/cad/admin", icon: Settings },
       ]},
