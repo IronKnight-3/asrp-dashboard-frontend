@@ -147,7 +147,7 @@ function InfractionsPanel() {
 
 function InfractionModal({ onClose, onCreated }) {
   const [staffList, setStaffList] = useState([]);
-  const [form, setForm] = useState({ staffId: "", type: "warning", reason: "", durationDays: 3, evidenceUrls: "" });
+  const [form, setForm] = useState({ staffId: "", type: "warning", reason: "", durationDays: 3, evidenceUrls: "", blacklisted: "" });
   const [evidenceFiles, setEvidenceFiles] = useState([]);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -175,6 +175,7 @@ function InfractionModal({ onClose, onCreated }) {
   };
 
   const save = async () => {
+    if (form.type === "termination" && !["yes", "no"].includes(form.blacklisted)) return notify("For a termination, choose whether they are also blacklisted (yes or no).", "error");
     setSaving(true);
     try {
       const body = {
@@ -183,10 +184,12 @@ function InfractionModal({ onClose, onCreated }) {
         reason: form.reason,
         evidenceUrls: [...evidenceFiles.map((f) => f.url), ...form.evidenceUrls.split(/[\s,]+/).filter(Boolean)].slice(0, 5),
         ...(form.type === "suspension" ? { durationDays: Number(form.durationDays) || 3 } : {}),
+        ...(form.type === "termination" ? { blacklisted: form.blacklisted === "yes" } : {}),
       };
       const r = await apiFetch("/api/management/infractions", { method: "POST", body: JSON.stringify(body) });
       const d = await r.json();
-      if (d.success) {
+      if (d.pendingApproval) { notify("Termination request sent to Management for approval in Discord — no roles have been changed yet."); onCreated(); onClose(); }
+      else if (d.success) {
         const del = d.delivered || {};
         const failed = d.deliveryErrors && d.deliveryErrors.length ? ` Discord posting failed (${d.deliveryErrors.join(", ")}).` : "";
         notify(`Case #${d.infraction.caseNumber} created.${del.announcement || del.log ? " Posted to Discord." : ""}${del.dm ? " Member DM'd." : ""}${failed}`, failed ? "error" : "success");
@@ -202,9 +205,10 @@ function InfractionModal({ onClose, onCreated }) {
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Infraction</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => setForm({ ...form, staffId: e.target.value })} className={INPUT}><option value="">Select…</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).filter(([k]) => !["demotion", "termination"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).filter(([k]) => k !== "demotion").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1–30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
-          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions &amp; terminations stay in Discord (<code>/infraction</code>) — they need rank changes / management approval.</p>
+          {form.type === "termination" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Also blacklist them from staff?</label><select value={form.blacklisted} onChange={e => setForm({ ...form, blacklisted: e.target.value })} className={INPUT}><option value="">Choose…</option><option value="yes">Yes — blacklist</option><option value="no">No</option></select><p className="text-zinc-600 text-[11px] mt-1">A blacklist blocks them from rejoining staff. As High Rank, your terminations need Management approval in Discord before they apply.</p></div>}
+          <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot&apos;s infraction announcement + log channels and DMs the staff member. Demotions stay in Discord (<code>/infraction</code>) — they need rank changes.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
