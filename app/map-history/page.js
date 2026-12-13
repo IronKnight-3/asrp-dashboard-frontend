@@ -4,6 +4,9 @@ import { Map as MapIcon, Play, Pause, RefreshCw, Flame, Clock3 } from "lucide-re
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
+// Official ER:LC map image — same backdrop as the CAD live map.
+// Override with NEXT_PUBLIC_CAD_MAP_URL (e.g. a self-hosted copy).
+const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "/erlc-map.jpg";
 const ERLC_HALF = 2677.5;
 const playerXY = (p) => ({
   x: Math.min(800, Math.max(0, ((Number(p.x) / ERLC_HALF) + 1) / 2 * 800)),
@@ -27,6 +30,7 @@ export default function MapHistoryPage() {
   const [heatmap, setHeatmap] = useState(null);
   const [showHeat, setShowHeat] = useState(false);
   const [error, setError] = useState("");
+  const [mapImgOk, setMapImgOk] = useState(true);
 
   const load = useCallback(async () => {
     setError("");
@@ -102,11 +106,20 @@ export default function MapHistoryPage() {
       <div className="card p-4 space-y-3">
         <div className="relative rounded-2xl border border-white/10 bg-zinc-950/70 overflow-hidden">
           <svg viewBox="0 0 800 500" className="w-full h-auto block">
-            {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
-            {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
-            <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
-            <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
-            <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+            {mapImgOk ? (
+              <>
+                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={() => setMapImgOk(false)} />
+                <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
+              </>
+            ) : (
+              <>
+                {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={100 * i} y1="0" x2={100 * i} y2="500" stroke="#ffffff" strokeOpacity="0.04" />)}
+                {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} x1="0" y1={100 * i} x2="800" y2={100 * i} stroke="#ffffff" strokeOpacity="0.04" />)}
+                <path d="M0,310 C200,270 420,350 800,285" stroke="#1d4ed8" strokeWidth="10" fill="none" opacity="0.35" />
+                <path d="M60,480 C260,340 480,300 740,120" stroke="#3f3f46" strokeWidth="3" fill="none" />
+                <path d="M0,140 C300,180 520,120 800,200" stroke="#3f3f46" strokeWidth="3" fill="none" />
+              </>
+            )}
             {showHeat && heatmap && (heatmap.cells || []).map((c, i) => {
               const cx = ((c.x / ERLC_HALF) + 1) / 2 * 800 - cellW / 2;
               const cy = ((c.z / ERLC_HALF) + 1) / 2 * 500 - cellH / 2;
