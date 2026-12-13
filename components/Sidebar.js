@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText, Download, Megaphone, TimerReset, Handshake, Zap, Bot, Globe, Clock, Target, FileText, TrendingUp, History, LayoutDashboard } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText, Download, Megaphone, TimerReset, Handshake, Zap, Bot, Globe, Clock, Target, FileText, TrendingUp, History, LayoutDashboard, Building2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -132,6 +132,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Court", href: "/court", icon: Gavel },
         { name: "CAD Admin", href: "/cad/admin", icon: Settings },
       ]},
+      { name: "Department Administration", href: "/department-admin", icon: Building2, roles: [], flag: (u) => !!u?.isDeptAdmin },
     ]},
     { id: "community", label: "Community", items: [
       { name: "Suggestions", href: "/suggestions", icon: Lightbulb, roles: EVERYONE },
@@ -228,10 +229,11 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     for (const t of s.items) if (t.children) t.children = t.children.filter((c) => !pathModuleLocked(c.href) && (!c.flag || c.flag(user)));
   }
 
-  // Non-staff members see ONLY Play, CAD, Suggestions, Appeals, Report Player
-  // — hard allowlist, so no flag-based items (High Ranks/Trainings/etc.) leak in.
-  const MEMBER_ALLOWED = new Set(["Play", "CAD", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways", "Changelog"]);
-  const itemVisible = (t) => (role === "member" ? MEMBER_ALLOWED.has(t.name) : (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user)));
+  // Non-staff members see ONLY the allowlisted pages — an allowlisted
+  // flagged item (Department Administration) additionally requires its
+  // flag, so nothing leaks to plain members.
+  const MEMBER_ALLOWED = new Set(["Play", "CAD", "Department Administration", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways", "Changelog"]);
+  const itemVisible = (t) => (role === "member" ? MEMBER_ALLOWED.has(t.name) && (!t.flag || t.flag(user)) : (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user)));
   const childActive = (c) => {
     const idx = c.href.indexOf("#");
     const base = idx >= 0 ? c.href.slice(0, idx) : c.href;

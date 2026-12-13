@@ -10,13 +10,14 @@ const STAFF = ["moderation", "administration", "internal_affairs", "management",
 const DOSSIER_ROLES = ["management", "ownership", "administration", "internal_affairs"];
 const MGMT = ["management", "ownership"];
 
-// [label, href, group, gate] — gate: null=everyone, staff, mgmt, dossier, ds, highrank, trainings, admin
+// [label, href, group, gate] — gate: null=everyone, staff, mgmt, dossier, ds, highrank, trainings, admin, deptadmin
 const PAGES = [
   ["Dashboard", "/", "Main", "staff"],
   ["Play", "/play", "Main", null],
   ["CAD Board", "/cad", "CAD", null],
   ["MDT", "/cad/mdt", "CAD", null],
   ["CAD Admin", "/cad/admin", "CAD", null],
+  ["Department Administration", "/department-admin", "CAD", "deptadmin"],
   ["Licenses", "/licenses", "CAD", null],
   ["Businesses", "/businesses", "CAD", null],
   ["Court", "/court", "CAD", null],
@@ -88,6 +89,7 @@ function gateAllows(gate, user) {
   if (gate === "ds") return !!user?.canViewDiscordStaff;
   if (gate === "highrank") return !!user?.highRankAccess;
   if (gate === "trainings") return !!user?.canAccessTrainings || MGMT.includes(role);
+  if (gate === "deptadmin") return !!user?.isDeptAdmin;
   if (gate === "admin") return ["administration", "ownership"].includes(role);
   return true;
 }
