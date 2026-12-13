@@ -249,6 +249,11 @@ export default function TrainingsPage() {
   );
 
   const viewer = data.viewer || {};
+  // Role Preview fidelity: when previewing as Trainee, mirror the real
+  // trainee view (no Handbook tab) even though the API viewer is the
+  // previewer's real trainer/management account.
+  const previewAsTrainee = (() => { try { return sessionStorage.getItem("aksrp-role-preview") === "trainee"; } catch { return false; } })();
+  const canSeeHandbook = !!viewer.isTrainer && !previewAsTrainee;
   const trainings = data.trainings || [];
   const upcoming = trainings.filter((t) => t.status === "announced").sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
   const past = trainings.filter((t) => t.status !== "announced").sort((a, b) => new Date(b.startAt) - new Date(a.startAt));
@@ -298,11 +303,11 @@ export default function TrainingsPage() {
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        <button onClick={() => selectView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" || (showHandbook && !viewer.isTrainer) ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
+        <button onClick={() => selectView("trainings")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${view === "trainings" || (showHandbook && !canSeeHandbook) ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><GraduationCap className="w-3.5 h-3.5" /> Trainings</button>
         <button onClick={() => selectView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>
-        {viewer.isTrainer && <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>}
+        {canSeeHandbook && <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>}
       </div>
-      {showHandbook && viewer.isTrainer ? (
+      {showHandbook && canSeeHandbook ? (
         <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by the Training Team only. Trainees do not see this handbook." />
       ) : showQuiz ? (
         <TrainingQuiz />
