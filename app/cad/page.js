@@ -148,7 +148,7 @@ export default function CadPage() {
   }, [session?.character?._id]);
 
   // Create character form
-  const [newChar, setNewChar] = useState({ division: "le", name: "", callsign: "", pin: "", pin2: "" });
+  const [newChar, setNewChar] = useState({ division: "le", name: "", callsign: "", pin: "", pin2: "", robloxUsername: "" });
   const [creating, setCreating] = useState(false);
 
   // New call form
@@ -933,10 +933,10 @@ export default function CadPage() {
     if (newChar.pin !== newChar.pin2) return notify("PINs do not match.");
     setCreating(true);
     try {
-      const d = await j("/api/cad/characters", { method: "POST", body: JSON.stringify({ division: newChar.division, name: newChar.name.trim(), callsign: newChar.callsign.trim(), pin: newChar.pin }) });
+      const d = await j("/api/cad/characters", { method: "POST", body: JSON.stringify({ division: newChar.division, name: newChar.name.trim(), callsign: newChar.callsign.trim(), pin: newChar.pin, robloxUsername: (newChar.robloxUsername || "").trim() || undefined }) });
       if (d.error) return notify(d.error);
       notify("Character created. Log in with it below.");
-      setNewChar({ division: newChar.division, name: "", callsign: "", pin: "", pin2: "" });
+      setNewChar({ division: newChar.division, name: "", callsign: "", pin: "", pin2: "", robloxUsername: "" });
       loadAccess();
     } catch (e) { notify(e.message || "Could not create character."); }
     finally { setCreating(false); }
@@ -1172,6 +1172,7 @@ export default function CadPage() {
                 <input value={newChar.name} onChange={(e) => setNewChar({ ...newChar, name: e.target.value })} placeholder="Character name (e.g. John Smith)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
                 <input value={newChar.callsign} onChange={(e) => setNewChar({ ...newChar, callsign: e.target.value })} placeholder="Callsign (e.g. 1A-12)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               </div>
+              <input value={newChar.robloxUsername || ""} onChange={(e) => setNewChar({ ...newChar, robloxUsername: e.target.value })} placeholder="Roblox username (optional \u2014 auto-filled from your verified account)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <div className="grid grid-cols-2 gap-2">
                 <input value={newChar.pin} onChange={(e) => setNewChar({ ...newChar, pin: e.target.value.replace(/[^\d]/g, "").slice(0, 8) })} inputMode="numeric" type="password" placeholder="PIN (4-8 digits)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
                 <input value={newChar.pin2} onChange={(e) => setNewChar({ ...newChar, pin2: e.target.value.replace(/[^\d]/g, "").slice(0, 8) })} inputMode="numeric" type="password" placeholder="Repeat PIN" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
