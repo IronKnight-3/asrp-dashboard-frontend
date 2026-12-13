@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDown, BookOpen } from "lucide-react";
 import HandbookSection from "@/components/HandbookSection";
+import TrainingQuiz from "@/components/TrainingQuiz";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
@@ -323,6 +324,7 @@ export default function TrainingsPage() {
         </div>
       )}
       </>)}
+      <TrainingQuiz />
     </div>
   );
 }
