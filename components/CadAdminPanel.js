@@ -33,6 +33,11 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   const [rosterForm, setRosterForm] = useState({ discordId: "", rankId: "", status: "active", notes: "" });
   const [dispId, setDispId] = useState("");
   const [moneyForm, setMoneyForm] = useState({ discordId: "", robloxName: "", amount: "", reason: "" });
+  const [charGroups, setCharGroups] = useState(null);
+  const [charQuery, setCharQuery] = useState("");
+  const [charDiv, setCharDiv] = useState("");
+  const [charOpen, setCharOpen] = useState({});
+  const [charMoney, setCharMoney] = useState({});
   const [bcLevelInput, setBcLevelInput] = useState("");
   const [bcChannelInput, setBcChannelInput] = useState("");
   const [busy, setBusy] = useState("");
@@ -177,6 +182,44 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
       notify(`Added $${amount.toLocaleString()} — new balance $${Number(d.balance || 0).toLocaleString()}.`);
       setMoneyForm({ discordId: "", robloxName: "", amount: "", reason: "" });
     } catch (e) { notify(e.message || "Could not add money.", "error"); }
+    finally { setBusy(""); }
+  }
+
+  const loadCharacters = useCallback(async () => {
+    const qs = new URLSearchParams();
+    if (charQuery.trim()) qs.set("q", charQuery.trim());
+    if (charDiv) qs.set("division", charDiv);
+    const d = await j(`/api/cad/admin/characters?${qs}`).catch(() => ({}));
+    if (Array.isArray(d.groups)) setCharGroups(d.groups);
+    else if (d.error) notify(d.error, "error");
+  }, [charQuery, charDiv]);
+
+  useEffect(() => { loadCharacters(); /* eslint-disable-next-line */ }, [charDiv]);
+
+  async function adjustMoney(group, mode) {
+    const key = group.discordId || group.displayName;
+    const form = charMoney[key] || {};
+    const amount = Math.round(Number(form.amount));
+    if (!(amount >= 1 && amount <= 10000000)) return notify("Enter a whole-dollar amount between 1 and 10,000,000.", "error");
+    const label = group.displayName || group.discordId;
+    const ok = await confirmAction({
+      title: mode === "remove" ? "Remove money?" : "Add money?",
+      message: mode === "remove"
+        ? `Remove $${amount.toLocaleString()} from ${label}'s civilian balance? This is audit-logged under your name.`
+        : `Add $${amount.toLocaleString()} to ${label}'s civilian balance? This creates money in the economy and is audit-logged.`,
+      confirmText: mode === "remove" ? "Remove money" : "Add money",
+      danger: mode === "remove",
+    });
+    if (!ok) return;
+    setBusy(`charmoney-${key}-${mode}`);
+    try {
+      const civChar = group.characters.find((c) => c.division === "civ") || group.characters[0];
+      const d = await j("/api/cad/admin/money", { method: "POST", body: JSON.stringify({ discordId: group.discordId || "", robloxName: civChar?.robloxUsername || "", amount, reason: String(form.reason || "").trim(), mode }) });
+      if (d.error) return notify(d.error, "error");
+      notify(`${mode === "remove" ? "Removed" : "Added"} $${amount.toLocaleString()} — new balance $${Number(d.balance || 0).toLocaleString()}.`);
+      setCharMoney({ ...charMoney, [key]: { amount: "", reason: "" } });
+      loadCharacters();
+    } catch (e) { notify(e.message || "Could not adjust money.", "error"); }
     finally { setBusy(""); }
   }
 
@@ -515,6 +558,67 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
                   <button disabled={busy === `entry-${en._id}`} onClick={() => removeEntry(en)} className="ml-auto rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 disabled:opacity-50" title="Remove from roster"><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* All characters (grouped by person) */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+            <h2 className="font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4 text-rose-400" /> All characters</h2>
+            <p className="text-xs text-zinc-400 mt-1">Every CAD character ever created, grouped by person — a department character and their linked civilian mirror count as one person with both characters listed, never twice. Expand a person for their full character info (licenses, mirror links, created date) and add or remove money on their civilian balance.</p>
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); loadCharacters(); }}>
+              <input value={charQuery} onChange={(e) => setCharQuery(e.target.value)} placeholder="Search name, callsign, Roblox username or Discord ID…" className={`${inpCls} flex-1 min-w-[220px]`} />
+              <select value={charDiv} onChange={(e) => setCharDiv(e.target.value)} className={selCls}>
+                <option value="">All divisions</option>
+                {DIVS.map((d) => <option key={d} value={d}>{DIV_LABELS[d]}</option>)}
+              </select>
+              <button className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500">Search</button>
+            </form>
+            <div className="mt-3 space-y-2 max-h-[520px] overflow-y-auto pr-1">
+              {charGroups === null && <p className="text-sm text-zinc-400">Loading characters…</p>}
+              {charGroups && charGroups.length === 0 && <p className="text-sm text-zinc-400">No characters found.</p>}
+              {(charGroups || []).map((g) => {
+                const key = g.discordId || g.displayName;
+                const open = !!charOpen[key];
+                const mf = charMoney[key] || {};
+                const licBadge = (ok) => <span className={ok ? "text-emerald-300 font-bold" : "text-red-300 font-bold"}>{ok ? "Valid" : "None"}</span>;
+                return (
+                  <div key={key} className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm text-white font-medium">{g.displayName}</span>
+                      {g.discordId && <span className="text-[11px] text-zinc-500 font-mono">{g.discordId}</span>}
+                      <span className="text-[11px] font-semibold rounded-full border border-zinc-700 bg-zinc-800/70 text-zinc-300 px-2 py-0.5">{g.characters.length} character{g.characters.length === 1 ? "" : "s"}</span>
+                      <span className="text-[11px] font-semibold rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 px-2 py-0.5">Balance ${Number(g.balance || 0).toLocaleString()}</span>
+                      {Number(g.unpaidTotal || 0) > 0 && <span className="text-[11px] font-semibold rounded-full border border-red-500/40 bg-red-500/10 text-red-300 px-2 py-0.5">Unpaid fines ${Number(g.unpaidTotal).toLocaleString()}</span>}
+                      <button onClick={() => setCharOpen({ ...charOpen, [key]: !open })} className="ml-auto rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800">{open ? "Hide info" : "View character info"}</button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {g.characters.map((c) => (
+                        <span key={c._id} className="text-[11px] rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-zinc-300">{DIV_LABELS[c.division] || c.division} · {c.callsign}{c.isMirror ? " · civilian mirror" : ""}</span>
+                      ))}
+                    </div>
+                    {open && (
+                      <div className="mt-3 space-y-2">
+                        {g.characters.map((c) => (
+                          <div key={c._id} className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-400 space-y-1">
+                            <p className="text-sm text-white font-medium">{c.name} <span className="text-zinc-500">· {c.callsign} · {DIV_LABELS[c.division] || c.division}{c.isMirror ? " · linked civilian mirror" : ""}</span></p>
+                            <p>Roblox: <span className="text-zinc-200">{c.robloxUsername || "—"}</span>{c.discordName ? <> · Discord: <span className="text-zinc-200">{c.discordName}</span></> : null}{c.job ? <> · Job: <span className="text-zinc-200">{c.job}</span></> : null}</p>
+                            <p>Licenses — Driver: {licBadge(c.licenses?.drivers)} · Firearms: {licBadge(c.licenses?.firearms)} · Business: {licBadge(c.licenses?.business)} · Watercraft: {licBadge(c.licenses?.watercraft)}</p>
+                            <p>Created: {c.createdAt ? new Date(c.createdAt).toLocaleString() : "—"}{c.isMirror && c.linkedCharacterId ? ` · Linked to department character ${c.linkedCharacterId}` : ""}</p>
+                          </div>
+                        ))}
+                        {(g.discordId || g.characters.some((c) => c.robloxUsername)) && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <input value={mf.amount || ""} onChange={(e) => setCharMoney({ ...charMoney, [key]: { ...mf, amount: e.target.value.replace(/[^\d]/g, "").slice(0, 8) } })} inputMode="numeric" placeholder="Amount ($)" className={`${inpCls} w-32`} />
+                            <input value={mf.reason || ""} onChange={(e) => setCharMoney({ ...charMoney, [key]: { ...mf, reason: e.target.value } })} placeholder="Reason (optional)" className={`${inpCls} flex-1 min-w-[150px]`} />
+                            <button disabled={busy === `charmoney-${key}-add`} onClick={() => adjustMoney(g, "add")} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add money</button>
+                            <button disabled={busy === `charmoney-${key}-remove`} onClick={() => adjustMoney(g, "remove")} className="inline-flex items-center gap-1 rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300 hover:bg-red-500/20 disabled:opacity-50">Remove money</button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 

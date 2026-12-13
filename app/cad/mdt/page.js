@@ -336,8 +336,11 @@ export default function MdtPage() {
   );
   const renderChar = (c, i) => (
     <div key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2">
-      <p className="text-white font-bold text-[13px]">{c.name} <span className="text-zinc-500 font-semibold">· {c.callsign} · {DIV_LABELS[c.division] || c.division}</span></p>
+      <p className="text-white font-bold text-[13px]">{c.name} <span className="text-zinc-500 font-semibold">· {c.callsign} · {(c.divisions || [c.division]).map((d) => DIV_LABELS[d] || d).join(" · ")}</span></p>
       {licenseLine(c)}
+      {(c.characters || []).length > 1 && (
+        <p className="text-[10px] text-zinc-600 mt-0.5">{c.characters.map((x) => `${DIV_LABELS[x.division] || x.division} ${x.callsign}${x.isMirror ? " (civilian mirror)" : ""}`).join(" · ")}</p>
+      )}
     </div>
   );
   const renderOwnerChar = (c, i) => {
