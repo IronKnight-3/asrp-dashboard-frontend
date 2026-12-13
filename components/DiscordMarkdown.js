@@ -2,6 +2,7 @@
 // and changelog entries) as styled React elements — never raw HTML.
 // Supports: **bold**, *italic*, ***bold+italic***, __underline__,
 // ~~strike~~, `code`, ```code blocks```, ||spoilers||, > quotes,
+// -# small subtext,
 // - / * lists (one nesting level), 1. ordered lists, # headings,
 // [links](url), bare URLs, <@user>/<@&role>/< #channel> mention chips,
 // and server emojis <:name:id> / <a:name:id> via the Discord CDN.
@@ -164,8 +165,11 @@ function renderList(items, key) {
 const LIST_RE = /^\s{0,4}[-*]\s*\S/;
 const OL_RE = /^\s*\d+[.)]\s+\S/;
 const HR_RE = /^\s*---+\s*$|^\s*\*\*\*+\s*$/;
+// Discord subtext: a line starting with -# renders small and grey.
+// Must be checked BEFORE lists — "-#" otherwise parses as a "-" bullet.
+const SUBTEXT_RE = /^\s*-#\s?(.*)$/;
 function startsBlock(l) {
-  return /^\s*```/.test(l) || /^\s*#{1,3}\s+/.test(l) || /^\s*>\s?/.test(l) || (LIST_RE.test(l) && !HR_RE.test(l)) || OL_RE.test(l) || HR_RE.test(l);
+  return /^\s*```/.test(l) || /^\s*#{1,3}\s+/.test(l) || /^\s*>\s?/.test(l) || SUBTEXT_RE.test(l) || (LIST_RE.test(l) && !HR_RE.test(l)) || OL_RE.test(l) || HR_RE.test(l);
 }
 
 export default function DiscordMarkdown({ text = "" }) {
@@ -194,6 +198,16 @@ export default function DiscordMarkdown({ text = "" }) {
       while (i < lines.length) { buf.push(lines[i]); i++; }
       blocks.push(<blockquote key={bkey++} className={QUOTE_CLS}>{inlineLines(buf)}</blockquote>);
       break;
+    }
+
+    if (SUBTEXT_RE.test(line)) {
+      const buf = [];
+      while (i < lines.length && SUBTEXT_RE.test(lines[i])) {
+        buf.push(lines[i].match(SUBTEXT_RE)[1]);
+        i++;
+      }
+      blocks.push(<p key={bkey++} className="text-[12px] leading-snug text-zinc-500">{inlineLines(buf)}</p>);
+      continue;
     }
 
     const hm = line.match(/^\s*(#{1,3})\s+(.+)$/);

@@ -2409,7 +2409,7 @@ function ChangelogAdminTab() {
               <option value="public">Public changelog</option><option value="staff">Staff changelog (internal)</option>
             </select>
           </div>
-          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"What changed? Discord markdown works here: **bold**, *italic*, > quote, - lists, `code`, ||spoiler||, <:emoji:id>."} className={`${INPUT} min-h-[110px] font-mono text-[13px]`} required />
+          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"What changed? Discord markdown works here: **bold**, *italic*, > quote, - lists, -# small text, `code`, ||spoiler||, <:emoji:id>."} className={`${INPUT} min-h-[110px] font-mono text-[13px]`} required />
           {form.body.trim() && (
             <div className="bg-black/40 border border-white/10 rounded-xl p-4">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-500 mb-2">Live preview (Discord styling)</p>
