@@ -142,6 +142,49 @@ function AttendeeRow({ training, attendee, canManage, onSaved, checklistItems })
 
 // Trainer summary (moved out of the quiz tab): recent quiz attempts
 // across all trainees. Only rendered for trainers/management.
+// My training passport: own training history + recertification status.
+function PassportCard() {
+  const [p, setP] = useState(null);
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await apiFetch("/api/trainings/passport/me");
+        const d = await r.json().catch(() => ({}));
+        if (!d.error) setP(d);
+      } catch { /* passport is best-effort */ }
+    })();
+  }, []);
+  if (!p) return null;
+  const rec = p.recert || {};
+  const recCls = rec.status === "overdue" ? "border-rose-500/40 bg-rose-500/10 text-rose-200" : rec.status === "due-soon" ? "border-amber-500/40 bg-amber-500/10 text-amber-200" : rec.status === "current" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-200" : "border-white/10 bg-white/5 text-zinc-300";
+  const recTxt = rec.status === "overdue" ? `Recertification OVERDUE — was due ${fmtDT(rec.dueAt)}. Join a training to renew.`
+    : rec.status === "due-soon" ? `Recertification due ${fmtDT(rec.dueAt)} — join a training soon to renew.`
+    : rec.status === "current" ? `Recertification current — next due ${fmtDT(rec.dueAt)} (${rec.days}-day cycle).`
+    : "No passed training yet — join a training to start your passport.";
+  const passedEntries = (p.entries || []).filter((e) => e.result === "pass").slice(0, 8);
+  return (
+    <div className="card p-5">
+      <h3 className="text-white font-extrabold text-sm mb-1">My training passport</h3>
+      <p className="text-zinc-500 text-xs mb-3">Your training history across the server. {p.passedCount || 0} passed · {p.attemptedCount || 0} attended · quiz: {p.quiz?.passed || 0}/{p.quiz?.attempts || 0} passed</p>
+      <div className={`border rounded-xl px-3.5 py-2.5 text-xs font-semibold mb-3 ${recCls}`}>{recTxt}</div>
+      {passedEntries.length === 0 ? (
+        <p className="text-zinc-600 text-sm italic">No passed trainings yet.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {passedEntries.map((e, i) => (
+            <div key={`${e.trainingId}-${i}`} className="flex flex-wrap items-center gap-2 text-xs bg-black/40 border border-white/5 rounded-lg px-3 py-2">
+              <span className="text-emerald-300 font-bold">Passed</span>
+              <span className="text-zinc-100 font-semibold">{e.trainerName}</span>
+              <span className="text-zinc-500">{fmtDT(e.resultSubmittedAt || e.startAt)}</span>
+              {e.checklist && <span className="text-zinc-400 ml-auto">Checklist: {Object.values(e.checklist).filter(Boolean).length}/{Object.keys(e.checklist).length} met</span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TrainerQuizSummary() {
   const [attempts, setAttempts] = useState(null);
   useEffect(() => {
@@ -446,6 +489,7 @@ export default function TrainingsPage() {
           {past.length > 20 && <p className="text-zinc-600 text-xs mt-2">Showing the 20 most recent. Full history lives in the Management → Trainings mirror.</p>}
         </div>
       )}
+      <PassportCard />
       {viewer.isTrainer && <TrainerQuizSummary />}
       </>)}
     </div>

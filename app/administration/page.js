@@ -55,6 +55,60 @@ const fmtDur = (mins) => {
 // Training hosting requirements — read by both the bot's /training
 // announce and the dashboard publish button + quiz grading. Defaults:
 // 30 players in ER:LC to publish, all quiz questions correct to pass.
+function DataExportTab() {
+  const COLLECTIONS = [
+    ["verifications", "Discord ↔ Roblox verifications (members)"],
+    ["infractions", "Staff infractions"],
+    ["appeals", "Appeals"],
+    ["trainings", "Staff trainings & results"],
+    ["modCases", "Moderation cases"],
+    ["staffBlacklist", "Staff blacklist"],
+    ["ticketBlacklist", "Ticket blacklist"],
+    ["quizAttempts", "Training quiz attempts"],
+    ["watchdogAlerts", "Watchdog alerts"],
+    ["erlcPunishments", "ER:LC punishments"],
+    ["auditLog", "Audit log"],
+  ];
+  const [picked, setPicked] = useState(COLLECTIONS.map(([k]) => k));
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    if (!picked.length) { notify("Pick at least one collection.", "error"); return; }
+    setBusy(true);
+    try {
+      const r = await apiFetch(`/api/admin/export?collections=${encodeURIComponent(picked.join(","))}`);
+      if (!r.ok) { const d = await r.json().catch(() => ({})); notify(d.error || "Export failed.", "error"); return; }
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `aksrp-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify("Data export downloaded.");
+    } catch { notify("Could not download the export.", "error"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="card p-5 space-y-4">
+      <div>
+        <h3 className="text-white font-extrabold flex items-center gap-2"><Database className="w-4 h-4 text-rose-400" /> Data export</h3>
+        <p className="text-zinc-500 text-xs mt-1">One-click JSON backup of the server&apos;s key records. Every export is written to the audit log. Large collections are capped at 20,000 records each.</p>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-2">
+        {COLLECTIONS.map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
+            <input type="checkbox" checked={picked.includes(key)} onChange={(e) => setPicked((p) => e.target.checked ? [...p, key] : p.filter((x) => x !== key))} className="accent-rose-500" />
+            {label}
+          </label>
+        ))}
+      </div>
+      <button onClick={download} disabled={busy || !picked.length} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{busy ? "Exporting…" : "Download export"}</button>
+    </div>
+  );
+}
+
 function WatchdogSettingsTab() {
   const [cfg, setCfg] = useState(null);
   const [form, setForm] = useState({ pollSeconds: "20", heuristicMinKills: "2", massMinKills: "3", heuristicWindowMinutes: "10", aiKills: true, avatarScan: true, avatarVision: true, nameScan: true });
@@ -140,6 +194,7 @@ function TrainingRequirementsTab() {
   const [cfg, setCfg] = useState(null);
   const [minPlayers, setMinPlayers] = useState("");
   const [quizPassScore, setQuizPassScore] = useState("");
+  const [recertDays, setRecertDays] = useState("");
   const [saving, setSaving] = useState(false);
   const load = async () => {
     try {
@@ -149,13 +204,14 @@ function TrainingRequirementsTab() {
       setCfg(d);
       setMinPlayers(String(d.minPlayers ?? d.defaults?.minPlayers ?? 30));
       setQuizPassScore(String(d.quizPassScore ?? d.defaults?.quizPassScore ?? 5));
+      setRecertDays(String(d.trainingRecertDays ?? 90));
     } catch { notify("Could not load training requirements.", "error"); }
   };
   useEffect(() => { load(); }, []);
   async function save() {
     setSaving(true);
     try {
-      const r = await apiFetch("/api/admin/training-settings", { method: "PUT", body: JSON.stringify({ minPlayers: Number(minPlayers), quizPassScore: Number(quizPassScore) }) });
+      const r = await apiFetch("/api/admin/training-settings", { method: "PUT", body: JSON.stringify({ minPlayers: Number(minPlayers), quizPassScore: Number(quizPassScore), trainingRecertDays: Number(recertDays) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { notify(d.error || "Could not save.", "error"); return; }
       notify("Training requirements saved — the bot and dashboard use them immediately.");
@@ -181,6 +237,11 @@ function TrainingRequirementsTab() {
             <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider mb-1.5">Quiz pass mark (correct answers needed)</span>
             <input type="number" min="1" max={cfg.totalQuestions || 5} value={quizPassScore} onChange={(e) => setQuizPassScore(e.target.value)} className={inputCls} />
             <span className="block text-zinc-500 text-xs mt-1">Out of {cfg.totalQuestions || 5} questions on the training knowledge quiz. Default is all of them.</span>
+          </label>
+          <label className="block">
+            <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider mb-1.5">Recertification interval (days)</span>
+            <input type="number" min="7" max="3650" value={recertDays} onChange={(e) => setRecertDays(e.target.value)} className={inputCls} />
+            <span className="block text-zinc-500 text-xs mt-1">Days after a member&apos;s last passed training before recertification falls due. Members get a DM reminder when due within 14 days. Default 90.</span>
           </label>
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{saving ? "Saving…" : "Save requirements"}</button>
         </div>
@@ -212,6 +273,7 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
     { id: "automations", label: "Automations", icon: Zap },
     { id: "trainingsettings", label: "Training Requirements", icon: GraduationCap },
     { id: "watchdog", label: "Watchdog", icon: Shield },
+    { id: "export", label: "Data Export", icon: Database },
     ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
@@ -320,6 +382,7 @@ export default function AdministrationPage() {
       {tab === "auditlog" && <AuditLogTab />}
       {tab === "trainingsettings" && <TrainingRequirementsTab />}
       {tab === "watchdog" && <WatchdogSettingsTab />}
+      {tab === "export" && <DataExportTab />}
       {tab === "automations" && <AutomationTab />}
     </div>
   );
