@@ -351,6 +351,9 @@ export default function CadPage() {
   const [jailForm, setJailForm] = useState({ subject: "", charge: "", minutes: "30" });
   const [fineAmt, setFineAmt] = useState("");
   const [fineReason, setFineReason] = useState("");
+  const [arrestCharge, setArrestCharge] = useState("");
+  const [arrestMins, setArrestMins] = useState("");
+  const [arresting, setArresting] = useState(false);
   const [warrantReason, setWarrantReason] = useState("");
   const [boloReason, setBoloReason] = useState("");
   const [bcRecording, setBcRecording] = useState(false);
@@ -572,6 +575,22 @@ export default function CadPage() {
     if (d.error) return notify(d.error);
     notify(`Fine of $${amount.toLocaleString()} issued to ${subject}${targetDiscordId ? " — player DM'd" : ""}.`);
     setFineAmt(""); setFineReason("");
+  }
+  async function logArrest() {
+    const charge = arrestCharge.trim();
+    if (!charge) return notify("Enter the charge for this arrest.");
+    const checkedChar = checkRes?.characters?.[0] || null;
+    const subjectName = checkedChar?.name || checkQ.trim();
+    if (!subjectName) return notify("Run a record check first — the arrest uses that subject.");
+    const minutes = Math.min(10080, Math.max(0, Number(arrestMins) || 0));
+    setArresting(true);
+    try {
+      const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
+      if (d.error) return notify(d.error);
+      notify(`Arrest logged — ${subjectName}: ${charge}${minutes > 0 ? ` (${minutes}m jail)` : ""}${d.warrantsCleared ? ` · ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` · bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
+      setArrestCharge(""); setArrestMins("");
+      runCheck();
+    } finally { setArresting(false); }
   }
   function callFlag(call) {
     if (!call?.subjectName) return null;
@@ -1606,9 +1625,11 @@ export default function CadPage() {
               ))}
               {(checkRes.sentences || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Jail history:</p>}
               {(checkRes.sentences || []).map((s, i) => <p key={`s${i}`} className="text-zinc-400 text-xs">{s.status === "serving" ? "Serving" : "Released"} — {s.charge || "No charge listed"} ({s.durationMin}m{s.releasedAt ? ` · out ${new Date(s.releasedAt).toLocaleDateString()}` : ""})</p>)}
+              {(checkRes.arrests || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Arrest history:</p>}
+              {(checkRes.arrests || []).map((a, i) => <p key={`a${i}`} className="text-zinc-400 text-xs">Arrested — {a.charge} ({a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` · by ${a.arrestedByName}` : ""}{a.createdAt ? ` · ${new Date(a.createdAt).toLocaleDateString()}` : ""})</p>)}
               {(checkRes.calls || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Call history ({checkRes.calls.length}):</p>}
               {(checkRes.calls || []).map((c) => <p key={c._id} className="text-zinc-400 text-xs">Related call: <span className="text-zinc-200 font-bold">{c.type}</span> ({c.status}) at {c.location}{c.subjectName ? ` · subject ${c.subjectName}` : ""} <span className="text-zinc-600">· {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ""}</span></p>)}
-              {!checkRes.warrants?.length && !checkRes.bolos?.length && !checkRes.characters?.length && !checkRes.calls?.length && !checkRes.sentences?.length && <p className="text-zinc-500 text-xs italic">Nothing on file for “{checkQ}”.</p>}
+              {!checkRes.warrants?.length && !checkRes.bolos?.length && !checkRes.characters?.length && !checkRes.calls?.length && !checkRes.sentences?.length && !checkRes.arrests?.length && <p className="text-zinc-500 text-xs italic">Nothing on file for “{checkQ}”.</p>}
             </div>
           )}
           <p className="text-zinc-500 text-[11px]">Officer-issued warrants go to a <span className="text-zinc-300 font-bold">judge</span> (Civilian CAD job) for signature before they flag. Department heads and management sign instantly.</p>
@@ -1628,6 +1649,14 @@ export default function CadPage() {
               <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-orange-400" /> Issue BOLO for “{checkQ || "…"}”</span>
               <input value={boloReason} onChange={(e) => setBoloReason(e.target.value)} placeholder="Reason (e.g. Wanted for questioning)" className={`${INPUT} max-w-xs`} />
               <button onClick={issueBolo} className="px-3 py-2 rounded-lg bg-orange-600/20 hover:bg-orange-600/40 border border-orange-500/40 text-orange-300 text-xs font-bold">Issue BOLO</button>
+            </div>
+          )}
+          {tab === "le" && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/5">
+              <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> Log arrest — “{checkQ || "…"}”</span>
+              <input value={arrestCharge} onChange={(e) => setArrestCharge(e.target.value)} placeholder="Charge (e.g. Reckless driving)" className={`${INPUT} max-w-xs`} />
+              <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} max-w-[160px]`} />
+              <button onClick={logArrest} disabled={arresting} className="px-3 py-2 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/40 text-blue-300 text-xs font-bold disabled:opacity-50">{arresting ? "Logging…" : "Log arrest"}</button>
             </div>
           )}
           {(flags.warrants || []).length > 0 && (
