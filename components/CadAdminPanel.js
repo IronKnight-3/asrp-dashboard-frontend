@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone } from "lucide-react";
+import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign } from "lucide-react";
 
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
@@ -32,6 +32,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   const [rankEdits, setRankEdits] = useState({});
   const [rosterForm, setRosterForm] = useState({ discordId: "", rankId: "", status: "active", notes: "" });
   const [dispId, setDispId] = useState("");
+  const [moneyForm, setMoneyForm] = useState({ discordId: "", robloxName: "", amount: "", reason: "" });
   const [bcLevelInput, setBcLevelInput] = useState("");
   const [bcChannelInput, setBcChannelInput] = useState("");
   const [busy, setBusy] = useState("");
@@ -158,6 +159,27 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
       loadState();
     } finally { setBusy(""); }
   }
+  async function addMoney() {
+    const amount = Math.round(Number(moneyForm.amount));
+    if (!(amount >= 1 && amount <= 10000000)) return notify("Enter a whole-dollar amount between 1 and 10,000,000.", "error");
+    const target = String(moneyForm.discordId || "").trim() || String(moneyForm.robloxName || "").trim();
+    if (!target) return notify("Enter a Discord ID or a Roblox username.", "error");
+    const ok = await confirmAction({
+      title: "Add money?",
+      message: `Add $${amount.toLocaleString()} to ${target}'s civilian balance? This creates money in the economy and is audit-logged.`,
+      confirmText: "Add money",
+    });
+    if (!ok) return;
+    setBusy("money-add");
+    try {
+      const d = await j("/api/cad/admin/money", { method: "POST", body: JSON.stringify({ discordId: String(moneyForm.discordId || "").trim(), robloxName: String(moneyForm.robloxName || "").trim(), amount, reason: String(moneyForm.reason || "").trim() }) });
+      if (d.error) return notify(d.error, "error");
+      notify(`Added $${amount.toLocaleString()} — new balance $${Number(d.balance || 0).toLocaleString()}.`);
+      setMoneyForm({ discordId: "", robloxName: "", amount: "", reason: "" });
+    } catch (e) { notify(e.message || "Could not add money.", "error"); }
+    finally { setBusy(""); }
+  }
+
   async function saveBodycamAccess() {
     const raw = bcLevelInput.trim();
     const minLevel = raw === "" ? null : Number(raw);
@@ -495,6 +517,21 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
               ))}
             </div>
           </div>
+
+          {/* Add money (management / Dept Admin / Civilian head) */}
+          {(state.isMgmt || state.isDeptAdmin || (state.headOf || []).includes("civ")) && (
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+              <h2 className="font-semibold text-white flex items-center gap-2"><DollarSign className="w-4 h-4 text-rose-400" /> Add money</h2>
+              <p className="text-xs text-zinc-400 mt-1">Credit a civilian&apos;s CAD balance instantly. It lands in their Licenses/bank ledger as income, they get a DM, and the credit is audit-logged under your name. Use a Discord ID or their Roblox username (Roblox name needs a Civilian CAD character).</p>
+              <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); addMoney(); }}>
+                <input value={moneyForm.discordId} onChange={(e) => setMoneyForm({ ...moneyForm, discordId: e.target.value.replace(/[^\d]/g, "").slice(0, 20) })} inputMode="numeric" placeholder="Discord user ID" className={`${inpCls} w-44`} />
+                <input value={moneyForm.robloxName} onChange={(e) => setMoneyForm({ ...moneyForm, robloxName: e.target.value })} placeholder="Roblox username (instead)" className={`${inpCls} w-48`} />
+                <input value={moneyForm.amount} onChange={(e) => setMoneyForm({ ...moneyForm, amount: e.target.value.replace(/[^\d]/g, "").slice(0, 8) })} inputMode="numeric" placeholder="Amount ($)" className={`${inpCls} w-36`} />
+                <input value={moneyForm.reason} onChange={(e) => setMoneyForm({ ...moneyForm, reason: e.target.value })} placeholder="Reason (optional)" className={`${inpCls} flex-1 min-w-[160px]`} />
+                <button disabled={busy === "money-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><DollarSign className="w-4 h-4" /> Add money</button>
+              </form>
+            </div>
+          )}
         </>
       )}
     </div>
