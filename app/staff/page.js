@@ -9,13 +9,15 @@ import { isHighRank } from "@/lib/roles";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
-// Official ER:LC map backdrop (same as the CAD live map) + coord transform
-// for the Players In-Game live-location popup.
-const ERLC_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "/erlc-map.jpg";
-const ERLC_HALF = 2677.5;
+// Official ER:LC postals map (api.erlc.gg, 5355x5355 — same backdrop as the
+// CAD live map) + coord transform for the Players In-Game live-location
+// popup. LocationX/LocationZ are absolute pixels on that image (origin
+// top-left), not centred ±2677.5 — see cad/page.js.
+const ERLC_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "https://api.erlc.gg/maps/fall_postals.png";
+const ERLC_MAP_SIZE = 5355;
 const playerXY = (p) => ({
-  x: Math.min(800, Math.max(0, ((Number(p.x) / ERLC_HALF) + 1) / 2 * 800)),
-  y: Math.min(500, Math.max(0, ((Number(p.z) / ERLC_HALF) + 1) / 2 * 500)),
+  x: Math.min(800, Math.max(0, (Number(p.x) / ERLC_MAP_SIZE) * 800)),
+  y: Math.min(500, Math.max(0, (Number(p.z) / ERLC_MAP_SIZE) * 500)),
 });
 const hasCoords = (p) => !!(p && p.x != null && p.z != null && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)));
 
@@ -808,7 +810,7 @@ export default function StaffPage() {
                 <svg viewBox="0 0 800 500" className="w-full h-auto block">
                   {locImgOk ? (
                     <>
-                      <image href={ERLC_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={() => setLocImgOk(false)} />
+                      <image href={ERLC_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setLocImgOk(false); }} />
                       <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
                     </>
                   ) : (

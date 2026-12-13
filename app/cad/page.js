@@ -32,15 +32,17 @@ const CAD_PLACES = [
   { name: "Clinton", x: 615, y: 160 }, { name: "Mountain View", x: 705, y: 150 }, { name: "Batesville", x: 745, y: 240 },
   { name: "Little Rock", x: 680, y: 325 },
 ];
-// Official ER:LC map image (api.erlc.gg) as the live-map backdrop.
-// Override with NEXT_PUBLIC_CAD_MAP_URL (e.g. a self-hosted copy).
-const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "/erlc-map.jpg";
-// ER:LC player locations: centre-origin coords over the 5355px official map
-// (X right+, Z down+ per apidocs.erlc.gg) → normalised onto the 800x500 view.
-const ERLC_HALF = 2677.5;
+// Official ER:LC postals map (api.erlc.gg, 5355x5355) as the map backdrop —
+// street names + postal codes built in. Override with
+// NEXT_PUBLIC_CAD_MAP_URL (e.g. a self-hosted copy).
+const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "https://api.erlc.gg/maps/fall_postals.png";
+// ER:LC LocationX/LocationZ are ABSOLUTE pixels on that 5355x5355 image
+// (origin top-left) — empirically validated against known landmarks
+// (airfield, lakes, spawns, stations). NOT centred ±2677.5.
+const ERLC_MAP_SIZE = 5355;
 const playerXY = (p) => ({
-  x: Math.min(800, Math.max(0, ((p.x / ERLC_HALF) + 1) / 2 * 800)),
-  y: Math.min(500, Math.max(0, ((p.z / ERLC_HALF) + 1) / 2 * 500)),
+  x: Math.min(800, Math.max(0, (Number(p.x) / ERLC_MAP_SIZE) * 800)),
+  y: Math.min(500, Math.max(0, (Number(p.z) / ERLC_MAP_SIZE) * 500)),
 });
 const DIV_DOT = { le: "#60a5fa", fd: "#f87171", dot: "#fbbf24", civ: "#c084fc" };
 function matchPlace(text) {
@@ -1510,7 +1512,7 @@ export default function CadPage() {
           <svg viewBox="0 0 800 500" className="w-full rounded-xl border border-white/10 bg-[#0a0f14]">
             {mapImgOk ? (
               <>
-                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={() => setMapImgOk(false)} />
+                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setMapImgOk(false); }} />
                 <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
               </>
             ) : (

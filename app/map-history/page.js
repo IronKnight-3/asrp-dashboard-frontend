@@ -4,13 +4,15 @@ import { Map as MapIcon, Play, Pause, RefreshCw, Flame, Clock3 } from "lucide-re
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
-// Official ER:LC map image — same backdrop as the CAD live map.
-// Override with NEXT_PUBLIC_CAD_MAP_URL (e.g. a self-hosted copy).
-const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "/erlc-map.jpg";
-const ERLC_HALF = 2677.5;
+// Official ER:LC postals map (api.erlc.gg, 5355x5355) — same backdrop as
+// the CAD live map. Override with NEXT_PUBLIC_CAD_MAP_URL.
+const CAD_MAP_SRC = process.env.NEXT_PUBLIC_CAD_MAP_URL || "https://api.erlc.gg/maps/fall_postals.png";
+// LocationX/LocationZ are absolute pixels on the 5355x5355 image
+// (origin top-left), not centred ±2677.5 — see cad/page.js.
+const ERLC_MAP_SIZE = 5355;
 const playerXY = (p) => ({
-  x: Math.min(800, Math.max(0, ((Number(p.x) / ERLC_HALF) + 1) / 2 * 800)),
-  y: Math.min(500, Math.max(0, ((Number(p.z) / ERLC_HALF) + 1) / 2 * 500)),
+  x: Math.min(800, Math.max(0, (Number(p.x) / ERLC_MAP_SIZE) * 800)),
+  y: Math.min(500, Math.max(0, (Number(p.z) / ERLC_MAP_SIZE) * 500)),
 });
 const RANGES = [
   { h: 1, label: "Last hour" },
@@ -79,8 +81,8 @@ export default function MapHistoryPage() {
     return samples[Math.min(idx, samples.length - 1)];
   }, [samples, idx]);
 
-  const cellW = heatmap ? (heatmap.cell / (ERLC_HALF * 2)) * 800 : 0;
-  const cellH = heatmap ? (heatmap.cell / (ERLC_HALF * 2)) * 500 : 0;
+  const cellW = heatmap ? (heatmap.cell / ERLC_MAP_SIZE) * 800 : 0;
+  const cellH = heatmap ? (heatmap.cell / ERLC_MAP_SIZE) * 500 : 0;
 
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl">
@@ -108,7 +110,7 @@ export default function MapHistoryPage() {
           <svg viewBox="0 0 800 500" className="w-full h-auto block">
             {mapImgOk ? (
               <>
-                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={() => setMapImgOk(false)} />
+                <image href={CAD_MAP_SRC} x="0" y="0" width="800" height="500" preserveAspectRatio="none" onError={(e) => { const t = e.currentTarget; if (t.getAttribute('href') !== '/erlc-map.jpg') t.setAttribute('href', '/erlc-map.jpg'); else setMapImgOk(false); }} />
                 <rect x="0" y="0" width="800" height="500" fill="#000000" opacity="0.18" pointerEvents="none" />
               </>
             ) : (
@@ -121,8 +123,8 @@ export default function MapHistoryPage() {
               </>
             )}
             {showHeat && heatmap && (heatmap.cells || []).map((c, i) => {
-              const cx = ((c.x / ERLC_HALF) + 1) / 2 * 800 - cellW / 2;
-              const cy = ((c.z / ERLC_HALF) + 1) / 2 * 500 - cellH / 2;
+              const cx = (Number(c.x) / ERLC_MAP_SIZE) * 800 - cellW / 2;
+              const cy = (Number(c.z) / ERLC_MAP_SIZE) * 500 - cellH / 2;
               const intensity = heatmap.max ? c.count / heatmap.max : 0;
               return <rect key={i} x={cx} y={cy} width={cellW} height={cellH} fill="#f43f5e" opacity={0.06 + intensity * 0.5} />;
             })}
