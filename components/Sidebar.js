@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText, Download, Megaphone, TimerReset, Handshake, Zap, Bot, Globe, Clock, Target, FileText, TrendingUp, History, LayoutDashboard, Building2 } from "lucide-react";
+import { Users, BarChart3, Crown, LogOut, Home, Shield, Settings, Gamepad2, Gavel, UserCheck, Flag, Lightbulb, Medal, Scale, PanelLeftClose, PanelLeftOpen, Siren, CreditCard, Store, ChevronDown, ClipboardList, FileWarning, Map as MapIcon, GraduationCap, Star, CalendarOff, Gauge, ShieldAlert, Activity, BadgeCheck, TicketCheck, Server, Trophy, Bell, BellOff, BookOpen, Eye, LayoutTemplate, Gift, Search, Smartphone, ScrollText, Download, Megaphone, TimerReset, Handshake, Zap, Bot, Globe, Clock, Target, FileText, TrendingUp, History, LayoutDashboard, Building2, Landmark } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -130,6 +130,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "MDT", href: "/cad/mdt", icon: Smartphone },
         { name: "Licenses", href: "/licenses", icon: CreditCard },
         { name: "Businesses", href: "/businesses", icon: Store },
+        { name: "Bank", href: "/bank", icon: Landmark },
         { name: "Court", href: "/court", icon: Gavel },
         { name: "CAD Admin", href: "/cad/admin", icon: Settings },
       ]},
