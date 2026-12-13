@@ -423,6 +423,17 @@ export default function TrainingsPage() {
   // the quiz on a training they attend (Manage Trainings button).
   const quizForMe = trainings.some((t) => t.quizOpen && t.mine && t.status !== "cancelled");
   const canSeeQuiz = effectiveTrainee ? quizForMe : true;
+
+  // Pop-up: when a trainer opens the quiz on a training this user
+  // attends, surface it immediately (once per training per session)
+  // instead of relying on the trainee noticing the tab change.
+  const [quizPopup, setQuizPopup] = useState(null);
+  const dismissQuizPopup = (trainingId) => { try { sessionStorage.setItem(`aksrp:quizpop:${trainingId}`, "1"); } catch {} setQuizPopup(null); };
+  useEffect(() => {
+    if (view === "quiz") { setQuizPopup(null); return; }
+    const open = trainings.find((t) => t.quizOpen && t.mine && t.status !== "cancelled" && !sessionStorage.getItem(`aksrp:quizpop:${t.trainingId}`));
+    setQuizPopup(open || null);
+  }, [trainings, view]);
   const showFeed = view === "feed" || (view === "quiz" && !canSeeQuiz) || (!canManageConsole && view !== "quiz" && view !== "handbook");
   const notices = upcoming.filter((t) => t.visibleToTrainees !== false);
   const completed = past.filter((t) => t.status === "completed");
@@ -493,6 +504,19 @@ export default function TrainingsPage() {
         {canSeeQuiz && <button onClick={() => selectView("quiz")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showQuiz ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><ClipboardList className="w-3.5 h-3.5" /> Training Quiz</button>}
         {canSeeHandbook && <button onClick={() => selectView("handbook")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 ${showHandbook ? "bg-rose-600 text-white border-rose-500" : "bg-white/5 text-zinc-300 border-white/10"}`}><BookOpen className="w-3.5 h-3.5" /> Handbook</button>}
       </div>
+      {quizPopup && view !== "quiz" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="card p-6 max-w-md w-full text-center space-y-3">
+            <GraduationCap className="w-10 h-10 mx-auto text-rose-400" />
+            <h3 className="text-white font-extrabold text-lg">Your training quiz is open</h3>
+            <p className="text-zinc-400 text-sm">Your trainer opened the quiz for the staff training on <span className="text-zinc-200 font-semibold">{fmtD(quizPopup.startAt)}</span> hosted by {quizPopup.trainerName || "your trainer"}. Answer every question carefully — your quiz result and answers are shared with your trainer.</p>
+            <div className="flex gap-2 justify-center pt-1">
+              <button onClick={() => { dismissQuizPopup(quizPopup.trainingId); selectView("quiz"); }} className={BTN_PRIMARY}><ClipboardList className="w-4 h-4" /> Take the quiz</button>
+              <button onClick={() => dismissQuizPopup(quizPopup.trainingId)} className={BTN_GHOST}>Later</button>
+            </div>
+          </div>
+        </div>
+      )}
       {showHandbook && canSeeHandbook ? (
         <HandbookSection area="trainings" heading="Trainings Handbook" description="Training Team handbooks — created and edited by Administration, readable by the Training Team only. Trainees do not see this handbook." />
       ) : showQuiz && canSeeQuiz ? (
