@@ -562,11 +562,12 @@ export default function CadPage() {
     loadJail();
   }
   async function issueFine() {
-    const subject = checkQ.trim();
     const amount = Number(fineAmt);
-    if (!subject) return notify("Run a record check first — the fine uses that name.");
     if (!(amount >= 1)) return notify("Enter a fine amount.");
-    const targetDiscordId = checkRes?.characters?.[0]?.discordId || null;
+    const checkedChar = checkRes?.characters?.[0] || null;
+    const subject = checkedChar?.robloxUsername || checkedChar?.name || checkQ.trim();
+    if (!subject) return notify("Run a record check first — the fine uses that name.");
+    const targetDiscordId = checkedChar?.discordId || null;
     const d = await j("/api/civ-ledger", { method: "POST", body: JSON.stringify({ kind: "fine", robloxName: subject, amount, reason: fineReason.trim(), targetDiscordId }) });
     if (d.error) return notify(d.error);
     notify(`Fine of $${amount.toLocaleString()} issued to ${subject}${targetDiscordId ? " — player DM'd" : ""}.`);
