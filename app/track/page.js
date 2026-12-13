@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Search, FileText, Gavel } from "lucide-react";
+import { Search, FileText, Gavel, User, ExternalLink } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 
@@ -90,6 +90,17 @@ export default function TrackPage() {
         <ResultCard title="Application" icon={FileText} res={appRes} emptyText="No application found for this Discord ID." />
         <ResultCard title="Appeal" icon={Gavel} res={appealRes} emptyText="No appeal found for this Discord ID." />
       </div>
+
+      {/^\d{17,20}$/.test(discordId.trim()) && (
+        <a href={`/player/${discordId.trim()}`} target="_blank" rel="noreferrer" className="card p-5 flex items-center gap-3 hover:border-rose-500/40 transition-all">
+          <User className="w-5 h-5 text-rose-400 shrink-0" />
+          <span className="flex-1 text-left">
+            <span className="block text-white font-bold text-sm">View public player profile</span>
+            <span className="block text-zinc-500 text-xs mt-0.5">CAD characters, licenses, vehicles and court record for this Discord ID.</span>
+          </span>
+          <ExternalLink className="w-4 h-4 text-zinc-500 shrink-0" />
+        </a>
+      )}
     </div>
   );
 }

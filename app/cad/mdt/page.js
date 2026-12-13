@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car, FileText, Link2, Megaphone, Trash2, Eye } from "lucide-react";
 
@@ -44,7 +45,7 @@ function MdtClock({ lastSync }) {
   const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
   return (
     <>
-      <span className="flex-1 text-center text-[13px] font-bold tabular-nums text-zinc-200 tracking-[0.25em]">{clock}</span>
+      <span className="flex-1 min-w-0 truncate text-center text-[13px] font-bold tabular-nums text-zinc-200 tracking-[0.12em] sm:tracking-[0.25em]">{clock}</span>
       <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-widest text-zinc-400">
         <span className={`w-1.5 h-1.5 rounded-full ${syncAge !== null && syncAge < 20 ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
         {syncAge !== null ? (syncAge < 3 ? "LIVE" : `${syncAge}s`) : "—"}
@@ -130,11 +131,18 @@ export default function MdtPage() {
     })();
   }, []);
 
+  // Realtime: instant refetch when any call on this board changes
+  // (dashboard, other MDTs, AI dispatch); 15s poll relaxes to a 60s
+  // backstop while the socket is live.
+  const rtLive = useRealtime(div && div !== "civ" ? [`cad:${div}`] : [], () => { if (div) { loadCalls(div); loadDeployments(div); } });
+  const rtLiveRef = useRef(false);
+  useEffect(() => { rtLiveRef.current = rtLive; }, [rtLive]);
+
   useEffect(() => {
     if (!ch || div === "civ") return;
     loadCalls(div);
     loadDeployments(div);
-    const iv = setInterval(() => { loadCalls(div); loadDeployments(div); loadAccess(); loadSess(); }, 15000);
+    const iv = setInterval(() => { loadCalls(div); loadDeployments(div); loadAccess(); loadSess(); }, rtLiveRef.current ? 60000 : 15000);
     return () => clearInterval(iv);
   }, [ch?._id, div]);
 
@@ -302,7 +310,7 @@ export default function MdtPage() {
           (c.attachedUnits || []).some((u) => String(u.characterId) === String(ch._id)) ? (
             <div className="flex items-center gap-2 mt-2">
               <span className="text-[9px] font-mono font-extrabold tracking-widest px-1.5 py-1 rounded-sm border border-sky-500/50 bg-sky-500/15 text-sky-200">ATTACHED</span>
-              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { detach: true }, "Detached from call.")} className="rounded-md border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-zinc-200 disabled:opacity-50 cursor-pointer">DETACH</button>
+              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { detach: true }, "Detached from call.")} className="inline-flex items-center min-h-11 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-zinc-200 disabled:opacity-50 cursor-pointer">DETACH</button>
               <button onClick={() => { const open = reportOpen !== c._id; setReportOpen(open ? c._id : null); if (open) loadCallReports(c._id); }} className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-600/20 hover:bg-rose-600/30 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-rose-100 cursor-pointer"><FileText className="w-3 h-3" /> REPORT</button>
             </div>
           ) : (
@@ -427,10 +435,10 @@ export default function MdtPage() {
   );
 
   return (
-    <div className="min-h-[88vh] px-3 py-5" style={{ background: "radial-gradient(1100px 500px at 50% -10%, rgba(244,63,94,0.14), transparent 60%), radial-gradient(800px 420px at 50% 115%, rgba(16,185,129,0.07), transparent 60%)" }}>
-      <div className="relative w-full max-w-[1480px] mx-auto rounded-[28px] border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)] flex flex-col lg:h-[calc(100dvh-9rem)]">
+    <div className="min-h-[88vh] px-1.5 sm:px-3 py-2 sm:py-5" style={{ background: "radial-gradient(1100px 500px at 50% -10%, rgba(244,63,94,0.14), transparent 60%), radial-gradient(800px 420px at 50% 115%, rgba(16,185,129,0.07), transparent 60%)" }}>
+      <div className="relative w-full max-w-[1480px] mx-auto rounded-[18px] sm:rounded-[28px] border-[6px] sm:border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)] flex flex-col lg:h-[calc(100dvh-9rem)]">
         <span className={`${screw} top-1.5 left-1.5`} /><span className={`${screw} top-1.5 right-1.5`} /><span className={`${screw} bottom-1.5 left-1.5`} /><span className={`${screw} bottom-1.5 right-1.5`} />
-        <div className="relative overflow-hidden rounded-[17px] bg-[#05080a] flex flex-col flex-1 min-h-0">
+        <div className="relative overflow-hidden rounded-[12px] sm:rounded-[17px] bg-[#05080a] flex flex-col flex-1 min-h-0">
           <div className="pointer-events-none absolute inset-0 z-20 opacity-[0.55]" style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 3px)" }} />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-40 z-10 bg-gradient-to-b from-white/[0.07] to-transparent" />
           {serverDown && session && (
@@ -443,7 +451,7 @@ export default function MdtPage() {
               </div>
             </div>
           )}
-          <div className="relative z-0 p-4 space-y-3 flex flex-col flex-1 min-h-0">
+          <div className="relative z-0 p-2.5 sm:p-4 space-y-3 flex flex-col flex-1 min-h-0">
             {statusBar}
 
             {loading ? (
@@ -553,7 +561,7 @@ export default function MdtPage() {
                                 <p className="text-white font-bold text-sm truncate tracking-wide">{c.type}</p>
                                 <p className="text-zinc-500 text-[11px] font-mono truncate">{(c.location || "NO LOCATION").toUpperCase()} · {S_LABELS[c.status] || c.status}{c.assignedCallsign ? ` · PRIMARY ${c.assignedCallsign}` : ""}</p>
                               </div>
-                              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { detach: true }, "Detached from call.")} className="rounded-md border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-zinc-200 disabled:opacity-50 cursor-pointer shrink-0">DETACH</button>
+                              <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { detach: true }, "Detached from call.")} className="inline-flex items-center min-h-11 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-zinc-200 disabled:opacity-50 cursor-pointer shrink-0">DETACH</button>
                             </div>
                             {renderReportBlock(c)}
                           </div>
@@ -601,7 +609,7 @@ export default function MdtPage() {
                     )}
                     <div className="space-y-2 flex flex-col flex-1 min-h-0">
                       <p className={sectorLabel()}>{(DIV_LABELS[div] || div || "").toUpperCase()} Board ({visibleCalls.length} Active)</p>
-                      <div className="space-y-2 flex-1 min-h-[140px] overflow-y-auto pr-1">
+                      <div className="space-y-2 flex-1 min-h-[140px] max-lg:max-h-[42vh] overflow-y-auto pr-1">
                         {visibleCalls.length === 0 ? (
                           <p className="font-mono text-zinc-600 text-[12px] border border-dashed border-white/10 rounded-lg px-3.5 py-6 text-center tracking-widest">&gt; NO ACTIVE CALLS ON BOARD_</p>
                         ) : visibleCalls.map((c) => callRow(c, String(c.assignedCharacterId) === String(ch._id)))}
@@ -621,7 +629,7 @@ export default function MdtPage() {
                             <p className="text-white text-sm font-extrabold truncate tracking-wide">{c.type} <span className={`text-[9px] font-mono font-extrabold px-1 py-0.5 rounded-sm border align-middle ${P_STYLES[c.priority] || P_STYLES[3]}`}>{P_LABELS[c.priority] || "P3"}</span></p>
                             <p className="text-zinc-500 text-[11px] font-mono truncate">{(c.location || "NO LOCATION").toUpperCase()} · {ago(c.createdAt).toUpperCase()}</p>
                           </div>
-                          <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { assignedCharacterId: String(ch._id) }, "Call assigned to you — it's dispatched now.")} className="mr-2.5 rounded-md border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 shrink-0 disabled:opacity-50 cursor-pointer active:scale-[0.96] transition-all">TAKE CALL</button>
+                          <button disabled={busy === String(c._id)} onClick={() => patchCall(c._id, { assignedCharacterId: String(ch._id) }, "Call assigned to you — it's dispatched now.")} className="mr-2.5 inline-flex items-center justify-center min-h-11 rounded-md border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 shrink-0 disabled:opacity-50 cursor-pointer active:scale-[0.96] transition-all">TAKE CALL</button>
                         </div>
                       ))}
                     </div>
@@ -638,7 +646,7 @@ export default function MdtPage() {
                       </div>
                       <p className="text-zinc-600 text-[10px] font-mono tracking-widest">PLATES MATCH VEHICLES CURRENTLY SPAWNED IN-GAME (ER:LC).</p>
                       {checkRes && (
-                        <div className="space-y-3 text-sm font-mono flex-1 min-h-[140px] overflow-y-auto pr-1">
+                        <div className="space-y-3 text-sm font-mono flex-1 min-h-[140px] max-lg:max-h-[38vh] overflow-y-auto pr-1">
                           {Array.isArray(checkRes.vehicles) && (
                             <div className="space-y-2">
                               <p className="text-sky-300 text-[10px] font-extrabold tracking-[0.2em]">VEHICLE — PLATE MATCH</p>

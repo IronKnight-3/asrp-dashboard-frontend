@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, CornerDownLeft, User } from "lucide-react";
+import { Search, CornerDownLeft, User, Car } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 // Ctrl/Cmd+K command palette: jump to any page/tab (role-aware, mirrors
@@ -99,6 +99,7 @@ export default function CommandPalette({ user }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [members, setMembers] = useState([]);
+  const [cadResults, setCadResults] = useState({ characters: [], vehicles: [] });
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
@@ -119,6 +120,7 @@ export default function CommandPalette({ user }) {
     if (open) {
       setQ("");
       setMembers([]);
+      setCadResults({ characters: [], vehicles: [] });
       setActive(0);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
@@ -138,6 +140,20 @@ export default function CommandPalette({ user }) {
     return () => clearTimeout(t);
   }, [q, open, canDossier]);
 
+  useEffect(() => {
+    if (!open) return;
+    const query = q.trim();
+    if (query.length < 2) { setCadResults({ characters: [], vehicles: [] }); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await apiFetch(`/api/cad/search?q=${encodeURIComponent(query)}`);
+        const d = await r.json().catch(() => ({}));
+        setCadResults({ characters: Array.isArray(d.characters) ? d.characters : [], vehicles: Array.isArray(d.vehicles) ? d.vehicles : [] });
+      } catch { setCadResults({ characters: [], vehicles: [] }); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q, open]);
+
   const items = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const pages = PAGES.filter(([, , , gate]) => gateAllows(gate, user))
@@ -146,10 +162,14 @@ export default function CommandPalette({ user }) {
     const memberItems = canDossier
       ? members.map((m) => ({ kind: "member", label: m.globalName || m.username || m.id, sub: m.username && m.globalName ? `@${m.username}` : m.id, href: `/dossier?id=${m.id}` }))
       : [];
-    return [...pages, ...memberItems];
-  }, [q, user, members, canDossier]);
+    const cadItems = [
+      ...cadResults.characters.map((c) => ({ kind: "cadchar", label: c.name, sub: `${c.division ? c.division.toUpperCase() : "CAD"}${c.callsign ? ` · ${c.callsign}` : ""}${c.discordId ? ` · ${c.discordId}` : ""}`, href: c.discordId ? `/player/${c.discordId}` : "/cad" })),
+      ...cadResults.vehicles.map((v) => ({ kind: "cadveh", label: v.name || "Vehicle", sub: `${v.plate}${v.ownerCharacter ? ` · ${v.ownerCharacter}` : v.ownerName ? ` · ${v.ownerName}` : ""}`, href: v.ownerDiscordId ? `/player/${v.ownerDiscordId}` : "/cad" })),
+    ];
+    return [...pages, ...memberItems, ...cadItems];
+  }, [q, user, members, canDossier, cadResults]);
 
-  useEffect(() => { setActive(0); }, [q, members]);
+  useEffect(() => { setActive(0); }, [q, members, cadResults]);
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -182,7 +202,7 @@ export default function CommandPalette({ user }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onInputKey}
-            placeholder="Jump to a page or search a member…"
+            placeholder="Jump to a page, member, CAD character or plate…"
             className="w-full bg-transparent py-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none"
             aria-label="Search pages and members"
           />
@@ -192,7 +212,7 @@ export default function CommandPalette({ user }) {
           {items.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-zinc-500 italic">No matching pages{q.trim() ? ` for “${q.trim()}”` : ""}.</p>
           ) : items.map((item, i) => {
-            const group = item.kind === "member" ? "Members" : item.sub;
+            const group = item.kind === "member" ? "Members" : item.kind === "cadchar" ? "CAD Characters" : item.kind === "cadveh" ? "CAD Vehicles" : item.sub;
             const header = group !== lastGroup ? group : null;
             lastGroup = group;
             return (
@@ -204,7 +224,7 @@ export default function CommandPalette({ user }) {
                   onClick={() => go(item)}
                   className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm cursor-pointer ${i === active ? "bg-rose-600/20 text-white" : "text-zinc-300"}`}
                 >
-                  {item.kind === "member" ? <User className="w-4 h-4 text-rose-400 shrink-0" /> : <Search className="w-4 h-4 text-zinc-500 shrink-0" />}
+                  {item.kind === "cadveh" ? <Car className="w-4 h-4 text-rose-400 shrink-0" /> : item.kind === "member" || item.kind === "cadchar" ? <User className="w-4 h-4 text-rose-400 shrink-0" /> : <Search className="w-4 h-4 text-zinc-500 shrink-0" />}
                   <span className="flex-1 min-w-0 truncate font-semibold">{item.label}</span>
                   <span className="text-[11px] text-zinc-500 truncate shrink-0">{item.kind === "member" ? item.sub : item.href}</span>
                   {i === active && <CornerDownLeft className="w-3.5 h-3.5 text-rose-300 shrink-0" />}

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale } from "lucide-react";
 import { CallReportsModal, ReportsSection } from "@/components/CadCallReports";
@@ -818,9 +819,17 @@ export default function CadPage() {
     loadPanics();
     if (tab === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); }
     if (tab === "le") loadJail();
-    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); }, 15000);
+    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); }, rtLiveRef.current ? 60000 : 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
+  // Realtime: the API pings this topic the moment a call on this
+  // board changes (any source — dashboard, MDT, AI dispatch), so
+  // the board/pipe/panics refetch instantly; the 15s poll above
+  // relaxes to a 60s backstop while the socket is live.
+  const rtLive = useRealtime(tab ? [`cad:${tab === "civmine" ? "civ" : tab}`] : [], useCallback(() => { loadBoard(tabRef.current); loadPanics(); }, [loadBoard, loadPanics]));
+  const rtLiveRef = useRef(false);
+  useEffect(() => { rtLiveRef.current = rtLive; }, [rtLive]);
+
   useEffect(() => () => { try { stopBodycam(); } catch {} }, []);
 
   const visibleCalls = useMemo(() => {
