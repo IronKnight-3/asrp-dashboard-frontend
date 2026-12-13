@@ -1067,11 +1067,11 @@ export default function CadPage() {
       <div className="grid md:grid-cols-2 gap-4">
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><User className="w-4 h-4 text-rose-400" /> My CAD Characters</h2>
-          {chars.length === 0 ? (
+          {chars.filter((c) => !c.isMirror).length === 0 ? (
             <p className="text-sm text-zinc-400 mt-2">No characters yet. Create one below (max 3).</p>
           ) : (
             <ul className="mt-3 space-y-2">
-              {chars.map((c) => {
+              {chars.filter((c) => !c.isMirror).map((c) => {
                 const Icon = DIV_ICONS[c.division] || User;
                 const active = session?.character?._id === c._id;
                 return (
@@ -1079,7 +1079,7 @@ export default function CadPage() {
                     <Icon className="w-4 h-4 text-zinc-400 shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="text-sm text-white font-medium truncate">{c.callsign} · {c.name}</div>
-                      <div className="text-[11px] text-zinc-500">{DIV_LABELS[c.division]}{c.isMirror ? " · Civilian (same person as your department character)" : c.linkedCharacterId && c.division !== "civ" ? " · Also your Civilian character" : ""}{active ? (c.available ? " · Available" : " · Unavailable") : ""}</div>
+                      <div className="text-[11px] text-zinc-500">{DIV_LABELS[c.division]}{c.linkedCharacterId && c.division !== "civ" ? " · Also counts as your Civilian character when off duty" : ""}{active ? (c.available ? " · Available" : " · Unavailable") : ""}</div>
                     </div>
                     {active && <span className="text-[11px] font-semibold text-rose-300 border border-rose-500/40 bg-rose-500/15 rounded-full px-2 py-0.5">LOGGED IN</span>}
                     <button onClick={() => deleteCharacter(c)} className="text-zinc-500 hover:text-red-400 p-1" title="Delete character"><Trash2 className="w-4 h-4" /></button>
@@ -1095,9 +1095,12 @@ export default function CadPage() {
                 Logged in as <span className="text-white font-medium">{session.character.callsign} · {session.character.name}</span> ({DIV_LABELS[session.character.division]})
               </div>
               {session.character.division !== "civ" ? (
+                <>
                 <button onClick={toggleAvailability} className={`w-full rounded-lg px-3 py-2 text-sm font-medium ${session.character.available ? "bg-zinc-800 border border-zinc-700 text-zinc-200 hover:bg-zinc-700" : "bg-emerald-600 text-white hover:bg-emerald-500"}`}>
                   {session.character.available ? "Go Unavailable (off duty)" : "Go Available (take calls)"}
                 </button>
+                {!session.character.available && <p className="text-[11px] text-zinc-500">Off duty — this character counts as your civilian self: report civilian calls and post bounties from here.</p>}
+                </>
               ) : (
                 <p className="text-xs text-zinc-500">Civilian characters report calls; dispatch assigns units.</p>
               )}
@@ -1109,7 +1112,7 @@ export default function CadPage() {
             <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); loginCharacter(); }}>
               <select value={loginCharId} onChange={(e) => setLoginCharId(e.target.value)} className="flex-1 min-w-[160px] rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
                 <option value="">Select character…</option>
-                {chars.map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division]})</option>)}
+                {chars.filter((c) => !c.isMirror).map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division]})</option>)}
               </select>
               <input value={loginPin} onChange={(e) => setLoginPin(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} inputMode="numeric" type="password" placeholder="PIN" className="w-28 rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <button disabled={loggingIn} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">
@@ -1137,7 +1140,7 @@ export default function CadPage() {
                 <input value={newChar.pin2} onChange={(e) => setNewChar({ ...newChar, pin2: e.target.value.replace(/[^\d]/g, "").slice(0, 8) })} inputMode="numeric" type="password" placeholder="Repeat PIN" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               </div>
               <button disabled={creating} className="w-full rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">{creating ? "Creating…" : "Create character"}</button>
-              <p className="text-[11px] text-zinc-500">Character names and callsigns must be unique per division — no two characters can share a name or callsign. You need this PIN every time you log a character into CAD. Law Enforcement, Fire/EMS and DOT characters are also your Civilian character — same name and PIN on the Civilian board, with your department as your civilian job.</p>
+              <p className="text-[11px] text-zinc-500">Character names and callsigns must be unique per division — no two characters can share a name or callsign. You need this PIN every time you log a character into CAD. One character per person: your department character is also your civilian identity whenever you are off duty — no separate civilian character to manage.</p>
             </form>
           )}
         </div>
@@ -1208,7 +1211,7 @@ export default function CadPage() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-rose-400" /> Bounty board</h2>
           <p className="text-xs text-zinc-500 mt-1">Civilians escrow bank money on wanted players (by Roblox username). Whoever jails them in CAD collects the payout. Cancel anytime for a full refund.</p>
-          {sessionDiv === "civ" && (
+          {(sessionDiv === "civ" || session?.character?.available !== true) && (
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={postBounty}>
               <input value={bountyForm.targetName} onChange={(e) => setBountyForm((f) => ({ ...f, targetName: e.target.value }))} placeholder="Roblox username of wanted player" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <input type="number" min="10" max="1000000" value={bountyForm.amount} onChange={(e) => setBountyForm((f) => ({ ...f, amount: e.target.value }))} placeholder="Amount $" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 w-36" />
