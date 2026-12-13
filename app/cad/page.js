@@ -857,14 +857,14 @@ export default function CadPage() {
     loadPanics();
     if (tab === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); }
     if (tab === "le") loadJail();
-    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); }, rtLiveRef.current ? 60000 : 15000);
+    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); loadFlags(tabRef.current); if (tabRef.current === "le") loadJail(); if (tabRef.current === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); } }, rtLiveRef.current ? 60000 : 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
   // Realtime: the API pings this topic the moment a call on this
   // board changes (any source — dashboard, MDT, AI dispatch), so
   // the board/pipe/panics refetch instantly; the 15s poll above
   // relaxes to a 60s backstop while the socket is live.
-  const rtLive = useRealtime(tab ? [`cad:${tab === "civmine" ? "civ" : tab}`] : [], useCallback(() => { loadBoard(tabRef.current); loadPanics(); }, [loadBoard, loadPanics]));
+  const rtLive = useRealtime(tab ? [`cad:${tab === "civmine" ? "civ" : tab}`] : [], useCallback(() => { loadBoard(tabRef.current); loadPanics(); loadFlags(tabRef.current); if (tabRef.current === "le") loadJail(); }, [loadBoard, loadPanics]));
   const rtLiveRef = useRef(false);
   useEffect(() => { rtLiveRef.current = rtLive; }, [rtLive]);
 
