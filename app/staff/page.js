@@ -39,6 +39,109 @@ const mergeTrail = (a, b) => {
   }
   return out.slice(-80);
 };
+// Road-following trail routing: the ER:LC postals image is CORS-open,
+// so we trace its gray road network into a coarse grid once (cached
+// for the page session) and A*-route between trail samples along
+// roads. Segments with no sane road route (off-road/teleport jumps)
+// stay straight so they stand out as evidence.
+const ROAD_G = 200, ROAD_DS = 1071;
+let _roadGrid = null, _roadGridPromise = null;
+function loadRoadGrid(mapSrc) {
+  if (_roadGrid) return Promise.resolve(_roadGrid);
+  if (_roadGridPromise) return _roadGridPromise;
+  _roadGridPromise = new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = ROAD_DS; cv.height = ROAD_DS;
+          const ctx = cv.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, ROAD_DS, ROAD_DS);
+          const data = ctx.getImageData(0, 0, ROAD_DS, ROAD_DS).data;
+          const CELL = ROAD_DS / ROAD_G;
+          const isRoadPx = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), lum = (r + g + b) / 3; return (mx - mn) < 12 && lum >= 85 && lum <= 180; };
+          const grid = new Uint8Array(ROAD_G * ROAD_G);
+          for (let cy = 0; cy < ROAD_G; cy++) for (let cx = 0; cx < ROAD_G; cx++) {
+            let hit = 0, tot = 0;
+            for (let y = Math.floor(cy * CELL); y < (cy + 1) * CELL && y < ROAD_DS; y++) for (let x = Math.floor(cx * CELL); x < (cx + 1) * CELL && x < ROAD_DS; x++) {
+              tot++; const i = (y * ROAD_DS + x) * 4;
+              if (isRoadPx(data[i], data[i + 1], data[i + 2])) hit++;
+            }
+            grid[cy * ROAD_G + cx] = tot && hit / tot >= 0.22 ? 1 : 0;
+          }
+          const dil = Uint8Array.from(grid);
+          for (let y = 0; y < ROAD_G; y++) for (let x = 0; x < ROAD_G; x++) {
+            if (dil[y * ROAD_G + x]) continue;
+            let near = false;
+            for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < ROAD_G && ny < ROAD_G && grid[ny * ROAD_G + nx]) { near = true; break; } }
+            if (near) dil[y * ROAD_G + x] = 1;
+          }
+          _roadGrid = dil;
+          resolve(dil);
+        } catch { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = mapSrc;
+    } catch { resolve(null); }
+  });
+  return _roadGridPromise;
+}
+function nearestRoadCell(grid, wx, wz, maxR) {
+  const cellW = ERLC_MAP_SIZE / ROAD_G;
+  const cx = Math.round(wx / cellW), cy = Math.round(wz / cellW);
+  for (let r = 0; r <= maxR; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const nx = cx + dx, ny = cy + dy;
+    if (nx >= 0 && ny >= 0 && nx < ROAD_G && ny < ROAD_G && grid[ny * ROAD_G + nx]) return [nx, ny];
+  }
+  return null;
+}
+function astarRoad(grid, a, b) {
+  const G = ROAD_G, hk = (x, y) => y * G + x;
+  const gScore = new Map([[hk(a[0], a[1]), 0]]), came = new Map(), open = new Map([[hk(a[0], a[1]), Math.hypot(a[0] - b[0], a[1] - b[1])]]);
+  let iter = 0;
+  while (open.size && iter++ < 30000) {
+    let ck = null, cv = Infinity;
+    for (const [k, v] of open) if (v < cv) { cv = v; ck = k; }
+    const cx = ck % G, cy = Math.floor(ck / G);
+    if (cx === b[0] && cy === b[1]) { const path = [[cx, cy]]; let k = ck; while (came.has(k)) { k = came.get(k); path.push([k % G, Math.floor(k / G)]); } return path.reverse(); }
+    open.delete(ck);
+    const cg = gScore.get(ck);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= G || ny >= G || !grid[ny * G + nx]) continue;
+      const nk = hk(nx, ny), ng = cg + (dx && dy ? 1.4142 : 1);
+      if (ng < (gScore.get(nk) ?? Infinity)) { gScore.set(nk, ng); came.set(nk, ck); open.set(nk, ng + Math.hypot(nx - b[0], ny - b[1])); }
+    }
+  }
+  return null;
+}
+function roadPathForSegment(grid, p, q) {
+  const cellW = ERLC_MAP_SIZE / ROAD_G;
+  const a = nearestRoadCell(grid, Number(p.x), Number(p.z), 14), b = nearestRoadCell(grid, Number(q.x), Number(q.z), 14);
+  if (!a || !b) return null;
+  const path = astarRoad(grid, a, b);
+  if (!path || path.length < 2) return null;
+  let len = 0;
+  for (let i = 1; i < path.length; i++) len += Math.hypot((path[i][0] - path[i - 1][0]) * cellW, (path[i][1] - path[i - 1][1]) * cellW);
+  const straight = Math.hypot(Number(q.x) - Number(p.x), Number(q.z) - Number(p.z));
+  if (!straight || len / straight > 1.45) return null;
+  // Greedy line-of-sight smoothing over passable cells.
+  const passable = (cx, cy) => cx >= 0 && cy >= 0 && cx < ROAD_G && cy < ROAD_G && grid[cy * ROAD_G + cx];
+  const los = (i, j) => {
+    const [x1, y1] = path[i], [x2, y2] = path[j];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 2));
+    for (let s = 0; s <= steps; s++) { const t = s / steps; if (!passable(Math.round(x1 + (x2 - x1) * t), Math.round(y1 + (y2 - y1) * t))) return false; }
+    return true;
+  };
+  const keep = [0];
+  for (let i = 0; i < path.length - 1;) { let j = path.length - 1; while (j > i + 1 && !los(i, j)) j--; keep.push(j); i = j; }
+  const toXY = ([cx, cy]) => [(((cx + 0.5) * cellW) / ERLC_MAP_SIZE) * 800, (((cy + 0.5) * cellW) / ERLC_MAP_SIZE) * 500];
+  return [[(Number(p.x) / ERLC_MAP_SIZE) * 800, (Number(p.z) / ERLC_MAP_SIZE) * 500], ...keep.map((idx) => toXY(path[idx])), [(Number(q.x) / ERLC_MAP_SIZE) * 800, (Number(q.z) / ERLC_MAP_SIZE) * 500]];
+}
 
 // AppealInfractionSelect is shared with the Discord Staff page - see
 // components/AppealInfractionSelect.js.
@@ -64,6 +167,8 @@ export default function StaffPage() {
   const [locPlayer, setLocPlayer] = useState(null); // { name, rid } - live-location popup target
   const [locData, setLocData] = useState(null); // { player, lastPlayer, others, at, online }
   const [locTrail, setLocTrail] = useState([]); // recent path points [{x,z,at}] for the map trail
+  const [locRoadGrid, setLocRoadGrid] = useState(null);
+  const [locSegments, setLocSegments] = useState([]); // road-routed trail segments [{pts, road}]
   const [locImgOk, setLocImgOk] = useState(true);
   const [appealOpen, setAppealOpen] = useState(false);
   const [appealData, setAppealData] = useState(null);
@@ -280,6 +385,27 @@ export default function StaffPage() {
     setLocTrail([]);
     setLocPlayer({ name, rid: rid || null });
   };
+
+  // Road network for trail routing, traced from the map image once.
+  useEffect(() => {
+    if (!locPlayer) return;
+    let alive = true;
+    loadRoadGrid(ERLC_MAP_SRC).then((g) => { if (alive && g) setLocRoadGrid(g); });
+    return () => { alive = false; };
+  }, [locPlayer]);
+  // Route each trail segment along roads when the grid is ready;
+  // segments without a sane road route stay straight (jump evidence).
+  useEffect(() => {
+    if (!locTrail || locTrail.length < 2 || !locRoadGrid) { setLocSegments([]); return; }
+    const segs = [];
+    for (let i = 1; i < locTrail.length; i++) {
+      const p = locTrail[i - 1], q = locTrail[i];
+      const rp = roadPathForSegment(locRoadGrid, p, q);
+      if (rp) segs.push({ pts: rp, road: true });
+      else segs.push({ pts: [[(Number(p.x) / ERLC_MAP_SIZE) * 800, (Number(p.z) / ERLC_MAP_SIZE) * 500], [(Number(q.x) / ERLC_MAP_SIZE) * 800, (Number(q.z) / ERLC_MAP_SIZE) * 500]], road: false });
+    }
+    setLocSegments(segs);
+  }, [locTrail, locRoadGrid]);
 
   // Live-location popup sync: re-pull the in-game player list every 15s
   // while open and re-pin the marker to the player's fresh ER:LC coords.
@@ -944,7 +1070,11 @@ export default function StaffPage() {
                       )}
                       {(locTrail || []).length >= 2 && (
                         <g>
-                          <polyline points={locTrail.map((p) => { const o = playerXY(p); return `${o.x},${o.y}`; }).join(" ")} fill="none" stroke="#38bdf8" strokeWidth={2.5 / scale} strokeOpacity={0.85} strokeLinejoin="round" strokeLinecap="round" />
+                          {(locSegments || []).length > 0 ? (locSegments.map((s, i) => (
+                            <polyline key={i} points={s.pts.map((pt) => `${pt[0]},${pt[1]}`).join(" ")} fill="none" stroke={s.road ? "#38bdf8" : "#fb923c"} strokeWidth={2.5 / scale} strokeOpacity={s.road ? 0.9 : 0.95} strokeDasharray={s.road ? undefined : `${6 / scale},${4 / scale}`} strokeLinejoin="round" strokeLinecap="round" />
+                          ))) : (
+                            <polyline points={locTrail.map((p) => { const o = playerXY(p); return `${o.x},${o.y}`; }).join(" ")} fill="none" stroke="#38bdf8" strokeWidth={2.5 / scale} strokeOpacity={0.85} strokeLinejoin="round" strokeLinecap="round" />
+                          )}
                           {locTrail.map((p, i) => { const o = playerXY(p); const frac = i / Math.max(1, locTrail.length - 1); return <circle key={i} cx={o.x} cy={o.y} r={(i === locTrail.length - 1 ? 3.5 : 2.2) / scale} fill="#38bdf8" fillOpacity={0.25 + 0.75 * frac} stroke="#000" strokeWidth={0.8 / scale} />; })}
                         </g>
                       )}
@@ -964,7 +1094,7 @@ export default function StaffPage() {
                 </ZoomMap>
                 {!xy && <p className="absolute inset-0 flex items-center justify-center text-zinc-400 text-sm italic">No live position available for this player right now.</p>}
               </div>
-              <p className="text-[11px] text-zinc-500 mt-2">Scroll or pinch to zoom into the postals/streets map, drag to pan. The crosshair button follows the player as they move; the marker re-pins every 15 seconds. Other in-game players shown faint. The blue trail is the player&rsquo;s path over the last 10 minutes - per-minute server samples, plus live tracking while this popup stays open.</p>
+              <p className="text-[11px] text-zinc-500 mt-2">Scroll or pinch to zoom into the postals/streets map, drag to pan. The crosshair button follows the player as they move; the marker re-pins every 15 seconds. Other in-game players shown faint. The blue trail is the player&rsquo;s path over the last 10 minutes - per-minute server samples, plus live tracking while this popup stays open - routed along the roads where possible. Dashed orange segments have no road route (off-road or a jump). Road tracing loads once per page session.</p>
             </div>
           </div>
         );
