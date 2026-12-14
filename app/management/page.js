@@ -2012,7 +2012,7 @@ function SessionsTab() {
     if (!Number.isInteger(requiredVotes) || requiredVotes < 1 || requiredVotes > 500) return notify("Enter how many votes are required (1-500).", "error");
     setVoteBusy(true);
     try {
-      const r = await apiFetch("/api/management/session-vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requiredVotes, title: voteForm.title.trim() || undefined, body: voteForm.body.trim() || undefined, notificationRoleId: voteForm.notificationRoleId.trim() || undefined }) });
+      const r = await apiFetch("/api/management/session-vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requiredVotes, notificationRoleId: voteForm.notificationRoleId.trim() || undefined }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return notify(d.error || "Could not post the session vote.", "error");
       notify(`Session vote posted - ${requiredVotes} votes required to start.`);
@@ -2121,20 +2121,14 @@ function SessionsTab() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => !voteBusy && setVoteOpen(false)}>
           <div className="w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-white font-bold flex items-center gap-2 mb-1"><Vote className="w-5 h-5 text-sky-400" /> New session vote</h3>
-            <p className="text-zinc-500 text-xs mb-4">Posts the vote in the sessions channel. When the required votes are reached, the bot announces the session startup and DMs every voter. Configure it your way:</p>
+            <p className="text-zinc-500 text-xs mb-4">Posts the preset session vote embed (same as <span className="text-zinc-300 font-bold">/session vote</span>) in the sessions channel. When the required votes are reached, the bot announces the session startup and DMs every voter. Only the vote count and ping role(s) can be configured - everything else is preset in the bot&apos;s session management module.</p>
             <div className="space-y-3">
               <label className="block text-xs font-bold text-zinc-300">Votes required *
                 <input type="number" min="1" max="500" value={voteForm.requiredVotes} onChange={(e) => setVoteForm({ ...voteForm, requiredVotes: e.target.value })} placeholder="e.g. 15" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
               </label>
-              <label className="block text-xs font-bold text-zinc-300">Title (optional)
-                <input value={voteForm.title} onChange={(e) => setVoteForm({ ...voteForm, title: e.target.value })} placeholder="## Session Vote" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
-              </label>
-              <label className="block text-xs font-bold text-zinc-300">Message (optional)
-                <textarea rows={4} value={voteForm.body} onChange={(e) => setVoteForm({ ...voteForm, body: e.target.value })} placeholder={"<@&[notification_role_id]> @here\n\n> Please cast your vote below for the upcoming session..."} className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
-                <span className="block text-zinc-500 font-normal mt-1">[required_votes] and [notification_role_id] in the message are filled in automatically.</span>
-              </label>
-              <label className="block text-xs font-bold text-zinc-300">Ping role ID (optional)
-                <input value={voteForm.notificationRoleId} onChange={(e) => setVoteForm({ ...voteForm, notificationRoleId: e.target.value.replace(/[^\d]/g, "") })} placeholder="Leave empty for the session notification role" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
+              <label className="block text-xs font-bold text-zinc-300">Ping role ID(s) (optional)
+                <input value={voteForm.notificationRoleId} onChange={(e) => setVoteForm({ ...voteForm, notificationRoleId: e.target.value.replace(/[^\d,\s]/g, "") })} placeholder="Leave empty for the session notification role" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
+                <span className="block text-zinc-500 font-normal mt-1">One role ID, or several separated by commas - all of them get pinged on the vote post.</span>
               </label>
             </div>
             <div className="flex gap-2 mt-5">
