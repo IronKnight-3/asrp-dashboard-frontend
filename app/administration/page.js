@@ -2320,6 +2320,7 @@ function DiscordTab({ isServerOwner }) {
   const [channels, setChannels] = useState([]);
   const [busy, setBusy] = useState("");
   const [msgChannel, setMsgChannel] = useState("");
+  const [wdChannel, setWdChannel] = useState("");
   const [annChannel, setAnnChannel] = useState("");
   const [annMessage, setAnnMessage] = useState("");
   const [annPing, setAnnPing] = useState("none");
@@ -2342,7 +2343,20 @@ function DiscordTab({ isServerOwner }) {
     if (msgQuery.trim()) qs.set("q", msgQuery.trim());
     apiFetch(`/api/admin/discord/message-logs?${qs}`).then((r) => r.json()).then((d) => setLogs(Array.isArray(d.logs) ? d.logs : [])).catch(() => {});
   };
-  useEffect(() => { loadStatus(); loadChannels(); loadAudit(); loadLogs(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadWdChannel = () => {
+    apiFetch("/api/admin/discord/watchdog-channel").then((r) => r.json()).then((d) => { if (!d.error) setWdChannel(d.channelId || ""); }).catch(() => {});
+  };
+  const saveWdChannel = async () => {
+    setBusy("wd-channel");
+    try {
+      const res = await apiFetch("/api/admin/discord/watchdog-channel", { method: "POST", body: JSON.stringify({ channelId: wdChannel || null }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.success !== false) notify("Watchdog channel saved - watchdog alerts will post there.", "success");
+      else notify(d.error || "Could not save the watchdog channel.", "error");
+    } catch (e) { notify(e.message, "error"); }
+    setBusy("");
+  };
+  useEffect(() => { loadStatus(); loadChannels(); loadAudit(); loadLogs(); loadWdChannel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useAutoRefresh([], () => { loadStatus(); loadAudit(); loadLogs(); }, 30000);
 
   const actuator = async (key, url, body, successMsg) => {
@@ -2410,6 +2424,16 @@ function DiscordTab({ isServerOwner }) {
             <button disabled={!!busy} onClick={async () => { if (await confirmAction({ title: "Lock joins?", message: "Verification goes to the highest level and every invite link is deleted. Your previous level is remembered and restored on unlock.", confirmText: "Lock joins", danger: true })) actuator("joins-lock", "/api/admin/discord/lock-joins", { locked: true }, (d) => `Joins locked (deleted ${d.deletedInvites} invites).`); }} className={BTN_RED}>Lock joins</button>
             <button disabled={!!busy} onClick={async () => { if (await confirmAction({ title: "Unlock joins?", message: "The previous verification level will be restored. You'll need to re-create invite links yourself.", confirmText: "Unlock joins", danger: true })) actuator("joins-unlock", "/api/admin/discord/lock-joins", { locked: false }, (d) => `Joins unlocked (level ${d.verificationLevel}).`); }} className={BTN_GREEN}>Unlock</button>
           </div>
+        </div>
+
+        <div className="card p-5">
+          <h3 className="text-white font-extrabold flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-rose-400" /> Watchdog channel</h3>
+          <p className="text-zinc-500 text-xs mt-1 mb-3">Where Watchdog alerts (avatar/name scans, teleport watch, kill watch) are posted in Discord. Leave on Auto to use the bot default, or the channel named like &quot;watchdog&quot;.</p>
+          <select value={wdChannel} onChange={(e) => setWdChannel(e.target.value)} className={`${INPUT}`}>
+            <option value="">Auto (bot default / #watchdog by name)</option>
+            {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
+          </select>
+          <button disabled={!!busy} onClick={saveWdChannel} className={`${BTN_GREEN} mt-3`}>{busy === "wd-channel" ? "Saving..." : "Save watchdog channel"}</button>
         </div>
       </div>
 
