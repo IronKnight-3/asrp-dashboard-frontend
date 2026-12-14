@@ -78,7 +78,10 @@ function loadRoadGrid(mapSrc) {
           ctx.drawImage(img, 0, 0, ROAD_DS, ROAD_DS);
           const data = ctx.getImageData(0, 0, ROAD_DS, ROAD_DS).data;
           const CELL = ROAD_DS / ROAD_G;
-          const isRoadPx = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), lum = (r + g + b) / 3; return (mx - mn) < 12 && lum >= 85 && lum <= 180; };
+          // Pavement on the fall postal map is neutral gray around lum
+          // 95-150; terrain greens/browns are darker or warmer, water
+          // saturated. (A wider lum band matched most of the terrain.)
+          const isRoadPx = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), lum = (r + g + b) / 3; return (mx - mn) < 20 && lum >= 95 && lum <= 150; };
           const grid = new Uint8Array(ROAD_G * ROAD_G);
           for (let cy = 0; cy < ROAD_G; cy++) for (let cx = 0; cx < ROAD_G; cx++) {
             let hit = 0, tot = 0;
@@ -86,7 +89,29 @@ function loadRoadGrid(mapSrc) {
               tot++; const i = (y * ROAD_DS + x) * 4;
               if (isRoadPx(data[i], data[i + 1], data[i + 2])) hit++;
             }
-            grid[cy * ROAD_G + cx] = tot && hit / tot >= 0.22 ? 1 : 0;
+            grid[cy * ROAD_G + cx] = tot && hit / tot >= 0.30 ? 1 : 0;
+          }
+          // Drop tiny specks (dirt patches/noise) so routes don't cut
+          // across isolated field blobs; real roads form one network.
+          {
+            const seen = new Uint8Array(ROAD_G * ROAD_G);
+            const pruned = new Uint8Array(ROAD_G * ROAD_G);
+            for (let s = 0; s < grid.length; s++) {
+              if (!grid[s] || seen[s]) continue;
+              const stack = [s]; seen[s] = 1; const cells = [];
+              while (stack.length) {
+                const k = stack.pop(); cells.push(k);
+                const px = k % ROAD_G, py = Math.floor(k / ROAD_G);
+                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                  const nx = px + dx, ny = py + dy;
+                  if (nx < 0 || ny < 0 || nx >= ROAD_G || ny >= ROAD_G) continue;
+                  const nk = ny * ROAD_G + nx;
+                  if (grid[nk] && !seen[nk]) { seen[nk] = 1; stack.push(nk); }
+                }
+              }
+              if (cells.length >= 12) for (const k of cells) pruned[k] = 1;
+            }
+            grid.set(pruned);
           }
           const dil = Uint8Array.from(grid);
           for (let y = 0; y < ROAD_G; y++) for (let x = 0; x < ROAD_G; x++) {
@@ -107,11 +132,20 @@ function loadRoadGrid(mapSrc) {
 }
 function nearestRoadCell(grid, wx, wz, maxR) {
   const cellW = ERLC_MAP_SIZE / ROAD_G;
-  const cx = Math.round(wx / cellW), cy = Math.round(wz / cellW);
-  for (let r = 0; r <= maxR; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-    const nx = cx + dx, ny = cy + dy;
-    if (nx >= 0 && ny >= 0 && nx < ROAD_G && ny < ROAD_G && grid[ny * ROAD_G + nx]) return [nx, ny];
+  // True nearest road cell (by euclidean distance), searching outward
+  // in rings - first-hit in scan order could snap many cells away.
+  const fx = wx / cellW - 0.5, fy = wz / cellW - 0.5;
+  const cx = Math.round(fx), cy = Math.round(fy);
+  for (let r = 0; r <= maxR; r++) {
+    let best = null, bd = Infinity;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= ROAD_G || ny >= ROAD_G || !grid[ny * ROAD_G + nx]) continue;
+      const d = (nx - fx) ** 2 + (ny - fy) ** 2;
+      if (d < bd) { bd = d; best = [nx, ny]; }
+    }
+    if (best) return best;
   }
   return null;
 }
