@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Gift, PartyPopper, Users, Clock, ExternalLink } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { cleanPrize, messageLink, endsIn } from "@/components/GiveawayAdmin";
 
 // Community giveaways - display only. Active giveaways from the bot's
@@ -21,6 +22,7 @@ export default function GiveawaysPage() {
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
   }, [load]);
+  useAutoRefresh(["giveaways"], load, 0);
 
   return (
     <div className="space-y-4 max-w-4xl">

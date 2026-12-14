@@ -8,6 +8,7 @@ import {
   MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ScrollText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown, Globe, GraduationCap,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import HandbookSection from "@/components/HandbookSection";
 import DiscordMarkdown from "@/components/DiscordMarkdown";
@@ -678,10 +679,12 @@ function MemberProfilesTab() {
 function RoleAuditTab() {
   const [data, setData] = useState(null);
   const [altFlags, setAltFlags] = useState(null);
-  useEffect(() => {
+  const loadRoleAudit = () => {
     apiFetch("/api/admin/role-audit").then((r) => r.json()).then((d) => { if (!d.error) setData(d); else setData({ counts: {}, unverified: [], duplicates: [], inactive14d: [] }); }).catch(() => setData({ counts: {}, unverified: [], duplicates: [] , inactive14d: [] }));
     apiFetch("/api/admin/alt-flags").then((r) => r.json()).then((d) => setAltFlags(d.error ? { flags: [], count: 0 } : d)).catch(() => setAltFlags({ flags: [], count: 0 }));
-  }, []);
+  };
+  useEffect(loadRoleAudit, []);
+  useAutoRefresh([], loadRoleAudit, 30000);
   if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Running audit...</p></div>;
   const c = data.counts || {};
   const Row = ({ name, sub }) => (
@@ -737,9 +740,11 @@ function RoleAuditTab() {
 function VerifiedTab() {
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState("");
-  useEffect(() => {
+  const loadRows = () => {
     apiFetch("/api/admin/verifications").then((r) => r.json()).then((d) => { if (!d.error) setRows(d.verifications || []); else setRows([]); }).catch(() => setRows([]));
-  }, []);
+  };
+  useEffect(loadRows, []);
+  useAutoRefresh([], loadRows, 30000);
   const [busyId, setBusyId] = useState("");
   const [holdEnabled, setHoldEnabled] = useState(null);
   const [scanning, setScanning] = useState(false);
@@ -887,6 +892,7 @@ function OverviewTab() {
     }, 15000);
     return () => clearInterval(iv);
   }, []);
+  useAutoRefresh(["staff-ops", "audit", "infractions"], load, 30000);
 
   const sessionAction = async (action) => {
     if (action === "shutdown" && !(await confirmAction({ title: "Shut down the ER:LC server?", message: "Active shifts will be auto-ended after 15 minutes.", confirmText: "Shut down", danger: true }))) return;
@@ -1200,6 +1206,7 @@ function StaffActivityTab() {
       .catch(() => setRows([]));
   };
   useEffect(load, []);
+  useAutoRefresh(["activity"], load, 30000);
 
   const shown = useMemo(() => {
     if (!rows) return [];
@@ -1287,6 +1294,7 @@ function MarketplaceTab() {
       .catch(() => {});
   };
   useEffect(load, []);
+  useAutoRefresh(["marketplace"], load, 30000);
 
   const patchAd = async (id, body, msg) => {
     setBusyId(id);
@@ -2335,6 +2343,7 @@ function DiscordTab({ isServerOwner }) {
     apiFetch(`/api/admin/discord/message-logs?${qs}`).then((r) => r.json()).then((d) => setLogs(Array.isArray(d.logs) ? d.logs : [])).catch(() => {});
   };
   useEffect(() => { loadStatus(); loadChannels(); loadAudit(); loadLogs(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useAutoRefresh([], () => { loadStatus(); loadAudit(); loadLogs(); }, 30000);
 
   const actuator = async (key, url, body, successMsg) => {
     setBusy(key);
@@ -2474,6 +2483,7 @@ function ChangelogAdminTab() {
   const [saving, setSaving] = useState(false);
   const load = () => { setLoading(true); apiFetch("/api/admin/changelog").then((r) => r.json()).then((d) => { if (!d.error) setEntries(d.entries || []); }).catch(() => {}).finally(() => setLoading(false)); };
   useEffect(load, []);
+  useAutoRefresh([], load, 60000);
   const create = async (e) => {
     e.preventDefault(); setSaving(true);
     try {
@@ -2641,6 +2651,7 @@ function PartnershipsTab() {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+  useAutoRefresh(["marketplace"], load, 30000);
 
   async function terminate(r) {
     const reason = await promptAction({

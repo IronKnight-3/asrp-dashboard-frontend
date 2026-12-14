@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Gavel, Check, X, RefreshCw, Scale } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import CourtCases from "@/components/CourtCases";
 
@@ -31,6 +32,7 @@ export default function CourtPage() {
     } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, [division]);
+  useAutoRefresh(["court"], () => load(), 30000);
 
   async function decide(w, decision) {
     const charge = sel[w._id]?.charge || "";

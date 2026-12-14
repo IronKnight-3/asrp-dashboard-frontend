@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Landmark, RefreshCw, Send, Store, TrendingDown, TrendingUp, Gavel, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -46,6 +47,7 @@ export default function BankPage() {
     if (!d2.error) setBusinesses(Array.isArray(d2.businesses) ? d2.businesses : []);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["economy"], load, 30000);
 
   const list = entries || [];
   const unpaidFines = useMemo(() => list.filter((e) => e.kind === "fine" && e.status !== "paid"), [list]);

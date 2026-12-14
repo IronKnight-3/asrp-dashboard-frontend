@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Scale, Send, RefreshCw, Clock, CheckCircle2, XCircle, FolderOpen, Search, Paperclip, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 
 // Public appeals page - open to ANYONE signed in with Discord (including
@@ -68,6 +69,8 @@ export default function AppealsPage() {
     window.addEventListener("focus", onFocus);
     return () => { clearInterval(interval); window.removeEventListener("focus", onFocus); };
   }, []);
+
+  useAutoRefresh(["appeals", "infractions"], () => loadMine(true), 0);
 
   const uploadEvidence = async (fileList) => {
     const files = [...(fileList || [])].filter(Boolean).slice(0, 5 - evidenceFiles.length);

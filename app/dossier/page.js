@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Search, FolderSearch, ShieldAlert, FileWarning, Ticket, Scale, CalendarOff, Clock, Gavel, UserX, Eye, Gamepad2, History, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 
 // User dossier - one-page investigation view for a member: staff +
@@ -46,6 +47,7 @@ export default function DossierPage() {
   const [results, setResults] = useState(null);
   const [dossier, setDossier] = useState(null);
   const [timeline, setTimeline] = useState(null);
+  const [dossierId, setDossierId] = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export default function DossierPage() {
   };
 
   const loadDossier = async (id) => {
+    setDossierId(id);
     setLoading(true); setTimeline(null);
     try {
       const r = await apiFetch(`/api/management/dossier/${id}`);
@@ -75,6 +78,15 @@ export default function DossierPage() {
     } catch (e) { notify(e.message, "error"); }
     finally { setLoading(false); }
   };
+
+  // Silent refresh of the open dossier when its underlying records
+  // change (a new punishment/infraction while staff are viewing it) -
+  // no spinner, no timeline reset.
+  useAutoRefresh(["staff-ops", "infractions"], () => {
+    if (!dossierId) return;
+    apiFetch(`/api/management/dossier/${dossierId}`).then((r) => r.json()).then((d) => { if (!d.error) setDossier(d); }).catch(() => {});
+    apiFetch(`/api/management/dossier/${dossierId}/timeline`).then((r2) => r2.json()).then((t) => setTimeline(Array.isArray(t.events) ? t.events : [])).catch(() => {});
+  }, 0);
 
   // Deep link from the Ctrl+K palette / member links: /dossier?id=<discordId>
   useEffect(() => {

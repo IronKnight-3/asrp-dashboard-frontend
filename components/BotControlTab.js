@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Crown, ShieldAlert, Users, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
@@ -40,6 +41,16 @@ const APPLICATION_TYPE_OPTIONS = [
       .catch(() => setLoading(false));
   };
   useEffect(load, []);
+
+  // Status cards refresh on their own; the control form loaded above
+  // is mount-only so in-progress edits are never clobbered.
+  const loadMeta = () => {
+    apiFetch("/api/admin/bot-control")
+      .then((r) => r.json())
+      .then((d) => { if (!d.error) setMeta(d); })
+      .catch(() => {});
+  };
+  useAutoRefresh([], loadMeta, 30000);
 
   const save = async () => {
     setSaving(true);

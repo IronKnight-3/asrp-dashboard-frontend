@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { Megaphone, Send, Flag } from "lucide-react";
 
@@ -39,6 +40,7 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
   }, [division, cadToken]);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh([`cad:${division}`], load, 30000);
   useEffect(() => { setTeam(division); }, [division]);
 
   const canSend = !!permissionsByDiv?.[team]?.manageDeployments;

@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Trophy, Star, RefreshCw, ArrowUpDown } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 
 const BTN_GHOST = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 px-3.5 py-1.5 text-xs rounded-xl";
@@ -29,6 +30,7 @@ export default function LeaderboardPage() {
   }, [days]);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["leaderboard"], load, 30000);
 
   function toggleSort(key) {
     setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: -1 }));

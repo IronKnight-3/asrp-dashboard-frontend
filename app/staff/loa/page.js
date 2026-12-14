@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { CalendarOff, ArrowLeft } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import Link from "next/link";
 
@@ -18,13 +19,13 @@ export default function LOAPage() {
   useEffect(() => { fetchLoas(); }, []);
   useEffect(() => { apiFetch('/api/me/preferences').then((r) => r.json()).then((p) => setLoaTemplate(p?.loaTemplate || "")).catch(() => {}); }, []);
   // Coverage warning: how many staff are already out during the chosen window.
-  useEffect(() => {
+  const loadCoverage = () => {
     const d = parseInt(days, 10);
     if (!Number.isInteger(d) || d < 7) { setCoverage(null); return; }
-    let alive = true;
-    apiFetch(`/api/staff/loa/coverage?days=${d}`).then((r) => r.json()).then((c) => { if (alive && !c.error) setCoverage(c); }).catch(() => {});
-    return () => { alive = false; };
-  }, [days]);
+    apiFetch(`/api/staff/loa/coverage?days=${d}`).then((r) => r.json()).then((c) => { if (!c.error) setCoverage(c); }).catch(() => {});
+  };
+  useEffect(loadCoverage, [days]);
+  useAutoRefresh(["loa"], () => { fetchLoas(); loadCoverage(); }, 30000);
 
   const endLoaEarly = async (loa) => {
     if (!(await confirmAction({ title: "End your LOA early?", message: "You'll be marked as returned now: the LOA role is removed and quota tracking resumes. This shows on your LOA record." }))) return;

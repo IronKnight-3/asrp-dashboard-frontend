@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { FileText, X, Trash2, Pencil, Search, Check } from "lucide-react";
 
@@ -85,6 +86,7 @@ export function CallReportsModal({ call, cadToken, onClose }) {
   }, [call._id, cadToken]);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh([], load, 30000);
 
   async function submit(e) {
     e.preventDefault();
@@ -151,6 +153,7 @@ export function ReportsSection({ division, cadToken }) {
   }, [division, cadToken]);
 
   useEffect(() => { setReports(null); setOpenId(null); load(""); }, [load]);
+  useAutoRefresh([`cad:${division}`], () => load(q.trim()), 30000);
 
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">

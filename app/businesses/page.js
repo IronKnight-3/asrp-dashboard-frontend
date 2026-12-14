@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Store, Search, Plus, Check, X, Pencil, Package, TrendingUp, Clock } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -28,6 +29,10 @@ export default function BusinessesPage() {
     setMine(m.businesses || []);
   }
   useEffect(() => { load(); }, []);
+  useAutoRefresh(["economy"], () => {
+    load();
+    if (isStaff) apiFetch("/api/businesses?status=pending").then((r) => r.json()).then((pd) => setPending(pd.businesses || [])).catch(() => {});
+  }, 30000);
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => {
       if (STAFF.includes(d.role || "")) {

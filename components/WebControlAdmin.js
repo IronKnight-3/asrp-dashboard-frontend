@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Globe, Lock, History, ShieldAlert, RefreshCw, UserPlus, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { WEB_MODULES } from "@/lib/webControl";
 
@@ -58,6 +59,7 @@ function DevelopersSection() {
     } catch {}
   }, []);
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh([], load, 60000);
 
   const add = async () => {
     const id = discordId.trim();

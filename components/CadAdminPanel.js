@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign, Clock, Flag } from "lucide-react";
 
@@ -98,6 +99,9 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   }, []);
 
   useEffect(() => { loadTab(tab); }, [tab, loadTab]);
+  // Ranks/roster lists refresh on their own (the settings state above
+  // stays mount-only so half-typed admin form values survive).
+  useAutoRefresh([], () => loadTab(tab), 30000);
 
   async function assignHead(div) {
     const id = String(headInputs[div] || "").trim();

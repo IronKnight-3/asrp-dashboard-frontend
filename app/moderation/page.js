@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { ShieldAlert, Ban, AlertTriangle, Gavel, RefreshCw, Search, Edit2, Check, X, FileWarning, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { isHighRank } from "@/lib/roles";
 
@@ -60,6 +61,7 @@ export default function ModerationPage() {
     const iv = setInterval(() => { fetchPlayers(true); fetchLogs(); }, 30000);
     return () => clearInterval(iv);
   }, []);
+  useAutoRefresh(["staff-ops"], () => { fetchPlayers(true); fetchLogs(); }, 0);
 
   const executeAction = async () => {
     if (!actionTarget || !reason) return notify("Username and reason required");

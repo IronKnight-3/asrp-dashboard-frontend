@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ShieldAlert, Activity, Power, Play, RefreshCw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useAutoRefresh } from '@/lib/realtime';
 import { notify, confirmAction } from "@/lib/dialog";
 
 export default function Watchdog() {
@@ -26,6 +27,7 @@ export default function Watchdog() {
   };
 
   useEffect(() => { fetchData(); }, []);
+  useAutoRefresh(["staff-ops"], () => fetchData(true), 0);
 
   useEffect(() => {
     const iv = setInterval(() => fetchData(true), 30000);

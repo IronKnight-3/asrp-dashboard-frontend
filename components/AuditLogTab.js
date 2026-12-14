@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { History, Search, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const fmtDateTime = (d) => (d ? new Date(d).toLocaleString() : "-");
@@ -58,6 +59,7 @@ export default function AuditLogTab() {
   }, [applied]);
 
   useEffect(() => { load(1); }, [load]);
+  useAutoRefresh(["audit"], () => load(page), 60000);
 
   const set = (k) => (e) => setDraft({ ...draft, [k]: e.target.value });
   const apply = (e) => { e.preventDefault(); setApplied({ ...draft }); };

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Map as MapIcon, Play, Pause, RefreshCw, Flame, Clock3 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 import ZoomMap from "@/components/ZoomMap";
 
@@ -52,6 +53,7 @@ export default function MapHistoryPage() {
     }
   }, [hours]);
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["staff-ops"], () => { if (!playing) load(); }, 30000);
 
   useEffect(() => {
     if (!playing) return;

@@ -4,6 +4,7 @@ import { GraduationCap, Clock, Users, X, Check, Lock, RefreshCw, Plus, ChevronDo
 import HandbookSection from "@/components/HandbookSection";
 import TrainingQuiz from "@/components/TrainingQuiz";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -326,6 +327,7 @@ export default function TrainingsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["trainings"], load, 0);
 
   // Live board: attendance and results change from Discord (bot
   // Attend button / result modal) and other trainers without a

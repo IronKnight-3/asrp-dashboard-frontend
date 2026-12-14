@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { UserCheck, Lock, Clock, CalendarOff, Gavel, Medal, Timer, History, Users, Flag, Trophy, TrendingUp } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { isStaff } from "@/lib/roles";
 
 const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-";
@@ -23,22 +24,28 @@ export default function MyStaffPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [onDuty, setOnDuty] = useState([]);
-  useEffect(() => {
+  const loadOnDuty = () => {
     apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {});
-  }, []);
+  };
+  useEffect(loadOnDuty, []);
 
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setRole(d.role || null)).catch(() => {}).finally(() => setRoleChecked(true));
   }, []);
 
-  useEffect(() => {
-    if (!isStaff(role)) { setLoading(false); return; }
+  const loadSummary = () => {
+    if (!isStaff(role)) return;
     apiFetch("/api/me/staff-summary")
       .then((r) => r.json())
       .then((d) => { if (d && !d.error) setData(d); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {});
+  };
+  useEffect(() => {
+    if (!isStaff(role)) { setLoading(false); return; }
+    loadSummary();
+    setLoading(false);
   }, [role]);
+  useAutoRefresh(["activity"], () => { loadOnDuty(); loadSummary(); }, 30000);
 
   if (roleChecked && !isStaff(role)) {
     return (

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Users, Shield, AlertTriangle, Activity, Server, ArrowRight, Zap, Play, FileWarning, Trophy, Siren, DollarSign, ShieldCheck, Landmark } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { isMgmt } from "@/lib/roles";
 
 function relTime(d) {
@@ -71,17 +72,21 @@ export default function Home() {
       .catch(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
+  const loadLive = () => {
     apiFetch("/api/status").then((r) => r.json()).then((d) => { if (d && !d.error) setStatusData(d); }).catch(() => {});
     apiFetch("/api/status/history?hours=24").then((r) => r.json()).then((d) => { if (d && !d.error && Array.isArray(d.samples) && d.samples.length >= 2) setHist(d); }).catch(() => {});
     apiFetch("/api/leaderboards").then((r) => r.json()).then((d) => { if (d && !d.error) setBoards(d); }).catch(() => {});
     apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {});
+  };
+  useEffect(() => {
+    loadLive();
     // Keep the ER:LC widget live instead of frozen at page load.
     const iv = setInterval(() => {
       apiFetch("/api/admin/session/status").then((r) => r.json()).then((e) => { if (e && !e.error) setErlcStats(e); }).catch(() => {});
     }, 15000);
     return () => clearInterval(iv);
   }, []);
+  useAutoRefresh(["status", "staff-ops", "activity", "economy", "leaderboard"], loadLive, 30000);
 
   if (loading) return null;
 

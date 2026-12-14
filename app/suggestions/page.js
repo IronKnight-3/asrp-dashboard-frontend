@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Lightbulb, Lock, ThumbsUp, ThumbsDown, Send, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { isMemberRole } from "@/lib/roles";
 
@@ -37,6 +38,7 @@ export default function SuggestionsPage() {
   }, []);
 
   useEffect(() => { if (isMemberRole(role)) load(); }, [role, load]);
+  useAutoRefresh(["suggestions"], () => { if (isMemberRole(role)) load(); }, 30000);
 
   if (roleChecked && !isMemberRole(role)) {
     return (

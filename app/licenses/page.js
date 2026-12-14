@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { CreditCard, Check, X, Clock, Send } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
@@ -52,6 +53,7 @@ export default function LicensesPage() {
       .catch(() => setLoadError("Could not load your applications - are you signed in?"));
   };
   useEffect(() => { load(); loadJobs(); loadLedger(); }, []);
+  useAutoRefresh(["economy"], () => { load(); loadJobs(); loadLedger(); }, 30000);
 
   const [ledger, setLedger] = useState([]);
   const [ledgerForm, setLedgerForm] = useState({ kind: "income", amount: "", reason: "" });

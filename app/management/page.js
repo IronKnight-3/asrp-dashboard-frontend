@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
-import { useRealtime } from "@/lib/realtime";
+import { useRealtime, useAutoRefresh } from "@/lib/realtime";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -168,6 +168,7 @@ function OverviewTab() {
     try { const r = await apiFetch(`/api/management/bolo/${punishmentId}/${action}`, { method: "POST" }); const d = await r.json(); if (d.success) load(); else notify(d.error, "error"); } catch (e) { notify(e.message, "error"); }
   };
   useEffect(load, []);
+  useAutoRefresh(["infractions", "tickets", "staff-ops", "loa", "highranks"], load, 30000);
 
   if (!data) return <div className="text-zinc-500 text-sm text-center py-20 animate-pulse">Loading overview...</div>;
 
@@ -344,6 +345,7 @@ function TicketsTab() {
   };
 
   useEffect(() => { load(); const i = setInterval(load, 30000); return () => clearInterval(i); }, []);
+  useAutoRefresh(["tickets"], () => { load(); loadClosed(); }, 0);
 
   const closeTicket = async (t) => {
     const ok = await confirmAction({ title: `Close ticket #${t.ticketNumber || ""}?`, message: "This closes the ticket in the bot's ticket system, posts a closing note and deletes the channel after 10 seconds.", confirmText: "Close ticket", danger: true });
@@ -457,6 +459,7 @@ function DutyTab() {
 
   const load = () => { setLoading(true); apiFetch("/api/management/shifts/active").then(r => r.json()).then(d => setShifts(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error")).finally(() => setLoading(false)); };
   useEffect(() => { load(); const i = setInterval(load, 15000); return () => clearInterval(i); }, []);
+  useAutoRefresh(["activity"], load, 0);
 
   const forceEnd = async (id) => {
     const reason = await promptAction({ title: "Force end shift?", message: "Ends this shift now, removes duty roles and posts the shift log.", placeholder: "Reason for force-end...", confirmText: "Force end", danger: true });
@@ -1065,6 +1068,7 @@ function PromotionsTab() {
       if (Array.isArray(d)) setNameById(Object.fromEntries(d.map(s => [s.discordId, s.username])));
     }).catch(() => {});
   }, []);
+  useAutoRefresh(["promotions", "activity"], load, 30000);
 
   return (
     <div className="space-y-4">
@@ -1174,6 +1178,7 @@ function LoaTab() {
   };
   useEffect(load, []);
   useEffect(() => { const i = setInterval(load, 30000); return () => clearInterval(i); }, []);
+  useAutoRefresh(["loa"], load, 0);
   // Calendar accuracy beyond the list's latest-100 window: fetch spans for the visible month.
   useEffect(() => {
     if (loaView !== "calendar") return;
@@ -1363,10 +1368,12 @@ function HeatmapTab() {
   const [data, setData] = useState(null);
   const [cadQ, setCadQ] = useState(null);
   const [days, setDays] = useState(30);
-  useEffect(() => {
+  const reload = () => {
     apiFetch(`/api/management/activity-heatmap?days=${days}`).then((r) => r.json()).then((d) => { if (!d.error) setData(d); }).catch(() => {});
     apiFetch(`/api/management/cad-quota?days=${days}`).then((r) => r.json()).then((d) => { if (!d.error) setCadQ(d); }).catch(() => {});
-  }, [days]);
+  };
+  useEffect(reload, [days]);
+  useAutoRefresh(["activity", "staff-ops"], reload, 30000);
   const max = data ? Math.max(1, ...data.grid.flat()) : 1;
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
@@ -1449,6 +1456,7 @@ function ApplicationsTab() {
     fetchJobs();
   };
   useEffect(() => { fetchLicenses(); fetchJobs(); }, []);
+  useAutoRefresh(["economy"], () => { fetchLicenses(); fetchJobs(); }, 30000);
   const card = (title, count, onRefresh, emptyText, rows, decide) => (
     <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5">
       <div className="flex items-center justify-between mb-4">
@@ -1487,12 +1495,14 @@ function ApplicationsTab() {
 function OnboardingTab() {
   const [data, setData] = useState(null);
   const [q, setQ] = useState("");
-  useEffect(() => {
+  const loadOnboarding = () => {
     apiFetch("/api/management/onboarding").then((r) => r.json()).then((d) => {
       if (d.error) { notify(d.error, "error"); setData({ members: [], counts: {} }); return; }
       setData(d);
     }).catch(() => setData({ members: [], counts: {} }));
-  }, []);
+  };
+  useEffect(loadOnboarding, []);
+  useAutoRefresh(["trainings", "activity"], loadOnboarding, 30000);
   if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Loading onboarding...</p></div>;
   const STAGES = ["Not verified", "Verified", "Training attended", "Passed training", "First shift done", "Established"];
   const chipCls = ["bg-zinc-500/15 text-zinc-400 border-zinc-500/30", "bg-sky-500/15 text-sky-300 border-sky-500/30", "bg-amber-500/15 text-amber-300 border-amber-500/30", "bg-violet-500/15 text-violet-300 border-violet-500/30", "bg-emerald-500/15 text-emerald-300 border-emerald-500/30", "bg-emerald-500/25 text-emerald-200 border-emerald-500/50"];
@@ -1538,12 +1548,14 @@ function FeedbackTab() {
   const [flaggedCount, setFlaggedCount] = useState(0);
   const [openId, setOpenId] = useState(null);
   const [detail, setDetail] = useState(null);
-  useEffect(() => {
+  const loadFeedback = () => {
     apiFetch("/api/management/feedback").then((r) => r.json()).then((d) => {
       if (d.error) { setStaff([]); notify(d.error, "error"); return; }
       setStaff(d.staff || []); setFlaggedCount(d.flaggedCount || 0);
     }).catch(() => setStaff([]));
-  }, []);
+  };
+  useEffect(loadFeedback, []);
+  useAutoRefresh(["highranks"], loadFeedback, 30000);
   async function toggle(row) {
     if (openId === row.discordId) { setOpenId(null); setDetail(null); return; }
     setOpenId(row.discordId); setDetail(null);
@@ -1615,6 +1627,7 @@ function TrainingsTab() {
     }).finally(() => setLoading(false));
   };
   useEffect(load, []);
+  useAutoRefresh(["trainings"], load, 30000);
   const openTrainee = (id) => {
     if (sel === id) { setSel(null); setDetail(null); return; }
     setSel(id); setDetail(null);
@@ -1708,6 +1721,7 @@ function CadAuditTab() {
     apiFetch("/api/management/cad-audit?limit=150").then((r) => r.json()).then((d) => { if (!d.error && Array.isArray(d.entries)) setEntries(d.entries); }).catch(() => {}).finally(() => setLoading(false));
   };
   useEffect(load, []);
+  useAutoRefresh([], load, 30000);
   const metaText = (m) => {
     if (!m || typeof m !== "object") return "";
     return Object.entries(m).filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" · ");
@@ -1741,10 +1755,11 @@ function CadAuditTab() {
 function CallsTab() {
   const [data, setData] = useState(null);
   const [days, setDays] = useState(90);
-  useEffect(() => {
-    setData(null);
+  const reload = () => {
     apiFetch(`/api/management/call-heatmap?days=${days}`).then((r) => r.json()).then((d) => { if (!d.error) setData(d); }).catch(() => {});
-  }, [days]);
+  };
+  useEffect(() => { setData(null); reload(); }, [days]);
+  useAutoRefresh(["cad:le", "cad:fd", "cad:dot", "cad:civ"], reload, 30000);
   if (!data) return <div className="text-zinc-500 text-sm italic p-6">Loading call analytics...</div>;
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const max = Math.max(1, ...data.matrix.flat());
@@ -1812,7 +1827,9 @@ function CallsTab() {
 
 function FunnelTab() {
   const [f, setF] = useState(null);
-  useEffect(() => { apiFetch("/api/management/funnel").then((r) => r.json()).then((d) => { if (!d.error) setF(d); }).catch(() => {}); }, []);
+  const loadFunnel = () => { apiFetch("/api/management/funnel").then((r) => r.json()).then((d) => { if (!d.error) setF(d); }).catch(() => {}); };
+  useEffect(loadFunnel, []);
+  useAutoRefresh(["highranks"], loadFunnel, 30000);
   const humanize = (k) => String(k).replace(/_/g, " ".replace(" ", " ")).replace(/\b\w/g, (c) => c.toUpperCase());
   const fmtH = (h) => (h == null ? "-" : h < 1 ? `${Math.round(h * 60)}m` : h < 48 ? `${h.toFixed(1)}h` : `${(h / 24).toFixed(1)}d`);
   const table = (title, rows, labelOf) => (
@@ -1902,6 +1919,7 @@ function QuotasTab() {
 
   const load = () => { apiFetch(`/api/management/quotas?period=${period}`).then(r => r.json()).then(setData).catch(e => notify(e.message, "error")); };
   useEffect(load, [period]);
+  useAutoRefresh(["activity", "loa"], load, 30000);
 
   return (
     <div className="space-y-4">
@@ -1949,7 +1967,9 @@ function QuotasTab() {
 // ─── AUDIT TAB ───
 function AuditTab() {
   const [logs, setLogs] = useState([]);
-  useEffect(() => { apiFetch("/api/management/audit?limit=200").then(r => r.json()).then(d => setLogs(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error")); }, []);
+  const loadAudit = () => { apiFetch("/api/management/audit?limit=200").then(r => r.json()).then(d => setLogs(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error")); };
+  useEffect(loadAudit, []);
+  useAutoRefresh(["audit"], loadAudit, 30000);
   return (
     <div>
       <h2 className="text-white font-bold text-lg flex items-center gap-2 mb-6"><FileText className="w-5 h-5 text-purple-400" /> Audit Log ({logs.length})</h2>
@@ -2029,6 +2049,7 @@ function SessionsTab() {
 
   const load = () => { setLoading(true); apiFetch("/api/management/session-insights").then(r => r.json()).then(d => { if (d.error) notify(d.error, "error"); else setData(d); }).catch(e => notify(e.message, "error")).finally(() => setLoading(false)); };
   useEffect(() => { load(); }, []);
+  useAutoRefresh(["staff-ops", "activity"], load, 30000);
 
   const action = async (name) => {
     if (name === "shutdown" && !(await confirmAction({ title: "Shut down the session?", message: "This sends :shutdown to the ER:LC server. Active shifts auto-end after 15 minutes.", confirmText: "Shut down", danger: true }))) return;

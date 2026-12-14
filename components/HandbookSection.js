@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, Plus, Pencil, Trash2, ChevronUp, ChevronDown, X, Save, Eye, RefreshCw, Smile, AtSign } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
 // Shared handbook section used by Management, High Ranks, Staff,
@@ -155,6 +156,7 @@ export default function HandbookSection({ area, heading = "Handbook", descriptio
   }, [area]);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh([], load, 60000);
 
   // Roles are fetched once (module-cached) so <@&id> mentions in any
   // handbook render as colored role pills instead of raw code.

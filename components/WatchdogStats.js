@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Dog, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 
 const CARD = "bg-black/40 border border-white/5 rounded-xl p-4";
 const fmtResp = (m) => (m === null || m === undefined ? "-" : m >= 60 ? `${(m / 60).toFixed(1)}h` : `${m}m`);
@@ -23,6 +24,7 @@ export default function WatchdogStats() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["staff-ops"], load, 30000);
 
   if (!data && !error) {
     return (

@@ -5,6 +5,7 @@ import {
   TriangleAlert, KeyRound, UserCheck, Coffee, Check, Pencil, Activity, Server, Database, Copy, TrendingUp, ScrollText, Scale, ShieldCheck,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 import Link from "next/link";
 import { isMemberRole } from "@/lib/roles";
@@ -65,6 +66,7 @@ export default function PlayPage() {
     apiFetch("/api/status/history?hours=24").then((r) => r.json()).then((d) => { if (d && !d.error) setHistory(d); }).catch(() => {});
   }, []);
   useEffect(() => { loadHistory(); const t = setInterval(loadHistory, 120000); return () => clearInterval(t); }, [loadHistory]);
+  useAutoRefresh(["status"], () => { load(); loadSys(); loadHistory(); }, 0);
 
   useEffect(() => {
     try { setTzOptions(Intl.supportedValuesOf("timeZone")); } catch { setTzOptions([]); }

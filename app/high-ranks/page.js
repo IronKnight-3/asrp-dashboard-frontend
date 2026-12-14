@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload, BookOpen, FileText } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import HandbookSection from "@/components/HandbookSection";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { notify, confirmAction } from "@/lib/dialog";
@@ -69,6 +70,7 @@ function InfractionsPanel() {
     apiFetch(`/api/management/infractions?${params}`).then(r => r.json()).then(d => setRows(Array.isArray(d) ? d : [])).catch(e => notify(e.message, "error"));
   }, [q, statusFilter, typeFilter]);
   useEffect(load, [load]);
+  useAutoRefresh(["infractions"], load, 30000);
 
   const endInfraction = async (r, status) => {
     const verb = status === "voided" ? "Void" : status === "lifted" ? "Lift" : "Complete";
@@ -297,6 +299,7 @@ function TicketsPanel() {
       .finally(() => setLoading(false));
   }, [status, q]);
   useEffect(load, [load]);
+  useAutoRefresh(["tickets"], load, 30000);
 
   return (
     <div className="space-y-4">
@@ -355,12 +358,14 @@ function TicketsPanel() {
 function FeedbackPanel() {
   const [staff, setStaff] = useState(null);
   const [flaggedCount, setFlaggedCount] = useState(0);
-  useEffect(() => {
+  const loadFeedback = () => {
     apiFetch("/api/management/feedback").then((r) => r.json()).then((d) => {
       if (d.error) { setStaff([]); return; }
       setStaff(d.staff || []); setFlaggedCount(d.flaggedCount || 0);
     }).catch(() => setStaff([]));
-  }, []);
+  };
+  useEffect(loadFeedback, []);
+  useAutoRefresh(["highranks"], loadFeedback, 30000);
   const flagged = (staff || []).filter((s) => s.flagged);
   return (
     <div className="card p-5 mt-6">
@@ -441,6 +446,7 @@ export default function HighRanksPage() {
   }, [view]);
 
   useEffect(() => { if (access) load(); }, [access, load]);
+  useAutoRefresh(["highranks"], () => { if (access) load(); }, 30000);
 
   if (access === null) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking your access...</p>;
 

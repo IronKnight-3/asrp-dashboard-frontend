@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Zap, Plus, Trash2, Power, Pencil, X, MessageSquare, Mail, UserPlus, UserMinus, ChevronDown, Check } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
@@ -160,6 +161,7 @@ export default function AutomationTab() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["audit"], load, 60000);
   useEffect(() => {
     (async () => {
       try {
