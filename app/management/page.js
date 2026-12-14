@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useCallback, Component } from "react";
 import {
   LayoutDashboard, Clock, Users, FileWarning, Target, FileText,
   RefreshCw, Server, Shield, UserCheck, Square, Save, Plus, X, CheckCircle,
-  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen, TriangleAlert, Scale
+  Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, Vote, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen, TriangleAlert, Scale
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
@@ -2003,6 +2003,37 @@ function SessionsTab() {
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(true);
 
+  const [voteOpen, setVoteOpen] = useState(false);
+  const [voteBusy, setVoteBusy] = useState(false);
+  const [voteForm, setVoteForm] = useState({ requiredVotes: "", title: "", body: "", notificationRoleId: "" });
+
+  const submitVote = async () => {
+    const requiredVotes = Math.round(Number(voteForm.requiredVotes));
+    if (!Number.isInteger(requiredVotes) || requiredVotes < 1 || requiredVotes > 500) return notify("Enter how many votes are required (1-500).", "error");
+    setVoteBusy(true);
+    try {
+      const r = await apiFetch("/api/management/session-vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requiredVotes, title: voteForm.title.trim() || undefined, body: voteForm.body.trim() || undefined, notificationRoleId: voteForm.notificationRoleId.trim() || undefined }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return notify(d.error || "Could not post the session vote.", "error");
+      notify(`Session vote posted - ${requiredVotes} votes required to start.`);
+      setVoteOpen(false);
+      setVoteForm({ requiredVotes: "", title: "", body: "", notificationRoleId: "" });
+      load();
+    } catch (e) { notify(e.message, "error"); } finally { setVoteBusy(false); }
+  };
+
+  const closeVote = async (sessionId) => {
+    if (!(await confirmAction({ title: "Close this session vote?", message: "The vote message is deleted from Discord and the vote ends without starting the session.", confirmText: "Close vote", danger: true }))) return;
+    setBusy("vote-close");
+    try {
+      const r = await apiFetch(`/api/management/session-vote/${sessionId}/close`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return notify(d.error || "Could not close the vote.", "error");
+      notify("Session vote closed.");
+      load();
+    } catch (e) { notify(e.message, "error"); } finally { setBusy(""); }
+  };
+
   const load = () => { setLoading(true); apiFetch("/api/management/session-insights").then(r => r.json()).then(d => { if (d.error) notify(d.error, "error"); else setData(d); }).catch(e => notify(e.message, "error")).finally(() => setLoading(false)); };
   useEffect(() => { load(); }, []);
 
@@ -2071,15 +2102,48 @@ function SessionsTab() {
           <button onClick={() => action("start")} disabled={!!busy} className={`${controlBtn} bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30`}><Play className="w-4 h-4" /> {busy === "start" ? "Starting..." : "Start Session"}</button>
           <button onClick={() => action("boost")} disabled={!!busy} className={`${controlBtn} bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/30`}><Zap className="w-4 h-4" /> {busy === "boost" ? "Boosting..." : "Boost"}</button>
           <button onClick={() => action("shutdown")} disabled={!!busy} className={`${controlBtn} bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40`}><Power className="w-4 h-4" /> {busy === "shutdown" ? "Shutting down..." : "Shutdown"}</button>
+          <button onClick={() => setVoteOpen(true)} disabled={!!busy || !!activeVote} title={activeVote ? "A session vote is already active" : "Post a session vote in the sessions channel"} className={`${controlBtn} bg-sky-600 hover:bg-sky-500 text-white shadow-lg shadow-sky-900/30`}><Vote className="w-4 h-4" /> Session Vote</button>
         </div>
         {activeVote && (
           <div className="mt-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-sm">
-            <p className="text-zinc-300 font-bold mb-1">Active session vote (bot panel)</p>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <p className="text-zinc-300 font-bold">Active session vote</p>
+              {activeVote.sessionId && <button onClick={() => closeVote(activeVote.sessionId)} disabled={busy === "vote-close"} className="rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-300 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer">{busy === "vote-close" ? "Closing..." : "Close vote"}</button>}
+            </div>
+            {activeVote.title && <p className="text-zinc-400 text-xs mb-1">{String(activeVote.title).replace(/^#+\s*/, "")}</p>}
             <p className="text-zinc-500 text-xs mb-2">{voterCount} / {activeVote.requiredVotes || "?"} votes</p>
             <div className="h-2 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-rose-500 rounded-full transition-all" style={{ width: `${activeVote.requiredVotes ? Math.min(100, (voterCount / activeVote.requiredVotes) * 100) : 0}%` }} /></div>
           </div>
         )}
       </div>
+
+      {voteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => !voteBusy && setVoteOpen(false)}>
+          <div className="w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-white font-bold flex items-center gap-2 mb-1"><Vote className="w-5 h-5 text-sky-400" /> New session vote</h3>
+            <p className="text-zinc-500 text-xs mb-4">Posts the vote in the sessions channel. When the required votes are reached, the bot announces the session startup and DMs every voter. Configure it your way:</p>
+            <div className="space-y-3">
+              <label className="block text-xs font-bold text-zinc-300">Votes required *
+                <input type="number" min="1" max="500" value={voteForm.requiredVotes} onChange={(e) => setVoteForm({ ...voteForm, requiredVotes: e.target.value })} placeholder="e.g. 15" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
+              </label>
+              <label className="block text-xs font-bold text-zinc-300">Title (optional)
+                <input value={voteForm.title} onChange={(e) => setVoteForm({ ...voteForm, title: e.target.value })} placeholder="## Session Vote" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
+              </label>
+              <label className="block text-xs font-bold text-zinc-300">Message (optional)
+                <textarea rows={4} value={voteForm.body} onChange={(e) => setVoteForm({ ...voteForm, body: e.target.value })} placeholder={"<@&[notification_role_id]> @here\n\n> Please cast your vote below for the upcoming session..."} className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
+                <span className="block text-zinc-500 font-normal mt-1">[required_votes] and [notification_role_id] in the message are filled in automatically.</span>
+              </label>
+              <label className="block text-xs font-bold text-zinc-300">Ping role ID (optional)
+                <input value={voteForm.notificationRoleId} onChange={(e) => setVoteForm({ ...voteForm, notificationRoleId: e.target.value.replace(/[^\d]/g, "") })} placeholder="Leave empty for the session notification role" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
+              </label>
+            </div>
+            <div className="flex gap-2 mt-5">
+              <button onClick={() => setVoteOpen(false)} disabled={voteBusy} className="flex-1 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-bold text-zinc-200 hover:bg-zinc-700 disabled:opacity-50 cursor-pointer">Cancel</button>
+              <button onClick={submitVote} disabled={voteBusy} className="flex-1 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-sky-500 disabled:opacity-50 cursor-pointer">{voteBusy ? "Posting..." : "Post session vote"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Best session times (from staff timezones) */}
       <div className="bg-[#09090b] border border-zinc-800 rounded-2xl p-5">
