@@ -333,7 +333,7 @@ export default function StaffPage() {
     }).catch(() => {});
     fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); fetchWatchdog();
     const i = setInterval(() => { fetchShift(); fetchQuota(); fetchErlcStats(); }, 15000);
-    const pi = setInterval(() => { fetchPlayers(); fetchReports(); fetchWatchdog(); }, 30000);
+    const pi = setInterval(() => { fetchPlayers(); fetchReports(); fetchWatchdog(); fetchLogs(); fetchBolos(); }, 30000);
     const di = setInterval(fetchDuty, 30000);
     return () => { clearInterval(i); clearInterval(pi); clearInterval(di); };
   }, []);
@@ -483,7 +483,7 @@ export default function StaffPage() {
     } catch (err) { notify(err.message, "error"); }
     setLoading(false);
   };
-  const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then(setBolos).catch(() => {});
+  const fetchBolos = () => apiFetch('/api/management/bolo/pending').then((r) => r.json()).then((d) => { if (Array.isArray(d)) setBolos(d); }).catch(() => {});
   const fetchErlcStats = () => apiFetch('/api/admin/session/status').then((r) => r.json()).then(setErlcStats).catch(() => {});
   const fetchPlayers = () => apiFetch('/api/erlc/players').then((r) => r.json()).then((d) => {
     const list = Array.isArray(d.players) ? d.players : [];
@@ -494,6 +494,12 @@ export default function StaffPage() {
     // thumbnails.roblox.com sends no CORS headers, so the old browser-
     // side fetch always failed silently and rows showed letter tiles.
   }).catch(() => {});
+
+  // Live updates for the ops sections (Players In-Game, Watchdog
+  // Alerts, Player Reports, Pending BOLOs, Recent Logs): the API
+  // pushes a ping within seconds of any change; the 30s poll above
+  // remains as a backstop if the socket drops.
+  useRealtime(["staff-ops"], () => { fetchPlayers(); fetchReports(); fetchWatchdog(); fetchLogs(); fetchBolos(); });
 
   const openLocPopup = (name, rid) => {
     setPlayerMenu(null);
