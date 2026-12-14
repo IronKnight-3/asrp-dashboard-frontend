@@ -83,6 +83,7 @@ function loadRoadGrid(mapSrc) {
           // saturated. (A wider lum band matched most of the terrain.)
           const isRoadPx = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), lum = (r + g + b) / 3; return (mx - mn) < 20 && lum >= 95 && lum <= 150; };
           const grid = new Uint8Array(ROAD_G * ROAD_G);
+          const frac = new Float32Array(ROAD_G * ROAD_G);
           for (let cy = 0; cy < ROAD_G; cy++) for (let cx = 0; cx < ROAD_G; cx++) {
             let hit = 0, tot = 0;
             for (let y = Math.floor(cy * CELL); y < (cy + 1) * CELL && y < ROAD_DS; y++) for (let x = Math.floor(cx * CELL); x < (cx + 1) * CELL && x < ROAD_DS; x++) {
@@ -90,6 +91,7 @@ function loadRoadGrid(mapSrc) {
               if (isRoadPx(data[i], data[i + 1], data[i + 2])) hit++;
             }
             grid[cy * ROAD_G + cx] = tot && hit / tot >= 0.30 ? 1 : 0;
+            frac[cy * ROAD_G + cx] = tot ? hit / tot : 0;
           }
           // Drop tiny specks (dirt patches/noise) so routes don't cut
           // across isolated field blobs; real roads form one network.
@@ -120,8 +122,8 @@ function loadRoadGrid(mapSrc) {
             for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < ROAD_G && ny < ROAD_G && grid[ny * ROAD_G + nx]) { near = true; break; } }
             if (near) dil[y * ROAD_G + x] = 1;
           }
-          _roadGrid = dil;
-          resolve(dil);
+          _roadGrid = { g: dil, f: frac };
+          resolve(_roadGrid);
         } catch { resolve(null); }
       };
       img.onerror = () => resolve(null);
@@ -149,11 +151,11 @@ function nearestRoadCell(grid, wx, wz, maxR) {
   }
   return null;
 }
-function astarRoad(grid, a, b) {
+function astarRoad(grid, fracA, a, b) {
   const G = ROAD_G, hk = (x, y) => y * G + x;
   const gScore = new Map([[hk(a[0], a[1]), 0]]), came = new Map(), open = new Map([[hk(a[0], a[1]), Math.hypot(a[0] - b[0], a[1] - b[1])]]);
   let iter = 0;
-  while (open.size && iter++ < 30000) {
+  while (open.size && iter++ < 60000) {
     let ck = null, cv = Infinity;
     for (const [k, v] of open) if (v < cv) { cv = v; ck = k; }
     const cx = ck % G, cy = Math.floor(ck / G);
@@ -164,24 +166,31 @@ function astarRoad(grid, a, b) {
       if (!dx && !dy) continue;
       const nx = cx + dx, ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= G || ny >= G || !grid[ny * G + nx]) continue;
-      const nk = hk(nx, ny), ng = cg + (dx && dy ? 1.4142 : 1);
+      // Prefer strongly-paved cells (real pavement fraction near 1);
+      // marginal cells (dry grass, lots) cost up to 3x per step.
+      const w = (dx && dy ? 1.4142 : 1) * (1 + 2 * (1 - Math.min(1, fracA[ny * G + nx])));
+      const nk = hk(nx, ny), ng = cg + w;
       if (ng < (gScore.get(nk) ?? Infinity)) { gScore.set(nk, ng); came.set(nk, ck); open.set(nk, ng + Math.hypot(nx - b[0], ny - b[1])); }
     }
   }
   return null;
 }
-function roadPathForSegment(grid, p, q) {
+function roadPathForSegment(road, p, q) {
+  const grid = road.g, fracA = road.f;
   const cellW = ERLC_MAP_SIZE / ROAD_G;
   const a = nearestRoadCell(grid, Number(p.x), Number(p.z), 14), b = nearestRoadCell(grid, Number(q.x), Number(q.z), 14);
   if (!a || !b) return null;
-  const path = astarRoad(grid, a, b);
+  const path = astarRoad(grid, fracA, a, b);
   if (!path || path.length < 2) return null;
   let len = 0;
   for (let i = 1; i < path.length; i++) len += Math.hypot((path[i][0] - path[i - 1][0]) * cellW, (path[i][1] - path[i - 1][1]) * cellW);
   const straight = Math.hypot(Number(q.x) - Number(p.x), Number(q.z) - Number(p.z));
-  if (!straight || len / straight > 1.45) return null;
-  // Greedy line-of-sight smoothing over passable cells.
-  const passable = (cx, cy) => cx >= 0 && cy >= 0 && cx < ROAD_G && cy < ROAD_G && grid[cy * ROAD_G + cx];
+  // Reject only implausible detours (teleport/off-road jumps); genuine
+  // winding road routes legitimately reach ~1.5x the straight line.
+  if (!straight || len / straight > 1.75) return null;
+  // Greedy line-of-sight smoothing, but a shortcut may only cross
+  // strongly-paved cells - never marginal grass/lot cells.
+  const passable = (cx, cy) => cx >= 0 && cy >= 0 && cx < ROAD_G && cy < ROAD_G && grid[cy * ROAD_G + cx] && fracA[cy * ROAD_G + cx] >= 0.45;
   const los = (i, j) => {
     const [x1, y1] = path[i], [x2, y2] = path[j];
     const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 2));
