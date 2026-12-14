@@ -4,6 +4,7 @@ import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserM
 import AppealInfractionSelect from "@/components/AppealInfractionSelect";
 import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
+import VcTranscriptsSection from "@/components/VcTranscriptsSection";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { useRealtime } from "@/lib/realtime";
 
@@ -299,6 +300,8 @@ export default function DiscordStaffPage() {
           </div>
         )}
       </div>
+
+      <VcTranscriptsSection />
 
       <div className="card p-5">
         <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
