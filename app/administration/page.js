@@ -112,6 +112,9 @@ function DataExportTab() {
 
 function WatchdogSettingsTab() {
   const [cfg, setCfg] = useState(null);
+  const [wdChannel, setWdChannel] = useState("");
+  const [wdChannels, setWdChannels] = useState([]);
+  const [wdSaving, setWdSaving] = useState(false);
   const [form, setForm] = useState({ pollSeconds: "20", heuristicMinKills: "2", massMinKills: "3", heuristicWindowMinutes: "10", aiKills: true, avatarScan: true, avatarVision: true, nameScan: true, savezoneProtection: true, savezoneKick: true, savezoneRadius: "200" });
   const [saving, setSaving] = useState(false);
   const load = async () => {
@@ -136,7 +139,27 @@ function WatchdogSettingsTab() {
       });
     } catch { notify("Could not load watchdog settings.", "error"); }
   };
-  useEffect(() => { load(); }, []);
+  const loadWdChannel = async () => {
+    try {
+      const [chRes, wdRes] = await Promise.all([
+        apiFetch("/api/admin/discord/channels").then((r) => r.json()).catch(() => ({})),
+        apiFetch("/api/admin/discord/watchdog-channel").then((r) => r.json()).catch(() => ({})),
+      ]);
+      if (Array.isArray(chRes.channels)) setWdChannels(chRes.channels);
+      if (!wdRes.error) setWdChannel(wdRes.channelId || "");
+    } catch {}
+  };
+  const saveWdChannel = async () => {
+    setWdSaving(true);
+    try {
+      const res = await apiFetch("/api/admin/discord/watchdog-channel", { method: "POST", body: JSON.stringify({ channelId: wdChannel || null }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.error) notify(d.error || "Could not save the watchdog channel.", "error");
+      else notify("Watchdog channel saved - watchdog alerts will post there.");
+    } catch { notify("Could not save the watchdog channel.", "error"); }
+    finally { setWdSaving(false); }
+  };
+  useEffect(() => { load(); loadWdChannel(); }, []);
   async function save() {
     setSaving(true);
     try {
@@ -173,6 +196,17 @@ function WatchdogSettingsTab() {
       <div>
         <h3 className="text-white font-extrabold flex items-center gap-2"><Shield className="w-4 h-4 text-rose-400" /> Watchdog tuning</h3>
         <p className="text-zinc-500 text-xs mt-1">How the bot&apos;s watchdog hunts mass-RDM/RDM/VDM and bad avatars. Changes apply live on the next poll. The bot host&apos;s env off-switches (<span className="font-mono text-zinc-300">WATCHDOG_AVATAR_SCAN=off</span> etc.) always win over these toggles, and AI features additionally need a <span className="font-mono text-zinc-300">GROQ_API_KEY</span> on the bot host.</p>
+      </div>
+      <div className="space-y-2 border-t border-zinc-800/70 pt-4">
+        <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider">Watchdog alert channel</span>
+        <span className="block text-zinc-500 text-xs">Where watchdog alerts (avatar/name scans, teleport watch, kill watch) are posted in Discord. This saves separately from the settings button below. The same setting also lives in Administration → Discord.</span>
+        <div className="flex gap-2 items-center flex-wrap">
+          <select value={wdChannel} onChange={(e) => setWdChannel(e.target.value)} className="flex-1 min-w-52 bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50">
+            <option value="">Auto (bot default / channel named like &quot;watchdog&quot;)</option>
+            {wdChannels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
+          </select>
+          <button onClick={saveWdChannel} disabled={wdSaving} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{wdSaving ? "Saving..." : "Save watchdog channel"}</button>
+        </div>
       </div>
       {!cfg ? <p className="text-zinc-500 text-sm italic">Loading...</p> : (
         <div className="space-y-5">
