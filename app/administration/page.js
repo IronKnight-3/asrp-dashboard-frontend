@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import {
   Crown, Server, Play, Zap, Power, RefreshCw, Users, Shield, Lock,
   Activity, Database, Bot, History, AlertTriangle, TimerReset, Eraser,
-  BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search,
+  BarChart3, ArrowUp, ArrowDown, Eye, Star, X, Trash2, Gauge, Search, Vote,
   MessagesSquare, TicketCheck, ShieldAlert, Megaphone, Ban, Check, Handshake, ExternalLink, Inbox, BadgeCheck, Plus, Flag, BookOpen, LayoutTemplate, FileText, ScrollText, ChevronDown, ChevronUp, Type, Box, Image as ImageIcon, File as FileIcon, Minus, LayoutList, Gift, ChevronsUpDown, Globe, GraduationCap,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -857,6 +857,9 @@ function OverviewTab() {
   const [auditQuery, setAuditQuery] = useState("");
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(true);
+  const [voteOpen, setVoteOpen] = useState(false);
+  const [voteBusy, setVoteBusy] = useState(false);
+  const [voteRequired, setVoteRequired] = useState("");
 
   const load = () => {
     Promise.all([
@@ -901,6 +904,20 @@ function OverviewTab() {
       notify(err.message || "Failed to execute session command", "error");
     }
     setBusy("");
+  };
+
+  const submitVote = async () => {
+    const requiredVotes = Math.round(Number(voteRequired));
+    if (!Number.isInteger(requiredVotes) || requiredVotes < 1 || requiredVotes > 500) return notify("Enter how many votes are required (1-500).", "error");
+    setVoteBusy(true);
+    try {
+      const r = await apiFetch("/api/management/session-vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requiredVotes }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return notify(d.error || "Could not post the session vote.", "error");
+      notify(`Session vote posted - ${requiredVotes} votes required to start.`, "success");
+      setVoteOpen(false);
+      setVoteRequired("");
+    } catch (e) { notify(e.message, "error"); } finally { setVoteBusy(false); }
   };
 
   const endAllShifts = async () => {
@@ -1037,8 +1054,27 @@ function OverviewTab() {
           <button onClick={() => sessionAction("shutdown")} disabled={!!busy} className="flex items-center gap-2 bg-white/5 hover:bg-rose-600 text-white border border-white/10 px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">
             <Power className="w-4 h-4" /> {busy === "shutdown" ? "Shutting down..." : "Shutdown Server"}
           </button>
+          <button onClick={() => setVoteOpen(true)} disabled={!!busy} className="flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-sky-900/30 active:scale-[0.97] disabled:opacity-50">
+            <Vote className="w-4 h-4" /> Session Vote
+          </button>
         </div>
       </div>
+
+      {voteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => !voteBusy && setVoteOpen(false)}>
+          <div className="w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-white font-bold flex items-center gap-2 mb-1"><Vote className="w-5 h-5 text-sky-400" /> New session vote</h3>
+            <p className="text-zinc-500 text-xs mb-4">Posts the preset session vote embed (same as <span className="text-zinc-300 font-bold">/session vote</span>) in the sessions channel, pinging the preset session notification role. When the required votes are reached, the bot announces the session startup and DMs every voter. Only the required vote count can be configured - everything else is preset in the bot.</p>
+            <label className="block text-xs font-bold text-zinc-300">Votes required *
+              <input type="number" min="1" max="500" value={voteRequired} onChange={(e) => setVoteRequired(e.target.value)} placeholder="e.g. 15" className="mt-1 w-full rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white outline-none focus:border-sky-500" />
+            </label>
+            <div className="flex gap-2 mt-5">
+              <button onClick={() => setVoteOpen(false)} disabled={voteBusy} className="flex-1 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-bold text-zinc-200 hover:bg-zinc-700 disabled:opacity-50 cursor-pointer">Cancel</button>
+              <button onClick={submitVote} disabled={voteBusy} className="flex-1 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-sky-500 disabled:opacity-50 cursor-pointer">{voteBusy ? "Posting..." : "Post session vote"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* System / bot health + Operations */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
