@@ -292,6 +292,21 @@ export default function MdtPage() {
     } finally { setChecking(false); }
   }
 
+  async function impoundVehicle(id) {
+    const reason = await promptAction({ title: "Impound vehicle?", message: "Record why this vehicle is being impounded.", placeholder: "Reason (e.g. Unregistered / evidence)", confirmText: "Impound", danger: true });
+    if (reason === null) return;
+    const d = await j(`/api/cad/vehicles/${id}/impound`, { method: "POST", body: JSON.stringify({ reason: String(reason || "").trim() || "Impounded via MDT" }), cadToken: sessionRef.current?.token });
+    if (d.error) return notify(d.error, "error");
+    notify("Vehicle impounded.");
+    runPlate();
+  }
+  async function releaseVehicle(id) {
+    const d = await j(`/api/cad/vehicles/${id}/release`, { method: "POST", body: JSON.stringify({}), cadToken: sessionRef.current?.token });
+    if (d.error) return notify(d.error, "error");
+    notify("Vehicle released.");
+    runPlate();
+  }
+
   const LIC_LABELS_MDT = { drivers: "Driver's License", firearms: "Firearm License", business: "Business License", watercraft: "Watercraft License" };
   async function revokeMdtLicense(c, type, action) {
     const label = LIC_LABELS_MDT[type] || type;
@@ -431,7 +446,7 @@ export default function MdtPage() {
             {(r.arrests || []).length > 0 && (
               <div className="space-y-1">
                 <p className="text-zinc-400 text-[9px] font-extrabold tracking-[0.2em]">ARREST HISTORY</p>
-                {r.arrests.slice(0, 5).map((a, ix) => <p key={`a${ix}`} className="bg-black/40 border border-white/10 rounded-md px-2.5 py-1.5 text-[12px] text-zinc-200">{a.charge} <span className="text-zinc-500">· {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
+                {r.arrests.slice(0, 5).map((a, ix) => <p key={`a${ix}`} className="bg-black/40 border border-white/10 rounded-md px-2.5 py-1.5 text-[12px] text-zinc-200">{a.mugshotUrl ? <img src={a.mugshotUrl} alt="" className="inline-block w-6 h-6 rounded object-cover align-middle mr-1.5 border border-white/20" /> : null}{a.charge} <span className="text-zinc-500">· {a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` \u00b7 by ${a.arrestedByName}` : ""}{a.createdAt ? ` \u00b7 ${new Date(a.createdAt).toLocaleDateString()}` : ""}</span></p>)}
               </div>
             )}
             {(r.calls || []).length > 0 && (
@@ -734,6 +749,20 @@ export default function MdtPage() {
                                   )}
                                 </div>
                               ))}
+                              {checkRes.registryVehicle && (
+                                <div className="border border-emerald-500/30 bg-emerald-500/10 rounded-md px-3 py-2.5 space-y-1">
+                                  <p className="text-emerald-200 text-[11px] font-extrabold tracking-widest">REGISTERED VEHICLE - {checkRes.registryVehicle.plate}</p>
+                                  <p className="text-zinc-300 text-[12px]">{[checkRes.registryVehicle.year, checkRes.registryVehicle.make, checkRes.registryVehicle.model, checkRes.registryVehicle.color].filter(Boolean).join(" \u00b7 ") || "\u2014"}</p>
+                                  <p className="text-zinc-400 text-[12px]">Owner: <span className="text-zinc-100 font-bold">{checkRes.registryVehicle.ownerName}</span>{checkRes.registryVehicle.robloxUsername ? ` (${checkRes.registryVehicle.robloxUsername})` : ""} \u00b7 {checkRes.registryVehicle.insured ? "Insured" : "Not insured"}{checkRes.registryVehicle.status === "impounded" ? <span className="text-red-300 font-bold"> \u00b7 IMPOUNDED{checkRes.registryVehicle.impoundReason ? `: ${checkRes.registryVehicle.impoundReason}` : ""} (by {checkRes.registryVehicle.impoundedByName || "LE"})</span> : null}</p>
+                                  <div className="flex gap-1.5 pt-1">
+                                    {checkRes.registryVehicle.status === "impounded" ? (
+                                      <button onClick={() => releaseVehicle(checkRes.registryVehicle._id)} className="text-[10px] font-bold tracking-widest px-2 py-1 rounded-md border border-emerald-500/40 bg-emerald-600/60 hover:bg-emerald-600 text-white cursor-pointer">RELEASE VEHICLE</button>
+                                    ) : (
+                                      <button onClick={() => impoundVehicle(checkRes.registryVehicle._id)} className="text-[10px] font-bold tracking-widest px-2 py-1 rounded-md border border-red-500/40 bg-red-600/60 hover:bg-red-600 text-white cursor-pointer">IMPOUND</button>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
                               {(checkRes.ownerCharacters || []).length > 0 ? (
                                 <div className="space-y-2">
                                   <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">OWNER CAD RECORD</p>

@@ -5,7 +5,7 @@ import ZoomMap from "@/components/ZoomMap";
 import { apiFetch } from "@/lib/api";
 import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
-import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale } from "lucide-react";
+import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale, Car } from "lucide-react";
 import { CallReportsModal, ReportsSection } from "@/components/CadCallReports";
 import { DeploymentsPanel } from "@/components/CadDeployments";
 
@@ -339,10 +339,34 @@ export default function CadPage() {
   const [timelineCall, setTimelineCall] = useState(null);
   const [reportCall, setReportCall] = useState(null);
   const [civLedger, setCivLedger] = useState(null);
+  const [myVehicles, setMyVehicles] = useState([]);
+  const [vehForm, setVehForm] = useState({ plate: "", year: "", make: "", model: "", color: "", insured: false });
   const [expungeReason, setExpungeReason] = useState("");
   const [myExpungements, setMyExpungements] = useState([]);
   const [judgeExpungements, setJudgeExpungements] = useState([]);
   const loadCivMoney = () => apiFetch("/api/civ-ledger/mine").then((r) => r.json()).then((d) => setCivLedger(d)).catch(() => {});
+  const loadVehicles = () => j("/api/cad/vehicles/mine", { cadToken: session?.token || undefined }).then((d) => { if (d && Array.isArray(d.vehicles)) setMyVehicles(d.vehicles); }).catch(() => {});
+  const submitVehicle = async (e) => {
+    e.preventDefault();
+    if (!vehForm.plate.trim()) return notify("Enter a plate (e.g. ABC-123).");
+    const d = await j("/api/cad/vehicles", { method: "POST", body: JSON.stringify(vehForm), cadToken: session?.token || undefined });
+    if (d.error) return notify(d.error);
+    notify("Vehicle registered.");
+    setVehForm({ plate: "", year: "", make: "", model: "", color: "", insured: false });
+    loadVehicles();
+  };
+  const sellVehicle = async (v) => {
+    if (typeof window !== "undefined" && !window.confirm(`Remove vehicle ${v.plate} from the registry?`)) return;
+    const d = await j(`/api/cad/vehicles/${v._id}/sell`, { method: "POST", cadToken: session?.token || undefined });
+    if (d.error) return notify(d.error);
+    notify("Vehicle removed from the registry.");
+    loadVehicles();
+  };
+  const toggleInsured = async (v) => {
+    const d = await j(`/api/cad/vehicles/${v._id}`, { method: "PATCH", body: JSON.stringify({ insured: !v.insured }), cadToken: session?.token || undefined });
+    if (d.error) return notify(d.error);
+    if (d.vehicle) setMyVehicles((prev) => prev.map((x) => (x._id === v._id ? d.vehicle : x)));
+  };
   const loadExpungements = () => {
     apiFetch("/api/cad/expungements/mine").then((r) => r.json()).then((d) => setMyExpungements(d.requests || [])).catch(() => {});
     j("/api/cad/expungements").then((d) => setJudgeExpungements(d && !d.error ? (d.requests || []) : [])).catch(() => {});
@@ -857,9 +881,9 @@ export default function CadPage() {
     loadFlags(tab);
     loadLive(tab);
     loadPanics();
-    if (tab === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); }
+    if (tab === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); loadVehicles(); }
     if (tab === "le") loadJail();
-    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); loadFlags(tabRef.current); if (tabRef.current === "le") loadJail(); if (tabRef.current === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); } }, rtLiveRef.current ? 60000 : 15000);
+    const iv = setInterval(() => { loadBoard(tabRef.current); loadBodycam(tabRef.current); loadLive(tabRef.current); loadPanics(); loadFlags(tabRef.current); if (tabRef.current === "le") loadJail(); if (tabRef.current === "civmine") { loadJudgeRequests(); loadCivMoney(); loadExpungements(); loadVehicles(); } }, rtLiveRef.current ? 60000 : 15000);
     return () => clearInterval(iv);
   }, [tab, loadBoard]);
   // Realtime: the API pings this topic the moment a call on this
@@ -1016,6 +1040,18 @@ export default function CadPage() {
       if (successMsg) notify(successMsg);
       loadBoard(tabRef.current);
     } catch (e) { notify(e.message || "Action failed."); }
+    finally { setBusyCall(""); }
+  }
+
+  async function assignNearest(call) {
+    setBusyCall(call._id);
+    try {
+      const d = await j(`/api/cad/calls/${call._id}/assign-nearest`, { method: "POST", cadToken: session?.token || undefined });
+      if (d.error) return notify(d.error);
+      if (d.call) setCalls((prev) => prev.map((c) => (c._id === d.call._id ? d.call : c)));
+      notify(`AI-assigned ${d.assigned || "unit"}.`);
+      loadBoard(tabRef.current);
+    } catch (e) { notify(e.message || "AI assign failed."); }
     finally { setBusyCall(""); }
   }
 
@@ -1492,6 +1528,42 @@ export default function CadPage() {
         </div>
       )}
 
+      {/* My vehicles (Civilian) */}
+      {tab === "civmine" && (
+        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
+          <h2 className="text-white font-extrabold flex items-center gap-2"><Car className="w-4 h-4 text-sky-400" /> My vehicles</h2>
+          <p className="text-zinc-500 text-[12px]">Register your vehicles so LE can look up the owner by plate in the MDT. Plates must be unique - one vehicle per plate.</p>
+          <form onSubmit={submitVehicle} className="flex flex-wrap gap-2">
+            <input value={vehForm.plate} onChange={(e) => setVehForm({ ...vehForm, plate: e.target.value.toUpperCase() })} placeholder="Plate (ABC-123)" className={`${INPUT} max-w-[150px] uppercase`} />
+            <input value={vehForm.year} onChange={(e) => setVehForm({ ...vehForm, year: e.target.value.replace(/[^\d]/g, "").slice(0, 4) })} placeholder="Year" inputMode="numeric" className={`${INPUT} max-w-[90px]`} />
+            <input value={vehForm.make} onChange={(e) => setVehForm({ ...vehForm, make: e.target.value })} placeholder="Make" className={`${INPUT} max-w-[130px]`} />
+            <input value={vehForm.model} onChange={(e) => setVehForm({ ...vehForm, model: e.target.value })} placeholder="Model" className={`${INPUT} max-w-[150px]`} />
+            <input value={vehForm.color} onChange={(e) => setVehForm({ ...vehForm, color: e.target.value })} placeholder="Color" className={`${INPUT} max-w-[120px]`} />
+            <label className="flex items-center gap-1.5 text-zinc-300 text-[13px]">
+              <input type="checkbox" checked={vehForm.insured} onChange={(e) => setVehForm({ ...vehForm, insured: e.target.checked })} /> Insured
+            </label>
+            <button type="submit" className="rounded-lg bg-sky-600 hover:bg-sky-500 px-3 py-1.5 text-sm font-bold text-white">Register vehicle</button>
+          </form>
+          {myVehicles.length === 0 ? (
+            <p className="text-zinc-500 text-[13px] italic">No vehicles registered yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {myVehicles.map((v) => (
+                <div key={v._id} className="flex flex-wrap items-center gap-3 rounded-lg border border-white/10 bg-black/40 px-3 py-2.5">
+                  <Car className="w-5 h-5 text-sky-400 shrink-0" />
+                  <div className="flex-1 min-w-[180px]">
+                    <p className="text-white font-extrabold tracking-widest">{v.plate}{v.status === "impounded" ? <span className="ml-2 text-[11px] font-bold tracking-widest text-red-300 bg-red-500/15 border border-red-500/40 rounded px-1.5 py-0.5">IMPOUNDED</span> : null}</p>
+                    <p className="text-zinc-400 text-[12px]">{[v.year, v.make, v.model, v.color].filter(Boolean).join(" \u00b7 ") || "\u2014"}{v.status === "impounded" && v.impoundReason ? ` \u00b7 ${v.impoundReason} (by ${v.impoundedByName || "LE"}${v.impoundedAt ? `, ${new Date(v.impoundedAt).toLocaleDateString()}` : ""})` : ""}</p>
+                  </div>
+                  <button onClick={() => toggleInsured(v)} className={`text-[11px] font-bold tracking-widest px-2 py-1 rounded-md border ${v.insured ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-white/15 bg-white/5 text-zinc-300"}`}>{v.insured ? "INSURED" : "NOT INSURED"}</button>
+                  <button onClick={() => sellVehicle(v)} disabled={v.status === "impounded"} className="text-[11px] font-bold tracking-widest px-2 py-1 rounded-md border border-red-500/40 bg-red-500/10 text-red-200 disabled:opacity-40">SELL</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Jail (LEO board) */}
       {tab === "le" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
@@ -1747,6 +1819,14 @@ export default function CadPage() {
                     <option value="">Assign unit...</option>
                     {units.map((u) => <option key={u._id} value={u._id}>{u.callsign} · {u.name}{u.available ? " (available)" : ` (${u.activeCalls || 0} active)`}</option>)}
                   </select>
+                  <button
+                    disabled={busyCall === call._id}
+                    onClick={() => assignNearest(call)}
+                    className="rounded-lg border border-sky-700 bg-sky-800/60 px-3 py-1.5 text-sm text-sky-100 hover:bg-sky-800 disabled:opacity-50"
+                    title="Auto-assign the least busy available unit in-game (nearest preference)"
+                  >
+                    AI assign nearest
+                  </button>
                   <select
                     value={call.status}
                     disabled={busyCall === call._id}
