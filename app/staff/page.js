@@ -39,6 +39,23 @@ const mergeTrail = (a, b) => {
   }
   return out.slice(-80);
 };
+// Shrink an evidence screenshot to a shareable data URL (max 1280px).
+const fileToDataUrl = (file) => new Promise((resolve, reject) => {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const scale = Math.min(1, 1280 / Math.max(img.width || 1, img.height || 1));
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(img.width * scale)); cv.height = Math.max(1, Math.round(img.height * scale));
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL("image/jpeg", 0.82));
+    } catch (e) { URL.revokeObjectURL(url); reject(e); }
+  };
+  img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+  img.src = url;
+});
 // Road-following trail routing: the ER:LC postals image is CORS-open,
 // so we trace its gray road network into a coarse grid once (cached
 // for the page session) and A*-route between trail samples along
@@ -215,6 +232,12 @@ export default function StaffPage() {
   };
   const [punishTarget, setPunishTarget] = useState(null);
   const [quickPunish, setQuickPunish] = useState({ action: "warn", reason: "" });
+  const [punishEvidence, setPunishEvidence] = useState([]); // optional evidence data URLs for quick punish
+  const [punishTab, setPunishTab] = useState("punishments");
+  const [timelineView, setTimelineView] = useState(null); // {loading,error,events,counts}
+  const [notesView, setNotesView] = useState(null); // {loading,error,items}
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
   const [reports, setReports] = useState([]);
   const [watchdogAlerts, setWatchdogAlerts] = useState([]);
   const [watchdogBusy, setWatchdogBusy] = useState(null);
@@ -294,6 +317,10 @@ export default function StaffPage() {
   }, [playerSearch]);
   const openPunishView = (username, robloxId) => {
     setPlayerMenu(null);
+    setPunishTab("punishments");
+    setTimelineView(null);
+    setNotesView(null);
+    setNoteDraft("");
     setPunishView({ username, robloxId: robloxId || null, loading: true, error: null, items: [], total: 0, counts: {} });
     const qs = new URLSearchParams();
     if (username) qs.set("username", username);
@@ -302,6 +329,53 @@ export default function StaffPage() {
       if (d?.error) { setPunishView((v) => (v ? { ...v, loading: false, error: d.error } : v)); return; }
       setPunishView((v) => (v ? { ...v, loading: false, items: d.punishments || [], total: d.total || 0, counts: d.counts || {}, username: d.username || v.username, robloxId: d.robloxId || v.robloxId } : v));
     }).catch(() => setPunishView((v) => (v ? { ...v, loading: false, error: "Could not load punishments." } : v)));
+  };
+  const loadTimeline = () => {
+    if (!punishView || timelineView?.loading) return;
+    setTimelineView({ loading: true, error: null, events: [], counts: {} });
+    const qs = new URLSearchParams();
+    if (punishView.username) qs.set("username", punishView.username);
+    if (punishView.robloxId) qs.set("robloxId", String(punishView.robloxId));
+    apiFetch(`/api/erlc/player-timeline?${qs}`).then((r) => r.json()).then((d) => {
+      if (d?.error) { setTimelineView({ loading: false, error: d.error, events: [], counts: {} }); return; }
+      setTimelineView({ loading: false, error: null, events: d.events || [], counts: d.counts || {} });
+    }).catch(() => setTimelineView({ loading: false, error: "Could not load timeline.", events: [], counts: {} }));
+  };
+  const loadNotes = () => {
+    if (!punishView || notesView?.loading) return;
+    setNotesView({ loading: true, error: null, items: [] });
+    const qs = new URLSearchParams();
+    if (punishView.username) qs.set("username", punishView.username);
+    if (punishView.robloxId) qs.set("robloxId", String(punishView.robloxId));
+    apiFetch(`/api/erlc/player-notes?${qs}`).then((r) => r.json()).then((d) => {
+      if (d?.error) { setNotesView({ loading: false, error: d.error, items: [] }); return; }
+      setNotesView({ loading: false, error: null, items: d.notes || [] });
+    }).catch(() => setNotesView({ loading: false, error: "Could not load notes.", items: [] }));
+  };
+  const addNote = async () => {
+    const text = noteDraft.trim();
+    if (!text || !punishView) return;
+    setNoteSaving(true);
+    try {
+      const r = await apiFetch("/api/erlc/player-notes", { method: "POST", body: JSON.stringify({ username: punishView.username, robloxId: punishView.robloxId, note: text }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) notify(d.error || "Could not save note.", "error");
+      else { setNoteDraft(""); setNotesView((v) => ({ loading: false, error: null, items: [d.note, ...(v?.items || [])] })); }
+    } catch { notify("Could not save note.", "error"); }
+    setNoteSaving(false);
+  };
+  const deleteNote = async (id) => {
+    try {
+      const r = await apiFetch(`/api/erlc/player-notes/${id}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { notify(d.error || "Could not delete note.", "error"); return; }
+      setNotesView((v) => (v ? { ...v, items: v.items.filter((n) => n._id !== id) } : v));
+    } catch { notify("Could not delete note.", "error"); }
+  };
+  const switchPunishTab = (tab) => {
+    setPunishTab(tab);
+    if (tab === "timeline" && !timelineView) loadTimeline();
+    if (tab === "notes" && !notesView) loadNotes();
   };
   useEffect(() => {
     if (!playerMenu && !punishTarget) return;
@@ -326,9 +400,9 @@ export default function StaffPage() {
     if (!punishTarget || !quickPunish.reason.trim()) { notify("A reason is required.", "error"); return; }
     setLoading(true);
     try {
-      const res = await apiFetch('/api/erlc/punish', { method: "POST", body: JSON.stringify({ targetUsername: punishTarget, action: quickPunish.action, reason: quickPunish.reason.trim() }) });
+      const res = await apiFetch('/api/erlc/punish', { method: "POST", body: JSON.stringify({ targetUsername: punishTarget, action: quickPunish.action, reason: quickPunish.reason.trim(), evidenceUrls: punishEvidence.map((ev) => ev.url) }) });
       const d = await res.json().catch(() => ({}));
-      if (res.ok && d.success) { notify(`Player ${{ warn: "warned", kick: "kicked", ban: "banned" }[quickPunish.action] || quickPunish.action}.`); setPunishTarget(null); setQuickPunish({ action: "warn", reason: "" }); fetchLogs(); fetchPlayers(); }
+      if (res.ok && d.success) { notify(`Player ${{ warn: "warned", kick: "kicked", ban: "banned" }[quickPunish.action] || quickPunish.action}.`); setPunishTarget(null); setQuickPunish({ action: "warn", reason: "" }); setPunishEvidence([]); fetchLogs(); fetchPlayers(); }
       else notify(d.error || "Failed to punish player", "error");
     } catch (err) { notify(err.message, "error"); }
     setLoading(false);
@@ -840,6 +914,11 @@ export default function StaffPage() {
                     </div>
                     <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">{a.aiReason}</p>
                     {a.suggestedPunishment && <p className="text-[11px] font-bold text-amber-300 mt-1">Suggested: {a.suggestedPunishment}{typeof a.repeatWindowCount === "number" && a.repeatWindowCount > 0 ? ` · alert #${a.repeatWindowCount + 1} in 7 days` : ""}</p>}
+                    {a.alertType === "Suspected Teleport" && (
+                      <button onClick={() => openLocPopup(a.targetUsername, a.targetRobloxId)} className="mt-2 w-full flex items-center justify-center gap-1.5 text-xs font-bold px-2 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25 hover:bg-sky-500/25 transition-colors cursor-pointer">
+                        <MapPin className="w-3.5 h-3.5" /> View movement trail
+                      </button>
+                    )}
                     <p className="text-zinc-600 text-[11px] mt-1">{a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}</p>
                     <div className="flex gap-1.5 mt-2.5">
                       <button disabled={watchdogBusy === `${a._id}-warn`} onClick={() => actWatchdog(a, "warn")} className="flex-1 text-xs font-bold px-2 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition-all disabled:opacity-50">Warn</button>
@@ -983,6 +1062,11 @@ export default function StaffPage() {
                     {l.status === 'voided' && <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded">VOIDED</span>}
                   </div>
                   <p className={`text-xs line-clamp-2 ${l.status === 'voided' ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}>{l.reason}</p>
+                  {Array.isArray(l.evidenceUrls) && l.evidenceUrls.length > 0 && (
+                    <div className="flex gap-1.5 mt-2 flex-wrap">
+                      {l.evidenceUrls.slice(0, 3).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer"><img src={u} alt="evidence" className="w-16 h-11 object-cover rounded-md border border-white/10 hover:border-sky-400/50" /></a>))}
+                    </div>
+                  )}
                   <p className="text-zinc-600 text-[10px] mt-1.5 font-medium">{new Date(l.timestamp).toLocaleString()}</p>
                   
                   {/* High Rank Action Buttons */}
@@ -1017,7 +1101,7 @@ export default function StaffPage() {
             <button onClick={() => runPlayerAction("teleport", playerMenu.name)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
               <Navigation className="w-4 h-4 text-sky-400" /> Teleport to them
             </button>
-            <button onClick={() => { const n = playerMenu.name; setPlayerMenu(null); setPunishTarget(n); setQuickPunish({ action: "warn", reason: "" }); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
+            <button onClick={() => { const n = playerMenu.name; setPlayerMenu(null); setPunishTarget(n); setQuickPunish({ action: "warn", reason: "" }); setPunishEvidence([]); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
               <Gavel className="w-4 h-4 text-amber-400" /> Punish them
             </button>
             <button onClick={() => openPunishView(playerMenu.name, playerMenu.robloxId)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
@@ -1100,7 +1184,7 @@ export default function StaffPage() {
         );
       })()}
 
-      {/* ─── PLAYER PUNISHMENTS VIEW ─── */}
+      {/* ─── PLAYER INFO: PUNISHMENTS / DOSSIER TIMELINE / STAFF NOTES ─── */}
       {punishView && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[85] animate-fade-in" onClick={() => setPunishView(null)}>
           <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-5 w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -1115,7 +1199,14 @@ export default function StaffPage() {
               </div>
               <button onClick={() => setPunishView(null)} className="p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white shrink-0 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
-            {punishView.loading ? (
+            <div className="flex gap-1.5 mb-4">
+              {["punishments", "timeline", "notes"].map((t) => (
+                <button key={t} onClick={() => switchPunishTab(t)} className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer ${punishTab === t ? "bg-amber-500/20 text-amber-300 border border-amber-500/30" : "bg-zinc-800/70 text-zinc-400 hover:text-white border border-zinc-700/60"}`}>
+                  {t}{t === "notes" && notesView?.items ? ` (${notesView.items.length})` : ""}{t === "timeline" && timelineView?.events ? ` (${timelineView.events.length})` : ""}
+                </button>
+              ))}
+            </div>
+            {punishTab === "punishments" && (punishView.loading ? (
               <p className="text-zinc-500 text-sm italic py-6 text-center">Loading...</p>
             ) : punishView.error ? (
               <p className="text-rose-300 text-sm py-6 text-center">{punishView.error}</p>
@@ -1131,9 +1222,63 @@ export default function StaffPage() {
                       <span className="text-zinc-500 text-[11px] ml-auto shrink-0">{new Date(l.timestamp).toLocaleString()}</span>
                     </div>
                     <p className={`text-sm ${l.status === "voided" ? "text-zinc-500 line-through" : "text-zinc-200"}`}>{l.reason || "No reason recorded."}</p>
+                    {Array.isArray(l.evidenceUrls) && l.evidenceUrls.length > 0 && (
+                      <div className="flex gap-1.5 mt-2 flex-wrap">
+                        {l.evidenceUrls.slice(0, 3).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer"><img src={u} alt="evidence" className="w-16 h-11 object-cover rounded-md border border-white/10 hover:border-sky-400/50" /></a>))}
+                      </div>
+                    )}
                     {l.loggedByUsername ? <p className="text-zinc-500 text-[11px] mt-1">Logged by {l.loggedByUsername}</p> : null}
                   </div>
                 ))}
+              </div>
+            ))}
+            {punishTab === "timeline" && (timelineView?.loading ? (
+              <p className="text-zinc-500 text-sm italic py-6 text-center">Loading timeline...</p>
+            ) : timelineView?.error ? (
+              <p className="text-rose-300 text-sm py-6 text-center">{timelineView.error}</p>
+            ) : !timelineView || timelineView.events.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic py-6 text-center">Nothing on this player&rsquo;s record yet - punishments, watchdog alerts, arrests and court cases will appear here.</p>
+            ) : (
+              <div className="space-y-2">
+                {timelineView.events.map((ev, i) => (
+                  <div key={i} className="bg-[#09090b] p-3.5 rounded-xl border border-zinc-800/70">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${ev.kind === "punishment" ? "bg-rose-500/10 text-rose-400 border-rose-500/20" : ev.kind === "watchdog" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : ev.kind === "arrest" ? "bg-sky-500/10 text-sky-400 border-sky-500/20" : "bg-purple-500/10 text-purple-400 border-purple-500/20"}`}>{ev.kind}</span>
+                      <span className="text-white text-sm font-bold truncate">{ev.title}</span>
+                      <span className="text-zinc-500 text-[11px] ml-auto shrink-0">{ev.at ? new Date(ev.at).toLocaleString() : ""}</span>
+                    </div>
+                    {ev.detail ? <p className="text-sm text-zinc-300">{ev.detail}</p> : null}
+                    {ev.meta ? <p className="text-zinc-500 text-[11px] mt-1">{ev.meta}</p> : null}
+                  </div>
+                ))}
+              </div>
+            ))}
+            {punishTab === "notes" && (
+              <div>
+                <div className="flex gap-2 mb-3">
+                  <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addNote(); }} placeholder="Add a staff note (alts, watch items...)" className="flex-1 min-w-0 bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500/50 placeholder:text-zinc-600" />
+                  <button onClick={addNote} disabled={noteSaving || !noteDraft.trim()} className="shrink-0 px-3 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-sm font-bold hover:bg-amber-500/30 transition-colors disabled:opacity-50 cursor-pointer">Add note</button>
+                </div>
+                {notesView?.loading ? (
+                  <p className="text-zinc-500 text-sm italic py-6 text-center">Loading notes...</p>
+                ) : notesView?.error ? (
+                  <p className="text-rose-300 text-sm py-6 text-center">{notesView.error}</p>
+                ) : !notesView || notesView.items.length === 0 ? (
+                  <p className="text-zinc-500 text-sm italic py-6 text-center">No staff notes on this player yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {notesView.items.map((n) => (
+                      <div key={n._id} className="bg-[#09090b] p-3.5 rounded-xl border border-zinc-800/70">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-white text-xs font-bold">{n.authorName || n.authorId || "Staff"}</span>
+                          <span className="text-zinc-500 text-[11px]">{n.createdAt ? new Date(n.createdAt).toLocaleString() : ""}</span>
+                          <button onClick={() => deleteNote(n._id)} title="Delete note" className="ml-auto p-1.5 rounded-lg bg-zinc-800/70 hover:bg-rose-500/15 text-zinc-400 hover:text-rose-300 transition-colors cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </div>
+                        <p className="text-sm text-zinc-200 whitespace-pre-wrap">{n.note}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1157,6 +1302,24 @@ export default function StaffPage() {
               <div>
                 <label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label>
                 <textarea value={quickPunish.reason} onChange={e => setQuickPunish({ ...quickPunish, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why is this player being punished?" />
+              </div>
+              <div>
+                <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence screenshots (optional)</label>
+                <input type="file" accept="image/*" multiple onChange={async (e) => {
+                  const files = [...(e.target.files || [])].slice(0, Math.max(0, 3 - punishEvidence.length));
+                  for (const f of files) { try { const url = await fileToDataUrl(f); setPunishEvidence((prev) => [...prev, { url, name: f.name }].slice(0, 3)); } catch { /* skip unreadable file */ } }
+                  e.target.value = "";
+                }} className="block w-full text-xs text-zinc-400 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-zinc-800 file:text-zinc-200 file:font-bold file:text-xs hover:file:bg-zinc-700 cursor-pointer" />
+                {punishEvidence.length > 0 && (
+                  <div className="flex gap-2 mt-2 flex-wrap">
+                    {punishEvidence.map((ev, i) => (
+                      <div key={i} className="relative">
+                        <img src={ev.url} alt={ev.name || "evidence"} className="w-20 h-14 object-cover rounded-lg border border-white/10" />
+                        <button type="button" title="Remove" onClick={() => setPunishEvidence((prev) => prev.filter((_, j) => j !== i))} className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer">×</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
             <div className="flex gap-3 mt-6">
@@ -1238,6 +1401,9 @@ export default function StaffPage() {
               <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Status</span><span className={`font-bold uppercase ${viewingLog.status === 'voided' ? 'text-rose-400' : 'text-emerald-400'}`}>{viewingLog.status || 'Active'}</span></div>
               <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Date</span><span className="text-white">{new Date(viewingLog.timestamp).toLocaleString()}</span></div>
               <div className="flex justify-between border-b border-zinc-800/50 pb-2"><span className="text-zinc-500">Logged By</span><span className="text-white">{viewingLog.loggedByUsername || 'Dashboard'}</span></div>
+              {Array.isArray(viewingLog.evidenceUrls) && viewingLog.evidenceUrls.length > 0 && (
+                <div className="border-b border-zinc-800/50 pb-2"><span className="text-zinc-500 block mb-1.5">Evidence</span><span className="flex gap-1.5 flex-wrap">{viewingLog.evidenceUrls.slice(0, 3).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer"><img src={u} alt="evidence" className="w-24 h-16 object-cover rounded-lg border border-white/10 hover:border-sky-400/50" /></a>))}</span></div>
+              )}
             </div>
             <button onClick={() => setViewingLog(null)} className="w-full mt-6 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold">Close</button>
           </div>
