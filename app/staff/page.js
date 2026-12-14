@@ -40,6 +40,9 @@ export default function StaffPage() {
   const [playersError, setPlayersError] = useState(null);
 
   const [playerSearch, setPlayerSearch] = useState("");
+  const [playerResults, setPlayerResults] = useState([]);
+  const [playerSearching, setPlayerSearching] = useState(false);
+  const [punishView, setPunishView] = useState(null);
   const [quota, setQuota] = useState(null);
   const [playerMenu, setPlayerMenu] = useState(null);
   const [locPlayer, setLocPlayer] = useState(null); // { name, rid } - live-location popup target
@@ -151,16 +154,39 @@ export default function StaffPage() {
   const fetchDuty = () => apiFetch('/api/shifts/on-duty').then((r) => r.json()).then((d) => setDutyList(Array.isArray(d) ? d : [])).catch(() => {});
   const fetchQuota = () => apiFetch('/api/staff/quota/me').then((r) => r.json()).then((d) => { if (d && !d.error) setQuota(d); }).catch(() => {});
   const fmtDur = (m) => { const v = Math.max(0, Math.round(m || 0)); return v >= 60 ? `${Math.floor(v / 60)}h ${v % 60 ? `${v % 60}m` : ""}`.trim() : `${v}m`; };
-  const openPlayerMenu = (x, y, name) => {
-    const width = 228, height = 214;
-    setPlayerMenu({ x: Math.max(8, Math.min(x, window.innerWidth - width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - height - 8)), name });
+  const openPlayerMenu = (x, y, name, robloxId) => {
+    const width = 228, height = 260;
+    setPlayerMenu({ x: Math.max(8, Math.min(x, window.innerWidth - width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - height - 8)), name, robloxId: robloxId || null });
+  };
+  // Anyone-search (in-game or offline) behind the Players search bar:
+  // matches live players, linked accounts and punishment-log names.
+  useEffect(() => {
+    const q = playerSearch.trim();
+    if (q.length < 2) { setPlayerResults([]); setPlayerSearching(false); return; }
+    setPlayerSearching(true);
+    let cancelled = false;
+    const t = setTimeout(() => {
+      apiFetch(`/api/erlc/player-search?q=${encodeURIComponent(q)}`).then((r) => r.json()).then((d) => { if (!cancelled) setPlayerResults(Array.isArray(d.results) ? d.results : []); }).catch(() => { if (!cancelled) setPlayerResults([]); }).finally(() => { if (!cancelled) setPlayerSearching(false); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [playerSearch]);
+  const openPunishView = (username, robloxId) => {
+    setPlayerMenu(null);
+    setPunishView({ username, robloxId: robloxId || null, loading: true, error: null, items: [], total: 0, counts: {} });
+    const qs = new URLSearchParams();
+    if (username) qs.set("username", username);
+    if (robloxId) qs.set("robloxId", String(robloxId));
+    apiFetch(`/api/erlc/player-punishments?${qs}`).then((r) => r.json()).then((d) => {
+      if (d?.error) { setPunishView((v) => (v ? { ...v, loading: false, error: d.error } : v)); return; }
+      setPunishView((v) => (v ? { ...v, loading: false, items: d.punishments || [], total: d.total || 0, counts: d.counts || {}, username: d.username || v.username, robloxId: d.robloxId || v.robloxId } : v));
+    }).catch(() => setPunishView((v) => (v ? { ...v, loading: false, error: "Could not load punishments." } : v)));
   };
   useEffect(() => {
     if (!playerMenu && !punishTarget) return;
-    const onKey = (e) => { if (e.key === "Escape") { setPlayerMenu(null); setPunishTarget(null); } };
+    const onKey = (e) => { if (e.key === "Escape") { setPlayerMenu(null); setPunishTarget(null); setPunishView(null); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [playerMenu, punishTarget]);
+  }, [playerMenu, punishTarget, punishView]);
   const runPlayerAction = async (action, username) => {
     setPlayerMenu(null);
     if (action === "kill" || action === "jail") {
@@ -723,6 +749,33 @@ export default function StaffPage() {
               <h2 className="text-sm font-bold text-white flex items-center gap-2"><Gamepad2 className="w-4 h-4 text-emerald-400" /> Players In-Game <span className="text-zinc-500 font-normal">({players.length})</span></h2>
               <button onClick={fetchPlayers} title="Refresh players" className="p-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"><RefreshCw className="w-3.5 h-3.5" /></button>
             </div>
+            <div className="relative mb-3">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+              <input value={playerSearch} onChange={(e) => setPlayerSearch(e.target.value)} placeholder="Search players - in-game or offline..." className="w-full bg-[#09090b] border border-zinc-800 rounded-xl pl-9 pr-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 transition-colors placeholder:text-zinc-600" />
+            </div>
+            {playerSearch.trim().length >= 2 && (
+              <div className="mb-3 rounded-xl border border-zinc-800/70 bg-[#09090b] p-2 space-y-1">
+                {playerSearching ? (
+                  <p className="text-zinc-500 text-xs italic px-2 py-1.5">Searching...</p>
+                ) : playerResults.length === 0 ? (
+                  <p className="text-zinc-500 text-xs italic px-2 py-1.5">No matches found.</p>
+                ) : playerResults.map((r, i) => (
+                  <div key={`${r.robloxId || r.username}-${i}`} className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-white/5">
+                    {r.avatarUrl ? (
+                      <img src={r.avatarUrl} alt="" className="w-8 h-8 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-800" />
+                    ) : (
+                      <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-white/10 shrink-0 flex items-center justify-center text-zinc-300 font-bold text-sm">{String(r.username || "?")[0]?.toUpperCase()}</div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-white text-sm font-bold truncate">{r.username} {r.inGame ? <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 align-middle">IN-GAME</span> : <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-zinc-500/10 text-zinc-400 border border-zinc-500/20 align-middle">OFFLINE</span>}</p>
+                      <p className="text-zinc-500 text-[11px] truncate">{r.robloxId ? `Roblox ID: ${r.robloxId}` : "No linked Roblox ID"}{r.team ? ` · ${r.team}` : ""}{r.punishmentCount ? ` · ${r.punishmentCount} punishment${r.punishmentCount === 1 ? "" : "s"} on record` : ""}</p>
+                    </div>
+                    <button onClick={() => openPunishView(r.username, r.robloxId)} className="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-700 border border-zinc-700/60 text-amber-300 text-xs font-bold transition-colors cursor-pointer">Punishments</button>
+                  </div>
+                ))}
+                <button onClick={() => openPunishView(playerSearch.trim(), null)} className="w-full text-left px-2 py-1.5 text-xs font-bold text-amber-300 hover:bg-white/5 rounded-lg cursor-pointer">View punishments for &ldquo;{playerSearch.trim()}&rdquo;</button>
+              </div>
+            )}
             {playersError ? (
               <p className="text-rose-300 text-xs py-4 text-center">Couldn&rsquo;t load the player list: {playersError} Check the ER:LC API key (API env <span className="font-mono">ERLC_API_KEY</span> or the bot&rsquo;s <span className="font-mono">/config</span> setting).</p>
             ) : playersOnline === false && players.length === 0 ? (
@@ -731,16 +784,12 @@ export default function StaffPage() {
               <p className="text-zinc-500 text-sm italic py-4 text-center">No players in-game right now.</p>
             ) : (
               <>
-                <div className="relative mb-3">
-                  <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
-                  <input value={playerSearch} onChange={(e) => setPlayerSearch(e.target.value)} placeholder="Filter players..." className="w-full bg-[#09090b] border border-zinc-800 rounded-xl pl-9 pr-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 transition-colors placeholder:text-zinc-600" />
-                </div>
                 <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
                   {players.filter((p) => !(playerSearch.trim()) || String(p.username || p.player || p.name || "").toLowerCase().includes(playerSearch.trim().toLowerCase())).map((p, idx) => {
                     const name = p.username || p.player || p.name || "Unknown";
                     const rid = p.robloxId || p.roblox_id || p.id;
                     return (
-                      <div key={`${rid || name}-${idx}`} onClick={() => openLocPopup(name, rid)} onContextMenu={(e) => { e.preventDefault(); openPlayerMenu(e.clientX, e.clientY, name); }} title="View live location" className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors cursor-pointer">
+                      <div key={`${rid || name}-${idx}`} onClick={() => openLocPopup(name, rid)} onContextMenu={(e) => { e.preventDefault(); openPlayerMenu(e.clientX, e.clientY, name, rid); }} title="View live location" className="flex items-center gap-3 bg-[#09090b] border border-zinc-800/70 rounded-xl px-3 py-2 hover:border-zinc-700 transition-colors cursor-pointer">
                         {p.avatarUrl ? (
                           <img src={p.avatarUrl} alt="" className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-800" />
                         ) : (
@@ -758,7 +807,7 @@ export default function StaffPage() {
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
-                        <button onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openPlayerMenu(r.left - 180, r.bottom + 4, name); }} title="Player actions" className="shrink-0 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer">
+                        <button onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openPlayerMenu(r.left - 180, r.bottom + 4, name, rid); }} title="Player actions" className="shrink-0 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer">
                           <MoreVertical className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -825,6 +874,9 @@ export default function StaffPage() {
             <button onClick={() => { const n = playerMenu.name; setPlayerMenu(null); setPunishTarget(n); setQuickPunish({ action: "warn", reason: "" }); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
               <Gavel className="w-4 h-4 text-amber-400" /> Punish them
             </button>
+            <button onClick={() => openPunishView(playerMenu.name, playerMenu.robloxId)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
+              <ShieldAlert className="w-4 h-4 text-amber-400" /> View punishments
+            </button>
             <button onClick={() => runPlayerAction("kill", playerMenu.name)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer">
               <Skull className="w-4 h-4" /> Kill them
             </button>
@@ -890,6 +942,46 @@ export default function StaffPage() {
           </div>
         );
       })()}
+
+      {/* ─── PLAYER PUNISHMENTS VIEW ─── */}
+      {punishView && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[85] animate-fade-in" onClick={() => setPunishView(null)}>
+          <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-5 w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div className="min-w-0">
+                <h3 className="text-white font-bold text-lg flex items-center gap-2 truncate"><ShieldAlert className="w-5 h-5 text-amber-400 shrink-0" /> {punishView.username}</h3>
+                <p className="text-zinc-400 text-xs mt-0.5">
+                  {punishView.robloxId ? <>Roblox ID: <span className="font-mono">{punishView.robloxId}</span> · </> : null}
+                  {punishView.loading ? "Loading punishments..." : `${punishView.total} punishment${punishView.total === 1 ? "" : "s"}`}
+                  {!punishView.loading && Object.keys(punishView.counts || {}).length > 0 ? ` (${Object.entries(punishView.counts).map(([t, c]) => `${c} ${t}`).join(", ")})` : ""}
+                </p>
+              </div>
+              <button onClick={() => setPunishView(null)} className="p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white shrink-0 cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            {punishView.loading ? (
+              <p className="text-zinc-500 text-sm italic py-6 text-center">Loading...</p>
+            ) : punishView.error ? (
+              <p className="text-rose-300 text-sm py-6 text-center">{punishView.error}</p>
+            ) : punishView.items.length === 0 ? (
+              <p className="text-zinc-500 text-sm italic py-6 text-center">No punishments on record for this player.</p>
+            ) : (
+              <div className="space-y-2">
+                {punishView.items.map((l) => (
+                  <div key={l._id} className="bg-[#09090b] p-3.5 rounded-xl border border-zinc-800/70">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${(l.type || "warning") === "ban" ? "bg-rose-500/10 text-rose-400 border-rose-500/20" : (l.type || "warning") === "kick" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : (l.type || "warning") === "bolo" ? "bg-orange-500/10 text-orange-400 border-orange-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"}`}>{(l.type || "warning").toUpperCase()}</span>
+                      {l.status === "voided" && <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded">VOIDED</span>}
+                      <span className="text-zinc-500 text-[11px] ml-auto shrink-0">{new Date(l.timestamp).toLocaleString()}</span>
+                    </div>
+                    <p className={`text-sm ${l.status === "voided" ? "text-zinc-500 line-through" : "text-zinc-200"}`}>{l.reason || "No reason recorded."}</p>
+                    {l.loggedByUsername ? <p className="text-zinc-500 text-[11px] mt-1">Logged by {l.loggedByUsername}</p> : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ─── QUICK PUNISH DIALOG ─── */}
       {punishTarget && (
