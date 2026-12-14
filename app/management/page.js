@@ -1899,15 +1899,9 @@ function TimelineTab() {
 function QuotasTab() {
   const [period, setPeriod] = useState("weekly");
   const [data, setData] = useState(null);
-  const [editingId, setEditingId] = useState(null);
-  const [editingTarget, setEditingTarget] = useState("");
 
   const load = () => { apiFetch(`/api/management/quotas?period=${period}`).then(r => r.json()).then(setData).catch(e => notify(e.message, "error")); };
   useEffect(load, [period]);
-
-  const saveTarget = async (discordId) => {
-    try { const r = await apiFetch(`/api/management/quotas/${discordId}`, { method: "PATCH", body: JSON.stringify({ targetMinutes: parseInt(editingTarget) }) }); const d = await r.json(); if (d.success) { setEditingId(null); load(); } else notify(d.error, "error"); } catch (e) { notify(e.message, "error"); }
-  };
 
   return (
     <div className="space-y-4">
@@ -1915,6 +1909,7 @@ function QuotasTab() {
         <h2 className="text-white font-bold text-lg flex items-center gap-2"><Target className="w-5 h-5 text-emerald-400" /> Quotas</h2>
         <div className="flex gap-1 bg-[#09090b] p-1 rounded-xl border border-zinc-800">{[ "daily", "weekly", "monthly" ].map(p => (<button key={p} onClick={() => setPeriod(p)} className={`text-xs px-4 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all ${period === p ? "bg-rose-600 text-white shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-800"}`}>{p}</button>))}</div>
       </div>
+      <p className="text-zinc-500 text-xs">Same quota target for all staff - it cannot be edited per member here. The single quota is set in Administration &rarr; Quotas.</p>
       {Array.isArray(data?.quotas) && data.quotas.some(q => q.atRisk) && (
         <div className="border border-rose-500/40 bg-rose-500/5 rounded-xl p-4">
           <h3 className="text-rose-300 font-bold text-sm flex items-center gap-2"><TriangleAlert className="w-4 h-4" /> At quota risk this {period} ({data.quotas.filter(q => q.atRisk).length})</h3>
@@ -1939,9 +1934,7 @@ function QuotasTab() {
             <div key={q.discordId} className="bg-[#09090b] border border-zinc-800 rounded-xl p-4">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="min-w-0"><p className="text-white text-sm font-bold truncate">{q.username || q.discordId}</p>{q.username && <p className="text-zinc-600 text-[10px] font-mono truncate">{q.discordId}</p>}</div>
-                {editingId === q.discordId ? (
-                  <div className="flex gap-2"><input value={editingTarget} onChange={e => setEditingTarget(e.target.value)} type="number" className="bg-[#18181b] border border-zinc-700 rounded-lg px-2 py-1 text-white text-xs w-20 focus:outline-none focus:border-rose-500" /><button onClick={() => saveTarget(q.discordId)} className={`${BTN_PRIMARY} text-xs px-3 py-1 rounded-md`}>Save</button><button onClick={() => setEditingId(null)} className={`${BTN_GHOST} text-xs px-3 py-1 rounded-md`}>Cancel</button></div>
-                ) : <button onClick={() => { setEditingId(q.discordId); setEditingTarget(String(q.targetMinutes)); }} className="text-xs text-zinc-400 hover:text-white flex items-center gap-1.5 transition-colors">Target: {q.targetMinutes}m <Pencil className="w-3 h-3" /></button>}
+                <span className="text-xs text-zinc-400 shrink-0">Target: {q.targetMinutes}m</span>
               </div>
               <div className="w-full bg-[#18181b] rounded-full h-2.5 mb-2 overflow-hidden border border-zinc-800"><div className={`h-full rounded-full transition-all duration-500 ${q.percent >= 100 ? "bg-emerald-500" : q.percent >= 50 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${q.percent}%` }} /></div>
               <p className="text-zinc-500 text-xs">{q.completedMinutes}m / {q.targetMinutes}m · <span className={q.percent >= 100 ? "text-emerald-400 font-bold" : "text-zinc-400"}>{q.percent}%</span> · {q.shifts} shifts</p>
