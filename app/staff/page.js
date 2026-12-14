@@ -334,8 +334,11 @@ export default function StaffPage() {
     fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); fetchWatchdog();
     const i = setInterval(() => { fetchShift(); fetchQuota(); fetchErlcStats(); }, 15000);
     const pi = setInterval(() => { fetchPlayers(); fetchReports(); fetchWatchdog(); fetchLogs(); fetchBolos(); }, 30000);
+    const wi = setInterval(fetchWatchdog, 15000);
     const di = setInterval(fetchDuty, 30000);
-    return () => { clearInterval(i); clearInterval(pi); clearInterval(di); };
+    const onFocus = () => { fetchWatchdog(); fetchReports(); fetchBolos(); };
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(i); clearInterval(pi); clearInterval(di); clearInterval(wi); window.removeEventListener("focus", onFocus); };
   }, []);
 
   const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
@@ -963,6 +966,7 @@ export default function StaffPage() {
                     </div>
                     <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">{a.aiReason}</p>
                     {a.suggestedPunishment && <p className="text-[11px] font-bold text-amber-300 mt-1">Suggested: {a.suggestedPunishment}{typeof a.repeatWindowCount === "number" && a.repeatWindowCount > 0 ? ` · alert #${a.repeatWindowCount + 1} in 7 days` : ""}</p>}
+                    <p className="text-[11px] font-bold mt-1">{a.messageId ? <span className="text-emerald-400">Posted to Discord</span> : <span className="text-amber-300">Not posted to Discord (database only) - check the bot console for the [Watchdog] delivery error</span>}</p>
                     {a.alertType === "Suspected Teleport" && (
                       <button onClick={() => openLocPopup(a.targetUsername, a.targetRobloxId)} className="mt-2 w-full flex items-center justify-center gap-1.5 text-xs font-bold px-2 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25 hover:bg-sky-500/25 transition-colors cursor-pointer">
                         <MapPin className="w-3.5 h-3.5" /> View movement trail
