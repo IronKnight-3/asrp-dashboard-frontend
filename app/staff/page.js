@@ -23,6 +23,22 @@ const playerXY = (p) => ({
   y: Math.min(500, Math.max(0, (Number(p.z) / ERLC_MAP_SIZE) * 500)),
 });
 const hasCoords = (p) => !!(p && p.x != null && p.z != null && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)));
+// Path-trail points (server map samples + live positions appended
+// while the popup is open), oldest first, pruned to the last 10 min.
+const mergeTrail = (a, b) => {
+  const all = [...(a || []), ...(b || [])]
+    .filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)) && !(Number(p.x) === 0 && Number(p.z) === 0))
+    .sort((p, q) => new Date(p.at) - new Date(q.at));
+  const cutoff = Date.now() - 10 * 60000;
+  const out = [];
+  for (const p of all) {
+    if (new Date(p.at).getTime() < cutoff) continue;
+    const last = out[out.length - 1];
+    if (last && Math.abs(Number(p.x) - Number(last.x)) < 1 && Math.abs(Number(p.z) - Number(last.z)) < 1) continue;
+    out.push({ x: Number(p.x), z: Number(p.z), at: p.at });
+  }
+  return out.slice(-80);
+};
 
 // AppealInfractionSelect is shared with the Discord Staff page - see
 // components/AppealInfractionSelect.js.
@@ -47,6 +63,7 @@ export default function StaffPage() {
   const [playerMenu, setPlayerMenu] = useState(null);
   const [locPlayer, setLocPlayer] = useState(null); // { name, rid } - live-location popup target
   const [locData, setLocData] = useState(null); // { player, lastPlayer, others, at, online }
+  const [locTrail, setLocTrail] = useState([]); // recent path points [{x,z,at}] for the map trail
   const [locImgOk, setLocImgOk] = useState(true);
   const [appealOpen, setAppealOpen] = useState(false);
   const [appealData, setAppealData] = useState(null);
@@ -260,6 +277,7 @@ export default function StaffPage() {
     setPlayerMenu(null);
     const seed = players.find((p) => (rid && String(p.robloxId || p.roblox_id || p.id || "") === String(rid)) || String(p.username || p.player || p.name || "").toLowerCase() === String(name || "").toLowerCase());
     setLocData({ player: seed || null, lastPlayer: seed || null, others: players, at: Date.now(), online: true });
+    setLocTrail([]);
     setLocPlayer({ name, rid: rid || null });
   };
 
@@ -274,7 +292,9 @@ export default function StaffPage() {
       const list = Array.isArray(d.players) ? d.players : [];
       const me = list.find((p) => locPlayer.rid && String(p.robloxId || p.roblox_id || p.id || "") === String(locPlayer.rid)) || list.find((p) => unameOf(p) === String(locPlayer.name).toLowerCase());
       setLocData((prev) => ({ player: me || null, lastPlayer: me || prev?.lastPlayer || null, others: list, at: Date.now(), online: d.isOnline !== false }));
+      if (me && hasCoords(me)) setLocTrail((prev) => mergeTrail(prev, [{ x: me.x, z: me.z, at: new Date().toISOString() }]));
     }).catch(() => {});
+    apiFetch(`/api/erlc/player-trail?username=${encodeURIComponent(locPlayer.name)}&minutes=10`).then((r) => r.json()).then((d) => { if (alive && Array.isArray(d.points)) setLocTrail((prev) => mergeTrail(prev, d.points)); }).catch(() => {});
     load();
     const iv = setInterval(load, 15000);
     return () => { alive = false; clearInterval(iv); };
@@ -905,6 +925,7 @@ export default function StaffPage() {
                     {place ? <> · {place}</> : null}
                     {shown?.team ? <> · {shown.team}</> : null}
                     {Number(shown?.wantedStars || 0) > 0 ? <> · <span className="text-red-300 font-bold">{shown.wantedStars} wanted star{Number(shown.wantedStars) === 1 ? "" : "s"}</span></> : null}
+                    {(locTrail || []).length >= 2 ? <> · Path tracked ~{Math.max(1, Math.round((new Date(locTrail[locTrail.length - 1].at) - new Date(locTrail[0].at)) / 60000))} min</> : null}
                   </p>
                 </div>
                 <button onClick={() => setLocPlayer(null)} className="p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-white shrink-0 cursor-pointer"><X className="w-4 h-4" /></button>
@@ -920,6 +941,12 @@ export default function StaffPage() {
                         </>
                       ) : (
                         <rect x="0" y="0" width="800" height="500" fill="#0a0f14" />
+                      )}
+                      {(locTrail || []).length >= 2 && (
+                        <g>
+                          <polyline points={locTrail.map((p) => { const o = playerXY(p); return `${o.x},${o.y}`; }).join(" ")} fill="none" stroke="#38bdf8" strokeWidth={2.5 / scale} strokeOpacity={0.85} strokeLinejoin="round" strokeLinecap="round" />
+                          {locTrail.map((p, i) => { const o = playerXY(p); const frac = i / Math.max(1, locTrail.length - 1); return <circle key={i} cx={o.x} cy={o.y} r={(i === locTrail.length - 1 ? 3.5 : 2.2) / scale} fill="#38bdf8" fillOpacity={0.25 + 0.75 * frac} stroke="#000" strokeWidth={0.8 / scale} />; })}
+                        </g>
                       )}
                       {(locData?.others || []).filter((p) => hasCoords(p) && p !== shown).map((p, i) => {
                         const o = playerXY(p);
@@ -937,7 +964,7 @@ export default function StaffPage() {
                 </ZoomMap>
                 {!xy && <p className="absolute inset-0 flex items-center justify-center text-zinc-400 text-sm italic">No live position available for this player right now.</p>}
               </div>
-              <p className="text-[11px] text-zinc-500 mt-2">Scroll or pinch to zoom into the postals/streets map, drag to pan. The crosshair button follows the player as they move; the marker re-pins every 15 seconds. Other in-game players shown faint.</p>
+              <p className="text-[11px] text-zinc-500 mt-2">Scroll or pinch to zoom into the postals/streets map, drag to pan. The crosshair button follows the player as they move; the marker re-pins every 15 seconds. Other in-game players shown faint. The blue trail is the player&rsquo;s path over the last 10 minutes - per-minute server samples, plus live tracking while this popup stays open.</p>
             </div>
           </div>
         );
