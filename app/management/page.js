@@ -6,8 +6,9 @@ import {
   Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, Vote, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen, TriangleAlert, Scale
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import HandbookSection from "@/components/HandbookSection";
-import TicketTranscriptModal from "@/components/TicketTranscriptModal";
+import dynamic from "next/dynamic";
+const HandbookSection = dynamic(() => import("@/components/HandbookSection"), { ssr: false });
+const TicketTranscriptModal = dynamic(() => import("@/components/TicketTranscriptModal"), { ssr: false });
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { useRealtime, useAutoRefresh } from "@/lib/realtime";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
@@ -29,17 +30,15 @@ const TABS = [
   { id: "promotions", label: "Promotions", icon: TrendingUp },
   { id: "quotas", label: "Quotas", icon: Target },
   { id: "loa", label: "LOA", icon: CalendarOff },
-  { id: "audit", label: "Audit", icon: FileText },
+  { id: "audit", label: "Team Audit", icon: FileText },
   { id: "heatmap", label: "Activity Heatmap", icon: TrendingUp },
   { id: "timeline", label: "Member Timeline", icon: FileText },
-  { id: "funnel", label: "Application Funnel", icon: BarChart3 },
-  { id: "calls", label: "Call Analytics", icon: MapIcon },
   { id: "applications", label: "Applications", icon: ClipboardList },
   { id: "trainings", label: "Trainings", icon: GraduationCap },
   { id: "feedback", label: "Staff Feedback", icon: Star },
   { id: "handbook", label: "Handbook", icon: BookOpen },
   { id: "onboarding", label: "Onboarding", icon: UserCheck },
-  { id: "auditcad", label: "CAD Audit", icon: History },
+  { id: "cad", label: "CAD", icon: MapIcon },
 ];
 
 const GUILD_ID = "1459609014475166024"; 
@@ -57,6 +56,8 @@ export default function ManagementPage() {
   const [staffFilter, setStaffFilter] = useState(""); // set from Staff tab -> Infractions tab
   const [pendingCounts, setPendingCounts] = useState(null);
   const [dismissedTotal, setDismissedTotal] = useState(-1);
+  const [cadSub, setCadSub] = useState("calls"); // CAD hub: calls | audit (old #calls/#auditcad links land here)
+  const [appSub, setAppSub] = useState("applications"); // Applications hub: applications | funnel (old #funnel links land here)
 
   useEffect(() => {
     fetch("/api/auth/me").then(r => r.json()).then(d => setRole(d.role)).catch(() => {});
@@ -67,7 +68,14 @@ export default function ManagementPage() {
       const h = String(raw ?? (window.location.hash || "").replace("#", ""));
       if (!force && h === last) return;
       last = h;
-      setTab(h || "overview");
+      const ALIAS = { funnel: ["applications", "funnel"], calls: ["cad", "calls"], auditcad: ["cad", "audit"] };
+      const a = ALIAS[h];
+      if (a) {
+        if (a[0] === "cad") setCadSub(a[1]); else setAppSub(a[1]);
+        setTab(a[0]);
+      } else {
+        setTab(h || "overview");
+      }
     };
     const fromEvent = (e) => applyHash(e?.detail, true);
     const poll = () => applyHash();
@@ -78,13 +86,9 @@ export default function ManagementPage() {
     window.addEventListener("aksrp:nav-hash", fromEvent);
     return () => { clearInterval(iv); window.removeEventListener("hashchange", poll); window.removeEventListener("pageshow", poll); window.removeEventListener("aksrp:nav-hash", fromEvent); };
   }, []);
-  useEffect(() => {
-    let alive = true;
-    const load = () => apiFetch("/api/management/pending-counts").then((r) => r.json()).then((d) => { if (alive && !d.error) setPendingCounts(d); }).catch(() => {});
-    load();
-    const iv = setInterval(load, 30000);
-    return () => { alive = false; clearInterval(iv); };
-  }, []);
+  const loadPendingCounts = useCallback(() => apiFetch("/api/management/pending-counts").then((r) => r.json()).then((d) => { if (!d.error) setPendingCounts(d); }).catch(() => {}), []);
+  useEffect(() => { loadPendingCounts(); const iv = setInterval(loadPendingCounts, 30000); return () => clearInterval(iv); }, [loadPendingCounts]);
+  useRealtime(["applications", "loa", "appeals"], loadPendingCounts);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -98,8 +102,8 @@ export default function ManagementPage() {
       {pendingCounts && pendingCounts.total > 0 && pendingCounts.total > dismissedTotal && (
         <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-rose-200 font-extrabold text-sm flex items-center gap-1.5"><Hourglass className="w-4 h-4" /> {pendingCounts.total} pending review{pendingCounts.total === 1 ? "" : "s"}:</p>
-          {pendingCounts.jobs > 0 && <button onClick={() => setTab("applications")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.jobs} job application{pendingCounts.jobs === 1 ? "" : "s"}</button>}
-          {pendingCounts.licenses > 0 && <button onClick={() => setTab("applications")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.licenses} license application{pendingCounts.licenses === 1 ? "" : "s"}</button>}
+          {pendingCounts.jobs > 0 && <button onClick={() => { setTab("applications"); setAppSub("applications"); }} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.jobs} job application{pendingCounts.jobs === 1 ? "" : "s"}</button>}
+          {pendingCounts.licenses > 0 && <button onClick={() => { setTab("applications"); setAppSub("applications"); }} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.licenses} license application{pendingCounts.licenses === 1 ? "" : "s"}</button>}
           {pendingCounts.loa > 0 && <button onClick={() => setTab("loa")} className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.loa} LOA request{pendingCounts.loa === 1 ? "" : "s"}</button>}
           {pendingCounts.appeals > 0 && <a href="/appeals" className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.appeals} appeal{pendingCounts.appeals === 1 ? "" : "s"}</a>}
           {pendingCounts.businesses > 0 && <a href="/businesses" className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-100">{pendingCounts.businesses} business application{pendingCounts.businesses === 1 ? "" : "s"}</a>}
@@ -113,9 +117,10 @@ export default function ManagementPage() {
         {TABS.map(t => {
           const Icon = t.icon;
           const active = tab === t.id;
+          const badge = t.id === "applications" ? (pendingCounts?.jobs || 0) + (pendingCounts?.licenses || 0) : t.id === "loa" ? (pendingCounts?.loa || 0) : t.id === "infraction-appeals" ? (pendingCounts?.appeals || 0) : 0;
           return (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.97] ${active ? "bg-rose-600 text-white shadow-lg shadow-rose-900/40" : "text-zinc-400 hover:text-white hover:bg-zinc-800"}`}> 
-              <Icon className="w-4 h-4" />{t.label}
+            <button key={t.id} onClick={() => { setTab(t.id); if (t.id === "applications") setAppSub("applications"); if (t.id === "cad") setCadSub("calls"); }} className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.97] ${active ? "bg-rose-600 text-white shadow-lg shadow-rose-900/40" : "text-zinc-400 hover:text-white hover:bg-zinc-800"}`}> 
+              <Icon className="w-4 h-4" />{t.label}{badge > 0 && <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${active ? "bg-white text-rose-600" : "bg-rose-600 text-white"}`}>{badge} pending</span>}
             </button>
           );
         })}
@@ -126,7 +131,7 @@ export default function ManagementPage() {
       ) : (
         <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-4 sm:p-6 min-h-[500px] shadow-xl shadow-black/20">
           <TabErrorBoundary key={tab}>
-          {tab === "overview" && <OverviewTab />}
+          {tab === "overview" && <OverviewTab onNavigate={setTab} />}
           {tab === "tickets" && <TicketsTab />}
           {tab === "duty" && <DutyTab />}
           {tab === "sessions" && <SessionsTab />}
@@ -139,14 +144,12 @@ export default function ManagementPage() {
           {tab === "audit" && <AuditTab />}
           {tab === "heatmap" && <HeatmapTab />}
           {tab === "timeline" && <TimelineTab />}
-      {tab === "funnel" && <FunnelTab />}
-          {tab === "calls" && <CallsTab />}
-          {tab === "applications" && <ApplicationsTab />}
+          {tab === "applications" && <ApplicationsHub sub={appSub} setSub={setAppSub} />}
           {tab === "trainings" && <TrainingsTab />}
           {tab === "feedback" && <FeedbackTab />}
           {tab === "handbook" && <HandbookSection area="management" heading="Management Handbook" description="Management-team handbooks - created and edited by Administration, readable by everyone with Management access." flush />}
           {tab === "onboarding" && <OnboardingTab />}
-          {tab === "auditcad" && <CadAuditTab />}
+          {tab === "cad" && <CadHub sub={cadSub} setSub={setCadSub} />}
           </TabErrorBoundary>
         </div>
       )}
@@ -154,8 +157,34 @@ export default function ManagementPage() {
   );
 }
 
-// ─── OVERVIEW TAB (Fills space with data) ───
-function OverviewTab() {
+// ─── MERGED HUBS (Applications+Funnel, Call Analytics+CAD Audit) ───
+function SubNav({ items, value, onChange }) {
+  return (
+    <div className="flex gap-1.5 flex-wrap mb-5">
+      {items.map((it) => (
+        <button key={it.id} onClick={() => onChange(it.id)} className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all active:scale-[0.97] ${value === it.id ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-900/30" : "bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10"}`}>{it.label}</button>
+      ))}
+    </div>
+  );
+}
+function ApplicationsHub({ sub, setSub }) {
+  return (
+    <div>
+      <SubNav items={[{ id: "applications", label: "Applications" }, { id: "funnel", label: "Application Funnel" }]} value={sub} onChange={setSub} />
+      {sub === "funnel" ? <FunnelTab /> : <ApplicationsTab />}
+    </div>
+  );
+}
+function CadHub({ sub, setSub }) {
+  return (
+    <div>
+      <SubNav items={[{ id: "calls", label: "Call Analytics" }, { id: "audit", label: "CAD Audit" }]} value={sub} onChange={setSub} />
+      {sub === "audit" ? <CadAuditTab /> : <CallsTab />}
+    </div>
+  );
+}
+
+function OverviewTab({ onNavigate }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -175,6 +204,18 @@ function OverviewTab() {
   return (
     <div className="space-y-6">
       <div className="flex justify-end"><button onClick={load} disabled={loading} className={`${BTN_GHOST} px-4 py-2 rounded-xl text-xs`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh Data</button></div>
+
+      {onNavigate && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mr-1">Quick links</span>
+          {["infractions", "infraction-appeals", "tickets", "loa", "trainings", "applications", "cad", "duty"].map((id) => (
+            <button key={id} onClick={() => onNavigate(id)} className={`${BTN_GHOST} px-3 py-1.5 rounded-lg text-xs capitalize`}>{id === "infraction-appeals" ? "Infraction Appeals" : id === "loa" ? "LOA" : id}</button>
+          ))}
+          <a href="/administration#discord" className={`${BTN_GHOST} px-3 py-1.5 rounded-lg text-xs`}>Watchdog channel (Admin) <ExternalLink className="w-3.5 h-3.5" /></a>
+          <a href="/administration#automations" className={`${BTN_GHOST} px-3 py-1.5 rounded-lg text-xs`}>Automations (Admin) <ExternalLink className="w-3.5 h-3.5" /></a>
+          <a href="/staff" className={`${BTN_GHOST} px-3 py-1.5 rounded-lg text-xs`}>Staff word-ban watch <ExternalLink className="w-3.5 h-3.5" /></a>
+        </div>
+      )}
       
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[

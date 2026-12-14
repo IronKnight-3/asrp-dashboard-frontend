@@ -10,13 +10,15 @@ import {
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
-import HandbookSection from "@/components/HandbookSection";
-import DiscordMarkdown from "@/components/DiscordMarkdown";
-import GiveawayAdminTab from "@/components/GiveawayAdmin";
-import WebControlAdminTab from "@/components/WebControlAdmin";
-import TicketTranscriptModal from "@/components/TicketTranscriptModal";
-import WatchdogStats from "@/components/WatchdogStats";
-import AuditLogTab from "@/components/AuditLogTab";
+// Lazy-loaded shared components (pages are already client-side; dynamic
+// keeps staff who never open these tabs from paying the parse cost).
+const HandbookSection = dynamic(() => import("@/components/HandbookSection"), { ssr: false });
+const DiscordMarkdown = dynamic(() => import("@/components/DiscordMarkdown"), { ssr: false });
+const GiveawayAdminTab = dynamic(() => import("@/components/GiveawayAdmin"), { ssr: false });
+const WebControlAdminTab = dynamic(() => import("@/components/WebControlAdmin"), { ssr: false });
+const TicketTranscriptModal = dynamic(() => import("@/components/TicketTranscriptModal"), { ssr: false });
+const WatchdogStats = dynamic(() => import("@/components/WatchdogStats"), { ssr: false });
+const AuditLogTab = dynamic(() => import("@/components/AuditLogTab"), { ssr: false });
 
 // Bot Control tab is owner-only and heavy (~230 lines) - lazy-load it so
 // staff who never open it don't pay its parse/eval cost on this page.
@@ -347,26 +349,21 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
   const tabs = [
     { id: "overview", label: "Overview", icon: Gauge },
     { id: "activity", label: "Staff Activity", icon: Activity },
-    { id: "marketplace", label: "Marketplace", icon: Megaphone },
-    { id: "quotas", label: "Quotas", icon: TimerReset },
+    { id: "community", label: "Community", icon: Handshake },
+    { id: "quotas", label: "Quota Settings", icon: TimerReset },
     { id: "discord", label: "Discord", icon: Server },
-    { id: "embed", label: "Embed Editor", icon: LayoutTemplate },
-    { id: "giveaways", label: "Giveaways", icon: Gift },
     { id: "tickets", label: "Tickets", icon: TicketCheck },
     { id: "verified", label: "Verified Members", icon: BadgeCheck },
     { id: "members360", label: "Member Profiles", icon: Users },
-    { id: "roleaudit", label: "Role Audit", icon: ShieldAlert },
-    { id: "partnerships", label: "Partnerships", icon: Handshake },
     { id: "hints", label: "ER:LC Hints", icon: Megaphone },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
     { id: "changelog", label: "Changelog", icon: ScrollText },
     { id: "handbook", label: "Handbook", icon: BookOpen },
     { id: "preview", label: "Role Preview", icon: Eye },
-    { id: "auditlog", label: "Audit Log", icon: History },
+    { id: "audit", label: "Audit", icon: History },
     { id: "automations", label: "Automations", icon: Zap },
     { id: "trainingsettings", label: "Training Requirements", icon: GraduationCap },
-    { id: "watchdog", label: "Watchdog", icon: Shield },
-    { id: "appealsettings", label: "Infraction Appeals", icon: Ban },
+    { id: "appealsettings", label: "Appeal Settings", icon: Ban },
     { id: "export", label: "Data Export", icon: Database },
     ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
@@ -399,6 +396,9 @@ export default function AdministrationPage() {
   const [isDeveloper, setIsDeveloper] = useState(false);
   const [roleChecked, setRoleChecked] = useState(false);
   const [tab, setTab] = useState("overview");
+  const [auditSub, setAuditSub] = useState("dashboard"); // Audit hub: dashboard | roles (old #roleaudit/#auditlog links land here)
+  const [communitySub, setCommunitySub] = useState("marketplace"); // Community hub: marketplace | partnerships | giveaways
+  const [autoSub, setAutoSub] = useState("automations"); // Automations hub: automations | watchdog (old #watchdog links land here)
 
   // Sidebar deep-links (/administration#members360 etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll - guard-free:
@@ -408,9 +408,21 @@ export default function AdministrationPage() {
   // instant same-page switch. TabBar clicks sync the hash (below), so
   // polling never fights user tab clicks.
   useEffect(() => {
-    const VALID = ["overview", "activity", "marketplace", "quotas", "discord", "embed", "giveaways", "tickets", "verified", "members360", "roleaudit", "partnerships", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "auditlog", "automations", "trainingsettings", "watchdog", "appealsettings", "export"];
+    const VALID = ["overview", "activity", "community", "quotas", "discord", "tickets", "verified", "members360", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "audit", "automations", "trainingsettings", "appealsettings", "export"];
+    // Old tab ids (pre-merge) deep-link into their new hub + sub-view; the
+    // hash is canonicalized so the 150ms poll below never fights sub-nav clicks.
+    const ALIAS = { embed: ["discord", null], roleaudit: ["audit", "roles"], auditlog: ["audit", "dashboard"], marketplace: ["community", "marketplace"], partnerships: ["community", "partnerships"], giveaways: ["community", "giveaways"], watchdog: ["automations", "watchdog"] };
     const applyHash = (raw) => {
       const h = String(raw ?? (window.location.hash || "").replace("#", "")).trim();
+      const a = ALIAS[h];
+      if (Array.isArray(a)) {
+        setTab(a[0]);
+        if (a[0] === "audit" && a[1]) setAuditSub(a[1]);
+        else if (a[0] === "community" && a[1]) setCommunitySub(a[1]);
+        else if (a[0] === "automations" && a[1]) setAutoSub(a[1]);
+        try { window.history.replaceState(null, "", `#${a[0]}`); } catch {}
+        return;
+      }
       if (h && VALID.includes(h)) setTab(h);
     };
     const fromHash = () => applyHash();
@@ -453,19 +465,15 @@ export default function AdministrationPage() {
         </h1>
         <p className="text-zinc-400 mt-1">Server, staff, marketplace, quota, Discord and bot management - Ownership tier{isServerOwner ? ", Bot Control for the server owner" : ""}.</p>
       </div>
-      <TabBar tab={tab} setTab={(t) => { setTab(t); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} isDeveloper={isDeveloper} />
+      <TabBar tab={tab} setTab={(t) => { setTab(t); if (t === "community") setCommunitySub("marketplace"); if (t === "audit") setAuditSub("dashboard"); if (t === "automations") setAutoSub("automations"); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} isDeveloper={isDeveloper} />
       {tab === "overview" && (<><WatchdogStats /><OverviewTab /></>)}
       {tab === "activity" && <StaffActivityTab />}
-      {tab === "marketplace" && <MarketplaceTab />}
+      {tab === "community" && <CommunityHub sub={communitySub} setSub={setCommunitySub} />}
       {tab === "quotas" && <QuotasAdminTab />}
       {tab === "discord" && <DiscordTab isServerOwner={isServerOwner} />}
-      {tab === "embed" && <EmbedEditorTab />}
-      {tab === "giveaways" && <GiveawayAdminTab />}
       {tab === "tickets" && <TicketsAdminTab ticketTypeLabels={TICKET_TYPE_LABELS} />}
       {tab === "verified" && <VerifiedTab />}
       {tab === "members360" && <MemberProfilesTab />}
-      {tab === "roleaudit" && <RoleAuditTab />}
-      {tab === "partnerships" && <PartnershipsTab />}
       {tab === "hints" && <HintsTab />}
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "changelog" && <ChangelogAdminTab />}
@@ -473,12 +481,46 @@ export default function AdministrationPage() {
       {tab === "webcontrol" && (isServerOwner || isDeveloper) && <WebControlAdminTab isServerOwner={isServerOwner} />}
       {tab === "botcontrol" && (isServerOwner || isDeveloper) && <BotControlTab ticketTypeLabels={TICKET_TYPE_LABELS} />}
       {tab === "preview" && <RolePreviewTab />}
-      {tab === "auditlog" && <AuditLogTab />}
+      {tab === "audit" && <AuditHub sub={auditSub} setSub={setAuditSub} />}
       {tab === "trainingsettings" && <TrainingRequirementsTab />}
-      {tab === "watchdog" && <WatchdogSettingsTab />}
       {tab === "appealsettings" && <InfractionAppealSettingsTab />}
       {tab === "export" && <DataExportTab />}
-      {tab === "automations" && <AutomationTab />}
+      {tab === "automations" && <AutomationsHub sub={autoSub} setSub={setAutoSub} />}
+    </div>
+  );
+}
+
+// ───────────── MERGED HUBS (Community / Audit / Automations+Watchdog) ─────────────
+function SubNavAdmin({ items, value, onChange }) {
+  return (
+    <div className="flex gap-1.5 flex-wrap mb-5">
+      {items.map((it) => (
+        <button key={it.id} onClick={() => onChange(it.id)} className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all active:scale-[0.97] ${value === it.id ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-900/30" : "bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10"}`}>{it.label}</button>
+      ))}
+    </div>
+  );
+}
+function CommunityHub({ sub, setSub }) {
+  return (
+    <div>
+      <SubNavAdmin items={[{ id: "marketplace", label: "Marketplace" }, { id: "partnerships", label: "Partnerships" }, { id: "giveaways", label: "Giveaways" }]} value={sub} onChange={setSub} />
+      {sub === "partnerships" ? <PartnershipsTab /> : sub === "giveaways" ? <GiveawayAdminTab /> : <MarketplaceTab />}
+    </div>
+  );
+}
+function AuditHub({ sub, setSub }) {
+  return (
+    <div>
+      <SubNavAdmin items={[{ id: "dashboard", label: "Dashboard Audit" }, { id: "roles", label: "Role Changes" }]} value={sub} onChange={setSub} />
+      {sub === "roles" ? <RoleAuditTab /> : <AuditLogTab />}
+    </div>
+  );
+}
+function AutomationsHub({ sub, setSub }) {
+  return (
+    <div>
+      <SubNavAdmin items={[{ id: "automations", label: "Automations" }, { id: "watchdog", label: "Watchdog" }]} value={sub} onChange={setSub} />
+      {sub === "watchdog" ? <WatchdogSettingsTab /> : <AutomationTab />}
     </div>
   );
 }
@@ -2519,6 +2561,10 @@ function DiscordTab({ isServerOwner }) {
             ))}
           </div>
         </div>
+      </div>
+      <div className="mt-8 border-t border-zinc-800 pt-6">
+        <p className="text-zinc-500 text-xs mb-4">Send a custom embed to any channel.</p>
+        <EmbedEditorTab />
       </div>
     </div>
   );
