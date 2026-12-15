@@ -203,27 +203,28 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     ]},
     { id: "administration", label: "Administration", items: [
       { name: "Administration", kind: "group", icon: Crown, roles: ["administration", "ownership"], children: [
+        // One sidebar entry per Administration tab. The merged hubs
+        // (Community / Audit / Automations) each get a single entry -
+        // their sub-entries (Marketplace, Partnerships, Giveaways,
+        // Role Audit, Audit Log, Watchdog, Embed Editor) live as
+        // sub-nav buttons inside the hub page, not as duplicate
+        // sidebar shortcuts. Old hash links still land correctly.
         { name: "Overview", href: "/administration#overview", icon: Gauge },
         { name: "Staff Activity", href: "/administration#activity", icon: Activity },
-        { name: "Marketplace", href: "/administration#marketplace", icon: Megaphone },
+        { name: "Community", href: "/administration#community", icon: Handshake },
         { name: "Quotas", href: "/administration#quotas", icon: TimerReset },
         { name: "Discord", href: "/administration#discord", icon: Server },
-        { name: "Embed Editor", href: "/administration#embed", icon: LayoutTemplate },
-        { name: "Giveaways", href: "/administration#giveaways", icon: Gift },
         { name: "Tickets", href: "/administration#tickets", icon: TicketCheck },
         { name: "Verified Members", href: "/administration#verified", icon: BadgeCheck },
         { name: "Member Profiles", href: "/administration#members360", icon: Users },
-        { name: "Role Audit", href: "/administration#roleaudit", icon: ShieldAlert },
-        { name: "Partnerships", href: "/administration#partnerships", icon: Handshake },
         { name: "ER:LC Hints", href: "/administration#hints", icon: Zap },
         { name: "Analytics", href: "/administration#analytics", icon: BarChart3 },
         { name: "Changelog", href: "/administration#changelog", icon: ScrollText },
         { name: "Handbook", href: "/administration#handbook", icon: BookOpen },
         { name: "Role Preview", href: "/administration#preview", icon: Eye },
-        { name: "Audit Log", href: "/administration#auditlog", icon: History },
+        { name: "Audit", href: "/administration#audit", icon: History },
         { name: "Automations", href: "/administration#automations", icon: Zap },
         { name: "Training Requirements", href: "/administration#trainingsettings", icon: GraduationCap },
-        { name: "Watchdog", href: "/administration#watchdog", icon: Shield },
         { name: "Infraction Appeals", href: "/administration#appealsettings", icon: Gavel },
         { name: "Data Export", href: "/administration#export", icon: Download },
         { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },

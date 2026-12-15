@@ -1028,13 +1028,15 @@ function InfractionModal({ onClose, onCreated }) {
   const save = async () => {
     if (form.type === "termination" && !["yes", "no"].includes(form.blacklisted)) return notify("For a termination, choose whether they are also blacklisted (yes or no).", "error");
     if (form.type === "demotion" && !form.newRankId) return notify("Choose the lower rank to demote them to.", "error");
+    const proofUrls = [...evidenceFiles.map((f) => f.url), ...form.evidenceUrls.split(/[\s,]+/).filter(Boolean)];
+    if (!proofUrls.some((u) => /^https?:\/\//i.test(u || ""))) return notify("Evidence (proof) is required - upload at least one screenshot/clip or paste a proof link.", "error");
     setSaving(true);
     try {
       const body = {
         staffId: form.staffId,
         type: form.type,
         reason: form.reason,
-        evidenceUrls: [...evidenceFiles.map((f) => f.url), ...form.evidenceUrls.split(/[\s,]+/).filter(Boolean)].slice(0, 5),
+        evidenceUrls: proofUrls.slice(0, 5),
         ...(form.type === "suspension" ? { durationDays: Number(form.durationDays) || 3 } : {}),
         ...(form.type === "termination" ? { blacklisted: form.blacklisted === "yes" } : {}),
         ...(form.type === "demotion" ? { newRankId: form.newRankId } : {}),
@@ -1052,6 +1054,8 @@ function InfractionModal({ onClose, onCreated }) {
     setSaving(false);
   };
 
+  const proofPresent = evidenceFiles.length > 0 || form.evidenceUrls.split(/[\s,]+/).some((u) => /^https?:\/\//i.test(u || ""));
+
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in" onClick={onClose}>
       <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
@@ -1065,7 +1069,7 @@ function InfractionModal({ onClose, onCreated }) {
           <p className="text-zinc-600 text-[11px] leading-relaxed">Posts to the bot's infraction announcement + log channels and DMs the staff member. Demotions swap their rank roles exactly like <code>/infraction</code> in Discord - voiding a demotion puts their old rank back.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div>
-            <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof)</label>
+            <label className="text-zinc-400 text-xs font-bold block mb-2">Evidence (proof) <span className="text-rose-400">*</span></label>
             <label className="flex items-center justify-center gap-2 border border-dashed border-zinc-700 hover:border-rose-500/60 rounded-xl px-3 py-3 text-xs font-bold text-zinc-300 cursor-pointer transition-colors">
               <Upload className="w-4 h-4 text-rose-400" /> {uploadingEvidence ? "Uploading..." : "Upload screenshots / clips"}
               <input type="file" accept="image/*,video/*" multiple className="hidden" disabled={uploadingEvidence} onChange={e => { uploadEvidence(e.target.files); e.target.value = ""; }} />
@@ -1082,12 +1086,12 @@ function InfractionModal({ onClose, onCreated }) {
               </div>
             )}
             <input value={form.evidenceUrls} onChange={e => setForm({ ...form, evidenceUrls: e.target.value })} placeholder="...or paste proof URLs, comma separated" className={`${INPUT} mt-2`} />
-            <p className="text-zinc-600 text-[11px] mt-1.5">Uploaded proof is posted spoilered in the infraction log (up to 5 files).</p>
+            <p className="text-zinc-600 text-[11px] mt-1.5">Required - upload at least one screenshot/clip or paste a proof link. Uploaded proof is posted spoilered in the infraction log (up to 5 files).</p>
           </div>
         </div>
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className={`${BTN_GHOST} flex-1 py-2.5 rounded-xl text-sm`}>Cancel</button>
-          <button onClick={save} disabled={saving || uploadingEvidence || !form.staffId || !form.reason} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Saving..." : "Create"}</button>
+          <button onClick={save} disabled={saving || uploadingEvidence || !form.staffId || !form.reason || !proofPresent} className={`${BTN_PRIMARY} flex-1 py-2.5 rounded-xl text-sm`}><Save className="w-4 h-4" />{saving ? "Saving..." : "Create"}</button>
         </div>
       </div>
     </div>
