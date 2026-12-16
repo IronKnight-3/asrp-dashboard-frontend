@@ -5,7 +5,8 @@ import {
   RefreshCw, Server, Shield, UserCheck, Square, Save, Plus, X, CheckCircle,
   Pencil, Ticket as TicketIcon, ExternalLink, Zap, Power, Globe, TrendingUp, Ban, Play, Lock, CalendarOff, BarChart3, Map as MapIcon, ClipboardList, Check, GraduationCap, Vote, History, Hourglass, Star, Flag, Paperclip, Upload, BookOpen, TriangleAlert, Scale
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api"
+import { RANK_ROLE_IDS } from "@/lib/rankIds";
 import dynamic from "next/dynamic";
 const HandbookSection = dynamic(() => import("@/components/HandbookSection"), { ssr: false });
 const TicketTranscriptModal = dynamic(() => import("@/components/TicketTranscriptModal"), { ssr: false });
@@ -1154,7 +1155,7 @@ function PromotionModal({ onClose, onCreated }) {
 
   useEffect(() => {
     apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {});
-    apiFetch("/api/management/rank-roles").then(r => r.json()).then(d => Array.isArray(d) && setRoles(d)).catch(e => notify(e.message, "error"));
+    apiFetch("/api/management/rank-roles").then(r => r.json()).then(d => Array.isArray(d) && setRoles(d.filter(x => RANK_ROLE_IDS.has(x.id)))).catch(e => notify(e.message, "error"));
     apiFetch("/api/management/promotions").then(r => r.json()).then(d => Array.isArray(d) && setPromos(d)).catch(() => {});
   }, []);
   const lastPromo = form.discordId ? promos.filter(p => p.discordId === form.discordId).sort((a,b) => new Date(b.timestamp)-new Date(a.timestamp))[0] : null;
@@ -1183,8 +1184,8 @@ function PromotionModal({ onClose, onCreated }) {
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><Select value={form.discordId} onChange={v => setForm({ ...form, discordId: v })} options={[{value:"",label:"Select..."}, ...staffList.map(s => ({value:s.discordId, label:`${s.username} (${s.role})${s.premium ? " · Premium" : ""}${s.booster ? " · Booster" : ""}`}))]} /></div>
           {onCooldown && <p className="text-amber-400 text-xs font-bold">This member was promoted on {new Date(lastPromo.timestamp).toLocaleDateString()} - still on the 7-day cooldown (until {cooldownUntil.toLocaleDateString()}). Only Ownership can override it.</p>}
           <div className="grid grid-cols-2 gap-4">
-            <div><label className="text-zinc-400 text-xs font-bold block mb-2">From rank (optional)</label><select value={form.oldRankId} onChange={e => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
-            <div><label className="text-zinc-400 text-xs font-bold block mb-2">To rank</label><select value={form.newRankId} onChange={e => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select...</option>{roles.filter(r => r.id !== form.oldRankId).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+            <div><label className="text-zinc-400 text-xs font-bold block mb-2">From rank (optional)</label><Select value={form.oldRankId} onChange={v => setForm({ ...form, oldRankId: v })} options={[{value:"",label:"Auto-detect"}, ...roles.map(r => ({value:r.id,label:r.name}))]} /></div>
+            <div><label className="text-zinc-400 text-xs font-bold block mb-2">To rank</label><Select value={form.newRankId} onChange={v => setForm({ ...form, newRankId: v })} options={[{value:"",label:"Select..."}, ...roles.filter(r => r.id !== form.oldRankId).map(r => ({value:r.id,label:r.name}))]} /></div>
           </div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why are they being promoted?" /></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Notes (optional, internal)</label><input value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} className={INPUT} /></div>

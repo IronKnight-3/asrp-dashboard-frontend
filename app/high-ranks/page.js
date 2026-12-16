@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload, BookOpen, FileText } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api"
+import { RANK_ROLE_IDS } from "@/lib/rankIds";
+import Select from "@/components/Select";
 import { useAutoRefresh } from "@/lib/realtime";
 import HandbookSection from "@/components/HandbookSection";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
@@ -169,7 +171,7 @@ function InfractionModal({ onClose, onCreated }) {
 
   useEffect(() => {
     apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {});
-    apiFetch("/api/management/infraction-ranks").then(r => r.json()).then(d => Array.isArray(d) && setRankRoles(d)).catch(() => {});
+    apiFetch("/api/management/infraction-ranks").then(r => r.json()).then(d => Array.isArray(d) && setRankRoles(d.filter(x => RANK_ROLE_IDS.has(x.id)))).catch(() => {});
   }, []);
 
   const uploadEvidence = async (fileList) => {
