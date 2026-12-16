@@ -823,36 +823,6 @@ export default function StaffPage() {
                           </div>
                         </div>
                       )}
-                      <div className="mt-6 pt-5 border-t border-zinc-800">
-                        <p className="text-white text-sm font-bold mb-1">Discord staff infractions</p>
-                        <p className="text-zinc-500 text-xs leading-relaxed mb-4">Appeals for Discord Staff cases stay on the dashboard only - nothing is posted to Discord. Same {discordAppealData?.appealMinDays === 0 ? "immediate" : `${discordAppealData?.appealMinDays ?? 14}-day`} wait and review by Discord Staff high ranks or Management.</p>
-                        {!discordAppealData ? <p className="text-zinc-500 text-sm italic">Loading your Discord infractions...</p> : (<>
-                          <label className="text-zinc-400 text-xs font-bold block mb-2">Discord infraction</label>
-                          {discordAppealData.infractions.length === 0 ? <p className="text-zinc-500 text-sm italic mb-4">You have no active Discord staff infractions.</p> : (
-                            <AppealInfractionSelect options={discordAppealData.infractions} value={discordAppealForm.infractionId} pendingIds={new Set(discordAppealData.appeals.filter((a) => a.status === "pending").map((a) => String(a.infractionId)))} onChange={(id) => setDiscordAppealForm({ ...discordAppealForm, infractionId: id })} />
-                          )}
-                          <label className="text-zinc-400 text-xs font-bold block mb-2">Why should this be appealed?</label>
-                          <textarea value={discordAppealForm.reason} onChange={(e) => setDiscordAppealForm({ ...discordAppealForm, reason: e.target.value })} rows={4} placeholder="Explain the circumstances - what happened, what's changed since, why it should be lifted..." className={`${INPUT} mb-4`} />
-                          <button disabled={discordAppealBusy || !discordAppealForm.infractionId || discordAppealForm.reason.trim().length < 10} onClick={submitDiscordAppeal} className="w-full bg-amber-600 hover:bg-amber-500 text-white py-3 rounded-xl font-bold transition-all disabled:opacity-40">{discordAppealBusy ? "Submitting..." : "Submit Discord appeal"}</button>
-                          {discordAppealData.appeals.length > 0 && (
-                            <div className="mt-6">
-                              <p className="text-zinc-400 text-xs font-bold uppercase tracking-widest mb-3">Your Discord appeals</p>
-                              <div className="space-y-2">
-                                {discordAppealData.appeals.map((a) => (
-                                  <div key={a._id} className="bg-[#09090b] border border-zinc-800 rounded-xl p-3">
-                                    <div className="flex items-center justify-between gap-2 mb-1">
-                                      <span className="text-white text-sm font-bold">DC-{a.caseNumber}</span>
-                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${a.status === "pending" ? "bg-amber-500/10 text-amber-400 border-amber-500/25" : a.status === "approved" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25" : "bg-rose-500/10 text-rose-400 border-rose-500/25"}`}>{a.status}</span>
-                                    </div>
-                                    <p className="text-zinc-400 text-xs line-clamp-2">{a.reason}</p>
-                                    <p className="text-zinc-600 text-[10px] mt-1">{new Date(a.createdAt).toLocaleString()}{a.reviewReason ? ` · Reviewer note: ${a.reviewReason}` : ""}</p>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </>)}
-                      </div>
                     </>)}
                   </div>
                 </div>
