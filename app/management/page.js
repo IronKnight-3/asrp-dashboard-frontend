@@ -1061,7 +1061,7 @@ function InfractionModal({ onClose, onCreated }) {
       <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Infraction</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => { const s = staffList.find(x => x.discordId === e.target.value); setForm({ ...form, staffId: e.target.value, staffName: s?.username || "" }); }} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.staffId} onChange={e => { const s = staffList.find(x => x.discordId === e.target.value); setForm({ ...form, staffId: e.target.value, staffName: s?.username || "" }); }} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role}){s.premium ? " · Premium" : ""}{s.booster ? " · Booster" : ""}</option>)}</select></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(INFRACTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1-30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={e => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
           {form.type === "demotion" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank (must be below their current rank)</label><select value={form.newRankId} onChange={e => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select new rank...</option>{rankRoles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>}
@@ -1134,7 +1134,8 @@ function PromotionsTab() {
             </div>
             <p className="text-zinc-400 text-sm mb-3 flex-1">{r.reason}</p>
             {r.notes && <p className="text-zinc-500 text-xs mb-3">{r.notes}</p>}
-            <p className="text-zinc-600 text-[10px] mt-auto pt-3 border-t border-zinc-800/50">{new Date(r.timestamp).toLocaleString()} · promoted by {nameById[r.promotedById] || r.promotedById}</p>
+            <div className="flex justify-end mt-2"><button onClick={async () => { const reason = prompt("Reason for voiding this promotion?"); if (reason === null) return; const rr = await apiFetch(`/api/management/promotions/${r._id}/void`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ reason }) }); if (rr.ok) { notify("Promotion voided.", "success"); load(); } else { const d = await rr.json().catch(()=>({})); notify(d.error || "Void failed", "error"); } }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30">Void</button></div>
+            <p className="text-zinc-600 text-[10px] mt-auto pt-3 border-t border-zinc-800/50">{new Date(r.timestamp).toLocaleString()} · promoted by {r.promotedByName || nameById[r.promotedById] || r.promotedById}</p>
           </div>
         ))}
       </div>
@@ -1146,13 +1147,18 @@ function PromotionsTab() {
 function PromotionModal({ onClose, onCreated }) {
   const [staffList, setStaffList] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [promos, setPromos] = useState([]);
   const [form, setForm] = useState({ discordId: "", oldRankId: "", newRankId: "", reason: "", notes: "" });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     apiFetch("/api/management/staff").then(r => r.json()).then(d => Array.isArray(d) && setStaffList(d)).catch(() => {});
     apiFetch("/api/management/rank-roles").then(r => r.json()).then(d => Array.isArray(d) && setRoles(d)).catch(e => notify(e.message, "error"));
+    apiFetch("/api/management/promotions").then(r => r.json()).then(d => Array.isArray(d) && setPromos(d)).catch(() => {});
   }, []);
+  const lastPromo = form.discordId ? promos.filter(p => p.discordId === form.discordId).sort((a,b) => new Date(b.timestamp)-new Date(a.timestamp))[0] : null;
+  const onCooldown = !!lastPromo && (Date.now() - new Date(lastPromo.timestamp).getTime()) < 7*24*60*60*1000;
+  const cooldownUntil = onCooldown ? new Date(new Date(lastPromo.timestamp).getTime() + 7*24*60*60*1000) : null;
 
   const save = async () => {
     setSaving(true);
@@ -1173,7 +1179,8 @@ function PromotionModal({ onClose, onCreated }) {
       <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Promotion</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.discordId} onChange={e => setForm({ ...form, discordId: e.target.value })} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role})</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.discordId} onChange={e => setForm({ ...form, discordId: e.target.value })} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role}){s.premium ? " · Premium" : ""}{s.booster ? " · Booster" : ""}</option>)}</select></div>
+          {onCooldown && <p className="text-amber-400 text-xs font-bold">This member was promoted on {new Date(lastPromo.timestamp).toLocaleDateString()} - still on the 7-day cooldown (until {cooldownUntil.toLocaleDateString()}). Only Ownership can override it.</p>}
           <div className="grid grid-cols-2 gap-4">
             <div><label className="text-zinc-400 text-xs font-bold block mb-2">From rank (optional)</label><select value={form.oldRankId} onChange={e => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
             <div><label className="text-zinc-400 text-xs font-bold block mb-2">To rank</label><select value={form.newRankId} onChange={e => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select...</option>{roles.filter(r => r.id !== form.oldRankId).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
