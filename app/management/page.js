@@ -12,6 +12,7 @@ const TicketTranscriptModal = dynamic(() => import("@/components/TicketTranscrip
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { useRealtime, useAutoRefresh } from "@/lib/realtime";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
+import Select from "@/components/Select";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 const BTN_PRIMARY = `${BASE_BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02]`;
@@ -1179,7 +1180,7 @@ function PromotionModal({ onClose, onCreated }) {
       <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Promotion</h3><button onClick={onClose} className={`${BTN_GHOST} p-1.5 rounded-md`}><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><select value={form.discordId} onChange={e => setForm({ ...form, discordId: e.target.value })} className={INPUT}><option value="">Select...</option>{staffList.map(s => <option key={s.discordId} value={s.discordId}>{s.username} ({s.role}){s.premium ? " · Premium" : ""}{s.booster ? " · Booster" : ""}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Staff member</label><Select value={form.discordId} onChange={v => setForm({ ...form, discordId: v })} options={[{value:"",label:"Select..."}, ...staffList.map(s => ({value:s.discordId, label:`${s.username} (${s.role})${s.premium ? " · Premium" : ""}${s.booster ? " · Booster" : ""}`}))]} /></div>
           {onCooldown && <p className="text-amber-400 text-xs font-bold">This member was promoted on {new Date(lastPromo.timestamp).toLocaleDateString()} - still on the 7-day cooldown (until {cooldownUntil.toLocaleDateString()}). Only Ownership can override it.</p>}
           <div className="grid grid-cols-2 gap-4">
             <div><label className="text-zinc-400 text-xs font-bold block mb-2">From rank (optional)</label><select value={form.oldRankId} onChange={e => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
