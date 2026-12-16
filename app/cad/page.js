@@ -9,6 +9,7 @@ import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radi
 import { CallReportsModal, ReportsSection } from "@/components/CadCallReports";
 import { DeploymentsPanel } from "@/components/CadDeployments";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
 
 const DIVS = ["le", "fd", "dot", "civ"];
@@ -1186,10 +1187,10 @@ export default function CadPage() {
             </div>
           ) : (
             <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); loginCharacter(); }}>
-              <select value={loginCharId} onChange={(e) => setLoginCharId(e.target.value)} className="flex-1 min-w-[160px] rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
+              <Select value={loginCharId} onChange={(v) => setLoginCharId(v)} className="flex-1 min-w-[160px] rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
                 <option value="">Select character...</option>
                 {chars.filter((c) => !c.isMirror).map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division]})</option>)}
-              </select>
+              </Select>
               <input value={loginPin} onChange={(e) => setLoginPin(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} inputMode="numeric" type="password" placeholder="PIN" className="w-28 rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <button disabled={loggingIn} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">
                 <LogIn className="w-4 h-4" /> {loggingIn ? "Logging in..." : "Log in"}
@@ -1204,9 +1205,9 @@ export default function CadPage() {
             <p className="text-sm text-zinc-400 mt-2">No division is available for you yet - you need that division&apos;s CAD role.</p>
           ) : (
             <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); createCharacter(); }}>
-              <select value={newChar.division} onChange={(e) => setNewChar({ ...newChar, division: e.target.value })} className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
+              <Select value={newChar.division} onChange={(v) => setNewChar({ ...newChar, division: v })} className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
                 {createDivOptions.map((d) => <option key={d} value={d}>{DIV_LABELS[d]}</option>)}
-              </select>
+              </Select>
               <div className="grid grid-cols-2 gap-2">
                 <input value={newChar.name} onChange={(e) => setNewChar({ ...newChar, name: e.target.value })} placeholder="Character name (e.g. John Smith)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
                 <input value={newChar.callsign} onChange={(e) => setNewChar({ ...newChar, callsign: e.target.value })} placeholder="Callsign (e.g. 1A-12)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
@@ -1258,10 +1259,10 @@ export default function CadPage() {
           <h2 className="font-semibold text-white flex items-center gap-2"><PhoneCall className="w-4 h-4 text-rose-400" /> New Call</h2>
           {session ? (
             <form className="mt-3 grid sm:grid-cols-2 lg:grid-cols-5 gap-2" onSubmit={(e) => { e.preventDefault(); createCall(); }}>
-              <select value={newCall.callType} onChange={(e) => setNewCall({ ...newCall, callType: e.target.value })} className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
+              <Select value={newCall.callType} onChange={(v) => setNewCall({ ...newCall, callType: v })} className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
                 <option value="">Call type...</option>
                 {callTypeOptions.map((t) => <option key={t.type} value={t.type}>{t.code10 ? `${t.code10} · ` : ""}{t.type}{sessionDiv === "civ" ? ` (${DIV_LABELS[t.division]})` : ""}</option>)}
-              </select>
+              </Select>
               <input value={newCall.location} onChange={(e) => setNewCall({ ...newCall, location: e.target.value })} placeholder="Location (street / postal / town)" list="cad-place-suggest" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <datalist id="cad-place-suggest">
                 {CAD_PLACES.map((p) => <option key={p.name} value={p.name} />)}
@@ -1269,12 +1270,12 @@ export default function CadPage() {
               </datalist>
               <input value={newCall.description} onChange={(e) => setNewCall({ ...newCall, description: e.target.value })} placeholder="Description / details" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
               <input value={newCall.subjectName} onChange={(e) => setNewCall({ ...newCall, subjectName: e.target.value })} placeholder="Subject name (optional - flags warrants/BOLOs)" className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
-              <select value={newCall.priority} onChange={(e) => setNewCall({ ...newCall, priority: e.target.value })} className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
+              <Select value={newCall.priority} onChange={(v) => setNewCall({ ...newCall, priority: v })} className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
                 <option value="">Priority: Auto (AI)</option>
                 <option value="1">P1 · Critical</option>
                 <option value="2">P2 · High</option>
                 <option value="3">P3 · Normal</option>
-              </select>
+              </Select>
               <button disabled={creatingCall} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">{creatingCall ? "Creating..." : "Create call"}</button>
             </form>
           ) : (
@@ -1339,10 +1340,10 @@ export default function CadPage() {
           <p className="text-zinc-500 text-xs">Heard a ten-code in VC? Click it (or say it with <span className="text-zinc-300 font-bold">Listen</span> on - Chrome/Edge) and dispatch acts: call-type codes create a call and AI-assign the least busy unit, <span className="font-mono text-rose-300">10-19</span> marks the dispatched call enroute, <span className="font-mono text-rose-300">10-8 / 10-7</span> set the picked unit in/out of service. Saying <span className="font-mono text-rose-300">"Dispatch, show me ten-eight"</span> works too.</p>
           <div className="flex flex-wrap gap-2">
             <input value={radioLoc} onChange={(e) => setRadioLoc(e.target.value)} placeholder="Location heard on radio (optional)" className={`${INPUT} max-w-xs`} />
-            <select value={radioUnitId} onChange={(e) => setRadioUnitId(e.target.value)} className={`${INPUT} max-w-xs`}>
+            <Select value={radioUnitId} onChange={(v) => setRadioUnitId(v)} className={`${INPUT} max-w-xs`}>
               <option value="">Unit for 10-8 / 10-7...</option>
               {units.map((u) => <option key={u._id} value={u._id}>{u.callsign} ({u.available ? "available" : "busy"})</option>)}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(codes?.codes || []).map((c) => (
@@ -1419,12 +1420,12 @@ export default function CadPage() {
             <div className="border-t border-white/10 pt-3 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-white text-sm font-extrabold flex items-center gap-1.5 flex-1"><Eye className="w-4 h-4 text-rose-400" /> Review queue</p>
-                <select value={bcQueueFilter} onChange={(e) => setBcQueueFilter(e.target.value)} className={`${INPUT} !w-auto !py-1.5 text-xs`}>
+                <Select value={bcQueueFilter} onChange={(v) => setBcQueueFilter(v)} className={`${INPUT} !w-auto !py-1.5 text-xs`}>
                   <option value="unreviewed">Unreviewed ({bcQueue.counts?.unreviewed ?? 0})</option>
                   <option value="flagged">Flagged ({bcQueue.counts?.flagged ?? 0})</option>
                   <option value="reviewed">Reviewed ({bcQueue.counts?.reviewed ?? 0})</option>
                   <option value="all">All ({bcQueue.counts?.total ?? 0})</option>
-                </select>
+                </Select>
               </div>
               {(bcQueue.recordings || []).length === 0 ? (
                 <p className="text-zinc-600 text-xs italic">{bcQueueFilter === 'unreviewed' ? 'Queue clear \u2014 everything has been reviewed.' : 'Nothing here.'}</p>
@@ -1810,15 +1811,15 @@ export default function CadPage() {
 
               {tab !== "civmine" && call.status !== "closed" && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <select
+                  <Select
                     value={call.assignedCharacterId || ""}
                     disabled={busyCall === call._id}
-                    onChange={(e) => patchCall(call, { assignedCharacterId: e.target.value || null }, e.target.value ? "Unit assigned." : "Unit unassigned.")}
+                    onChange={(v) => patchCall(call, { assignedCharacterId: v || null }, v ? "Unit assigned." : "Unit unassigned.")}
                     className="rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1.5 text-sm text-zinc-100 disabled:opacity-50"
                   >
                     <option value="">Assign unit...</option>
                     {units.map((u) => <option key={u._id} value={u._id}>{u.callsign} · {u.name}{u.available ? " (available)" : ` (${u.activeCalls || 0} active)`}</option>)}
-                  </select>
+                  </Select>
                   <button
                     disabled={busyCall === call._id}
                     onClick={() => assignNearest(call)}
@@ -1827,14 +1828,14 @@ export default function CadPage() {
                   >
                     AI assign nearest
                   </button>
-                  <select
+                  <Select
                     value={call.status}
                     disabled={busyCall === call._id}
-                    onChange={(e) => patchCall(call, { status: e.target.value }, `Status → ${statusLabel(e.target.value)}.`)}
+                    onChange={(v) => patchCall(call, { status: v }, `Status → ${statusLabel(v)}.`)}
                     className="rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1.5 text-sm text-zinc-100 disabled:opacity-50"
                   >
                     {statusKeys.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-                  </select>
+                  </Select>
                   <input
                     value={noteDrafts[call._id] || ""}
                     onChange={(e) => setNoteDrafts({ ...noteDrafts, [call._id]: e.target.value })}

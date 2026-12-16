@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 const BTN = "inline-flex items-center justify-center gap-1.5 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer rounded-xl px-3 py-2 text-xs";
 const BTN_RED = `${BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30`;
@@ -208,9 +209,9 @@ export default function BusinessesPage() {
           <form onSubmit={apply} className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-5 space-y-3 shadow-xl shadow-black/20">
             <h2 className="text-white font-extrabold flex items-center gap-2"><Plus className="w-4 h-4 text-rose-400" /> Open a business</h2>
             <input value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} placeholder="Business name" maxLength={60} className={INPUT} />
-            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>
+            <Select value={form.type} onChange={(v) => setForm({ ...form, type: v })} className={INPUT}>
               {TYPES.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
-            </select>
+            </Select>
             <input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Location (town / area)" maxLength={120} className={INPUT} />
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What do you sell / offer?" rows={3} maxLength={600} className={INPUT} />
             <input value={form.robloxName} onChange={(e) => setForm({ ...form, robloxName: e.target.value })} placeholder="Your Roblox username" maxLength={60} className={INPUT} />

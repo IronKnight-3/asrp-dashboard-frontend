@@ -27,6 +27,7 @@ const TicketsAdminTab = dynamic(() => import("@/components/TicketsAdminTab"), { 
 const AutomationTab = dynamic(() => import("@/components/AutomationTab"), { ssr: false });
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
+import Select from "@/components/Select";
 // Ownership-only Administration panel, tabbed:
 //  Overview       - ER:LC session controls, system/bot health, guild + tiers,
 //                   ops counters, audit feed, danger zone.
@@ -203,10 +204,10 @@ function WatchdogSettingsTab() {
         <span className="block text-zinc-300 text-xs font-bold uppercase tracking-wider">Watchdog alert channel</span>
         <span className="block text-zinc-500 text-xs">Where watchdog alerts (avatar/name scans, teleport watch, kill watch) are posted in Discord. This saves separately from the settings button below. The same setting also lives in Administration → Discord.</span>
         <div className="flex gap-2 items-center flex-wrap">
-          <select value={wdChannel} onChange={(e) => setWdChannel(e.target.value)} className="flex-1 min-w-52 bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50">
+          <Select value={wdChannel} onChange={(v) => setWdChannel(v)} className="flex-1 min-w-52 bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50">
             <option value="">Auto (bot default / channel named like &quot;watchdog&quot;)</option>
             {wdChannels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
-          </select>
+          </Select>
           <button onClick={saveWdChannel} disabled={wdSaving} className="inline-flex items-center gap-2 font-bold rounded-xl transition-all active:scale-[0.96] disabled:opacity-50 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 px-4 py-2.5 text-sm">{wdSaving ? "Saving..." : "Save watchdog channel"}</button>
         </div>
       </div>
@@ -1515,10 +1516,10 @@ function MarketplaceTab() {
             </div>
             <div className="space-y-2.5">
               <input className={INPUT} placeholder="Discord user ID" value={form.discordId} onChange={(e) => setForm({ ...form, discordId: e.target.value })} />
-              <select className={INPUT} value={form.gamepassId} onChange={(e) => setForm({ ...form, gamepassId: e.target.value })}>
+              <Select className={INPUT} value={form.gamepassId} onChange={(v) => setForm({ ...form, gamepassId: v })}>
                 <option value="">Select item...</option>
                 {(mode === "role" ? roleTiers : adTiers).map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
-              </select>
+              </Select>
               <input className={INPUT} placeholder="Reason shown in their DM (optional)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
               <button onClick={submitGrant} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98]">Send gift DM</button>
             </div>
@@ -1528,10 +1529,10 @@ function MarketplaceTab() {
             <h3 className="text-white font-extrabold mb-3">Revoke Marketplace Role</h3>
             <div className="space-y-2.5">
               <input className={INPUT} placeholder="Discord user ID" value={revokeForm.discordId} onChange={(e) => setRevokeForm({ ...revokeForm, discordId: e.target.value })} />
-              <select className={INPUT} value={revokeForm.gamepassId} onChange={(e) => setRevokeForm({ ...revokeForm, gamepassId: e.target.value })}>
+              <Select className={INPUT} value={revokeForm.gamepassId} onChange={(v) => setRevokeForm({ ...revokeForm, gamepassId: v })}>
                 <option value="">Select role...</option>
                 {roleTiers.map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
-              </select>
+              </Select>
               <input className={INPUT} placeholder="Reason sent to the member by DM (optional)" value={revokeForm.reason} onChange={(e) => setRevokeForm({ ...revokeForm, reason: e.target.value })} />
               <button onClick={submitRevokeRole} className={`${BTN_RED} w-full justify-center py-2.5 text-sm`}>Revoke role in Discord</button>
             </div>
@@ -1656,12 +1657,12 @@ function QuotasAdminTab() {
           ))}
         </div>
         <div className="flex gap-2 max-w-md">
-          <select className={INPUT} value={addExempt} onChange={(e) => setAddExempt(e.target.value)}>
+          <Select className={INPUT} value={addExempt} onChange={(v) => setAddExempt(v)}>
             <option value="">Add exempt staff...</option>
             {(data?.rows || []).filter((r) => !exemptIds.includes(r.discordId)).map((r) => (
               <option key={r.discordId} value={r.discordId}>{r.username} ({ROLE_LABELS[r.role] || r.role})</option>
             ))}
-          </select>
+          </Select>
           <button disabled={!addExempt} onClick={() => { setExemptIds([...exemptIds, addExempt]); setAddExempt(""); }} className={`${BTN_GHOST} shrink-0`}>Add</button>
         </div>
         <button onClick={save} disabled={saving} className="mt-4 bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{saving ? "Saving..." : "Save quota settings"}</button>
@@ -1916,9 +1917,9 @@ function EmbedEditorTab() {
   const renderButtonFields = (b, patch) => (
     <div className="flex flex-wrap gap-2">
       <input value={b.label || ''} onChange={(e) => patch({ label: e.target.value })} placeholder="Button label" maxLength={80} className={`${INPUT} flex-1 min-w-[110px]`} />
-      <select value={b.style || 2} onChange={(e) => patch({ style: Number(e.target.value) })} className={`${INPUT} !w-auto`}>
+      <Select value={b.style || 2} onChange={(v) => patch({ style: Number(v) })} className={`${INPUT} !w-auto`}>
         {V2_BTN_STYLES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-      </select>
+      </Select>
       <input value={b.url || ''} onChange={(e) => patch({ url: e.target.value })} placeholder="Link URL - makes it a link button" className={`${INPUT} flex-1 min-w-[150px]`} />
       <input value={b.customId || ''} onChange={(e) => patch({ customId: e.target.value })} placeholder="Custom ID (only if no URL)" className={`${INPUT} flex-1 min-w-[130px]`} />
     </div>
@@ -1946,7 +1947,7 @@ function EmbedEditorTab() {
         return wrap(nodeHead(<Minus className="w-4 h-4 text-rose-400" />, 'Separator', node.id, ops), (
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-zinc-300 text-xs font-bold cursor-pointer"><input type="checkbox" checked={node.divider !== false} onChange={(e) => v2Set(node.id, { divider: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Show divider line</label>
-            <select value={node.spacing} onChange={(e) => v2Set(node.id, { spacing: e.target.value })} className={`${INPUT} !w-auto`}><option value="small">Small spacing</option><option value="large">Large spacing</option></select>
+            <Select value={node.spacing} onChange={(v) => v2Set(node.id, { spacing: v })} className={`${INPUT} !w-auto`}><option value="small">Small spacing</option><option value="large">Large spacing</option></Select>
           </div>));
       case 'file':
         return wrap(nodeHead(<FileIcon className="w-4 h-4 text-rose-400" />, 'File', node.id, ops), (
@@ -1982,9 +1983,9 @@ function EmbedEditorTab() {
             {(node.texts || []).length < 3 && <button type="button" onClick={() => v2Set(node.id, { texts: [...(node.texts || []), { id: _uid(), content: '' }] })} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add text (max 3)</button>}
             <div>
               {lbl('Accessory (side element)')}
-              <select value={acc.kind} onChange={(e) => setAcc({ kind: e.target.value })} className={`${INPUT} !w-auto`}>
+              <Select value={acc.kind} onChange={(v) => setAcc({ kind: v })} className={`${INPUT} !w-auto`}>
                 <option value="none">None</option><option value="thumbnail">Thumbnail</option><option value="gallery">Media Gallery</option><option value="button">Button</option>
-              </select>
+              </Select>
             </div>
             {acc.kind === 'thumbnail' && <input value={acc.url} onChange={(e) => setAcc({ url: e.target.value })} placeholder="Thumbnail image URL https://..." className={INPUT} />}
             {acc.kind === 'gallery' && renderGalleryItems(acc.items || [], (items) => setAcc({ items }))}
@@ -2073,9 +2074,9 @@ function EmbedEditorTab() {
     return (
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <select value={st} onChange={(e) => patch({ selectType: e.target.value })} className={`${INPUT} !w-auto`}>
+          <Select value={st} onChange={(v) => patch({ selectType: v })} className={`${INPUT} !w-auto`}>
             {SELECT_TYPES.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
-          </select>
+          </Select>
           <input value={sel.customId || ''} onChange={(e) => patch({ customId: e.target.value })} placeholder="Custom ID (e.g. giveaway_picker)" maxLength={100} className={`${INPUT} flex-1 min-w-[150px]`} />
           <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!sel.disabled} onChange={(e) => patch({ disabled: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Disabled</label>
           <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={sel.ephemeral !== false} onChange={(e) => patch({ ephemeral: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Reply privately</label>
@@ -2120,10 +2121,10 @@ function EmbedEditorTab() {
         )}
         {st === 'user' && <input value={sel.defaultUserId || ''} onChange={(e) => patch({ defaultUserId: e.target.value.replace(/[^\d]/g, '') })} placeholder="Default user ID (optional)" maxLength={20} className={INPUT} />}
         {(st === 'role' || st === 'mentionable') && (guildRoles.length > 0 ? (
-          <select value={sel.defaultRoleId || ''} onChange={(e) => patch({ defaultRoleId: e.target.value })} className={`${INPUT} !w-auto`}>
+          <Select value={sel.defaultRoleId || ''} onChange={(v) => patch({ defaultRoleId: v })} className={`${INPUT} !w-auto`}>
             <option value="">No default role</option>
             {guildRoles.map((r) => <option key={r.id} value={r.id}>@{r.name}</option>)}
-          </select>
+          </Select>
         ) : <input value={sel.defaultRoleId || ''} onChange={(e) => patch({ defaultRoleId: e.target.value.replace(/[^\d]/g, '') })} placeholder="Default role ID (optional)" maxLength={20} className={INPUT} />)}
         {st === 'channel' && (
           <div className="space-y-2">
@@ -2225,10 +2226,10 @@ function EmbedEditorTab() {
         </div>
         <div>
           {lbl("Target channel")}
-          <select value={channelId} onChange={(e) => setChannelId(e.target.value)} className={INPUT}>
+          <Select value={channelId} onChange={(v) => setChannelId(v)} className={INPUT}>
             <option value="">Pick a channel...</option>
             {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
-          </select>
+          </Select>
         </div>
         <div>
           {lbl("Message content (above embed, optional)", `${2000 - (msgContent || "").length}`)}
@@ -2327,10 +2328,10 @@ function EmbedEditorTab() {
             {classicRows.map((row, ri) => (
               <div key={row.id} className="bg-white/[0.03] border border-white/10 rounded-xl p-2.5 space-y-2">
                 <div className="flex items-center gap-2">
-                  <select value={row.kind} onChange={(e) => setClassicRows((prev) => prev.map((r, j) => (j === ri ? (e.target.value === 'select' ? { id: r.id, kind: 'select', select: r.select || _blankSelect() } : { id: r.id, kind: 'buttons', buttons: r.buttons?.length ? r.buttons : [{ id: _uid(), label: '', style: 2, url: '', customId: '' }] }) : r)))} className={`${INPUT} !w-auto`}>
+                  <Select value={row.kind} onChange={(v) => setClassicRows((prev) => prev.map((r, j) => (j === ri ? (v === 'select' ? { id: r.id, kind: 'select', select: r.select || _blankSelect() } : { id: r.id, kind: 'buttons', buttons: r.buttons?.length ? r.buttons : [{ id: _uid(), label: '', style: 2, url: '', customId: '' }] }) : r)))} className={`${INPUT} !w-auto`}>
                     <option value="buttons">Buttons row</option>
                     <option value="select">Select menu</option>
-                  </select>
+                  </Select>
                   <button type="button" onClick={() => setClassicRows((prev) => prev.filter((_, j) => j !== ri))} className="text-zinc-500 hover:text-rose-300 cursor-pointer ml-auto" title="Remove row"><Trash2 className="w-4 h-4" /></button>
                 </div>
                 {row.kind === 'select' ? renderSelectFields(row.select || _blankSelect(), (p) => setClassicRows((prev) => prev.map((r, j) => (j === ri ? { ...r, select: { ...(r.select || _blankSelect()), ...p } } : r)))) : (
@@ -2470,17 +2471,17 @@ function DiscordTab({ isServerOwner }) {
           <h3 className="text-white font-extrabold flex items-center gap-2"><Megaphone className="w-5 h-5 text-amber-400" /> Announcement</h3>
           <p className="text-zinc-500 text-xs mt-1 mb-3">Post a message to any text channel from here. (Raid Mode moved into the bot&apos;s <span className="font-mono text-zinc-400">/lockdown raid_enable</span> command.)</p>
           <div className="space-y-2">
-            <select value={annChannel} onChange={(e) => setAnnChannel(e.target.value)} className={`${INPUT}`}>
+            <Select value={annChannel} onChange={(v) => setAnnChannel(v)} className={`${INPUT}`}>
               <option value="">Pick a channel...</option>
               {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
-            </select>
+            </Select>
             <textarea value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} rows={3} maxLength={2000} placeholder="Announcement text..." className={`${INPUT} resize-y`} />
             <div className="flex gap-2 items-center flex-wrap">
-              <select value={annPing} onChange={(e) => setAnnPing(e.target.value)} className={`${INPUT} !w-40`}>
+              <Select value={annPing} onChange={(v) => setAnnPing(v)} className={`${INPUT} !w-40`}>
                 <option value="none">No ping</option>
                 <option value="here">@here</option>
                 <option value="everyone">@everyone</option>
-              </select>
+              </Select>
               <button disabled={!!busy || !annChannel || !annMessage.trim()} onClick={async () => {
                 if (annPing !== "none" && !(await confirmAction({ title: `Send with ${annPing === "here" ? "@here" : "@everyone"} ping?`, message: "This will ping everyone in that channel. Continue?", confirmText: "Send announcement", danger: true }))) return;
                 actuator("announce", "/api/admin/discord/announce", { channelId: annChannel, message: annMessage.trim(), ping: annPing }, () => "Announcement posted.");
@@ -2505,10 +2506,10 @@ function DiscordTab({ isServerOwner }) {
         <div className="card p-5">
           <h3 className="text-white font-extrabold flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-rose-400" /> Watchdog channel</h3>
           <p className="text-zinc-500 text-xs mt-1 mb-3">Where Watchdog alerts (avatar/name scans, teleport watch, kill watch) are posted in Discord. Leave on Auto to use the bot default, or the channel named like &quot;watchdog&quot;.</p>
-          <select value={wdChannel} onChange={(e) => setWdChannel(e.target.value)} className={`${INPUT}`}>
+          <Select value={wdChannel} onChange={(v) => setWdChannel(v)} className={`${INPUT}`}>
             <option value="">Auto (bot default / #watchdog by name)</option>
             {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
-          </select>
+          </Select>
           <button disabled={!!busy} onClick={saveWdChannel} className={`${BTN_GREEN} mt-3`}>{busy === "wd-channel" ? "Saving..." : "Save watchdog channel"}</button>
         </div>
       </div>
@@ -2525,10 +2526,10 @@ function DiscordTab({ isServerOwner }) {
           <h3 className="text-white font-extrabold flex items-center gap-2 mb-3"><MessagesSquare className="w-5 h-5 text-emerald-400" /> Message Logs</h3>
           <p className="text-zinc-500 text-xs mb-3">Recent messages across the server, recorded by the bot. Search text or pick a channel. (Head staff only - contents stay on this page.)</p>
           <div className="flex gap-2 flex-wrap mb-3">
-            <select className="flex-1 min-w-40 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white" value={msgChannel} onChange={(e) => setMsgChannel(e.target.value)}>
+            <Select className="flex-1 min-w-40 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white" value={msgChannel} onChange={(v) => setMsgChannel(v)}>
               <option value="">All channels</option>
               {channels.map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
-            </select>
+            </Select>
             <input className={`${INPUT} flex-1 min-w-40 w-auto`} placeholder="Search message text..." value={msgQuery} onChange={(e) => setMsgQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadLogs()} />
             <button onClick={loadLogs} className={`${BTN_GHOST} py-2`}><Search className="w-3.5 h-3.5" /> Search</button>
           </div>
@@ -2610,12 +2611,12 @@ function ChangelogAdminTab() {
         <form onSubmit={create} className="space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_170px_190px] gap-3">
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Entry title - e.g. New MDT tablet in CAD" className={INPUT} required />
-            <select value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} className={INPUT}>
+            <Select value={form.tag} onChange={(v) => setForm({ ...form, tag: v })} className={INPUT}>
               <option value="update">Update</option><option value="event">Event</option><option value="fix">Fix</option><option value="announcement">Announcement</option>
-            </select>
-            <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className={INPUT}>
+            </Select>
+            <Select value={form.audience} onChange={(v) => setForm({ ...form, audience: v })} className={INPUT}>
               <option value="public">Public changelog</option><option value="staff">Staff changelog (internal)</option>
-            </select>
+            </Select>
           </div>
           <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"What changed? Discord markdown works here: **bold**, *italic*, > quote, - lists, -# small text, `code`, ||spoiler||, <:emoji:id>."} className={`${INPUT} min-h-[110px] font-mono text-[13px]`} required />
           {form.body.trim() && (

@@ -6,6 +6,7 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import CourtCases from "@/components/CourtCases";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
 const CHARGES = ["Failure to appear", "Evading arrest", "Resisting arrest", "Assault on an officer", "Felony speeding", "Reckless driving", "DUI", "Criminal mischief", "Disorderly conduct", "Other"];
 
@@ -100,11 +101,11 @@ export default function CourtPage() {
           <p className="text-zinc-400 mt-1">Warrant requests from LEO land here for a judge&apos;s signature. Signing can include charges and an immediate jail sentence.</p>
         </div>
         <div className="flex items-center gap-2">
-          <select value={division} onChange={(e) => setDivision(e.target.value)} className={`${INPUT} max-w-[190px]`}>
+          <Select value={division} onChange={(v) => setDivision(v)} className={`${INPUT} max-w-[190px]`}>
             <option value="le">Law Enforcement court</option>
             <option value="fd">Fire / EMS court</option>
             <option value="dot">DOT court</option>
-          </select>
+          </Select>
           <button onClick={() => load()} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-bold"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>
       </div>
@@ -123,10 +124,10 @@ export default function CourtPage() {
                 <p className="text-zinc-500 text-xs">Requested by {w.issuedByName || "-"} · {w.createdAt ? new Date(w.createdAt).toLocaleString() : ""}{w.reason ? ` · ${w.reason}` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-2 items-center">
-                <select value={sel[w._id]?.charge || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], charge: e.target.value } })} className={`${INPUT} max-w-[220px]`}>
+                <Select value={sel[w._id]?.charge || ""} onChange={(v) => setSel({ ...sel, [w._id]: { ...sel[w._id], charge: v } })} className={`${INPUT} max-w-[220px]`}>
                   <option value="">Charge (optional)...</option>
                   {CHARGES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                </Select>
                 <input value={sel[w._id]?.minutes || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) } })} inputMode="numeric" placeholder="Sentence (minutes, 0 = none)" className={`${INPUT} max-w-[210px]`} />
                 <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className={`${INPUT} max-w-[220px]`} title="Court hearing date/time (optional)" />
                 <button onClick={() => decide(w, "sign")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Sign warrant</button>

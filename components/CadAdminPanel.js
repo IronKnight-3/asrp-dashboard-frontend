@@ -6,6 +6,7 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign, Clock, Flag } from "lucide-react";
 
+import Select from "@/components/Select";
 const DIVS = ["le", "fd", "dot", "civ"];
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
 const LIC_LABELS = { drivers: "Driver's License", firearms: "Firearm License", business: "Business License", watercraft: "Watercraft License" };
@@ -662,13 +663,13 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
             <h2 className="font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Roster</h2>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); addRosterEntry(); }}>
               <input value={rosterForm.discordId} onChange={(e) => setRosterForm({ ...rosterForm, discordId: e.target.value.replace(/[^\d]/g, "").slice(0, 20) })} placeholder="Discord user ID" className={`${inpCls} w-44`} />
-              <select value={rosterForm.rankId} onChange={(e) => setRosterForm({ ...rosterForm, rankId: e.target.value })} className={selCls}>
+              <Select value={rosterForm.rankId} onChange={(v) => setRosterForm({ ...rosterForm, rankId: v })} className={selCls}>
                 <option value="">No rank</option>
                 {ranks.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
-              </select>
-              <select value={rosterForm.status} onChange={(e) => setRosterForm({ ...rosterForm, status: e.target.value })} className={selCls}>
+              </Select>
+              <Select value={rosterForm.status} onChange={(v) => setRosterForm({ ...rosterForm, status: v })} className={selCls}>
                 {ROSTER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-              </select>
+              </Select>
               <input value={rosterForm.notes} onChange={(e) => setRosterForm({ ...rosterForm, notes: e.target.value })} placeholder="Notes (optional)" className={`${inpCls} flex-1 min-w-[140px]`} />
               <button disabled={busy === "roster-add"} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"><Plus className="w-4 h-4" /> Add to roster</button>
             </form>
@@ -682,16 +683,16 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
                     <div className="text-sm text-white font-medium">{en.username || en.discordId}</div>
                     <div className="text-[11px] text-zinc-500">{en.characterName ? `${en.characterCallsign || ""} · ${en.characterName}` : "No CAD character yet"}{en.notes ? ` · ${en.notes}` : ""}</div>
                   </div>
-                  <select value={en.rankId || ""} disabled={busy === `entry-${en._id}`} onChange={(e) => patchEntry(en, { rankId: e.target.value || null }, "Rank updated.")} className={selCls}>
+                  <Select value={en.rankId || ""} disabled={busy === `entry-${en._id}`} onChange={(v) => patchEntry(en, { rankId: v || null }, "Rank updated.")} className={selCls}>
                     <option value="">No rank</option>
                     {ranks.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
-                  </select>
-                  <select value={en.status || "active"} disabled={busy === `entry-${en._id}`} onChange={(e) => patchEntry(en, { status: e.target.value }, "Status updated.")} className={selCls}>
+                  </Select>
+                  <Select value={en.status || "active"} disabled={busy === `entry-${en._id}`} onChange={(v) => patchEntry(en, { status: v }, "Status updated.")} className={selCls}>
                     {ROSTER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-                  </select>
-                  <select value={en.division} disabled={busy === `entry-${en._id}`} onChange={(e) => patchEntry(en, { division: e.target.value }, `Moved to ${DIV_LABELS[e.target.value]}.`)} className={selCls} title="Assign to a different division">
+                  </Select>
+                  <Select value={en.division} disabled={busy === `entry-${en._id}`} onChange={(v) => patchEntry(en, { division: v }, `Moved to ${DIV_LABELS[v]}.`)} className={selCls} title="Assign to a different division">
                     {DIVS.map((d) => <option key={d} value={d}>{DIV_LABELS[d]}</option>)}
-                  </select>
+                  </Select>
                   <button disabled={busy === `entry-${en._id}`} onClick={() => removeEntry(en)} className="ml-auto rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 disabled:opacity-50" title="Remove from roster"><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
@@ -704,10 +705,10 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
             <p className="text-xs text-zinc-400 mt-1">Every CAD character ever created, grouped by person - a department character and their linked civilian mirror count as one person - the linked civilian mirror isn&rsquo;t listed separately, so nobody shows up twice. Expand a person for their full character info (licenses, mirror links, created date) and add or remove money on their civilian balance.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); loadCharacters(); }}>
               <input value={charQuery} onChange={(e) => setCharQuery(e.target.value)} placeholder="Search name, callsign, Roblox username or Discord ID..." className={`${inpCls} flex-1 min-w-[220px]`} />
-              <select value={charDiv} onChange={(e) => setCharDiv(e.target.value)} className={selCls}>
+              <Select value={charDiv} onChange={(v) => setCharDiv(v)} className={selCls}>
                 <option value="">All divisions</option>
                 {DIVS.map((d) => <option key={d} value={d}>{DIV_LABELS[d]}</option>)}
-              </select>
+              </Select>
               <button className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500">Search</button>
             </form>
             <div className="mt-3 space-y-2 max-h-[520px] overflow-y-auto pr-1">

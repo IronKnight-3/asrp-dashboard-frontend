@@ -6,6 +6,7 @@ import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car, FileText, Link2, Megaphone, Trash2, Eye } from "lucide-react";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-rose-500/60 placeholder:text-zinc-600 placeholder:font-sans";
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT", civ: "Civilian" };
 const DIV_ICONS = { le: Shield, fd: Flame, dot: Truck, civ: Radio };
@@ -473,9 +474,9 @@ export default function MdtPage() {
           <div className="mt-2 space-y-2 rounded-lg border border-white/10 bg-black/50 p-3">
             <div className="flex gap-2">
               <input value={draft.title} onChange={(e) => upd({ title: e.target.value })} maxLength={120} placeholder="TITLE (OPTIONAL)" className={`${INPUT} flex-1 min-w-0 uppercase placeholder:normal-case`} />
-              <select value={draft.outcome} onChange={(e) => upd({ outcome: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-2 text-white text-sm font-mono shrink-0 cursor-pointer">
+              <Select value={draft.outcome} onChange={(v) => upd({ outcome: v })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-2 text-white text-sm font-mono shrink-0 cursor-pointer">
                 {REPORT_OUTCOMES.map((o) => <option key={o} value={o}>{o.toUpperCase()}</option>)}
-              </select>
+              </Select>
             </div>
             <textarea value={draft.body} onChange={(e) => upd({ body: e.target.value })} rows={4} maxLength={4000} placeholder="WRITE THE REPORT - what happened, who, what you did..." className={`${INPUT} resize-y uppercase placeholder:normal-case`} />
             <button disabled={busy === `rep-${call._id}` || !draft.body.trim()} onClick={() => submitReport(call)} className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-rose-400/50 bg-rose-600 hover:bg-rose-500 active:scale-[0.98] transition-all text-white font-mono font-extrabold tracking-[0.2em] text-[12px] disabled:opacity-50 cursor-pointer"><FileText className="w-4 h-4" /> {busy === `rep-${call._id}` ? "FILING..." : "FILE REPORT"}</button>
@@ -553,10 +554,10 @@ export default function MdtPage() {
                   <>
                     <div>
                       <p className={sectorLabel()}>Select Unit</p>
-                      <select value={loginCharId} onChange={(e) => setLoginCharId(e.target.value)} className={`${INPUT} mt-1`}>
+                      <Select value={loginCharId} onChange={(v) => setLoginCharId(v)} className={`${INPUT} mt-1`}>
                         <option value="">- PICK UNIT -</option>
                         {unitChars.map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division] || c.division})</option>)}
-                      </select>
+                      </Select>
                     </div>
                     <div>
                       <p className={sectorLabel()}>PIN Code</p>

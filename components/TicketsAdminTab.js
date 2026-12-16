@@ -6,6 +6,7 @@ import { notify, confirmAction } from "@/lib/dialog";
 import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { useRealtime } from "@/lib/realtime";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const BTN = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.95] disabled:opacity-50";
 const BTN_RED = `${BTN} bg-rose-600/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-600/30`;
@@ -194,16 +195,16 @@ function AllTicketsBrowser({ ticketTypeLabels }) {
       </div>
       <p className="text-zinc-500 text-xs mb-4">Every ticket ever opened - Ownership can browse, search and close any of them.</p>
       <div className="flex flex-wrap gap-2 mb-4">
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT} !w-36`}>
+        <Select value={status} onChange={(v) => setStatus(v)} className={`${INPUT} !w-36`}>
           <option value="">All statuses</option>
           <option value="open">Open</option>
           <option value="claimed">Claimed</option>
           <option value="closed">Closed</option>
-        </select>
-        <select value={type} onChange={(e) => setType(e.target.value)} className={`${INPUT} !w-44`}>
+        </Select>
+        <Select value={type} onChange={(v) => setType(v)} className={`${INPUT} !w-44`}>
           <option value="">All types</option>
           {Object.entries(ticketTypeLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        </Select>
         <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setAppliedQ(q.trim()); }} placeholder="Ticket #, username or user ID..." className={`${INPUT} flex-1 min-w-48 w-auto`} />
         <button onClick={() => setAppliedQ(q.trim())} className={BTN_GHOST}><Search className="w-3.5 h-3.5" /> Search</button>
       </div>

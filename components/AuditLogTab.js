@@ -4,6 +4,7 @@ import { History, Search, ChevronLeft, ChevronRight, RotateCcw } from "lucide-re
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const fmtDateTime = (d) => (d ? new Date(d).toLocaleString() : "-");
 
@@ -76,10 +77,10 @@ export default function AuditLogTab() {
             <input className={`${INPUT} pl-9`} placeholder="Search action, target, text..." value={draft.q} onChange={set("q")} />
           </div>
           <input className={INPUT} placeholder="Actor Discord ID" inputMode="numeric" value={draft.actorId} onChange={set("actorId")} />
-          <select className={INPUT} value={draft.action} onChange={set("action")}>
+          <Select className={INPUT} value={draft.action} onChange={set("action")}>
             <option value="">All actions</option>
             {actions.map((a) => <option key={a} value={a}>{a}.*</option>)}
-          </select>
+          </Select>
           <input type="date" className={INPUT} value={draft.from} onChange={set("from")} title="From" />
           <input type="date" className={INPUT} value={draft.to} onChange={set("to")} title="To" />
           <div className="flex gap-2 md:col-span-2 xl:col-span-6">

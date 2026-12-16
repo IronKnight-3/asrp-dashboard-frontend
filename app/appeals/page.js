@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 
+import Select from "@/components/Select";
 // Public appeals page - open to ANYONE signed in with Discord (including
 // banned users who are no longer in the guild - that's the point). The
 // form asks why you were banned, when, and what you'd do if somebody else
@@ -166,13 +167,13 @@ export default function AppealsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="text-zinc-400 text-xs font-bold block mb-1.5">{isReport ? "What is this?" : "Appeal type"}</label>
-            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>
+            <Select value={form.type} onChange={(v) => setForm({ ...form, type: v })} className={INPUT}>
               {APPEAL_TYPES.map((t) => {
                 const ineligible = context?.eligibility && context.eligibility[t.value] === false;
                 const suffix = t.value === "ban" ? " (no ban on record)" : t.value === "erlc_ban" ? " (no ER:LC ban on record)" : t.value === "ticket_blacklist" ? " (not blacklisted)" : "";
                 return <option key={t.value} value={t.value} disabled={ineligible}>{t.label}{ineligible ? suffix : ""}</option>;
               })}
-            </select>
+            </Select>
             {form.type !== "other" && context?.eligibility && context.eligibility[form.type] === false && (
               <p className="text-amber-300/90 text-[11px] mt-1.5">No matching record for this type - if someone broke the rules, use &quot;Report a Discord user&quot; below.</p>
             )}

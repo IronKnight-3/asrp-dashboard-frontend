@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
+import Select from "@/components/Select";
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 const BTN_PRIMARY = `${BASE_BTN} bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 hover:scale-[1.02]`;
 const BTN_GHOST = `${BASE_BTN} bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800`;
@@ -108,9 +109,9 @@ function AttendeeRow({ training, attendee, canManage, onSaved, checklistItems })
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-left">
             <span className="block text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Result</span>
-            <select value={result} onChange={(e) => { setResult(e.target.value); setDirty(true); }} className={`${INPUT} !w-auto py-1.5 text-xs`}>
+            <Select value={result} onChange={(v) => { setResult(v); setDirty(true); }} className={`${INPUT} !w-auto py-1.5 text-xs`}>
               <option value="">-</option><option value="pass">Pass</option><option value="fail">Fail</option>
-            </select>
+            </Select>
           </label>
           {[["driving", "Driving"], ["spag", "SPaG"], ["modcallHandling", "Modcall"], ["professionalism", "Professionalism"]].map(([k, label]) => (
             <label key={k} className="text-left">

@@ -10,6 +10,7 @@ import { notify } from "@/lib/dialog";
 import Link from "next/link";
 import { isMemberRole } from "@/lib/roles";
 
+import Select from "@/components/Select";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
 function fmtUptime(sec) {
   if (typeof sec !== "number") return "-";
@@ -290,15 +291,15 @@ export default function PlayPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-zinc-400 text-xs font-bold block mb-2">Usually active from</label>
-                <select value={form.activeStart} onChange={(e) => setForm({ ...form, activeStart: Number(e.target.value) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 
+                <Select value={form.activeStart} onChange={(v) => setForm({ ...form, activeStart: Number(v) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 
                   {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-                </select>
+                </Select>
               </div>
               <div>
                 <label className="text-zinc-400 text-xs font-bold block mb-2">...until</label>
-                <select value={form.activeEnd} onChange={(e) => setForm({ ...form, activeEnd: Number(e.target.value) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 
+                <Select value={form.activeEnd} onChange={(v) => setForm({ ...form, activeEnd: Number(v) })} disabled={!!savedTz && !editingTz} className={`${INPUT} disabled:opacity-60 disabled:cursor-not-allowed`}> 
                   {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-                </select>
+                </Select>
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 flex-wrap">

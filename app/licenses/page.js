@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 const TYPES = [
   { key: "drivers", label: "Driver's License", fee: 250 },
@@ -134,9 +135,9 @@ export default function LicensesPage() {
         <h2 className="text-white font-extrabold">Apply for a license</h2>
         <form onSubmit={submit} className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
-            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>
+            <Select value={form.type} onChange={(v) => setForm({ ...form, type: v })} className={INPUT}>
               {TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-            </select>
+            </Select>
             <input value={form.robloxName} onChange={(e) => setForm({ ...form, robloxName: e.target.value })} placeholder="Roblox username" className={INPUT} />
           </div>
           <input value={form.characterName} onChange={(e) => setForm({ ...form, characterName: e.target.value })} placeholder="RP character name (optional)" className={INPUT} />
@@ -200,10 +201,10 @@ export default function LicensesPage() {
           </div>
         )}
         <form onSubmit={submitLedger} className="flex flex-wrap gap-2 pt-1 border-t border-white/5">
-          <select value={ledgerForm.kind} onChange={(e) => setLedgerForm({ ...ledgerForm, kind: e.target.value })} className={`${INPUT} max-w-[150px]`}>
+          <Select value={ledgerForm.kind} onChange={(v) => setLedgerForm({ ...ledgerForm, kind: v })} className={`${INPUT} max-w-[150px]`}>
             <option value="income">Income</option>
             <option value="expense">Expense</option>
-          </select>
+          </Select>
           <input value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value.replace(/[^\d]/g, "").slice(0, 9) })} inputMode="numeric" placeholder="$ amount" className={`${INPUT} max-w-[130px]`} />
           <input value={ledgerForm.reason} onChange={(e) => setLedgerForm({ ...ledgerForm, reason: e.target.value })} placeholder="Reason (e.g. Repair job)" className={`${INPUT} flex-1 min-w-[160px]`} />
           <button className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Record</button>

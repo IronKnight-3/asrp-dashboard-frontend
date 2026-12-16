@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 import { ROLE_LABELS } from "@/lib/roles";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
 const FALLBACK_TIMEZONES = [
@@ -192,13 +193,13 @@ export default function SettingsPage() {
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Clock className="w-4 h-4 text-rose-400" /> Usually active (your local time)</label>
           <div className="flex items-center gap-2">
-            <select value={activeStart} onChange={(e) => setActiveStart(Number(e.target.value))} className={`${INPUT} !w-auto flex-1`}>
+            <Select value={activeStart} onChange={(v) => setActiveStart(Number(v))} className={`${INPUT} !w-auto flex-1`}>
               {hourOptions.map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-            </select>
+            </Select>
             <span className="text-zinc-500 font-bold">→</span>
-            <select value={activeEnd} onChange={(e) => setActiveEnd(Number(e.target.value))} className={`${INPUT} !w-auto flex-1`}>
+            <Select value={activeEnd} onChange={(v) => setActiveEnd(Number(v))} className={`${INPUT} !w-auto flex-1`}>
               {hourOptions.map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-            </select>
+            </Select>
           </div>
           <p className="text-zinc-500 text-xs mt-2">Sessions are timed to land inside as many staff members' active windows as possible.</p>
         </div>
@@ -242,66 +243,66 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Home className="w-4 h-4 text-rose-400" /> Landing page</label>
-          <select value={landing} onChange={(e) => setLanding(e.target.value)} className={INPUT}>
+          <Select value={landing} onChange={(v) => setLanding(v)} className={INPUT}>
             <option value="">Dashboard home (default)</option>
             <option value="/play">Play</option>
             <option value="/my-staff">My Staff</option>
             <option value="/staff">Staff Panel</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">Where you land when you first open the site after logging in. Clicking Dashboard in the sidebar always goes to the dashboard, regardless of this.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Sparkles className="w-4 h-4 text-rose-400" /> Animations</label>
-          <select value={motion} onChange={(e) => setMotion(e.target.value)} className={INPUT}>
+          <Select value={motion} onChange={(v) => setMotion(v)} className={INPUT}>
             <option value="full">Full (drifting background)</option>
             <option value="reduced">Reduced (still background)</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">Turns the animated background and pulsing button effects off for a calmer, still site.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Bell className="w-4 h-4 text-rose-400" /> Review notifications</label>
-          <select value={notifOn ? "on" : "off"} onChange={(e) => setNotifOn(e.target.value === "on")} className={INPUT}>
+          <Select value={notifOn ? "on" : "off"} onChange={(v) => setNotifOn(v === "on")} className={INPUT}>
             <option value="on">On</option>
             <option value="off">Off (muted)</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">
             {notifPerm === "granted" ? "Browser ping when the Management queue or user reports grow. Same switch as the sidebar bell." : notifPerm === "denied" ? "Your browser has notifications blocked for this site - allow them in browser settings, then use the sidebar bell to enable." : "Use the sidebar bell to grant notification permission first, then this switch controls muting."}
           </p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><PanelLeft className="w-4 h-4 text-rose-400" /> Sidebar</label>
-          <select value={sidebarCollapsed ? "collapsed" : "expanded"} onChange={(e) => setSidebarCollapsed(e.target.value === "collapsed")} className={INPUT}>
+          <Select value={sidebarCollapsed ? "collapsed" : "expanded"} onChange={(v) => setSidebarCollapsed(v === "collapsed")} className={INPUT}>
             <option value="expanded">Expanded</option>
             <option value="collapsed">Collapsed (icon rail)</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">Default sidebar state on this browser. Same as the collapse button in the sidebar.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Palette className="w-4 h-4 text-rose-400" /> Accent colour</label>
-          <select value={accent} onChange={(e) => setAccent(e.target.value)} className={INPUT}>
+          <Select value={accent} onChange={(v) => setAccent(v)} className={INPUT}>
             <option value="rose">Rose (default)</option>
             <option value="amber">Amber</option>
             <option value="sky">Sky</option>
             <option value="emerald">Emerald</option>
             <option value="violet">Violet</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">Recolours buttons, highlights, badges and glows across the whole site (this browser only).</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Clock className="w-4 h-4 text-rose-400" /> Clock format</label>
-          <select value={clockPref} onChange={(e) => setClockPref(e.target.value)} className={INPUT}>
+          <Select value={clockPref} onChange={(v) => setClockPref(v)} className={INPUT}>
             <option value="auto">Auto (browser default)</option>
             <option value="h12">12-hour (AM/PM)</option>
             <option value="h23">24-hour</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">Every timestamp on the dashboard - lists, logs, infractions, chat - in your preferred format.</p>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Gauge className="w-4 h-4 text-rose-400" /> Density</label>
-          <select value={density} onChange={(e) => setDensity(e.target.value)} className={INPUT}>
+          <Select value={density} onChange={(v) => setDensity(v)} className={INPUT}>
             <option value="comfortable">Comfortable (default)</option>
             <option value="compact">Compact</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">Compact tightens spacing and card padding so more fits on screen.</p>
         </div>
       </div>
@@ -314,17 +315,17 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> DM me appeal/report outcomes</label>
-          <select value={dmOnOutcome ? "on" : "off"} onChange={(e) => setDmOnOutcome(e.target.value === "on")} className={INPUT}>
+          <Select value={dmOnOutcome ? "on" : "off"} onChange={(v) => setDmOnOutcome(v === "on")} className={INPUT}>
             <option value="on">On - DM me when my appeals/reports are decided</option>
             <option value="off">Off - no outcome DMs</option>
-          </select>
+          </Select>
         </div>
         <div>
           <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-rose-400" /> DM me weekly shift quota reminders</label>
-          <select value={dmShiftReminders ? "on" : "off"} onChange={(e) => setDmShiftReminders(e.target.value === "on")} className={INPUT}>
+          <Select value={dmShiftReminders ? "on" : "off"} onChange={(v) => setDmShiftReminders(v === "on")} className={INPUT}>
             <option value="on">On - Friday quota reminder DM from the bot</option>
             <option value="off">Off - never DM me quota reminders</option>
-          </select>
+          </Select>
           <p className="text-zinc-500 text-xs mt-2">The bot checks this before sending your weekly quota reminder.</p>
         </div>
         <div>

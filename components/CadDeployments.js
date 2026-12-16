@@ -5,6 +5,7 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { Megaphone, Send, Flag } from "lucide-react";
 
+import Select from "@/components/Select";
 const DIV_LABELS = { le: "Law Enforcement", fd: "Fire / EMS", dot: "DOT" };
 const STATUS_STYLES = {
   active: "bg-red-500/15 text-red-300 border-red-500/40",
@@ -75,9 +76,9 @@ export function DeploymentsPanel({ division, permissionsByDiv, cadToken, myCharD
       <p className="text-xs text-zinc-500 mt-1">Sending a deployment posts in the Discord deployments channel and pings that team&apos;s role. You need the <span className="text-zinc-300 font-semibold">Manage Deployments</span> permission on your rank for the team you pick (heads &amp; management always can).</p>
 
       <form onSubmit={send} className="mt-3 flex flex-wrap gap-2 items-start">
-        <select value={team} onChange={(e) => setTeam(e.target.value)} className={`${inp} py-2`} title="Team to deploy">
+        <Select value={team} onChange={(v) => setTeam(v)} className={`${inp} py-2`} title="Team to deploy">
           {Object.keys(DIV_LABELS).map((d) => <option key={d} value={d}>{DIV_LABELS[d]}</option>)}
-        </select>
+        </Select>
         <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={120} placeholder="Deployment title (e.g. Structure fire - Maple Ave)" className={`${inp} flex-1 min-w-[220px]`} />
         <input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={140} placeholder="Location" className={`${inp} flex-1 min-w-[160px]`} />
         <input value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} maxLength={1000} placeholder="Details (optional)" className={`${inp} flex-1 min-w-[200px]`} />

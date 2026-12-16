@@ -477,19 +477,19 @@ export default function DiscordStaffPage() {
                   <div className="bg-amber-500/[0.06] border border-amber-500/20 rounded-xl p-3 space-y-2">
                     <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest">Punishment if approved</p>
                     <div className="flex gap-2 flex-wrap">
-                      <select value={reportPunishment} onChange={(e) => setReportPunishment(e.target.value)} className="flex-1 min-w-[140px] bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/50">
+                      <Select value={reportPunishment} onChange={(v) => setReportPunishment(v)} className="flex-1 min-w-[140px] bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/50">
                         <option value="warn">Warn</option>
                         <option value="timeout">Timeout</option>
                         <option value="kick">Kick</option>
                         <option value="ban">Ban</option>
-                      </select>
+                      </Select>
                       {reportPunishment === "timeout" && (
-                        <select value={reportDuration} onChange={(e) => setReportDuration(e.target.value)} className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/50">
+                        <Select value={reportDuration} onChange={(v) => setReportDuration(v)} className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/50">
                           <option value="3600000">1 hour</option>
                           <option value="21600000">6 hours</option>
                           <option value="86400000">24 hours</option>
                           <option value="604800000">7 days</option>
-                        </select>
+                        </Select>
                       )}
                     </div>
                     <p className="text-zinc-500 text-[11px]">Approving applies this punishment to {selected.reportedUser || "the reported user"}, DMs them, and writes it to the real punishment/mod logs.</p>
@@ -579,14 +579,14 @@ function DsMemberVerify({ memberId, setMemberId, memberInfo, setMemberInfo }) {
     <div>
       <label className="text-zinc-400 text-xs font-bold block mb-2">Discord Staff member (roster only)</label>
       <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search roster by name, rank or ID..." className={`${INPUT} mb-2`} disabled={roster === null} />
-      <select value={selectedId} onChange={(e) => choose(e.target.value)} className={INPUT} disabled={roster === null}>
+      <Select value={selectedId} onChange={(v) => choose(v)} className={INPUT} disabled={roster === null}>
         <option value="">{roster === null ? "Loading Discord Staff roster..." : rosterError ? "Roster unavailable" : roster.length ? "Select a Discord Staff member..." : "No Discord Staff members found"}</option>
         {visible.map((m) => {
           const id = String(m.userId || m.id);
           const labelName = m.globalName || m.username || id;
           return <option key={id} value={id}>{m.rankName ? `${labelName} - ${m.rankName}` : labelName}</option>;
         })}
-      </select>
+      </Select>
       {rosterError && <p className="text-rose-400 text-xs mt-2">{rosterError}</p>}
       {memberInfo && (
         <div className="flex items-center gap-2.5 mt-2.5 bg-emerald-500/[0.06] border border-emerald-500/20 rounded-xl px-3 py-2">
@@ -840,8 +840,8 @@ function DsInfractionsTab({ canManage }) {
         <h2 className="text-white font-bold text-lg flex items-center gap-2"><FileWarning className="w-5 h-5 text-orange-400" /> Infractions ({visibleRows.length})</h2>
         <div className="flex flex-wrap gap-2">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reason, case # or member..." className={`${INPUT} !w-56`} />
-          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></select>
+          <Select value={typeFilter} onChange={(v) => setTypeFilter(v)} className={`${INPUT} !w-40`}><option value="">All types</option>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+          <Select value={statusFilter} onChange={(v) => setStatusFilter(v)} className={`${INPUT} !w-32`}><option value="">All</option><option value="active">Active</option><option value="completed">Completed</option><option value="lifted">Lifted</option><option value="voided">Voided</option></Select>
           {canManage && <button onClick={() => setCreating(true)} className={`${BTN} bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm`}><Plus className="w-4 h-4" /> New</button>}
         </div>
       </div>
@@ -958,9 +958,9 @@ function DsInfractionModal({ onClose, onCreated }) {
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Discord Staff Infraction</h3><button onClick={onClose} className="p-1.5 rounded-md text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
           <DsMemberVerify memberId={memberId} setMemberId={setMemberId} memberInfo={memberInfo} setMemberInfo={setMemberInfo} />
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={INPUT}>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Type</label><Select value={form.type} onChange={(v) => setForm({ ...form, type: v })} className={INPUT}>{Object.entries(DS_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
           {form.type === "suspension" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">Suspension length (days, 1-30)</label><input type="number" min="1" max="30" value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} className={INPUT} /></div>}
-          {form.type === "demotion" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank (must be below their current rank)</label><select value={form.newRankId} onChange={(e) => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select new rank...</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>}
+          {form.type === "demotion" && <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank (must be below their current rank)</label><Select value={form.newRankId} onChange={(v) => setForm({ ...form, newRankId: v })} className={INPUT}><option value="">Select new rank...</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></div>}
           <p className="text-zinc-600 text-[11px] leading-relaxed">Posts a banner-less embed to the Discord Staff log channel and DMs the member - same rules as normal staff infractions. Demotions swap their Discord Staff rank role (no banners, like every Discord Staff embed); voiding a demotion puts their old rank back.</p>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} /></div>
           <div>
@@ -1068,8 +1068,8 @@ function DsPromotionModal({ onClose, onCreated }) {
         <div className="flex items-center justify-between mb-5"><h3 className="text-white font-bold text-lg">New Discord Staff Promotion</h3><button onClick={onClose} className="p-1.5 rounded-md text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button></div>
         <div className="space-y-4">
           <DsMemberVerify memberId={memberId} setMemberId={setMemberId} memberInfo={memberInfo} setMemberInfo={setMemberInfo} />
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank</label><select value={form.newRankId} onChange={(e) => setForm({ ...form, newRankId: e.target.value })} className={INPUT}><option value="">Select new rank...</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
-          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Previous rank <span className="text-zinc-600 font-normal">(blank = auto-detect from their current Discord Staff roles)</span></label><select value={form.oldRankId} onChange={(e) => setForm({ ...form, oldRankId: e.target.value })} className={INPUT}><option value="">Auto-detect</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">New rank</label><Select value={form.newRankId} onChange={(v) => setForm({ ...form, newRankId: v })} className={INPUT}><option value="">Select new rank...</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></div>
+          <div><label className="text-zinc-400 text-xs font-bold block mb-2">Previous rank <span className="text-zinc-600 font-normal">(blank = auto-detect from their current Discord Staff roles)</span></label><Select value={form.oldRankId} onChange={(v) => setForm({ ...form, oldRankId: v })} className={INPUT}><option value="">Auto-detect</option>{rankRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Reason</label><textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${INPUT} h-24`} placeholder="Why are they being promoted?" /></div>
           <div><label className="text-zinc-400 text-xs font-bold block mb-2">Notes <span className="text-zinc-600 font-normal">(optional)</span></label><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={INPUT} placeholder="Anything else worth recording..." /></div>
           <p className="text-zinc-600 text-[11px] leading-relaxed">Swaps the role in Discord immediately, posts a banner-less embed to the Discord Staff log channel and DMs the member. 7-day cooldown between promotions (Ownership can override).</p>

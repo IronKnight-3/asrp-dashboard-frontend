@@ -4,6 +4,7 @@ import { Gift, PartyPopper, Users, Clock, Plus, Square, ExternalLink, Megaphone 
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 
+import Select from "@/components/Select";
 // Administration → Giveaways. Creates giveaways in the bot's normal
 // giveaway system (shared `giveaways` collection - the bot posts/ends/
 // announces, entries click the bot's Join button in Discord), and can end any
@@ -93,10 +94,10 @@ export default function GiveawayAdminTab() {
         <h3 className="text-white font-bold text-sm flex items-center gap-2"><Plus className="w-4 h-4 text-rose-400" /> Start a giveaway</h3>
         <p className="text-zinc-500 text-xs -mt-1">Posts into the normal bot giveaway system - members enter with the button on the Discord post, and the bot ends + announces winners automatically.</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <select value={form.channelId} onChange={e => setForm(f => ({ ...f, channelId: e.target.value }))} className={INPUT}>
+          <Select value={form.channelId} onChange={(v) => setForm(f => ({ ...f, channelId: v }))} className={INPUT}>
             <option value="">Select channel...</option>
             {channels.map(c => <option key={c.id} value={c.id}>{c.type === 5 ? "(announcement)" : "#"} {c.name}</option>)}
-          </select>
+          </Select>
           <input value={form.prize} onChange={e => setForm(f => ({ ...f, prize: e.target.value }))} placeholder="Prize (e.g. 10,000 in-game cash)" className={INPUT} />
           <label className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Winners
             <input type="number" min="1" max="10" value={form.winnerCount} onChange={e => setForm(f => ({ ...f, winnerCount: parseInt(e.target.value, 10) || 1 }))} className={`${INPUT} mt-1`} />
@@ -105,24 +106,24 @@ export default function GiveawayAdminTab() {
             <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Duration</span>
             <div className="flex gap-2 mt-1">
               <input type="number" min="1" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} className={`${INPUT} flex-1`} />
-              <select value={form.unit} onChange={e => setForm(f => ({ ...f, unit: e.target.value }))} className={`${INPUT} !w-auto`} aria-label="Duration unit">
+              <Select value={form.unit} onChange={(v) => setForm(f => ({ ...f, unit: v }))} className={`${INPUT} !w-auto`} aria-label="Duration unit">
                 <option value="hours">Hours</option>
                 <option value="days">Days</option>
-              </select>
+              </Select>
             </div>
           </div>
           <label className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Ping
-            <select value={form.ping} onChange={e => setForm(f => ({ ...f, ping: e.target.value }))} className={`${INPUT} mt-1`}>
+            <Select value={form.ping} onChange={(v) => setForm(f => ({ ...f, ping: v }))} className={`${INPUT} mt-1`}>
               <option value="none">No ping</option>
               <option value="everyone">@everyone</option>
               <option value="here">@here</option>
               <option value="role">Role ping</option>
-            </select>
+            </Select>
             {form.ping === "role" && (
-              <select value={form.pingRoleId} onChange={e => setForm(f => ({ ...f, pingRoleId: e.target.value }))} className={`${INPUT} mt-2`}>
+              <Select value={form.pingRoleId} onChange={(v) => setForm(f => ({ ...f, pingRoleId: v }))} className={`${INPUT} mt-2`}>
                 {!pingRoles.some(r => String(r.id) === GIVEAWAY_PING_ROLE_ID) && <option value={GIVEAWAY_PING_ROLE_ID}>@role (default giveaway role)</option>}
                 {pingRoles.map(r => <option key={r.id} value={r.id}>@{r.name}</option>)}
-              </select>
+              </Select>
             )}
           </label>
         </div>

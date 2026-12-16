@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
+import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
 const BTN_SM = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold transition disabled:opacity-50";
 const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-[11px] font-bold transition disabled:opacity-50";
@@ -252,17 +253,17 @@ export default function CourtCases({ division }) {
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="flex-1 min-w-[180px]">
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Judge</label>
-                    <select className={INPUT} value={selFor(assignSel, c._id, {})?.judgeId ?? c.judgeId ?? ""} onChange={(e) => setAssignSel((m) => ({ ...m, [c._id]: { ...(selFor(m, c._id, {}) || {}), judgeId: e.target.value } }))}>
+                    <Select className={INPUT} value={selFor(assignSel, c._id, {})?.judgeId ?? c.judgeId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(selFor(m, c._id, {}) || {}), judgeId: v } }))}>
                       <option value="">Unassigned</option>
                       {people.judges.map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
-                    </select>
+                    </Select>
                   </div>
                   <div className="flex-1 min-w-[180px]">
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Lawyer</label>
-                    <select className={INPUT} value={selFor(assignSel, c._id, {})?.lawyerId ?? c.lawyerId ?? ""} onChange={(e) => setAssignSel((m) => ({ ...m, [c._id]: { ...(selFor(m, c._id, {}) || {}), lawyerId: e.target.value } }))}>
+                    <Select className={INPUT} value={selFor(assignSel, c._id, {})?.lawyerId ?? c.lawyerId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(selFor(m, c._id, {}) || {}), lawyerId: v } }))}>
                       <option value="">Unassigned</option>
                       {people.lawyers.map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
-                    </select>
+                    </Select>
                   </div>
                   <button onClick={() => applyAssign(c)} disabled={busyId === c._id} className={BTN_SM}><UserCheck size={13} /> Assign</button>
                 </div>
@@ -278,11 +279,11 @@ export default function CourtCases({ division }) {
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-2">
-                    <select className={`${INPUT} max-w-[170px]`} value={verdictSel[c._id]?.outcome || "guilty"} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), outcome: e.target.value } }))}>
+                    <Select className={`${INPUT} max-w-[170px]`} value={verdictSel[c._id]?.outcome || "guilty"} onChange={(v) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), outcome: v } }))}>
                       <option value="guilty">Guilty</option>
                       <option value="not_guilty">Not guilty</option>
                       <option value="dismissed">Dismissed</option>
-                    </select>
+                    </Select>
                     <input className={`${INPUT} max-w-[150px]`} inputMode="numeric" placeholder="Jail (minutes)" value={verdictSel[c._id]?.sentenceMinutes || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), sentenceMinutes: e.target.value.replace(/[^\d]/g, "") } }))} />
                     <input className={`${INPUT} max-w-[150px]`} inputMode="numeric" placeholder="Fine ($)" value={verdictSel[c._id]?.fineAmount || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), fineAmount: e.target.value.replace(/[^\d]/g, "") } }))} />
                     <input className={`${INPUT} max-w-[150px]`} inputMode="numeric" placeholder="License points" value={verdictSel[c._id]?.licensePoints || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), licensePoints: e.target.value.replace(/[^\d]/g, "") } }))} />

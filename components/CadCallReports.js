@@ -5,6 +5,7 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { FileText, X, Trash2, Pencil, Search, Check } from "lucide-react";
 
+import Select from "@/components/Select";
 const OUTCOMES = ["", "Cleared", "Arrest", "Citation", "Warning", "Medical aid", "Vehicle tow", "No action", "Other"];
 const inp = "w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-rose-500/50";
 const sel = "rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-2 text-sm text-zinc-100";
@@ -125,10 +126,10 @@ export function CallReportsModal({ call, cadToken, onClose }) {
             <p className="text-sm font-semibold text-white">Write a report</p>
             <div className="flex flex-wrap gap-2">
               <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={120} placeholder="Title (optional - defaults to the call)" className={`${inp} flex-1 min-w-[200px]`} />
-              <select value={form.outcome} onChange={(e) => setForm({ ...form, outcome: e.target.value })} className={sel}>
+              <Select value={form.outcome} onChange={(v) => setForm({ ...form, outcome: v })} className={sel}>
                 <option value="">Outcome...</option>
                 {OUTCOMES.filter(Boolean).map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
+              </Select>
             </div>
             <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={5} maxLength={4000} placeholder="What happened? Who was involved? What did you do? Victims, suspects, evidence, hospital/tow, charges..." className={`${inp} resize-y`} />
             <button disabled={busy || !form.body.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50 cursor-pointer"><FileText className="w-4 h-4" /> File report</button>
