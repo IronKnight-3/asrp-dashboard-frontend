@@ -1,13 +1,27 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Children } from "react";
 import { ChevronDown, Check } from "lucide-react";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
 // Generic in-app dropdown replacing native <select> so the popup follows the
-// dashboard theme instead of rendering as a browser/OS widget. Options may be
-// strings or {value,label,disabled}. Value/onChange mirror a controlled select.
-export default function Select({ value, onChange, options = [], placeholder = "Select...", className = "", disabled = false }) {
+// dashboard theme instead of rendering as a browser/OS widget. Accepts either
+// an `options` array or native <option> children. Options may be strings or
+// {value,label,disabled}. Value/onChange mirror a controlled select.
+export default function Select({ value, onChange, options = [], placeholder = "Select...", className = "", disabled = false, children }) {
+  // Merge `options` with any native <option>/<optgroup> children.
+  const childOptions = [];
+  Children.forEach(children, (child) => {
+    if (!child || typeof child !== "object") return;
+    if (child.type === "optgroup") {
+      Children.forEach(child.props.children, (o) => {
+        if (o && typeof o === "object" && o.props) childOptions.push({ value: o.props.value, label: o.props.children, disabled: o.props.disabled });
+      });
+    } else if (child.props) {
+      childOptions.push({ value: child.props.value, label: child.props.children, disabled: child.props.disabled });
+    }
+  });
+  const allOptions = [...childOptions, ...options];
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   useEffect(() => {
@@ -19,7 +33,7 @@ export default function Select({ value, onChange, options = [], placeholder = "S
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
   const norm = (o) => (typeof o === "string" ? { value: o, label: o } : o);
-  const selected = norm(options.find((o) => String(norm(o).value) === String(value)));
+  const selected = norm(allOptions.find((o) => String(norm(o).value) === String(value)));
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
       <button type="button" disabled={disabled} onClick={() => !disabled && setOpen((v) => !v)} className={`${INPUT} flex items-center justify-between gap-2 text-left ${open ? "border-rose-500/50 ring-1 ring-rose-500/50" : ""} ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}>
@@ -28,7 +42,7 @@ export default function Select({ value, onChange, options = [], placeholder = "S
       </button>
       {open && (
         <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-zinc-800 bg-[#09090b] py-1 shadow-2xl">
-          {options.length === 0 ? <p className="px-4 py-2.5 text-sm text-zinc-500 italic">No options.</p> : options.map((raw, i) => {
+          {allOptions.length === 0 ? <p className="px-4 py-2.5 text-sm text-zinc-500 italic">No options.</p> : allOptions.map((raw, i) => {
             const o = norm(raw);
             const isSel = String(o.value) === String(value);
             return (
