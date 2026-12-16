@@ -1565,7 +1565,7 @@ function MarketplaceTab() {
             {viewAd.status === "pending_review" && (
               <div className="flex gap-1.5 mt-4">
                 <button disabled={!!busyId} onClick={() => patchAd(viewAd._id, { status: "queued" }, "Approved and queued.")} className={BTN_GREEN}><Check className="w-3.5 h-3.5" /> Approve</button>
-                <button disabled={!!busyId} onClick={async () => { if (await confirmAction({ title: "Deny this advertisement?", confirmText: "Deny", danger: true })) patchAd(viewAd._id, { status: "denied" }, "Advertisement denied."); }} className={BTN_RED}><X className="w-3.5 h-3.5" /> Deny</button>
+                <button disabled={!!busyId} onClick={async () => { const reason = await promptAction({ title: "Deny this advertisement?", message: "The member gets this reason by DM and the Discord review card flips to Denied.", placeholder: "Reason for denying...", confirmText: "Deny", danger: true, required: true }); if (reason) patchAd(viewAd._id, { status: "denied", denyReason: reason }, "Advertisement denied."); }} className={BTN_RED}><X className="w-3.5 h-3.5" /> Deny</button>
               </div>
             )}
           </div>
@@ -2747,7 +2747,7 @@ function PartnershipsTab() {
   const [terminatingId, setTerminatingId] = useState("");
 
   const load = () => {
-    setLoading(true);
+    setLoading((prev) => rows.length ? false : true);
     apiFetch("/api/admin/partnerships")
       .then((r) => r.json())
       .then((d) => setRows(Array.isArray(d) ? d : []))
@@ -2755,7 +2755,7 @@ function PartnershipsTab() {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
-  useAutoRefresh(["marketplace"], load, 30000);
+  useAutoRefresh(["partnerships"], load, 30000);
 
   async function terminate(r) {
     const reason = await promptAction({
