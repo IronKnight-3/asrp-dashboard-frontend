@@ -163,7 +163,6 @@ export default function AppShell({ children }) {
   if (webControl?.siteLocked && !user?.isServerOwner) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#09090b] relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-rose-600/10 rounded-full blur-[120px] pointer-events-none" />
         <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full relative z-10">
           <div className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-rose-600/15 border border-rose-500/30 flex items-center justify-center"><Lock className="w-8 h-8 text-rose-400" /></div>
           <h1 className="text-2xl font-extrabold text-white">Website Locked</h1>
@@ -192,7 +191,6 @@ export default function AppShell({ children }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#09090b] relative overflow-hidden">
         {/* Background Glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-rose-600/10 rounded-full blur-[120px] pointer-events-none" />
         
         <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full relative z-10">
           <img src="/logo.svg" alt="Arkansas State Roleplay" className="w-24 h-24 mx-auto mb-5 drop-shadow-[0_0_28px_rgba(185,28,28,0.5)]" />
