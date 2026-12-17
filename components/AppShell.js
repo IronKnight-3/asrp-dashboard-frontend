@@ -149,9 +149,15 @@ export default function AppShell({ children }) {
 
   // Presence: heartbeat whenever the user moves to another page, so Web
   // Control shows the section they are actually on (not just "online").
+  // The path must be sent explicitly - the API only stores a section when
+  // it receives one. Re-pinged every couple of minutes so a user who stays
+  // on one page keeps showing as online.
   useEffect(() => {
     if (!user || !pathname) return;
-    apiFetch("/api/presence/heartbeat", { method: "POST", body: {} }).catch(() => null);
+    const ping = () => apiFetch("/api/presence/heartbeat", { method: "POST", body: { path: pathname } }).catch(() => null);
+    ping();
+    const t = setInterval(ping, 100000);
+    return () => clearInterval(t);
   }, [user, pathname]);
 
   if (loading) {

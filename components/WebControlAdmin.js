@@ -69,7 +69,7 @@ function PresenceSection() {
       <span className="text-sm text-zinc-100 font-bold">{u.globalName || u.username || "Unknown user"}{u.globalName && u.username && u.globalName !== u.username ? <span className="text-zinc-500 font-semibold"> ({u.username})</span> : null}</span>
       <span className="font-mono text-xs text-zinc-500">{u.discordId}</span>
       {u.role && <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-white/5 text-zinc-300 border-white/10">{ROLE_LABELS[u.role] || u.role}</span>}
-      <span className="ml-auto text-zinc-500 text-xs">{online ? (u.section ? `on ${u.section}` : "on the website now") : `last seen ${ago(u.lastSeen)}`}</span>
+      <span className="ml-auto text-zinc-500 text-xs">{online ? (u.section ? `on ${u.section}` : "on the website now") : `${u.section ? `was on ${u.section} · ` : ""}last seen ${ago(u.lastSeen)}`}</span>
     </div>
   );
 
