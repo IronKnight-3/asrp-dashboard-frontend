@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Globe, Lock, History, ShieldAlert, RefreshCw, UserPlus, Trash2 } from "lucide-react";
+import { Globe, Lock, History, ShieldAlert, RefreshCw, UserPlus, Trash2, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { WEB_MODULES } from "@/lib/webControl";
+import { ROLE_LABELS } from "@/lib/roles";
 
 // Administration → Web Control (server owner only). Lock the entire
 // website (only the guild owner can access it) or lock individual
@@ -39,6 +40,76 @@ const ACTION_LABEL = {
   site_unlocked: "Site Unlocked",
   modules_changed: "Modules Changed",
 };
+
+// Who is on the website right now: the API records a heartbeat per user
+// from the proxy, so this shows everyone online (last 3 minutes) with
+// their role, plus recently seen users.
+function PresenceSection() {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/webcontrol/presence");
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      setData(d);
+      setErr(null);
+    } catch (e) { setErr(e.message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  // Live-ish refresh: updates instantly if someone triggers a realtime event,
+  // plus every 20s in the background.
+  useAutoRefresh([], load, 20000);
+
+  const ago = (iso) => {
+    if (!iso) return "never";
+    const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (s < 60) return "just now";
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    return `${Math.floor(s / 86400)} d ago`;
+  };
+
+  const Row = ({ u, online }) => (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
+      <span className={`w-2 h-2 rounded-full shrink-0 ${online ? "bg-emerald-400" : "bg-zinc-600"}`} />
+      <span className="text-sm text-zinc-100 font-bold">{u.globalName || u.username || "Unknown user"}{u.globalName && u.username && u.globalName !== u.username ? <span className="text-zinc-500 font-semibold"> ({u.username})</span> : null}</span>
+      <span className="font-mono text-xs text-zinc-500">{u.discordId}</span>
+      {u.role && <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-white/5 text-zinc-300 border-white/10">{ROLE_LABELS[u.role] || u.role}</span>}
+      <span className="ml-auto text-zinc-500 text-xs">{online ? "on the website now" : `last seen ${ago(u.lastSeen)}`}</span>
+    </div>
+  );
+
+  return (
+    <div className={CARD}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-white font-bold text-sm flex items-center gap-2"><Users className="w-4 h-4 text-rose-400" /> Who's on the website</h3>
+          <p className="text-zinc-500 text-xs mt-1">Everyone logged in and active in the last {data?.onlineWindowMinutes || 3} minutes, plus recently seen users. Updates automatically.</p>
+        </div>
+        <button onClick={load} title="Refresh now" className="text-zinc-400 hover:text-white transition p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"><RefreshCw className="w-4 h-4" /></button>
+      </div>
+      {err ? (
+        <p className="text-rose-300 text-sm mt-3">{err}</p>
+      ) : !data ? (
+        <p className="text-zinc-500 text-sm mt-3 italic">Loading…</p>
+      ) : (
+        <div className="mt-3 space-y-1.5">
+          {data.online.length === 0 ? (
+            <p className="text-zinc-500 text-sm italic">Nobody else is on the website right now.</p>
+          ) : data.online.map((u) => <Row key={u.discordId} u={u} online />)}
+          {data.recent.length > 0 && (
+            <>
+              <p className="text-zinc-500 text-[10px] font-extrabold tracking-widest uppercase pt-2">Recently seen</p>
+              {data.recent.slice(0, 10).map((u) => <Row key={u.discordId} u={u} online={false} />)}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Add another developer (physical server owner only - rendered only for
 // them): grants full website access like the owner (Web Control locks,
@@ -259,6 +330,7 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
           </div>
         )}
       </div>
+      {isServerOwner && <PresenceSection />}
       {isServerOwner && <DevelopersSection />}
     </div>
   );

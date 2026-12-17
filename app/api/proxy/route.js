@@ -54,6 +54,16 @@ export async function POST(req) {
       if (fresh) { sessionToken = fresh; migrated = fresh; }
     }
 
+    // Presence heartbeat (fire-and-forget): lets Web Control show who is on
+    // the website right now. Never delays or fails the real request.
+    if (sessionToken) {
+      fetch(`${API}/api/presence/heartbeat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: '{}',
+      }).catch(() => {});
+    }
+
     const backendRes = await fetch(`${API}${path}`, {
       method: method || 'GET',
       headers: {
