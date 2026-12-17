@@ -13,6 +13,7 @@ export default function RobloxUserInput({ value, onChange, placeholder = "Enter 
   const [results, setResults] = useState([]);
   const [recents, setRecents] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [searchOk, setSearchOk] = useState(true);
   const [hi, setHi] = useState(0);
   const wrapRef = useRef(null);
   const qRef = useRef(0);
@@ -37,7 +38,12 @@ export default function RobloxUserInput({ value, onChange, placeholder = "Enter 
       try {
         const r = await apiFetch(`/api/erlc/player-search?q=${encodeURIComponent(q)}`);
         const d = await r.json().catch(() => ({}));
-        if (my === qRef.current) setResults(Array.isArray(d.results) ? d.results : []);
+        if (my === qRef.current) {
+          setResults(Array.isArray(d.results) ? d.results : []);
+          // false = Roblox couldn't be searched (rate limit/outage), so an
+          // empty list does NOT mean the username is wrong.
+          setSearchOk(d.robloxSearchOk !== false);
+        }
       } catch {
         if (my === qRef.current) setResults([]);
       } finally {
@@ -90,7 +96,13 @@ export default function RobloxUserInput({ value, onChange, placeholder = "Enter 
         <div className="absolute z-30 mt-1.5 w-full max-h-72 overflow-y-auto rounded-xl border border-zinc-800 bg-[#0c0c0e] shadow-2xl shadow-black/60">
           {options.length === 0 ? (
             <p className="px-4 py-3 text-sm text-zinc-500 italic">
-              {value.trim().length >= 2 ? (loading ? "Searching Roblox players…" : "No matching players.") : "Type at least 2 letters, or teleport to a player in-game first to see them here."}
+              {value.trim().length >= 2
+                ? (loading
+                    ? "Searching Roblox players…"
+                    : searchOk
+                      ? `No matching players - "${value.trim()}" will still be used as typed if it exists.`
+                      : "Roblox search is rate-limited right now - your typed username will still be used.")
+                : "Type at least 2 letters, or teleport to a player in-game first to see them here."}
             </p>
           ) : (
             <>
