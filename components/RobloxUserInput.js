@@ -101,7 +101,7 @@ export default function RobloxUserInput({ value, onChange, placeholder = "Enter 
                     ? "Searching Roblox players…"
                     : searchOk
                       ? `No matching players - "${value.trim()}" will still be used as typed if it exists.`
-                      : "Roblox search is rate-limited right now - your typed username will still be used.")
+                      : "Roblox search is rate-limited right now - your typed username is still checked exactly when you submit.")
                 : "Type at least 2 letters, or teleport to a player in-game first to see them here."}
             </p>
           ) : (
