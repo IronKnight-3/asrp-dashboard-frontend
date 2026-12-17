@@ -114,7 +114,8 @@ export default function RobloxUserInput({ value, onChange, placeholder = "Enter 
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm text-zinc-100 font-semibold truncate">{o.username}</span>
                     <span className="block text-[11px] text-zinc-500 truncate">
-                      {o.inGame ? "in-game" : o.punishmentCount ? `${o.punishmentCount} past punishments` : "known player"}
+                      {o.inGame ? "in-game" : o.punishmentCount ? `${o.punishmentCount} past punishments` : o.robloxId ? "Roblox player" : "known player"}
+                      {o.displayName && o.displayName !== o.username ? ` · ${o.displayName}` : ""}
                       {o.robloxId ? ` · ID ${o.robloxId}` : ""}
                     </span>
                   </span>
