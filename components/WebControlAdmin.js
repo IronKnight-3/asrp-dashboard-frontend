@@ -60,7 +60,7 @@ function PresenceSection() {
   useEffect(() => { load(); }, [load]);
   // Live-ish refresh: updates instantly if someone triggers a realtime event,
   // plus every 20s in the background.
-  useAutoRefresh([], load, 20000);
+  useAutoRefresh([], load);
 
   const ago = (iso) => {
     if (!iso) return "never";
@@ -77,7 +77,7 @@ function PresenceSection() {
       <span className="text-sm text-zinc-100 font-bold">{u.globalName || u.username || "Unknown user"}{u.globalName && u.username && u.globalName !== u.username ? <span className="text-zinc-500 font-semibold"> ({u.username})</span> : null}</span>
       <span className="font-mono text-xs text-zinc-500">{u.discordId}</span>
       {u.role && <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-white/5 text-zinc-300 border-white/10">{ROLE_LABELS[u.role] || u.role}</span>}
-      <span className="ml-auto text-zinc-500 text-xs">{online ? "on the website now" : `last seen ${ago(u.lastSeen)}`}</span>
+      <span className="ml-auto text-zinc-500 text-xs">{online ? (u.section ? `on ${u.section}` : "on the website now") : `last seen ${ago(u.lastSeen)}`}</span>
     </div>
   );
 
@@ -111,6 +111,87 @@ function PresenceSection() {
   );
 }
 
+// Website logs: a plain-language "who did what" feed of recent dashboard
+// actions, optionally mirrored to a Discord webhook as Components V2.
+function WebLogSection() {
+  const [data, setData] = useState(null);
+  const [url, setUrl] = useState("");
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/webcontrol/weblog?limit=30");
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      setData(d);
+      setUrl(d.webhook?.url || "");
+      setEnabled(!!d.webhook?.enabled);
+      setErr(null);
+    } catch (e) { setErr(e.message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["audit"], load, 30000);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await apiFetch("/api/webcontrol/weblog/webhook", { method: "PUT", body: { webhookUrl: url, enabled } });
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      notify(enabled ? "Webhook saved - new activity will be posted there." : "Webhook saved but disabled.", "success");
+      load();
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className={CARD}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-white font-bold text-sm flex items-center gap-2"><History className="w-4 h-4 text-rose-400" /> Website logs</h3>
+          <p className="text-zinc-500 text-xs mt-1">Who did what on the website recently. Optionally mirror every entry to a Discord webhook (posted as Components V2).</p>
+        </div>
+        <button onClick={load} title="Refresh" className="text-zinc-400 hover:text-white transition p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"><RefreshCw className="w-4 h-4" /></button>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input
+          value={url}
+          onChange={(ev) => setUrl(ev.target.value)}
+          placeholder="https://discord.com/api/webhooks/... (optional)"
+          spellCheck={false}
+          className="flex-1 min-w-64 rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/60"
+        />
+        <label className="flex items-center gap-2 text-xs text-zinc-300 font-bold cursor-pointer">
+          <input type="checkbox" checked={enabled} onChange={(ev) => setEnabled(ev.target.checked)} className="accent-rose-500" /> Send to webhook
+        </label>
+        <button onClick={save} disabled={busy} className="text-xs font-bold px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer">{busy ? "Saving…" : "Save"}</button>
+      </div>
+      {enabled && url && <p className="text-emerald-300/80 text-xs mt-2">Active - new activity is posted to that webhook.</p>}
+
+      {err ? (
+        <p className="text-rose-300 text-sm mt-3">{err}</p>
+      ) : !data ? (
+        <p className="text-zinc-500 text-sm mt-3 italic">Loading…</p>
+      ) : data.entries.length === 0 ? (
+        <p className="text-zinc-500 text-sm mt-3 italic">No website activity recorded yet.</p>
+      ) : (
+        <div className="mt-3 space-y-1.5">
+          {data.entries.map((e) => (
+            <div key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
+              <span className="text-sm text-zinc-100"><span className="font-bold">{e.actorName ? `@${e.actorName}` : "Someone"}</span> {e.text}</span>
+              {e.targetType && <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-white/5 text-zinc-400 border-white/10">{e.targetType}</span>}
+              <span className="ml-auto text-zinc-500 text-xs shrink-0">{e.timestamp ? new Date(e.timestamp).toLocaleString() : ""}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Add another developer (physical server owner only - rendered only for
 // them): grants full website access like the owner (Web Control locks,
 // Bot Control, every page). Add/remove require the owner password; the
@@ -130,7 +211,7 @@ function DevelopersSection() {
     } catch {}
   }, []);
   useEffect(() => { load(); }, [load]);
-  useAutoRefresh([], load, 60000);
+  useAutoRefresh([], load);
 
   const add = async () => {
     const id = discordId.trim();
@@ -331,6 +412,7 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
         )}
       </div>
       {isServerOwner && <PresenceSection />}
+      {isServerOwner && <WebLogSection />}
       {isServerOwner && <DevelopersSection />}
     </div>
   );

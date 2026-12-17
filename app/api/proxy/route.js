@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function POST(req) {
-  const { path, method, body, cadToken } = await req.json().catch(() => ({}));
+  const { path, method, body, cadToken, pagePath } = await req.json().catch(() => ({}));
   // Only ever proxy to our own API surface - never an arbitrary URL/path.
   const qIdx = typeof path === 'string' ? path.indexOf('?') : -1;
   const pathname = qIdx === -1 ? path : path.slice(0, qIdx);
@@ -54,15 +54,17 @@ export async function POST(req) {
       if (fresh) { sessionToken = fresh; migrated = fresh; }
     }
 
-    // Presence heartbeat (fire-and-forget): lets Web Control show who is on
-    // the website right now. Never delays or fails the real request.
-    if (sessionToken) {
-      fetch(`${API}/api/presence/heartbeat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-        body: '{}',
-      }).catch(() => {});
-    }
+  // Presence heartbeat: called by the frontend proxy (server-to-server) on
+  // every authenticated request, so "who's on the website" reflects real
+  // activity without extra client polling. Also carries the page path so
+  // Web Control can show which section each user is in. Never blocks.
+  if (sessionToken) {
+    fetch(`${API}/api/presence/heartbeat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({ path: typeof pagePath === 'string' ? pagePath.slice(0, 200) : null }),
+    }).catch(() => {});
+  }
 
     const backendRes = await fetch(`${API}${path}`, {
       method: method || 'GET',

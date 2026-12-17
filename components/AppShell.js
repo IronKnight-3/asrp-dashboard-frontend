@@ -109,8 +109,7 @@ export default function AppShell({ children }) {
   };
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => r.json())
+    fetch("/api/auth/me")      .then((r) => r.json())
       // /api/auth/me now returns the staff tier too - carry it on the user
       // object so Sidebar/page gating can use user.role everywhere.
       .then((data) => {
@@ -142,6 +141,13 @@ export default function AppShell({ children }) {
   const lockedModules = user?.isServerOwner ? [] : (webControl?.lockedModules || []);
   const currentModule = moduleForPath(pathname);
   const moduleLocked = !!(currentModule && lockedModules.includes(currentModule));
+
+  // Presence: heartbeat whenever the user moves to another page, so Web
+  // Control shows the section they are actually on (not just "online").
+  useEffect(() => {
+    if (!user || !pathname) return;
+    apiFetch("/api/presence/heartbeat", { method: "POST", body: {} }).catch(() => null);
+  }, [user, pathname]);
 
   if (loading) {
     return (

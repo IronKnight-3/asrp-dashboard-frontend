@@ -87,7 +87,7 @@ export function CallReportsModal({ call, cadToken, onClose }) {
   }, [call._id, cadToken]);
 
   useEffect(() => { load(); }, [load]);
-  useAutoRefresh([], load, 30000);
+  useAutoRefresh([], load);
 
   async function submit(e) {
     e.preventDefault();

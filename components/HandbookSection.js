@@ -156,7 +156,7 @@ export default function HandbookSection({ area, heading = "Handbook", descriptio
   }, [area]);
 
   useEffect(() => { load(); }, [load]);
-  useAutoRefresh([], load, 60000);
+  useAutoRefresh([], load);
 
   // Roles are fetched once (module-cached) so <@&id> mentions in any
   // handbook render as colored role pills instead of raw code.

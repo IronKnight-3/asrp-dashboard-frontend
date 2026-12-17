@@ -50,7 +50,7 @@ const APPLICATION_TYPE_OPTIONS = [
       .then((d) => { if (!d.error) setMeta(d); })
       .catch(() => {});
   };
-  useAutoRefresh([], loadMeta, 30000);
+  useAutoRefresh([], loadMeta);
 
   const save = async () => {
     setSaving(true);

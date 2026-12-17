@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload, BookOpen, FileText } from "lucide-react";
+import { Medal, Lock, RefreshCw, BadgeCheck, FileWarning, Ticket as TicketIcon, ExternalLink, Plus, X, CheckCircle, Ban, Star, Flag, Paperclip, Upload, BookOpen, FileText, Gauge } from "lucide-react";
 import { apiFetch } from "@/lib/api"
 import { RANK_ROLE_IDS } from "@/lib/rankIds";
 import Select from "@/components/Select";
@@ -361,6 +361,59 @@ function TicketsPanel() {
 }
 
 // ─── HIGH RANKS PAGE ───
+// Overview: at-a-glance counters pulled from the same endpoints the tabs use,
+// so numbers always match what you'd see inside each section.
+function OverviewPanel({ onGo }) {
+  const [stats, setStats] = useState(null);
+  const [err, setErr] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/highranks/overview");
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      setStats(d);
+      setErr(null);
+    } catch (e) { setErr(e.message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useAutoRefresh(["highranks", "tickets", "infractions"], load);
+
+  const Tile = ({ label, value, hint, icon: Icon, tone, go }) => (
+    <button onClick={go} className={`text-left rounded-2xl border p-4 transition-all cursor-pointer hover:bg-white/[0.04] ${tone || "border-white/10 bg-white/[0.02]"}`}>
+      <div className="flex items-center gap-2 text-zinc-400 text-[10px] font-extrabold tracking-widest uppercase"><Icon className="w-3.5 h-3.5" /> {label}</div>
+      <p className="text-white text-3xl font-extrabold mt-2 tabular-nums">{value}</p>
+      <p className="text-zinc-500 text-xs mt-0.5">{hint}</p>
+    </button>
+  );
+
+  if (err) return <div className="card p-6"><p className="text-rose-300 text-sm">{err}</p></div>;
+  if (!stats) return <p className="text-zinc-500 text-sm italic py-10 text-center">Loading overview...</p>;
+
+  const t = stats.tickets || {};
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Tile label="Apps waiting" value={stats.pendingApplications ?? 0} hint="Pending application review" icon={Medal} tone="border-rose-500/30 bg-rose-500/[0.06]" go={() => onGo("applications")} />
+        <Tile label="Tickets open now" value={t.openNow ?? "-"} hint={`${t.pending ?? 0} pending · ${t.openedToday ?? 0} opened today`} icon={TicketIcon} go={() => onGo("tickets")} />
+        <Tile label="Flagged staff" value={stats.feedback?.flagged ?? 0} hint={`${stats.feedback?.totalRatings ?? 0} ratings · ${stats.highRankStaff ?? "-"} high ranks`} icon={Star} tone={stats.feedback?.flagged ? "border-amber-500/30 bg-amber-500/[0.06]" : undefined} go={() => onGo("feedback")} />
+        <Tile label="Active infractions" value={stats.infractions?.active ?? 0} hint="Active or pending on staff" icon={FileWarning} go={() => onGo("infractions")} />
+      </div>
+      <div className="card p-5">
+        <h3 className="text-white font-bold text-sm">What this page is for</h3>
+        <ul className="text-zinc-400 text-sm mt-2 space-y-1.5 list-disc pl-5">
+          <li><b className="text-zinc-200">Applications</b> - approve or deny staff applications; approvals assign roles and DM the applicant.</li>
+          <li><b className="text-zinc-200">Infractions</b> - log and review staff infractions, with proof required.</li>
+          <li><b className="text-zinc-200">Tickets</b> - read-only overview of support tickets (claiming and replying happens in Discord).</li>
+          <li><b className="text-zinc-200">Feedback</b> - anonymous ratings of staff from the bot, with low-rated staff flagged.</li>
+          <li><b className="text-zinc-200">Handbook</b> - the High Rank procedures Administration keeps up to date.</li>
+        </ul>
+        <p className="text-zinc-500 text-xs mt-3">Counters refresh when something actually changes - no constant reloading.</p>
+      </div>
+    </div>
+  );
+}
+
 function FeedbackPanel() {
   const [staff, setStaff] = useState(null);
   const [flaggedCount, setFlaggedCount] = useState(0);
@@ -409,7 +462,7 @@ function FeedbackPanel() {
 
 export default function HighRanksPage() {
   const [access, setAccess] = useState(null);
-  const [section, setSection] = useState("applications");
+  const [section, setSection] = useState("overview");
   const [view, setView] = useState("pending");
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -424,7 +477,7 @@ export default function HighRanksPage() {
   // Sidebar/page deep-links (/high-ranks#handbook etc.): Next.js swaps
   // #hash via pushState (no hashchange event), so also poll.
   useEffect(() => {
-    const VALID = ["applications", "infractions", "tickets", "feedback", "handbook"];
+    const VALID = ["overview", "applications", "infractions", "tickets", "feedback", "handbook"];
     let last = null;
     const applyHash = (raw, force) => {
       const h = String(raw ?? (window.location.hash || "").replace("#", ""));
@@ -451,8 +504,8 @@ export default function HighRanksPage() {
       .finally(() => setLoading(false));
   }, [view]);
 
-  useEffect(() => { if (access) load(); }, [access, load]);
-  useAutoRefresh(["highranks"], () => { if (access) load(); }, 30000);
+  useEffect(() => { if (access && section === "applications") load(); }, [access, load, section]);
+  useAutoRefresh(["highranks"], () => { if (access) load(); });
 
   if (access === null) return <p className="text-zinc-500 text-sm italic py-10 text-center">Checking your access...</p>;
 
@@ -500,6 +553,7 @@ export default function HighRanksPage() {
       </div>
 
       <div className="flex gap-1.5 flex-wrap">
+        {sectionBtn("overview", "Overview", Gauge)}
         {sectionBtn("applications", "Applications", Medal)}
         {sectionBtn("infractions", "Infractions", FileWarning)}
         {sectionBtn("tickets", "Tickets", TicketIcon)}
@@ -507,6 +561,7 @@ export default function HighRanksPage() {
         {sectionBtn("handbook", "Handbook", BookOpen)}
       </div>
 
+      {section === "overview" && <OverviewPanel onGo={setSection} />}
       {section === "infractions" && <InfractionsPanel />}
       {section === "tickets" && <TicketsPanel />}
       {section === "feedback" && <FeedbackPanel />}

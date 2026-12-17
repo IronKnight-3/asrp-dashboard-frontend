@@ -761,7 +761,7 @@ function RoleAuditTab() {
     apiFetch("/api/admin/alt-flags").then((r) => r.json()).then((d) => setAltFlags(d.error ? { flags: [], count: 0 } : d)).catch(() => setAltFlags({ flags: [], count: 0 }));
   };
   useEffect(loadRoleAudit, []);
-  useAutoRefresh([], loadRoleAudit, 30000);
+  useAutoRefresh([], loadRoleAudit);
   if (!data) return <div className="card p-5"><p className="text-zinc-500 text-sm italic">Running audit...</p></div>;
   const c = data.counts || {};
   const Row = ({ name, sub }) => (
@@ -821,7 +821,7 @@ function VerifiedTab() {
     apiFetch("/api/admin/verifications").then((r) => r.json()).then((d) => { if (!d.error) setRows(d.verifications || []); else setRows([]); }).catch(() => setRows([]));
   };
   useEffect(loadRows, []);
-  useAutoRefresh([], loadRows, 30000);
+  useAutoRefresh([], loadRows);
   const [busyId, setBusyId] = useState("");
   const [holdEnabled, setHoldEnabled] = useState(null);
   const [scanning, setScanning] = useState(false);
@@ -2434,7 +2434,7 @@ function DiscordTab({ isServerOwner }) {
     setBusy("");
   };
   useEffect(() => { loadStatus(); loadChannels(); loadAudit(); loadLogs(); loadWdChannel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useAutoRefresh([], () => { loadStatus(); loadAudit(); loadLogs(); }, 30000);
+  useAutoRefresh([], () => { loadStatus(); loadAudit(); loadLogs(); });
 
   const actuator = async (key, url, body, successMsg) => {
     setBusy(key);
@@ -2588,7 +2588,7 @@ function ChangelogAdminTab() {
   const [saving, setSaving] = useState(false);
   const load = () => { setLoading(true); apiFetch("/api/admin/changelog").then((r) => r.json()).then((d) => { if (!d.error) setEntries(d.entries || []); }).catch(() => {}).finally(() => setLoading(false)); };
   useEffect(load, []);
-  useAutoRefresh([], load, 60000);
+  useAutoRefresh([], load);
   const create = async (e) => {
     e.preventDefault(); setSaving(true);
     try {

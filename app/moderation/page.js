@@ -61,7 +61,7 @@ export default function ModerationPage() {
     const iv = setInterval(() => { fetchPlayers(true); fetchLogs(); }, 30000);
     return () => clearInterval(iv);
   }, []);
-  useAutoRefresh(["staff-ops"], () => { fetchPlayers(true); fetchLogs(); }, 0);
+  useAutoRefresh(["staff-ops", "status"], () => { fetchPlayers(true); fetchLogs(); }, 0);
 
   const executeAction = async () => {
     if (!actionTarget || !reason) return notify("Username and reason required");

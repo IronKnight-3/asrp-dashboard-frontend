@@ -1775,7 +1775,7 @@ function CadAuditTab() {
     apiFetch("/api/management/cad-audit?limit=150").then((r) => r.json()).then((d) => { if (!d.error && Array.isArray(d.entries)) setEntries(d.entries); }).catch(() => {}).finally(() => setLoading(false));
   };
   useEffect(load, []);
-  useAutoRefresh([], load, 30000);
+  useAutoRefresh([], load);
   const metaText = (m) => {
     if (!m || typeof m !== "object") return "";
     return Object.entries(m).filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" · ");

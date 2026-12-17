@@ -102,7 +102,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
   useEffect(() => { loadTab(tab); }, [tab, loadTab]);
   // Ranks/roster lists refresh on their own (the settings state above
   // stays mount-only so half-typed admin form values survive).
-  useAutoRefresh([], () => loadTab(tab), 30000);
+  useAutoRefresh([], () => loadTab(tab));
 
   async function assignHead(div) {
     const id = String(headInputs[div] || "").trim();
