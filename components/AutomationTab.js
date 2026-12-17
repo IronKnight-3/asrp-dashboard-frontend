@@ -38,12 +38,13 @@ const TRIGGERS = [
   { value: "court.hearingSoon", label: "Court hearing coming up", group: "Court", params: [{ key: "hours", label: "Hearing within (hours)", type: "number", def: 24 }], vars: ["mentionable", "caseNumber", "defendantName", "hearingAt", "judgeName", "lawyerName", "charges"] },
   { value: "court.verdict", label: "Court verdict recorded", group: "Court", params: [], vars: ["mentionable", "caseNumber", "defendantName", "outcome", "sentenceMinutes", "fineAmount", "licensePoints"] },
   { value: "erlc.playersAbove", label: "ER:LC player count reaches", group: "ER:LC & giveaways", params: [{ key: "count", label: "Player count at least", type: "number", def: 30 }], vars: ["players", "maxPlayers", "threshold"] },
+  { value: "erlc.teamJoined", label: "Someone joined an ER:LC team", group: "ER:LC & giveaways", params: [{ key: "team", label: "Team name (empty = any team)", type: "text", def: "" }], vars: ["robloxUsername", "robloxId", "team", "players", "maxPlayers"] },
   { value: "giveaway.endingSoon", label: "Giveaway ending soon", group: "ER:LC & giveaways", params: [{ key: "hours", label: "Ending within (hours)", type: "number", def: 1 }], vars: ["mentionable", "prize", "entries", "endsAt"] },
   { value: "marketplace.pending", label: "Marketplace ad waiting for review", group: "Marketplace & changelog", params: [], vars: ["mentionable", "robloxId", "gamepassId", "prize", "queuedAt"] },
   { value: "changelog.published", label: "Changelog entry published", group: "Marketplace & changelog", params: [], vars: ["mentionable", "title", "tag", "publishedAt"] },
 ];
 const TRIGGER_MAP = Object.fromEntries(TRIGGERS.map((t) => [t.value, t]));
-const NO_ACTOR_TRIGGERS = ["watchdog.alert", "erlc.playersAbove"];
+const NO_ACTOR_TRIGGERS = ["watchdog.alert", "erlc.playersAbove", "erlc.teamJoined"];
 
 const emptyAction = (type = "message.channel") => {
   if (type === "message.dm") return { type, target: "actor", userId: "", content: "" };
