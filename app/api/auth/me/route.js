@@ -36,6 +36,7 @@ export async function GET(request) {
   let canManageDiscordStaff = false;
   let highRankAccess = false;
   let canAccessTrainings = false;
+  let webBlocked = false;
   let webControl = { siteLocked: false, lockedModules: [] };
 
   let sessionToken = request.cookies.get('aksrp_session')?.value || null;
@@ -65,6 +66,9 @@ export async function GET(request) {
         canManageDiscordStaff = !!data.canManageDiscordStaff;
         highRankAccess = !!data.highRankAccess;
         canAccessTrainings = !!data.canAccessTrainings;
+        // Must be forwarded: the shell shows the blocked screen (with the
+        // appeal form) from this flag.
+        webBlocked = !!data.webBlocked;
         webControl = data.webControl || webControl;
         if (!sessionToken && legacyToken) {
           const jwt = await exchangeDiscordToken(legacyToken);
@@ -76,7 +80,7 @@ export async function GET(request) {
     }
   }
 
-  const resp = touchSessionCookies(NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, canManageDiscordStaff, highRankAccess, canAccessTrainings, webControl }), request);
+  const resp = touchSessionCookies(NextResponse.json({ user, role, isMember, isServerOwner, canViewDiscordStaff, canReviewAppeals, canManageDiscordStaff, highRankAccess, canAccessTrainings, webBlocked, webControl }), request);
   if (migrated) {
     resp.cookies.set('aksrp_session', migrated, cookieOptsFor(request));
     resp.cookies.delete('discord_token');
