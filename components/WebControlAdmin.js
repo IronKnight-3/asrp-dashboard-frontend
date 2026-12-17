@@ -6,6 +6,7 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { WEB_MODULES } from "@/lib/webControl";
 import DeveloperRanksSection from "@/components/DeveloperRanks";
+import WebBlacklistSection from "@/components/WebBlacklistSection";
 import Select from "@/components/Select";
 import { ROLE_LABELS } from "@/lib/roles";
 
@@ -248,7 +249,7 @@ function DevelopersSection() {
       const rankName = ranks.find((x) => x.id === rankId)?.name;
       notify(rankId
         ? `Developer added with the "${rankName}" rank - their access is limited to that rank's permissions.`
-        : `Developer added - ${id} now has full website access${d.botRoleSync && d.botRoleSync.ok ? " and the bot Manager role" : ""}.`, "success");
+        : `Developer added - ${id} now has full website access.`, "success");
       setDiscordId(""); setRankId(""); setPassword(""); setGithubUsername("");
       load();
     } catch (e) { notify(e.message, "error"); }
@@ -286,7 +287,7 @@ function DevelopersSection() {
   return (
     <div className={CARD}>
       <h3 className="text-white font-bold text-sm flex items-center gap-2"><UserPlus className="w-4 h-4 text-rose-400" /> Add another developer</h3>
-      <p className="text-zinc-500 text-xs mt-1">Pick a developer rank to limit what they can see and change (create ranks above), or leave it empty for full access like you. Only you - the Discord server owner - can add, re-rank or remove developers, and the owner password is required either way. Full-access developers also receive the bot's Manager role in Discord; ranked ones don't.</p>
+      <p className="text-zinc-500 text-xs mt-1">Pick a developer rank to limit what they can see and change (create ranks above), or leave it empty for full access like you. Only you - the Discord server owner - can add, re-rank or remove developers, and the owner password is required either way. Developers get no Discord role - the bot simply recognizes them and grants every permission except owner-only commands.</p>
       <div className="grid sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 mt-4">
         <input value={discordId} onChange={(e) => setDiscordId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} placeholder="Discord user ID" inputMode="numeric" className={`${inputCls} font-mono`} />
         <input value={githubUsername} onChange={(e) => setGithubUsername(e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 39))} placeholder="GitHub username (optional)" className={inputCls} />
@@ -464,6 +465,7 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
       <DeveloperRanksSection onChanged={() => {}} />
       {isServerOwner && <PresenceSection />}
       {isServerOwner && <WebLogSection />}
+      <WebBlacklistSection />
       {isServerOwner && <DevelopersSection />}
     </div>
   );

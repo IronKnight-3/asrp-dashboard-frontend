@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Shield, Menu, X, Eye, Lock } from "lucide-react";
 import { moduleForPath, moduleLabel } from "@/lib/webControl";
 import { devCanVisitPath } from "@/lib/devPerms";
+import WebBlockedScreen from "./WebBlockedScreen";
 import { apiFetch } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/roles";
 import Sidebar from "./Sidebar";
@@ -76,6 +77,7 @@ export default function AppShell({ children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [previewRole, setPreviewRole] = useState(null);
   const [webControl, setWebControl] = useState(null);
+  const [webBlocked, setWebBlocked] = useState(false);
   const pathname = usePathname();
   // Public pages that work without Discord sign-in (status + ban check).
   const isPublicPage = pathname === "/status" || pathname === "/ban-check" || pathname === "/changelog" || pathname === "/appeal-check" || pathname === "/offline";
@@ -115,6 +117,7 @@ export default function AppShell({ children }) {
       // object so Sidebar/page gating can use user.role everywhere.
       .then((data) => {
         setWebControl(data.webControl || { siteLocked: false, lockedModules: [] });
+        setWebBlocked(!!data.webBlocked);
         if (!data.user) { setUser(null); setLoading(false); return; }
         const actualRole = data.role || null;
         let merged = { ...data.user, role: actualRole, devPermissions: data.devPermissions || null, devRankId: data.devRankId || null, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, isTrainer: !!data.isTrainer, webControl: data.webControl || null };
@@ -173,6 +176,8 @@ export default function AppShell({ children }) {
       </div>
     );
   }
+
+  if (webBlocked) return <WebBlockedScreen />;
 
   if (devBlocked) {
     return (
