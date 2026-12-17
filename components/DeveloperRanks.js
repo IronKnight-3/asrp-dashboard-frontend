@@ -9,7 +9,7 @@ import { promptAction } from "@/lib/dialog";
 // create a rank ("Moderator viewer", "Bot maintainer", ...), tick exactly
 // what it may open or change, then assign it to developers below.
 const CARD = "border border-white/10 bg-white/[0.02] rounded-xl p-4";
-const GROUP_ORDER = ["Sections", "Actions", "Special"];
+const GROUP_ORDER = ["Sections", "Actions", "Bot", "Special"];
 
 export default function DeveloperRanksSection({ onChanged }) {
   const [data, setData] = useState(null);
@@ -77,7 +77,7 @@ export default function DeveloperRanksSection({ onChanged }) {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h3 className="text-white font-bold text-sm flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-rose-400" /> Developer ranks</h3>
-          <p className="text-zinc-500 text-xs mt-1">Create named ranks with exactly the permissions you want - view only specific areas, change core settings, or everything. Assign them to developers below.</p>
+          <p className="text-zinc-500 text-xs mt-1">Create named ranks with exactly the permissions you want - which dashboard sections they can open, which actions they can take, and which parts of the Discord bot they can use (the Bot group). Assign them to developers below.</p>
         </div>
         <button onClick={startNew} className="text-xs font-bold px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 cursor-pointer inline-flex items-center gap-1.5"><Plus className="w-3.5 h-3.5" /> New rank</button>
       </div>
