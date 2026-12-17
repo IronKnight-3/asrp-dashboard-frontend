@@ -211,7 +211,7 @@ function WebLogSection() {
 // them): grants full website access like the owner (Web Control locks,
 // Bot Control, every page). Add/remove require the owner password; the
 // API verifies it server-side.
-function DevelopersSection() {
+function DevelopersSection({ ranksVersion = 0 }) {
   const [list, setList] = useState([]);
   const [ranks, setRanks] = useState([]);
   const [discordId, setDiscordId] = useState("");
@@ -230,8 +230,7 @@ function DevelopersSection() {
       if (Array.isArray(d2.ranks)) setRanks(d2.ranks);
     } catch {}
   }, []);
-  useEffect(() => { load(); }, [load]);
-  useAutoRefresh([], load);
+  useEffect(() => { load(); }, [load, ranksVersion]);
 
   const add = async () => {
     const id = discordId.trim();
@@ -321,6 +320,9 @@ function DevelopersSection() {
 export default function WebControlAdminTab({ isServerOwner = false }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Bumped whenever ranks change, so the developer dropdown below reloads
+  // its rank list without a page refresh.
+  const [ranksVersion, setRanksVersion] = useState(0);
 
   const load = useCallback(() => {
     apiFetch("/api/admin/webcontrol")
@@ -440,11 +442,11 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
         {state.siteLocked && <p className="text-zinc-500 text-xs mt-3">Module locks are paused while the whole website is locked - unlock the site to change them.</p>}
       </div>
 
-      <DeveloperRanksSection onChanged={() => {}} />
+      <DeveloperRanksSection onChanged={() => setRanksVersion((v) => v + 1)} />
       {isServerOwner && <PresenceSection />}
       {isServerOwner && <WebLogSection />}
       <WebBlacklistSection />
-      {isServerOwner && <DevelopersSection />}
+      {isServerOwner && <DevelopersSection ranksVersion={ranksVersion} />}
     </div>
   );
 }
