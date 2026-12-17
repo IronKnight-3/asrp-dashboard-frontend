@@ -36,7 +36,13 @@ export default function RobloxUserInput({ value, onChange, placeholder = "Enter 
     const my = ++qRef.current;
     const t = setTimeout(async () => {
       try {
-        const r = await apiFetch(`/api/erlc/player-search?q=${encodeURIComponent(q)}`);
+        // Never let a slow backend leave the box spinning forever.
+        const ctrl = new AbortController();
+        const kill = setTimeout(() => ctrl.abort(), 15000);
+        let r;
+        try {
+          r = await apiFetch(`/api/erlc/player-search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+        } finally { clearTimeout(kill); }
         const d = await r.json().catch(() => ({}));
         if (my === qRef.current) {
           setResults(Array.isArray(d.results) ? d.results : []);
@@ -45,7 +51,8 @@ export default function RobloxUserInput({ value, onChange, placeholder = "Enter 
           setSearchOk(d.robloxSearchOk !== false);
         }
       } catch {
-        if (my === qRef.current) setResults([]);
+        // Error or timeout: stop the spinner and say the search is unavailable.
+        if (my === qRef.current) { setResults([]); setSearchOk(false); }
       } finally {
         if (my === qRef.current) setLoading(false);
       }
