@@ -33,17 +33,6 @@ function Toggle({ on, onClick, disabled, label }) {
   );
 }
 
-const ACTION_STYLE = {
-  site_locked: "bg-red-500/15 text-red-300 border-red-500/30",
-  site_unlocked: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  modules_changed: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-};
-const ACTION_LABEL = {
-  site_locked: "Site Locked",
-  site_unlocked: "Site Unlocked",
-  modules_changed: "Modules Changed",
-};
-
 // Who is on the website right now: the API records a heartbeat per user
 // from the proxy, so this shows everyone online (last 3 minutes) with
 // their role, plus recently seen users.
@@ -118,6 +107,7 @@ function PresenceSection() {
 // actions, optionally mirrored to a Discord webhook as Components V2.
 function WebLogSection() {
   const [data, setData] = useState(null);
+  const [source, setSource] = useState("all");
   const [url, setUrl] = useState("");
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -165,7 +155,7 @@ function WebLogSection() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-white font-bold text-sm flex items-center gap-2"><History className="w-4 h-4 text-rose-400" /> Website logs</h3>
-          <p className="text-zinc-500 text-xs mt-1">Who did what on the website recently. Optionally mirror every entry to a Discord webhook (posted as Components V2).</p>
+          <p className="text-zinc-500 text-xs mt-1">Every action in one place: dashboard changes, CAD activity, bot server logs and ER:LC moderation records. Optionally mirror every entry to a Discord webhook (posted as Components V2).</p>
         </div>
         <button onClick={load} title="Refresh" className="text-zinc-400 hover:text-white transition p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"><RefreshCw className="w-4 h-4" /></button>
       </div>
@@ -190,6 +180,12 @@ function WebLogSection() {
         <p className="text-emerald-300/80 text-xs mt-2">Active{data?.webhook?.lastSentAt ? ` - last delivered ${new Date(data.webhook.lastSentAt).toLocaleString()}` : " - nothing delivered yet, press Test"}.</p>
       ) : null}
 
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {[["all", "All"], ["dashboard", "Dashboard"], ["cad", "CAD"], ["bot", "Bot"], ["erlc", "ER:LC"]].map(([k, l]) => (
+          <button key={k} onClick={() => setSource(k)} className={`text-[11px] font-bold px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${source === k ? "bg-rose-500/20 text-rose-200 border-rose-500/40" : "bg-white/5 text-zinc-400 border-white/10 hover:bg-white/10"}`}>{l}</button>
+        ))}
+      </div>
+
       {err ? (
         <p className="text-rose-300 text-sm mt-3">{err}</p>
       ) : !data ? (
@@ -198,10 +194,10 @@ function WebLogSection() {
         <p className="text-zinc-500 text-sm mt-3 italic">No website activity recorded yet.</p>
       ) : (
         <div className="mt-3 space-y-1.5">
-          {data.entries.map((e) => (
+          {data.entries.filter((e) => source === "all" || e.source === source).map((e) => (
             <div key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
               <span className="text-sm text-zinc-100"><span className="font-bold">{e.actorName ? `@${e.actorName}` : "Someone"}</span> {e.text}</span>
-              {e.targetType && <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-white/5 text-zinc-400 border-white/10">{e.targetType}</span>}
+              <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-white/5 text-zinc-400 border-white/10">{e.source || e.targetType}</span>
               <span className="ml-auto text-zinc-500 text-xs shrink-0">{e.timestamp ? new Date(e.timestamp).toLocaleString() : ""}</span>
             </div>
           ))}
@@ -444,24 +440,6 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
         {state.siteLocked && <p className="text-zinc-500 text-xs mt-3">Module locks are paused while the whole website is locked - unlock the site to change them.</p>}
       </div>
 
-      {/* Audit history */}
-      <div className={CARD}>
-        <h3 className="text-white font-bold text-sm flex items-center gap-2"><History className="w-4 h-4 text-rose-400" /> Audit log</h3>
-        <p className="text-zinc-500 text-xs mt-1">Every Web Control change, newest first. These are also recorded in the global audit trail as webcontrol.update.</p>
-        {history.length === 0 ? (
-          <p className="text-zinc-500 text-sm text-center py-8">No changes yet.</p>
-        ) : (
-          <div className="mt-4 space-y-1.5">
-            {history.map((h, i) => (
-              <div key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
-                <span className={`text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border shrink-0 ${ACTION_STYLE[h.action] || "bg-white/5 text-zinc-300 border-white/10"}`}>{ACTION_LABEL[h.action] || h.action}</span>
-                <p className="text-zinc-200 text-sm flex-1 min-w-[200px]">{h.detail}</p>
-                <p className="text-zinc-500 text-xs shrink-0">{h.byName || h.by} · {new Date(h.at).toLocaleString()}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
       <DeveloperRanksSection onChanged={() => {}} />
       {isServerOwner && <PresenceSection />}
       {isServerOwner && <WebLogSection />}
