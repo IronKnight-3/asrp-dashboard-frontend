@@ -140,7 +140,18 @@ function WebLogSection() {
       const r = await apiFetch("/api/webcontrol/weblog/webhook", { method: "PUT", body: { webhookUrl: url, enabled } });
       const d = await r.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
-      notify(enabled ? "Webhook saved - new activity will be posted there." : "Webhook saved but disabled.", "success");
+      notify(enabled ? "Webhook saved - use Test to confirm it delivers." : "Webhook saved but disabled.", "success");
+      load();
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusy(false); }
+  };
+  const test = async () => {
+    setBusy(true);
+    try {
+      const r = await apiFetch("/api/webcontrol/weblog/webhook/test", { method: "POST", body: {} });
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      notify("Test sent - check the webhook's channel in Discord.", "success");
       load();
     } catch (e) { notify(e.message, "error"); }
     finally { setBusy(false); }
@@ -168,8 +179,13 @@ function WebLogSection() {
           <input type="checkbox" checked={enabled} onChange={(ev) => setEnabled(ev.target.checked)} className="accent-rose-500" /> Send to webhook
         </label>
         <button onClick={save} disabled={busy} className="text-xs font-bold px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer">{busy ? "Saving…" : "Save"}</button>
+        <button onClick={test} disabled={busy || !url} title="Send a test entry through the saved webhook" className="text-xs font-bold px-3 py-2 rounded-lg bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 disabled:opacity-50 cursor-pointer">Test</button>
       </div>
-      {enabled && url && <p className="text-emerald-300/80 text-xs mt-2">Active - new activity is posted to that webhook.</p>}
+      {data?.webhook?.lastError ? (
+        <p className="text-rose-300 text-xs mt-2">Last delivery failed: {data.webhook.lastError}</p>
+      ) : enabled && url ? (
+        <p className="text-emerald-300/80 text-xs mt-2">Active{data?.webhook?.lastSentAt ? ` - last delivered ${new Date(data.webhook.lastSentAt).toLocaleString()}` : " - nothing delivered yet, press Test"}.</p>
+      ) : null}
 
       {err ? (
         <p className="text-rose-300 text-sm mt-3">{err}</p>
