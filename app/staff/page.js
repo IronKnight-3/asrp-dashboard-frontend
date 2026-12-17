@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api";
 import HandbookSection from "@/components/HandbookSection";
 import ZoomMap from "@/components/ZoomMap";
 import AppealInfractionSelect from "@/components/AppealInfractionSelect";
+import RobloxUserInput from "@/components/RobloxUserInput";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { useRealtime } from "@/lib/realtime";
 import { isHighRank } from "@/lib/roles";
@@ -848,7 +849,7 @@ export default function StaffPage() {
             <form onSubmit={submitPunish} className="space-y-5">
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Roblox Username</label>
-                <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder="Enter username" required className={INPUT} />
+                <RobloxUserInput value={form.user} onChange={(v) => setForm({ ...form, user: v })} placeholder="Enter username" required className={INPUT} />
               </div>
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Action Type</label>
@@ -874,7 +875,7 @@ export default function StaffPage() {
             <form onSubmit={submitBolo} className="space-y-5">
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Target Username</label>
-                <input value={boloForm.user} onChange={(e) => setBoloForm({ ...boloForm, user: e.target.value })} placeholder="Enter username" required className={INPUT} />
+                <RobloxUserInput value={boloForm.user} onChange={(v) => setBoloForm({ ...boloForm, user: v })} placeholder="Enter username" required className={INPUT} />
               </div>
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Reason</label>
