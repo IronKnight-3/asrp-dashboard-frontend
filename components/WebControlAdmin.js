@@ -211,13 +211,12 @@ function WebLogSection() {
 // them): grants full website access like the owner (Web Control locks,
 // Bot Control, every page). Add/remove require the owner password; the
 // API verifies it server-side.
-function DevelopersSection({ ranksVersion = 0 }) {
+function DevelopersSection({ ranksVersion = 0, password = '', setPassword = () => {} }) {
   const [list, setList] = useState([]);
   const [ranks, setRanks] = useState([]);
   const [discordId, setDiscordId] = useState("");
   const [rankId, setRankId] = useState("");
   const [githubUsername, setGithubUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const inputCls = "rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/60";
 
@@ -290,7 +289,7 @@ function DevelopersSection({ ranksVersion = 0 }) {
           <option value="">Full access (no rank)</option>
           {ranks.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </Select>
-        <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" placeholder="Owner password" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+        <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" placeholder="Owner password (top bar)" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
         <button onClick={add} disabled={busy} className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold rounded-lg px-4 py-2 cursor-pointer disabled:opacity-50"><UserPlus className="w-4 h-4" /> Add developer</button>
       </div>
       <div className="mt-4 space-y-1.5">
@@ -320,6 +319,10 @@ function DevelopersSection({ ranksVersion = 0 }) {
 export default function WebControlAdminTab({ isServerOwner = false }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
+  // One owner password for every owner-gated action on this page (ranks,
+  // developers, blacklist decisions). Kept here so the fields in the cards
+  // below can't disagree about which password is entered.
+  const [ownerPassword, setOwnerPassword] = useState("");
   // Bumped whenever ranks change, so the developer dropdown below reloads
   // its rank list without a page refresh.
   const [ranksVersion, setRanksVersion] = useState(0);
@@ -442,11 +445,20 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
         {state.siteLocked && <p className="text-zinc-500 text-xs mt-3">Module locks are paused while the whole website is locked - unlock the site to change them.</p>}
       </div>
 
-      <DeveloperRanksSection onChanged={() => setRanksVersion((v) => v + 1)} />
+      {/* One owner password for every owner-gated action below */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/25 bg-rose-500/[0.04] px-4 py-3">
+        <div className="flex-1 min-w-[220px]">
+          <p className="text-white text-sm font-bold flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-rose-400" /> Owner password</p>
+          <p className="text-zinc-500 text-xs mt-0.5">Required for rank and developer changes - enter it once and the cards below use it.</p>
+        </div>
+        <input type="password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} autoComplete="current-password" placeholder="Owner password" className="w-64 rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/60" />
+      </div>
+
+      <DeveloperRanksSection onChanged={() => setRanksVersion((v) => v + 1)} password={ownerPassword} setPassword={setOwnerPassword} />
       {isServerOwner && <PresenceSection />}
       {isServerOwner && <WebLogSection />}
       <WebBlacklistSection />
-      {isServerOwner && <DevelopersSection ranksVersion={ranksVersion} />}
+      {isServerOwner && <DevelopersSection ranksVersion={ranksVersion} password={ownerPassword} setPassword={setOwnerPassword} />}
     </div>
   );
 }

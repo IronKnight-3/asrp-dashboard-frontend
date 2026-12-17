@@ -11,10 +11,9 @@ import { promptAction } from "@/lib/dialog";
 const CARD = "border border-white/10 bg-white/[0.02] rounded-xl p-4";
 const GROUP_ORDER = ["Sections", "Actions", "Bot", "Special"];
 
-export default function DeveloperRanksSection({ onChanged }) {
+export default function DeveloperRanksSection({ onChanged, password = '', setPassword = () => {} }) {
   const [data, setData] = useState(null);
   const [editing, setEditing] = useState(null); // { id?, name, color, permissions:Set }
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
 
@@ -57,7 +56,8 @@ export default function DeveloperRanksSection({ onChanged }) {
   };
 
   const remove = async (r) => {
-    if (!password) return notify("Enter the owner password first.", "error");
+    if (!password) return notify("Enter the owner password in the bar at the top of Web Control first.", "error");
+    if (!password) return notify("Enter the owner password in the bar at the top of Web Control first.", "error");
     if (!(await confirmAction({ title: `Delete the "${r.name}" rank?`, message: "Developers using it must be moved to another rank first. This cannot be undone.", confirmText: "Delete rank", danger: true }))) return;
     setBusy(true);
     try {
@@ -134,7 +134,6 @@ export default function DeveloperRanksSection({ onChanged }) {
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <input type="password" value={password} onChange={(ev) => setPassword(ev.target.value)} placeholder="Owner password" className="w-56 rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/60" />
             <button onClick={save} disabled={busy} className="text-xs font-bold px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"><Save className="w-3.5 h-3.5" /> {editing.id ? "Save changes" : "Create rank"}</button>
             <button onClick={() => { setEditing(null); setPassword(""); }} className="text-xs font-bold px-3 py-2 rounded-lg bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 cursor-pointer">Cancel</button>
           </div>
