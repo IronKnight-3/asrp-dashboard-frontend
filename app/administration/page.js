@@ -28,6 +28,7 @@ const AutomationTab = dynamic(() => import("@/components/AutomationTab"), { ssr:
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
 
 import Select from "@/components/Select";
+import { devHas } from "@/lib/devPerms";
 // Ownership-only Administration panel, tabbed:
 //  Overview       - ER:LC session controls, system/bot health, guild + tiers,
 //                   ops counters, audit feed, danger zone.
@@ -346,7 +347,7 @@ function TrainingRequirementsTab() {
   );
 }
 
-function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
+function TabBar({ tab, setTab, isServerOwner, isDeveloper, devPerms }) {
   const tabs = [
     { id: "overview", label: "Overview", icon: Gauge },
     { id: "activity", label: "Staff Activity", icon: Activity },
@@ -366,7 +367,8 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper }) {
     { id: "trainingsettings", label: "Training Requirements", icon: GraduationCap },
     { id: "appealsettings", label: "Appeal Settings", icon: Ban },
     { id: "export", label: "Data Export", icon: Database },
-    ...((isServerOwner || isDeveloper) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }, { id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
+    ...(isServerOwner || (isDeveloper && devHas(devPerms, "action:webcontrol")) ? [{ id: "webcontrol", label: "Web Control", icon: Globe }] : []),
+    ...(isServerOwner || (isDeveloper && devHas(devPerms, "action:botcontrol")) ? [{ id: "botcontrol", label: "Bot Control", icon: Bot }] : []),
   ];
   return (
     <div className="flex gap-1.5 flex-wrap">
@@ -395,6 +397,7 @@ export default function AdministrationPage() {
   const [role, setRole] = useState(null);
   const [isServerOwner, setIsServerOwner] = useState(false);
   const [isDeveloper, setIsDeveloper] = useState(false);
+  const [devPerms, setDevPerms] = useState(null);
   const [roleChecked, setRoleChecked] = useState(false);
   const [tab, setTab] = useState("overview");
   const [auditSub, setAuditSub] = useState("dashboard"); // Audit hub: dashboard | roles (old #roleaudit/#auditlog links land here)
@@ -443,6 +446,7 @@ export default function AdministrationPage() {
         setRole(d.role || null);
         setIsServerOwner(!!d.isServerOwner);
         setIsDeveloper(!!d.isDeveloper);
+        setDevPerms(d.devPermissions || null);
       })
       .catch(() => {})
       .finally(() => setRoleChecked(true));
@@ -466,7 +470,7 @@ export default function AdministrationPage() {
         </h1>
         <p className="text-zinc-400 mt-1">Server, staff, marketplace, quota, Discord and bot management - Ownership tier{isServerOwner ? ", Bot Control for the server owner" : ""}.</p>
       </div>
-      <TabBar tab={tab} setTab={(t) => { setTab(t); if (t === "community") setCommunitySub("marketplace"); if (t === "audit") setAuditSub("dashboard"); if (t === "automations") setAutoSub("automations"); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} isDeveloper={isDeveloper} />
+      <TabBar tab={tab} setTab={(t) => { setTab(t); if (t === "community") setCommunitySub("marketplace"); if (t === "audit") setAuditSub("dashboard"); if (t === "automations") setAutoSub("automations"); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} isDeveloper={isDeveloper} devPerms={devPerms} />
       {tab === "overview" && (<><WatchdogStats /><OverviewTab /></>)}
       {tab === "activity" && <StaffActivityTab />}
       {tab === "community" && <CommunityHub sub={communitySub} setSub={setCommunitySub} />}

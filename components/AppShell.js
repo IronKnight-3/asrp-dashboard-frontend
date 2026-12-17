@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Shield, Menu, X, Eye, Lock } from "lucide-react";
 import { moduleForPath, moduleLabel } from "@/lib/webControl";
+import { devCanVisitPath } from "@/lib/devPerms";
 import { apiFetch } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/roles";
 import Sidebar from "./Sidebar";
@@ -116,7 +117,7 @@ export default function AppShell({ children }) {
         setWebControl(data.webControl || { siteLocked: false, lockedModules: [] });
         if (!data.user) { setUser(null); setLoading(false); return; }
         const actualRole = data.role || null;
-        let merged = { ...data.user, role: actualRole, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, isTrainer: !!data.isTrainer, webControl: data.webControl || null };
+        let merged = { ...data.user, role: actualRole, devPermissions: data.devPermissions || null, devRankId: data.devRankId || null, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, isTrainer: !!data.isTrainer, webControl: data.webControl || null };
         // Role preview (Administration → Role Preview): Administration /
         // Ownership can visually preview the site as another tier. Visual
         // only - the API still enforces the real role server-side.
@@ -141,6 +142,7 @@ export default function AppShell({ children }) {
   const lockedModules = user?.isServerOwner ? [] : (webControl?.lockedModules || []);
   const currentModule = moduleForPath(pathname);
   const moduleLocked = !!(currentModule && lockedModules.includes(currentModule));
+  const devBlocked = !!(user?.isDeveloper && !user?.isServerOwner && !devCanVisitPath(user?.devPermissions, pathname));
 
   // Presence: heartbeat whenever the user moves to another page, so Web
   // Control shows the section they are actually on (not just "online").
@@ -168,6 +170,19 @@ export default function AppShell({ children }) {
           <p className="text-zinc-400 mt-2 text-sm">The server owner has locked the website. Only they can access it right now - please check back later.</p>
           {user && <a href="/api/auth/logout" className="inline-block mt-6 text-sm font-bold text-zinc-400 hover:text-rose-300 transition-colors">Sign out</a>}
           <EmergencyUnlock />
+        </div>
+      </div>
+    );
+  }
+
+  if (devBlocked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#09090b] relative overflow-hidden">
+        <div className="bg-[#18181b]/80 backdrop-blur-2xl p-10 rounded-3xl border border-zinc-800 shadow-2xl text-center max-w-md w-full relative z-10">
+          <div className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-rose-600/15 border border-rose-500/30 flex items-center justify-center"><Lock className="w-8 h-8 text-rose-400" /></div>
+          <h1 className="text-2xl font-extrabold text-white">No access to this section</h1>
+          <p className="text-zinc-400 mt-2 text-sm">Your developer rank does not include this area. Ask the server owner to grant it in Web Control → Developer ranks.</p>
+          <a href="/" className="inline-block mt-6 text-sm font-bold text-zinc-400 hover:text-rose-300 transition-colors">Back to the dashboard</a>
         </div>
       </div>
     );

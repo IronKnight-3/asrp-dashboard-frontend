@@ -5,6 +5,8 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import { WEB_MODULES } from "@/lib/webControl";
+import DeveloperRanksSection from "@/components/DeveloperRanks";
+import Select from "@/components/Select";
 import { ROLE_LABELS } from "@/lib/roles";
 
 // Administration → Web Control (server owner only). Lock the entire
@@ -214,16 +216,21 @@ function WebLogSection() {
 // API verifies it server-side.
 function DevelopersSection() {
   const [list, setList] = useState([]);
+  const [ranks, setRanks] = useState([]);
   const [discordId, setDiscordId] = useState("");
+  const [rankId, setRankId] = useState("");
+  const [githubUsername, setGithubUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const inputCls = "rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/60";
 
   const load = useCallback(async () => {
     try {
-      const r = await apiFetch("/api/webcontrol/developers");
-      const d = await r.json().catch(() => ({}));
-      if (Array.isArray(d.developers)) setList(d.developers);
+      const [r1, r2] = await Promise.all([apiFetch("/api/webcontrol/developers"), apiFetch("/api/webcontrol/developer-ranks")]);
+      const d1 = await r1.json().catch(() => ({}));
+      const d2 = await r2.json().catch(() => ({}));
+      if (Array.isArray(d1.developers)) setList(d1.developers);
+      if (Array.isArray(d2.ranks)) setRanks(d2.ranks);
     } catch {}
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -235,12 +242,27 @@ function DevelopersSection() {
     if (!password) return notify("Enter the owner password to authorize.", "error");
     setBusy(true);
     try {
-      const r = await apiFetch("/api/webcontrol/developers", { method: "POST", body: JSON.stringify({ discordId: id, password }) });
+      const r = await apiFetch("/api/webcontrol/developers", { method: "POST", body: JSON.stringify({ discordId: id, password, rankId: rankId || null, githubUsername: githubUsername.trim() || undefined }) });
       const d = await r.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
-      notify(d.botRoleSync && d.botRoleSync.ok === false ? `Developer added with full website access, but the bot Manager role could not be assigned (${d.botRoleSync.error || "Discord error"}).` : `Developer added - ${id} now has full website access${d.botRoleSync && d.botRoleSync.ok ? " and the bot Manager role" : ""}.`, d.botRoleSync && d.botRoleSync.ok === false ? "error" : "success");
-      setDiscordId("");
-      setPassword("");
+      const rankName = ranks.find((x) => x.id === rankId)?.name;
+      notify(rankId
+        ? `Developer added with the "${rankName}" rank - their access is limited to that rank's permissions.`
+        : `Developer added - ${id} now has full website access${d.botRoleSync && d.botRoleSync.ok ? " and the bot Manager role" : ""}.`, "success");
+      setDiscordId(""); setRankId(""); setPassword(""); setGithubUsername("");
+      load();
+    } catch (e) { notify(e.message, "error"); }
+    finally { setBusy(false); }
+  };
+
+  const setRank = async (dev, newRankId) => {
+    if (!password) return notify("Enter the owner password first - it's required to change a developer's rank.", "error");
+    setBusy(true);
+    try {
+      const r = await apiFetch(`/api/webcontrol/developers/${dev.discordId}`, { method: "PATCH", body: JSON.stringify({ password, rankId: newRankId || null }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      notify(newRankId ? "Rank updated." : "Developer is now full access (no rank).", "success");
       load();
     } catch (e) { notify(e.message, "error"); }
     finally { setBusy(false); }
@@ -248,7 +270,7 @@ function DevelopersSection() {
 
   const remove = async (id) => {
     if (!password) return notify("Enter the owner password first - it's required to remove a developer.", "error");
-    if (!(await confirmAction({ title: "Remove this developer?", message: `They will immediately lose full website access. Their Discord ID: ${id}`, confirmText: "Remove", danger: true }))) return;
+    if (!(await confirmAction({ title: "Remove this developer?", message: `They will immediately lose website access. Their Discord ID: ${id}`, confirmText: "Remove", danger: true }))) return;
     setBusy(true);
     try {
       const r = await apiFetch(`/api/webcontrol/developers/${id}`, { method: "DELETE", body: JSON.stringify({ password }) });
@@ -264,9 +286,14 @@ function DevelopersSection() {
   return (
     <div className={CARD}>
       <h3 className="text-white font-bold text-sm flex items-center gap-2"><UserPlus className="w-4 h-4 text-rose-400" /> Add another developer</h3>
-      <p className="text-zinc-500 text-xs mt-1">A developer gets the same website access as you: locking/unlocking the site and modules here, Bot Control, and every staff page. Only you - the Discord server owner - can add or remove developers, and the owner password is required either way. They also receive the bot’s Manager role in Discord, so manager-gated bot commands (like /botconfig) work for them too - no bot changes needed. Removing a developer removes that role again.</p>
-      <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-2 mt-4">
+      <p className="text-zinc-500 text-xs mt-1">Pick a developer rank to limit what they can see and change (create ranks above), or leave it empty for full access like you. Only you - the Discord server owner - can add, re-rank or remove developers, and the owner password is required either way. Full-access developers also receive the bot's Manager role in Discord; ranked ones don't.</p>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 mt-4">
         <input value={discordId} onChange={(e) => setDiscordId(e.target.value.replace(/[^\d]/g, "").slice(0, 20))} placeholder="Discord user ID" inputMode="numeric" className={`${inputCls} font-mono`} />
+        <input value={githubUsername} onChange={(e) => setGithubUsername(e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 39))} placeholder="GitHub username (optional)" className={inputCls} />
+        <Select value={rankId} onChange={(v) => setRankId(v)} className={inputCls}>
+          <option value="">Full access (no rank)</option>
+          {ranks.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </Select>
         <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" placeholder="Owner password" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
         <button onClick={add} disabled={busy} className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold rounded-lg px-4 py-2 cursor-pointer disabled:opacity-50"><UserPlus className="w-4 h-4" /> Add developer</button>
       </div>
@@ -274,12 +301,19 @@ function DevelopersSection() {
         {list.length === 0 ? (
           <p className="text-zinc-500 text-sm italic">No developers granted yet - only you have full access.</p>
         ) : list.map((d) => (
-          <div key={d.discordId} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
+          <div key={d.discordId} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-white/[0.07] bg-white/[0.015] px-3.5 py-2.5">
             <span className="text-sm text-zinc-100 font-bold">{d.username || "Unknown user"}{d.globalName && d.globalName !== d.username ? <span className="text-zinc-500 font-semibold"> ({d.globalName})</span> : null}</span>
             <span className="font-mono text-xs text-zinc-500">{d.discordId}</span>
-            <span className="text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/30">Developer</span>
+            <span className={`text-[10px] font-extrabold tracking-widest uppercase px-2 py-0.5 rounded-full border ${d.rankId ? "bg-white/5 text-zinc-300 border-white/10" : "bg-rose-500/15 text-rose-300 border-rose-500/30"}`}>{d.rankName || "Full access"}</span>
+            {d.rankId && <span className="text-zinc-500 text-xs">{d.permissions?.includes("*") ? "everything" : `${d.permissions?.length || 0} permission(s)`}</span>}
             {d.createdAt && <span className="text-zinc-500 text-xs">added {new Date(d.createdAt).toLocaleString()}</span>}
-            <button onClick={() => remove(d.discordId)} disabled={busy} className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600/30 border border-rose-500/30 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-50"><Trash2 className="w-3.5 h-3.5" /> Remove</button>
+            <span className="ml-auto flex items-center gap-1.5">
+              <Select value={d.rankId || ""} onChange={(v) => setRank(d, v)} className="!w-auto text-xs py-1.5">
+                <option value="">Full access</option>
+                {ranks.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </Select>
+              <button onClick={() => remove(d.discordId)} disabled={busy} className="inline-flex items-center gap-1 text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600/30 border border-rose-500/30 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-50"><Trash2 className="w-3.5 h-3.5" /> Remove</button>
+            </span>
           </div>
         ))}
       </div>
@@ -427,6 +461,7 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
           </div>
         )}
       </div>
+      <DeveloperRanksSection onChanged={() => {}} />
       {isServerOwner && <PresenceSection />}
       {isServerOwner && <WebLogSection />}
       {isServerOwner && <DevelopersSection />}

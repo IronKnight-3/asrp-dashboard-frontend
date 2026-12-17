@@ -7,6 +7,7 @@ import { ROLE_LABELS } from "@/lib/roles";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 import { moduleForPath } from "@/lib/webControl";
+import { devCanVisitPath, devHas } from "@/lib/devPerms";
 
 export default function Sidebar({ user, collapsed = false, onToggleCollapse = null }) {
   const pathname = usePathname();
@@ -227,8 +228,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Training Requirements", href: "/administration#trainingsettings", icon: GraduationCap },
         { name: "Infraction Appeals", href: "/administration#appealsettings", icon: Gavel },
         { name: "Data Export", href: "/administration#export", icon: Download },
-        { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
-        { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner || !!u?.isDeveloper },
+        { name: "Bot Control", href: "/administration#botcontrol", icon: Bot, flag: (u) => !!u?.isServerOwner || (!!u?.isDeveloper && devHas(u?.devPermissions, "action:botcontrol")) },
+        { name: "Web Control", href: "/administration#webcontrol", icon: Globe, flag: (u) => !!u?.isServerOwner || (!!u?.isDeveloper && devHas(u?.devPermissions, "action:webcontrol")) },
       ]},
     ]},
   ];
@@ -246,7 +247,9 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   // flagged item (Department Administration) additionally requires its
   // flag, so nothing leaks to plain members.
   const MEMBER_ALLOWED = new Set(["Play", "CAD", "Department Administration", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways", "Changelog"]);
+  const devPathOk = (href) => !user?.isDeveloper || user?.isServerOwner || devCanVisitPath(user?.devPermissions, (href || "/").split("#")[0] || "/");
   const itemVisible = (t) => {
+    if (!devPathOk(t.href)) return false;
     if (role === "member" || role === "trainee") {
       // Members see only the allowlist. Trainees (real: member role +
       // canAccessTrainings from the Discord Trainee role; preview:
