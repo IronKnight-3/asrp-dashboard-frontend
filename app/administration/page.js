@@ -2257,7 +2257,6 @@ function EmbedEditorTab() {
     if (!(await confirmAction({ title: "Send embed?", message: `This posts the ${format === "v2" ? "Components V2 container" : "embed"} via the bot to #${chName} right now.`, confirmText: "Send embed" }))) return;
     setBusy(true);
     try {
-      console.log("[send] v2comps buttons with responses:", JSON.stringify(v2comps?.flatMap((c) => (c.children || []).flatMap((ch) => (ch.buttons || []).map((b) => ({ customId: b.customId, hasResp: !!b.response?.components?.length }))))) ;
       const res = await apiFetch("/api/admin/discord/embed", { method: "POST", body: JSON.stringify(format === "v2" ? { channelId, content: msgContent, format, components: v2comps } : { channelId, content: msgContent, format, embeds: embeds.map(({ content, ...rest }) => rest), components: classicRows }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
