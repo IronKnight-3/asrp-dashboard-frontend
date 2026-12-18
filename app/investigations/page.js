@@ -286,10 +286,7 @@ export default function InvestigationsPage() {
               <div key={ix} className="text-xs text-zinc-300 border-l-2 border-rose-500/40 pl-2 py-0.5 mb-1">{n.text}<span className="text-zinc-600 block">{fmtDate(n.createdAt)}</span></div>
             ))}
             {isStaff && isOpen && (
-              <div className="flex gap-1 mt-1">
-<input key={inv._id + "." + note[inv._id]} value={note[inv._id] || ""} onChange={(e) => setNote((n) => ({ ...n, [inv._id]: e.target.value }))} placeholder="Add a note..." className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
-                <button onClick={() => addNote(inv._id)} className={BTN_GHOST}>Add</button>
-              </div>
+              <NoteInput invId={inv._id} onAdd={addNote} />
             )}
           </div>
           <div>
@@ -301,17 +298,7 @@ export default function InvestigationsPage() {
               </div>
             ))}
             {isStaff && isOpen && (
-              <div className="space-y-1 mt-1">
-                <input value={evName} onChange={(e) => setEvName(e.target.value)} placeholder="Evidence name" className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
-                <div className="flex gap-1">
-                  <input value={evUrl} onChange={(e) => setEvUrl(e.target.value)} placeholder="Image / file URL" className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
-                  <button onClick={() => addEvidence(inv._id)} className={BTN_GHOST}>Add</button>
-                </div>
-                <label className={`${BTN_GHOST} w-full justify-center cursor-pointer ${uploading ? "opacity-50" : ""}`}>
-                  {uploading ? "Uploading..." : "Upload file"}
-                  <input type="file" accept="image/*,video/*" multiple hidden disabled={uploading} onChange={(e) => { uploadEvidence(inv._id, e.target.files); e.target.value = ""; }} />
-                </label>
-              </div>
+              <EvidenceInputs invId={inv._id} uploading={uploading} onAdd={addEvidence} onUpload={uploadEvidence} />
             )}
           </div>
         </div>
