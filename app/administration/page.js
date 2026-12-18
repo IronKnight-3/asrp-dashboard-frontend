@@ -2155,6 +2155,7 @@ function EmbedEditorTab() {
                         {savedEmbeds.map((e) => <option key={e.name} value={e.name}>{e.name}</option>)}
                       </Select>
                     )}
+                  </>
                 )}
               </div>
             ))}
