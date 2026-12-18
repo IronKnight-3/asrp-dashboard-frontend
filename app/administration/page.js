@@ -1753,12 +1753,12 @@ function _blankNode(type) {
     case 'file': return { id, type: 'file', url: '', spoiler: false };
     case 'separator': return { id, type: 'separator', divider: true, spacing: 'small' };
     case 'row': return { id, type: 'row', buttons: [{ id: _uid(), label: '', style: 2, url: '', customId: '' }] };
-    case 'select': return { id, type: 'select', selectType: 'string', customId: '', placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] };
+    case 'select': return { id, type: 'select', selectType: 'string', customId: '', placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', customId: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] };
     default: return { id, type: 'text', content: '' };
   }
 }
 const V2_BTN_STYLES = [{ v: 1, l: 'Primary' }, { v: 2, l: 'Secondary' }, { v: 3, l: 'Success' }, { v: 4, l: 'Danger' }];
-const _blankSelect = () => ({ selectType: 'string', customId: '', placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] });
+const _blankSelect = () => ({ selectType: 'string', customId: '', placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', customId: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] });
 const SELECT_TYPES = [{ v: 'string', l: 'String (custom options)' }, { v: 'user', l: 'User' }, { v: 'role', l: 'Role' }, { v: 'mentionable', l: 'Mentionable (role or user)' }, { v: 'channel', l: 'Channel' }];
 const CHANNEL_TYPE_OPTS = [{ v: 0, l: 'Text' }, { v: 5, l: 'Announcement' }, { v: 2, l: 'Voice' }, { v: 4, l: 'Category' }, { v: 13, l: 'Stage' }, { v: 15, l: 'Forum' }];
 const V2_TOP_OPTIONS = [
@@ -2127,6 +2127,7 @@ function EmbedEditorTab() {
                 <div className="flex flex-wrap items-center gap-2">
                   <input value={o.label} onChange={(e) => setOpt(i, { label: e.target.value })} placeholder="Option label *" maxLength={100} className={`${INPUT} flex-1 min-w-[110px]`} />
                   <input value={o.value} onChange={(e) => setOpt(i, { value: e.target.value })} placeholder="Value (defaults to label)" maxLength={100} className={`${INPUT} flex-1 min-w-[110px]`} />
+                  <input value={o.customId || ""} onChange={(e) => setOpt(i, { customId: e.target.value })} placeholder="Custom ID (optional, per option)" maxLength={100} className={`${INPUT} flex-1 min-w-[110px]`} />
                   <label className="flex items-center gap-1.5 text-zinc-400 text-xs font-bold cursor-pointer shrink-0"><input type="checkbox" checked={!!o.default} onChange={(e) => setOpt(i, { default: e.target.checked })} className="accent-rose-500 w-4 h-4" /> Default</label>
                   <button type="button" onClick={() => patch({ options: (sel.options || []).filter((_, j) => j !== i) })} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer" title="Remove option"><Trash2 className="w-4 h-4" /></button>
                 </div>
