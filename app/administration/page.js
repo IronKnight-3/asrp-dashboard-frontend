@@ -1758,7 +1758,7 @@ function _blankNode(type) {
   }
 }
 const V2_BTN_STYLES = [{ v: 1, l: 'Primary' }, { v: 2, l: 'Secondary' }, { v: 3, l: 'Success' }, { v: 4, l: 'Danger' }];
-const _blankSelect = () => ({ selectType: 'string', customId: '', placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', customId: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] });
+const _blankSelect = () => ({ selectType: 'string', customId: 'sel_' + _uid(), placeholder: '', minValues: 1, maxValues: 1, disabled: false, options: [{ id: _uid(), label: '', value: '', customId: '', description: '', default: false }], defaultUserId: '', defaultRoleId: '', defaultChannelId: '', channelTypes: [0, 5, 2] });
 const SELECT_TYPES = [{ v: 'string', l: 'String (custom options)' }, { v: 'user', l: 'User' }, { v: 'role', l: 'Role' }, { v: 'mentionable', l: 'Mentionable (role or user)' }, { v: 'channel', l: 'Channel' }];
 const CHANNEL_TYPE_OPTS = [{ v: 0, l: 'Text' }, { v: 5, l: 'Announcement' }, { v: 2, l: 'Voice' }, { v: 4, l: 'Category' }, { v: 13, l: 'Stage' }, { v: 15, l: 'Forum' }];
 const V2_TOP_OPTIONS = [
