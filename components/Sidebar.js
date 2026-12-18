@@ -168,7 +168,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Staff Feedback", href: "/high-ranks#feedback", icon: Star },
         { name: "Handbook", href: "/high-ranks#handbook", icon: BookOpen },
       ]},
-      { name: "User Dossier", href: "/dossier", icon: Search, roles: ["management", "ownership", "administration", "internal_affairs"] },
+      { name: "Investigations", href: "/investigations", icon: Search, roles: ["management", "ownership", "administration", "internal_affairs", "moderation"] },
     ]},
     { id: "management", label: "Management", items: [
       { name: "Management", kind: "group", icon: BarChart3, roles: MGMT, children: [

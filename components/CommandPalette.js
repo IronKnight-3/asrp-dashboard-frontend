@@ -5,9 +5,9 @@ import { Search, CornerDownLeft, User, Car } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 // Ctrl/Cmd+K command palette: jump to any page/tab (role-aware, mirrors
-// the sidebar) or search members straight into their dossier.
+// the sidebar) or search members straight into their investigation file.
 const STAFF = ["moderation", "administration", "internal_affairs", "management", "ownership"];
-const DOSSIER_ROLES = ["management", "ownership", "administration", "internal_affairs"];
+const DOSSIER_ROLES = ["management", "ownership", "administration", "internal_affairs", "moderation"];
 const MGMT = ["management", "ownership"];
 
 // [label, href, group, gate] - gate: null=everyone, staff, mgmt, dossier, ds, highrank, trainings, admin, deptadmin
@@ -34,7 +34,7 @@ const PAGES = [
   ["Leaderboards", "/leaderboard", "Staff", "staff"],
   ["Trainings", "/trainings", "Staff", "trainings"],
   ["High Ranks", "/high-ranks", "High Ranks", "highrank"],
-  ["User Dossier", "/dossier", "High Ranks", "dossier"],
+  ["Investigations", "/investigations", "High Ranks", "dossier"],
   ["Management Overview", "/management", "Management", "mgmt"],
   ["Management - Tickets", "/management#tickets", "Management", "mgmt"],
   ["Management - Duty", "/management#duty", "Management", "mgmt"],
@@ -133,7 +133,7 @@ export default function CommandPalette({ user }) {
     if (query.length < 2) { setMembers([]); return; }
     const t = setTimeout(async () => {
       try {
-        const r = await apiFetch(`/api/management/dossier/search?q=${encodeURIComponent(query)}`);
+        const r = await apiFetch(`/api/investigations/search?q=${encodeURIComponent(query)}`);
         const d = await r.json().catch(() => ({}));
         setMembers(Array.isArray(d.results) ? d.results : []);
       } catch { setMembers([]); }
@@ -161,7 +161,7 @@ export default function CommandPalette({ user }) {
       .filter(([label, , group]) => !needle || `${label} ${group}`.toLowerCase().includes(needle))
       .map(([label, href, group]) => ({ kind: "page", label, sub: group, href }));
     const memberItems = canDossier
-      ? members.map((m) => ({ kind: "member", label: m.globalName || m.username || m.id, sub: m.username && m.globalName ? `@${m.username}` : m.id, href: `/dossier?id=${m.id}` }))
+      ? members.map((m) => ({ kind: "member", label: m.globalName || m.username || m.id, sub: m.username && m.globalName ? `@${m.username}` : m.id, href: `/investigations?id=${m.id}` }))
       : [];
     const cadItems = [
       ...cadResults.characters.map((c) => ({ kind: "cadchar", label: c.name, sub: `${c.division ? c.division.toUpperCase() : "CAD"}${c.callsign ? ` · ${c.callsign}` : ""}${c.discordId ? ` · ${c.discordId}` : ""}`, href: c.discordId ? `/player/${c.discordId}` : "/cad" })),
