@@ -23,6 +23,7 @@ function fmtUptime(sec) {
 // a timezone submission used to evaluate the best session times.
 export default function PlayPage() {
   const [role, setRole] = useState(null);
+  const [isMember, setIsMember] = useState(false);
   const [roleChecked, setRoleChecked] = useState(false);
   const [status, setStatus] = useState(null);
   const [sys, setSys] = useState(null);
@@ -44,7 +45,7 @@ export default function PlayPage() {
   };
 
   useEffect(() => {
-    fetch("/api/auth/me").then((r) => r.json()).then((d) => setRole(d.role || null)).catch(() => {}).finally(() => setRoleChecked(true));
+    fetch("/api/auth/me").then((r) => r.json()).then((d) => { setRole(d.role || null); setIsMember(!!d.isMember); }).catch(() => {}).finally(() => setRoleChecked(true));
     load();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
@@ -121,7 +122,7 @@ export default function PlayPage() {
   const online = !!status?.isOnline;
   const playerPct = status ? Math.min(100, Math.round(((status.players || 0) / (status.maxPlayers || 40)) * 100)) : 0;
 
-  if (roleChecked && !isMemberRole(role)) {
+  if (roleChecked && !isMemberRole(role) && !isMember) {
     return (
       <div className="card p-10 text-center">
         <Lock className="w-8 h-8 text-rose-400 mx-auto mb-3" />

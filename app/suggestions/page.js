@@ -16,6 +16,7 @@ const BADGE = {
 
 export default function SuggestionsPage() {
   const [role, setRole] = useState(null);
+  const [isMember, setIsMember] = useState(false);
   const [roleChecked, setRoleChecked] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -34,13 +35,13 @@ export default function SuggestionsPage() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/auth/me").then((r) => r.json()).then((d) => setRole(d.role || null)).catch(() => {}).finally(() => setRoleChecked(true));
+    fetch("/api/auth/me").then((r) => r.json()).then((d) => { setRole(d.role || null); setIsMember(!!d.isMember); }).catch(() => {}).finally(() => setRoleChecked(true));
   }, []);
 
   useEffect(() => { if (isMemberRole(role)) load(); }, [role, load]);
   useAutoRefresh(["suggestions"], () => { if (isMemberRole(role)) load(); }, 30000);
 
-  if (roleChecked && !isMemberRole(role)) {
+  if (roleChecked && !isMemberRole(role) && !isMember) {
     return (
       <div className="card p-10 text-center max-w-lg mx-auto mt-10">
         <Lock className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
