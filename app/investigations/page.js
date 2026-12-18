@@ -57,7 +57,6 @@ const RESULT_OPTIONS = [
   ["suspension", "Suspension"],
   ["demotion", "Demotion"],
   ["termination", "Termination"],
-  ["unban", "Unban"],
 ];
 
 // Choose investigation results - required notes unless "none".
