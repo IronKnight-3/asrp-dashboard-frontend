@@ -43,7 +43,7 @@ import { devHas } from "@/lib/devPerms";
 // Every endpoint is enforced server-side; the gates here only hide UI.
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
-const BTN = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.95] disabled:opacity-50";
+const BTN = "flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.95] disabled:opacity-50";
 const BTN_RED = `${BTN} bg-rose-600/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-600/30`;
 const BTN_GHOST = `${BTN} bg-white/5 hover:bg-white/10 text-zinc-200 border border-white/10`;
 const BTN_GREEN = `${BTN} bg-emerald-600/15 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-600/30`;

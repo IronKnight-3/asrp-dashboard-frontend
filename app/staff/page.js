@@ -1348,7 +1348,7 @@ export default function StaffPage() {
               </div>
             </div>
             <div className="flex gap-3 mt-6">
-              <button type="button" onClick={() => setPunishTarget(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => setPunishTarget(null)} className="flex-1 inline-flex items-center justify-center bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
               <button type="submit" disabled={loading} className="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer">
                 <Gavel className="w-4 h-4" /> {loading ? "Punishing..." : "Punish"}
               </button>
@@ -1384,7 +1384,7 @@ export default function StaffPage() {
               </div>
             </div>
             <div className="flex gap-3 mt-6">
-              <button type="button" onClick={() => setReportDialog(null)} className="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => setReportDialog(null)} className="flex-1 inline-flex items-center justify-center bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
               <button type="submit" disabled={loading} className={`flex-1 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer ${reportDialog.mode === "approve" ? "bg-emerald-600 hover:bg-emerald-500" : "bg-rose-600 hover:bg-rose-500"}`}>
                 {loading ? "Working..." : reportDialog.mode === "approve" ? "Approve report" : "Deny report"}
               </button>

@@ -10,8 +10,8 @@ import TicketTranscriptModal from "@/components/TicketTranscriptModal";
 import { notify, confirmAction } from "@/lib/dialog";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
-const BTN_PRIMARY = "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 font-bold transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-2";
-const BTN_GHOST = "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 font-bold transition-all cursor-pointer inline-flex items-center gap-2";
+const BTN_PRIMARY = "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 font-bold transition-all active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2";
+const BTN_GHOST = "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-2";
 const fmtD = (d) => d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-";
 const fmtDT = (d) => d ? new Date(d).toLocaleString() : "-";
 const GUILD_ID = "1459609014475166024";

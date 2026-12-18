@@ -189,7 +189,7 @@ export default function ModerationPage() {
             </div>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason..." className={`${INPUT} w-full h-24 mb-4`} />
             <div className="flex gap-2">
-              <button onClick={executeAction} className="flex-1 bg-rose-600 hover:bg-rose-500 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-[0.97]">Execute</button>
+              <button onClick={executeAction} className="flex-1 inline-flex items-center justify-center bg-rose-600 hover:bg-rose-500 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-[0.97]">Execute</button>
               <button onClick={() => { setActionTarget(null); setReason(""); }} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition-all">Cancel</button>
             </div>
           </div>
