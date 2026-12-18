@@ -78,6 +78,7 @@ export default function AppShell({ children }) {
   const [previewRole, setPreviewRole] = useState(null);
   const [webControl, setWebControl] = useState(null);
   const [webBlocked, setWebBlocked] = useState(false);
+  const [apiDown, setApiDown] = useState(false);
   const pathname = usePathname();
   // Public pages that work without Discord sign-in (status + ban check).
   const isPublicPage = pathname === "/status" || pathname === "/ban-check" || pathname === "/changelog" || pathname === "/appeal-check" || pathname === "/offline";
@@ -112,10 +113,14 @@ export default function AppShell({ children }) {
   };
 
   useEffect(() => {
-    fetch("/api/auth/me")      .then((r) => r.json())
+    let cancelled = false;
+    const load = () => fetch("/api/auth/me")
+      .then((r) => { if (!r.ok) throw new Error("api-down"); return r.json(); })
       // /api/auth/me now returns the staff tier too - carry it on the user
       // object so Sidebar/page gating can use user.role everywhere.
       .then((data) => {
+        if (cancelled) return;
+        setApiDown(false);
         setWebControl(data.webControl || { siteLocked: false, lockedModules: [] });
         setWebBlocked(!!data.webBlocked);
         if (!data.user) { setUser(null); setLoading(false); return; }
@@ -134,8 +139,16 @@ export default function AppShell({ children }) {
         } catch {}
         setUser(merged); setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, []);
+      .catch(() => {
+        if (cancelled) return;
+        setApiDown(true);
+        setLoading(false);
+      });
+    load();
+    // Poll for recovery while the API is down; reload once it answers.
+    const t = setInterval(() => { if (apiDown) load(); }, 5000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [apiDown]);
 
   const exitPreview = () => { try { sessionStorage.removeItem("aksrp-role-preview"); } catch {} window.location.reload(); };
 
@@ -169,6 +182,15 @@ export default function AppShell({ children }) {
     );
   }
 
+  if (apiDown) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#09090b] text-zinc-500 gap-4">
+        <Shield className="w-10 h-10 text-rose-500 animate-pulse" />
+        <p className="text-sm font-bold tracking-widest uppercase">Service temporarily unavailable</p>
+        <p className="text-xs text-zinc-600">Reconnecting automatically…</p>
+      </div>
+    );
+  }
   if (webControl?.siteLocked && !user?.isServerOwner) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#09090b] relative overflow-hidden">
