@@ -98,6 +98,7 @@ export default function InvestigationsPage() {
   const [note, setNote] = useState({});
   const [evName, setEvName] = useState("");
   const [evUrl, setEvUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [modalFor, setModalFor] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -137,6 +138,26 @@ export default function InvestigationsPage() {
   const addEvidence = (id) => {
     if (!evUrl.trim()) return;
     patchFile(id, { evidence: { name: evName || "Evidence", url: evUrl } }).then(() => { setEvName(""); setEvUrl(""); });
+  };
+
+  // Upload a screenshot/clip as proof - same endpoint as the infraction forms,
+  // so the file lands on Discord's CDN and the URL is what the log renders.
+  const uploadEvidence = async (id, fileList) => {
+    const files = [...(fileList || [])].filter(Boolean).slice(0, 5);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      for (const file of files) {
+        if (!/^(image|video)\//.test(file.type || "")) { notify(`"${file.name}" is not an image or video.`, "error"); continue; }
+        if (file.size > 25 * 1024 * 1024) { notify(`"${file.name}" is over the 25MB limit.`, "error"); continue; }
+        const dataBase64 = await new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "").split(",")[1] || ""); rd.onerror = reject; rd.readAsDataURL(file); });
+        const r = await apiFetch("/api/evidence/upload", { method: "POST", body: JSON.stringify({ name: file.name, mime: file.type, dataBase64 }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.url) { notify(d.error || `Upload failed for ${file.name}`, "error"); continue; }
+        await patchFile(id, { evidence: { name: d.filename || file.name, url: d.url } });
+      }
+    } catch (e) { notify(e.message, "error"); }
+    finally { setUploading(false); }
   };
 
   const submitResult = async (result, notes) => {
@@ -227,6 +248,10 @@ export default function InvestigationsPage() {
                   <input value={evUrl} onChange={(e) => setEvUrl(e.target.value)} placeholder="Image / file URL" className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
                   <button onClick={() => addEvidence(inv._id)} className={BTN_GHOST}>Add</button>
                 </div>
+                <label className={`${BTN_GHOST} w-full justify-center cursor-pointer ${uploading ? "opacity-50" : ""}`}>
+                  {uploading ? "Uploading..." : "Upload file"}
+                  <input type="file" accept="image/*,video/*" multiple hidden disabled={uploading} onChange={(e) => { uploadEvidence(inv._id, e.target.files); e.target.value = ""; }} />
+                </label>
               </div>
             )}
           </div>

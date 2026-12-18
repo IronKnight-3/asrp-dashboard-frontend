@@ -4,6 +4,8 @@ import { Crown, ShieldAlert, Users, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
+import OwnerGate from "@/components/OwnerGate";
+import { useOwnerLogin } from "@/lib/ownerLogin";
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const BTN = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.95] disabled:opacity-50";
@@ -20,7 +22,8 @@ const APPLICATION_TYPE_OPTIONS = [
   const [cmdSearch, setCmdSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [wipePassword, setWipePassword] = useState("");
+  // The owner password from the login gate - also used for the wipe.
+  const { password: wipePassword, setPassword: setWipePassword, logout: ownerLogout } = useOwnerLogin();
   const [wiping, setWiping] = useState(false);
 
   const load = () => {
@@ -112,6 +115,13 @@ const APPLICATION_TYPE_OPTIONS = [
   if (loading) return <p className="text-zinc-500 text-sm italic">Loading bot control...</p>;
 
   return (
+    <OwnerGate
+      title="Bot Control"
+      description="Enter the owner password once to unlock Bot Control - command and system toggles, maintenance mode, applications and the wipe."
+      password={wipePassword}
+      setPassword={setWipePassword}
+      logout={ownerLogout}
+    >
     <div className="space-y-4">
       <div className="card p-5 border-emerald-500/20">
         <h2 className="text-white font-extrabold">Full data export</h2>
@@ -272,8 +282,7 @@ const APPLICATION_TYPE_OPTIONS = [
         <h3 className="text-white font-extrabold mb-1 flex items-center gap-2"><Trash2 className="w-4 h-4 text-red-400" /> Danger zone - Wipe everything</h3>
         <p className="text-zinc-400 text-xs mb-3">Starts <b className="text-zinc-200">everything</b> from 0. Permanently deletes: all staff/moderation records (infractions, promotions, sessions, watchdog, LOA, punishment logs, appeals, reports, cases, notes), ALL CAD data (every character, all money + ledger, businesses, bounties, warrants/court/calls/bodycam - plus CAD structure &amp; settings: ranks, department heads, roster, dispatchers), tickets + ticket numbers, ALL applications (staff, Discord Staff, jobs, licenses), training records, marketplace listings, partnerships, suggestions, feedback, changelog, giveaways, stats, automation history, Web Developer grants and the audit log itself (this wipe is then logged as its first entry). Infraction/ticket numbers restart at #1 and everyone is logged out of the dashboard. Only core server/bot/web settings, automation rules, handbook content and member verification links are <b className="text-zinc-200">not</b> touched. Server owner + your owner password required. This cannot be undone - use Export data first if you need a backup.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <input type="password" value={wipePassword} onChange={(e) => setWipePassword(e.target.value)} placeholder="Owner password" className={`${INPUT} w-64`} autoComplete="off" />
-          <button onClick={wipeAll} disabled={wiping} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{wiping ? "Wiping..." : "Wipe everything"}</button>
+                    <button onClick={wipeAll} disabled={wiping} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{wiping ? "Wiping..." : "Wipe everything"}</button>
         </div>
       </div>
 
@@ -282,5 +291,6 @@ const APPLICATION_TYPE_OPTIONS = [
         <button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{saving ? "Saving..." : "Save all bot settings"}</button>
       </div>
     </div>
+    </OwnerGate>
   );
 }

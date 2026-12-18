@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Shield, Menu, X, Eye, Lock } from "lucide-react";
 import { moduleForPath, moduleLabel } from "@/lib/webControl";
 import { devCanVisitPath } from "@/lib/devPerms";
@@ -79,6 +79,7 @@ export default function AppShell({ children }) {
   const [webControl, setWebControl] = useState(null);
   const [webBlocked, setWebBlocked] = useState(false);
   const [apiDown, setApiDown] = useState(false);
+  const wasDownRef = useRef(false);
   const pathname = usePathname();
   // Public pages that work without Discord sign-in (status + ban check).
   const isPublicPage = pathname === "/status" || pathname === "/ban-check" || pathname === "/changelog" || pathname === "/appeal-check" || pathname === "/offline";
@@ -120,6 +121,7 @@ export default function AppShell({ children }) {
       // object so Sidebar/page gating can use user.role everywhere.
       .then((data) => {
         if (cancelled) return;
+        if (wasDownRef.current) { wasDownRef.current = false; window.location.reload(); return; }
         setApiDown(false);
         setWebControl(data.webControl || { siteLocked: false, lockedModules: [] });
         setWebBlocked(!!data.webBlocked);
@@ -141,6 +143,7 @@ export default function AppShell({ children }) {
       })
       .catch(() => {
         if (cancelled) return;
+        wasDownRef.current = true;
         setApiDown(true);
         setLoading(false);
       });
