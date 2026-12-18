@@ -387,15 +387,21 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
     patch({ lockedModules: next }, locked ? `${label} unlocked.` : `${label} locked.`);
   };
 
-  if (!state) {
-    return <div className={`${CARD} text-center py-10`}><RefreshCw className="w-6 h-6 text-rose-400 animate-spin mx-auto" /><p className="text-zinc-500 text-sm mt-3">Loading Web Control...</p></div>;
-  }
-
-  const history = [...(state.history || [])].reverse();
+  const history = state ? [...(state.history || [])].reverse() : [];
   const last = history[0] || null;
 
   return (
-    <div className="space-y-5">
+    <OwnerGate
+      title="Web Control"
+      description="Enter the owner password once to unlock Web Control - website access, module locks, developer ranks, developers, website logs and the blacklist."
+      password={ownerPassword}
+      setPassword={setOwnerPassword}
+      logout={ownerLogout}
+    >
+      {!state ? (
+        <div className={`${CARD} text-center py-10`}><RefreshCw className="w-6 h-6 text-rose-400 animate-spin mx-auto" /><p className="text-zinc-500 text-sm mt-3">Loading Web Control...</p></div>
+      ) : (
+        <div className="space-y-5">
       {/* Status + site lock */}
       <div className={`${CARD} ${state.siteLocked ? "!border-red-500/40 bg-red-500/[0.04]" : ""}`}>
         <div className="flex flex-wrap items-start gap-4">
@@ -445,20 +451,13 @@ export default function WebControlAdminTab({ isServerOwner = false }) {
         {state.siteLocked && <p className="text-zinc-500 text-xs mt-3">Module locks are paused while the whole website is locked - unlock the site to change them.</p>}
       </div>
 
-      {/* Everything owner-gated is hidden until the owner logs in once */}
-      <OwnerGate
-        title="Web Control"
-        description="Enter the owner password once to unlock Web Control - website access, module locks, developer ranks, developers, website logs and the blacklist."
-        password={ownerPassword}
-        setPassword={setOwnerPassword}
-        logout={ownerLogout}
-      >
-        <DeveloperRanksSection onChanged={() => setRanksVersion((v) => v + 1)} password={ownerPassword} setPassword={setOwnerPassword} />
-        {isServerOwner && <PresenceSection />}
-        {isServerOwner && <WebLogSection />}
-        <WebBlacklistSection />
-        {isServerOwner && <DevelopersSection ranksVersion={ranksVersion} password={ownerPassword} setPassword={setOwnerPassword} />}
-      </OwnerGate>
-    </div>
+      <DeveloperRanksSection onChanged={() => setRanksVersion((v) => v + 1)} password={ownerPassword} setPassword={setOwnerPassword} />
+      {isServerOwner && <PresenceSection />}
+      {isServerOwner && <WebLogSection />}
+      <WebBlacklistSection />
+      {isServerOwner && <DevelopersSection ranksVersion={ranksVersion} password={ownerPassword} setPassword={setOwnerPassword} />}
+        </div>
+      )}
+    </OwnerGate>
   );
 }
