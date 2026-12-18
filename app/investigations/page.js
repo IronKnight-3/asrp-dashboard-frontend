@@ -123,8 +123,6 @@ export default function InvestigationsPage() {
   const [evName, setEvName] = useState("");
   const [evUrl, setEvUrl] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-  const [createForm, setCreateForm] = useState({ userId: "", title: "", type: "general", reason: "", ticketChannelId: "" });
 
   const isStaff = STAFF_ROLES.includes(role);
   const canArchive = ARCHIVE_ROLES.includes(role);
@@ -218,21 +216,6 @@ export default function InvestigationsPage() {
     } catch (e) { notify(e.message, "error"); }
   };
 
-  const createInvestigation = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const r = await apiFetch("/api/investigations", { method: "POST", body: JSON.stringify(createForm) });
-      const d = await r.json();
-      if (d.error) throw new Error(d.error);
-      notify("Investigation opened.", "success");
-      setShowCreate(false);
-      setCreateForm({ userId: "", title: "", type: "general", reason: "", ticketChannelId: "" });
-      await loadFile(String(createForm.userId));
-    } catch (e) { notify(e.message, "error"); }
-    finally { setLoading(false); }
-  };
-
   // Deep link: /investigations?id=<discordId>
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id");
@@ -254,35 +237,10 @@ export default function InvestigationsPage() {
 
   return (
     <div className="space-y-4 max-w-5xl">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-white font-bold text-xl flex items-center gap-2"><FolderSearch className="w-5 h-5 text-rose-400" /> Investigations</h2>
-          <p className="text-zinc-500 text-sm mt-0.5">Investigation files - history, notes, evidence and progress for any member.</p>
-        </div>
-        <button onClick={() => setShowCreate((v) => !v)} className={BTN_RED}><Flag className="w-3.5 h-3.5" /> New investigation</button>
+      <div>
+        <h2 className="text-white font-bold text-xl flex items-center gap-2"><FolderSearch className="w-5 h-5 text-rose-400" /> Investigations</h2>
+        <p className="text-zinc-500 text-sm mt-0.5">Investigation files open automatically when a member is issued an <span className="text-zinc-300 font-semibold">Investigation</span> infraction. Search a member to read their file, history and past results.</p>
       </div>
-
-      {showCreate && (
-        <form onSubmit={createInvestigation} className={`${CARD} space-y-3`}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input required value={createForm.userId} onChange={(e) => setCreateForm({ ...createForm, userId: e.target.value })} placeholder="Discord user ID" pattern="\d{17,20}" className={INPUT} />
-            <input value={createForm.ticketChannelId} onChange={(e) => setCreateForm({ ...createForm, ticketChannelId: e.target.value })} placeholder="Management ticket channel ID (optional)" className={INPUT} />
-            <input value={createForm.title} onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })} placeholder="Title (optional)" className={INPUT} />
-            <select value={createForm.type} onChange={(e) => setCreateForm({ ...createForm, type: e.target.value })} className={INPUT}>
-              <option value="general">General</option>
-              <option value="promotion-review">Promotion Review</option>
-              <option value="disciplinary">Disciplinary</option>
-              <option value="training-review">Training Review</option>
-              <option value="leave-review">Leave Review</option>
-            </select>
-          </div>
-          <textarea value={createForm.reason} onChange={(e) => setCreateForm({ ...createForm, reason: e.target.value })} rows={2} placeholder="Reason for the investigation..." className={INPUT} />
-          <div className="flex gap-2">
-            <button type="submit" disabled={loading} className={BTN_RED}>Open file</button>
-            <button type="button" onClick={() => setShowCreate(false)} className={BTN_GHOST}>Cancel</button>
-          </div>
-        </form>
-      )}
 
       <div className="flex gap-2 max-w-xl">
         <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") search(); }} placeholder="Search Discord username or paste a Discord ID..." className={INPUT} />
@@ -404,9 +362,11 @@ export default function InvestigationsPage() {
                       <button onClick={() => toggleArchive(inv._id)} className={BTN_GHOST}><Archive className="w-3.5 h-3.5" /> {inv.visibleTo === "ownership" ? "Make visible to high ranks" : "Archive"}</button>
                     </div>
                   )}
-                  {!isOpen && (inv.result || inv.resultNotes) && (
+                  {!isOpen && (
                     <div className="bg-zinc-800/30 rounded-lg p-2.5 text-sm">
-                      <p className="text-white font-semibold">Result: <code className="text-rose-300">{inv.result || "none"}</code></p>
+                      <p className="text-white font-semibold">Result: <code className="text-rose-300">{inv.result || "none"}</code>
+                        {inv.closedAt && <span className="text-zinc-500 text-xs font-normal"> · closed {fmtDate(inv.closedAt)}</span>}
+                      </p>
                       {inv.resultNotes && <p className="text-zinc-400 text-xs mt-1">{inv.resultNotes}</p>}
                     </div>
                   )}
