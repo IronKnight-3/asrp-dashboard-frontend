@@ -17,6 +17,33 @@ const CARD = "bg-[#09090b] border border-zinc-800 rounded-xl p-4";
 const BTN = "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.95] disabled:opacity-50 cursor-pointer";
 const BTN_RED = `${BTN} bg-rose-600/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-600/30`;
 const BTN_GHOST = `${BTN} bg-white/5 hover:bg-white/10 text-zinc-200 border border-white/10`;
+function NoteInput({ invId, onAdd }) {
+  const [value, setValue] = useState("");
+  return (
+    <div className="flex gap-1 mt-1">
+      <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Add a note..." className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
+      <button onClick={() => { if (value.trim()) { onAdd(invId, value.trim()); setValue(""); } }} className={BTN_GHOST}>Add</button>
+    </div>
+  );
+}
+
+function EvidenceInputs({ invId, uploading, onAdd, onUpload }) {
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  return (
+    <div className="space-y-1 mt-1">
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Evidence name" className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
+      <div className="flex gap-1">
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Image / file URL" className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
+        <button onClick={() => { if (url.trim()) { onAdd(invId, name || "Evidence", url.trim()); setName(""); setUrl(""); } }} className={BTN_GHOST}>Add</button>
+      </div>
+      <label className={`${BTN_GHOST} w-full justify-center cursor-pointer ${uploading ? "opacity-50" : ""}`}>
+        {uploading ? "Uploading..." : "Upload file"}
+        <input type="file" accept="image/*,video/*" multiple hidden disabled={uploading} onChange={(e) => { onUpload(invId, e.target.files); e.target.value = ""; }} />
+      </label>
+    </div>
+  );
+}
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleString() : "-");
 const fmtDay = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-");
@@ -121,9 +148,6 @@ export default function InvestigationsPage() {
   const [roleChecked, setRoleChecked] = useState(false);
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [note, setNote] = useState({});
-  const [evName, setEvName] = useState("");
-  const [evUrl, setEvUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [modalFor, setModalFor] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -164,11 +188,11 @@ export default function InvestigationsPage() {
     finally { setBusy(false); }
   };
 
-  const addNote = (id) => { const text = (note[id] || "").trim(); if (text) patchFile(id, { note: text }).then(() => setNote((n) => ({ ...n, [id]: "" }))); };
+  const addNote = (id, text) => { if (text) patchFile(id, { note: text }); };
 
-  const addEvidence = (id) => {
-    if (!evUrl.trim()) return;
-    patchFile(id, { evidence: { name: evName || "Evidence", url: evUrl } }).then(() => { setEvName(""); setEvUrl(""); });
+  const addEvidence = (id, name, url) => {
+    if (!url.trim()) return;
+    patchFile(id, { evidence: { name: name || "Evidence", url } });
   };
 
   // Upload a screenshot/clip as proof - same endpoint as the infraction forms,
