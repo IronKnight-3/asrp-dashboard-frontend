@@ -2272,7 +2272,7 @@ function EmbedEditorTab() {
             <button type="button" onClick={() => setShowSave(true)} className={`${BTN_GHOST} !py-2.5 !text-sm`}>Save embed</button>
           )}
           {savedEmbeds.length > 0 && (
-            <Select value="" onChange={(v) => { if (v && confirm("Delete saved embed " + v + "?")) deleteEmbed(v); }} className={`${INPUT} !w-auto`}>
+            <Select value="" onChange={async (v) => { if (v && await confirmAction({ title: "Delete saved embed?", message: `Delete "${v}"?`, confirmText: "Delete", danger: true })) deleteEmbed(v); }} className={`${INPUT} !w-auto`}>
               <option value="">Delete...</option>
               {savedEmbeds.map((e) => <option key={e.name} value={e.name}>{e.name}</option>)}
             </Select>

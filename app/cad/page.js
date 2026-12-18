@@ -357,7 +357,7 @@ export default function CadPage() {
     loadVehicles();
   };
   const sellVehicle = async (v) => {
-    if (typeof window !== "undefined" && !window.confirm(`Remove vehicle ${v.plate} from the registry?`)) return;
+    if (!(await confirmAction({ title: `Remove vehicle ${v.plate}?`, message: "This removes it from the registry.", confirmText: "Remove", danger: true }))) return;
     const d = await j(`/api/cad/vehicles/${v._id}/sell`, { method: "POST", cadToken: session?.token || undefined });
     if (d.error) return notify(d.error);
     notify("Vehicle removed from the registry.");
