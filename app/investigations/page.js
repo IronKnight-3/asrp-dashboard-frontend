@@ -322,7 +322,7 @@ export default function InvestigationsPage() {
   };
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-4 w-full">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-white font-bold text-xl flex items-center gap-2"><FolderSearch className="w-5 h-5 text-rose-400" /> Investigations</h2>
