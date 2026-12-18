@@ -264,7 +264,7 @@ export default function InvestigationsPage() {
             ))}
             {isStaff && isOpen && (
               <div className="flex gap-1 mt-1">
-                <input value={note[inv._id] || ""} onChange={(e) => setNote((n) => ({ ...n, [inv._id]: e.target.value }))} placeholder="Add a note..." className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
+<input key={inv._id + "." + note[inv._id]} value={note[inv._id] || ""} onChange={(e) => setNote((n) => ({ ...n, [inv._id]: e.target.value }))} placeholder="Add a note..." className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" />
                 <button onClick={() => addNote(inv._id)} className={BTN_GHOST}>Add</button>
               </div>
             )}
