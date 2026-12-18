@@ -61,10 +61,15 @@ const RESULT_OPTIONS = [
 ];
 
 // Choose investigation results - required notes unless "none".
-function ResultModal({ open, onClose, onPick, busy }) {
+function ResultModal({ open, onClose, onPick, busy, ranks }) {
   const [chosen, setChosen] = useState("none");
   const [notes, setNotes] = useState("");
-  useEffect(() => { if (open) { setChosen("none"); setNotes(""); } }, [open]);
+  const [days, setDays] = useState(3);
+  const [newRankId, setNewRankId] = useState("");
+  const [blacklisted, setBlacklisted] = useState(false);
+  useEffect(() => {
+    if (open) { setChosen("none"); setNotes(""); setDays(3); setNewRankId(""); setBlacklisted(false); }
+  }, [open]);
   if (!open) return null;
   const needsNotes = chosen !== "none";
   return (
@@ -80,9 +85,31 @@ function ResultModal({ open, onClose, onPick, busy }) {
             </label>
           ))}
         </div>
+        {chosen === "suspension" && (
+          <div className="mt-3">
+            <label className="text-zinc-400 text-xs font-bold uppercase tracking-wider">Suspension duration (days)</label>
+            <input type="number" min={1} max={30} value={days} onChange={(e) => setDays(Math.min(30, Math.max(1, parseInt(e.target.value, 10) || 1)))} className={`${INPUT} mt-1`} />
+          </div>
+        )}
+        {chosen === "demotion" && (
+          <div className="mt-3">
+            <label className="text-zinc-400 text-xs font-bold uppercase tracking-wider">New rank</label>
+            <select value={newRankId} onChange={(e) => setNewRankId(e.target.value)} className={`${INPUT} mt-1`}>
+              <option value="">Select a rank…</option>
+              {(ranks || []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+          </div>
+        )}
+        {chosen === "termination" && (
+          <div className="mt-3 flex items-center gap-3">
+            <label className="text-zinc-400 text-xs font-bold uppercase tracking-wider">Blacklist?</label>
+            <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="radio" name="bl" checked={blacklisted === true} onChange={() => setBlacklisted(true)} className="accent-rose-500" /> Yes</label>
+            <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="radio" name="bl" checked={blacklisted === false} onChange={() => setBlacklisted(false)} className="accent-rose-500" /> No</label>
+          </div>
+        )}
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder={needsNotes ? "Result notes (required)..." : "Result notes (optional)..."} className={`${INPUT} mt-3`} />
         <div className="flex gap-2 mt-4">
-          <button disabled={busy || (needsNotes && !notes.trim())} onClick={() => onPick(chosen, notes)} className={BTN_RED}>Submit result</button>
+          <button disabled={busy || (needsNotes && !notes.trim()) || (chosen === "demotion" && !newRankId) || (chosen === "termination" && blacklisted === null)} onClick={() => onPick(chosen, notes, { days, newRankId, blacklisted })} className={BTN_RED}>Submit result</button>
           <button onClick={onClose} className={BTN_GHOST}>Cancel</button>
         </div>
       </div>
@@ -101,6 +128,7 @@ export default function InvestigationsPage() {
   const [uploading, setUploading] = useState(false);
   const [modalFor, setModalFor] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [ranks, setRanks] = useState([]);
 
   const isStaff = STAFF_ROLES.includes(role);
   const canArchive = ARCHIVE_ROLES.includes(role);
@@ -120,6 +148,10 @@ export default function InvestigationsPage() {
     finally { setLoading(false); }
   };
   useEffect(() => { if (roleChecked) load(); /* eslint-disable-next-line */ }, [roleChecked, role]);
+  useEffect(() => {
+    if (!modalFor) return;
+    apiFetch("/api/management/infraction-ranks").then((r) => r.json()).then((d) => { if (Array.isArray(d)) setRanks(d); }).catch(() => {});
+  }, [modalFor]);
 
   const patchFile = async (id, body) => {
     setBusy(true);
@@ -160,7 +192,7 @@ export default function InvestigationsPage() {
     finally { setUploading(false); }
   };
 
-  const submitResult = async (result, notes) => {
+  const submitResult = async (result, notes, opts = {}) => {
     const inv = list.find((i) => i._id === modalFor);
     if (!inv) return;
     setBusy(true);
@@ -168,14 +200,18 @@ export default function InvestigationsPage() {
       let infractionId = null;
       // Apply the result: "none" only closes the file.
       if (result !== "none") {
+        const body = {
+          staffId: inv.userId,
+          type: result,
+          reason: `Investigation result (Case #${inv.caseNumber || "?"}): ${notes}`,
+          evidenceUrls: (inv.evidence || []).map((e) => e.url).filter(Boolean).slice(0, 5),
+        };
+        if (result === "suspension") body.durationDays = opts.days || 3;
+        if (result === "demotion") body.newRankId = opts.newRankId;
+        if (result === "termination") body.blacklisted = !!opts.blacklisted;
         const r = await apiFetch("/api/management/infractions", {
           method: "POST",
-          body: JSON.stringify({
-            staffId: inv.userId,
-            type: result,
-            reason: `Investigation result (Case #${inv.caseNumber || "?"}): ${notes}`,
-            evidenceUrls: (inv.evidence || []).map((e) => e.url).filter(Boolean).slice(0, 5),
-          }),
+          body: JSON.stringify(body),
         });
         const d = await r.json();
         if (d.error) throw new Error(d.error);
@@ -313,7 +349,7 @@ export default function InvestigationsPage() {
         </div>
       )}
 
-      <ResultModal open={!!modalFor} busy={busy} onClose={() => setModalFor(null)} onPick={submitResult} />
+      <ResultModal open={!!modalFor} busy={busy} ranks={ranks} onClose={() => setModalFor(null)} onPick={submitResult} />
     </div>
   );
 }
