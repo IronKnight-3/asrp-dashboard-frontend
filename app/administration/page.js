@@ -2147,6 +2147,12 @@ function EmbedEditorTab() {
                   </div>
                 ) : (
                   <button type="button" onClick={() => { const c = _blankNode('container'); if (c.children?.[0]?.texts?.[0]) c.children[0].texts[0].content = '## Response heading\nWrite what shows when this option is picked.'; setOpt(i, { response: { components: [c] } }); setRespOpen((k) => ({ ...k, [`${sel.id}:${i}`]: true })); }} className="text-[11px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer">+ On select, show a message</button>
+                    {savedEmbeds.length > 0 && (
+                      <Select value="" onChange={(v) => { const e = savedEmbeds.find((x) => x.name === v); if (e && Array.isArray(e.v2comps)) { setOpt(i, { response: { components: JSON.parse(JSON.stringify(e.v2comps)) } }); setRespOpen((k) => ({ ...k, [`${sel.id}:${i}`]: true })); } }} className="text-[11px] font-bold">
+                        <option value="">Or load a saved embed...</option>
+                        {savedEmbeds.map((e) => <option key={e.name} value={e.name}>{e.name}</option>)}
+                      </Select>
+                    )}
                 )}
               </div>
             ))}
