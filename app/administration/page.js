@@ -1872,6 +1872,9 @@ function EmbedEditorTab() {
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState("v2");
   const [bot, setBot] = useState(null);
+  const [savedEmbeds, setSavedEmbeds] = useState(() => { try { return JSON.parse(localStorage.getItem("aksrp-saved-embeds") || "[]"); } catch { return []; } });
+  const [saveName, setSaveName] = useState("");
+  const [showSave, setShowSave] = useState(false);
   const [v2comps, setV2comps] = useState(() => { const c = _blankNode('container'); c.children[0].texts[0].content = '## Components V2\nThis whole message is one container - its accent colour is the sidebar bar. Edit or delete anything and add new components below.'; return [c]; });
 
   useEffect(() => { apiFetch("/api/admin/discord/bot-identity").then((r) => r.json()).then((d) => { if (d?.username) setBot(d); }).catch(() => {}); }, []);
@@ -1892,6 +1895,33 @@ function EmbedEditorTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { try { localStorage.setItem("aksrp-embed-draft", JSON.stringify({ embeds, activeEmb, msgContent, classicRows, channelId, format, v2comps })); } catch {} }, [embeds, activeEmb, msgContent, classicRows, channelId, format, v2comps]);
+
+  const saveEmbed = () => {
+    const name = saveName.trim();
+    if (!name) { notify("Enter a name for the saved embed.", "error"); return; }
+    const entry = { name, format, embeds, activeEmb, msgContent, classicRows, v2comps, channelId, savedAt: Date.now() };
+    const next = [...savedEmbeds.filter((e) => e.name !== name), entry];
+    setSavedEmbeds(next);
+    try { localStorage.setItem("aksrp-saved-embeds", JSON.stringify(next)); } catch {}
+    setSaveName(""); setShowSave(false);
+    notify(`Saved embed "${name}".`, "success");
+  };
+  const loadEmbed = (name) => {
+    const e = savedEmbeds.find((x) => x.name === name);
+    if (!e) return;
+    setFormat(e.format || "v2");
+    if (Array.isArray(e.embeds)) setEmbeds(e.embeds);
+    if (typeof e.activeEmb === "number") setActiveEmb(e.activeEmb);
+    if (typeof e.msgContent === "string") setMsgContent(e.msgContent);
+    if (Array.isArray(e.classicRows)) setClassicRows(e.classicRows);
+    if (Array.isArray(e.v2comps)) setV2comps(e.v2comps);
+    if (e.channelId) setChannelId(e.channelId);
+  };
+  const deleteEmbed = (name) => {
+    const next = savedEmbeds.filter((e) => e.name !== name);
+    setSavedEmbeds(next);
+    try { localStorage.setItem("aksrp-saved-embeds", JSON.stringify(next)); } catch {}
+  };
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const updField = (i, k, v) => setForm((f) => ({ ...f, fields: f.fields.map((fld, j) => (j === i ? { ...fld, [k]: v } : fld)) }));
@@ -2221,6 +2251,33 @@ function EmbedEditorTab() {
           <button onClick={() => { setEmbeds([{ ...blank, fields: blank.fields.map((f) => ({ ...f })) }]); setActiveEmb(0); setMsgContent(""); setClassicRows([]); const c = _blankNode('container'); c.children[0].texts[0].content = '## Components V2\nThis whole message is one container - its accent colour is the sidebar bar. Edit or delete anything and add new components below.'; setV2comps([c]); try { localStorage.removeItem("aksrp-embed-draft"); } catch {} notify("Draft cleared.", "success"); }} className={`${BTN_GHOST}`}><Trash2 className="w-3.5 h-3.5" /> Clear draft</button>
         </div>
         <p className="text-zinc-500 text-xs">Build a Components V2 container (same style as the bot) or a classic embed, Discohook-style, and send it through the bot to any text or announcement channel. Drafts autosave in this browser.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex-1 min-w-[180px]">
+            {lbl("Saved embeds")}
+            <Select value="" onChange={(v) => { if (v) loadEmbed(v); }} className={INPUT}>
+              <option value="">Load a saved embed...</option>
+              {savedEmbeds.map((e) => <option key={e.name} value={e.name}>{e.name}</option>)}
+            </Select>
+          </div>
+          {showSave ? (
+            <div className="flex items-end gap-2">
+              <div className="flex-1 min-w-[140px]">
+                {lbl("Save as")}
+                <input value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="e.g. ingame_rules" className={INPUT} />
+              </div>
+              <button type="button" onClick={saveEmbed} className={`${BTN_RED} !py-2.5 !text-sm`}>Save</button>
+              <button type="button" onClick={() => { setShowSave(false); setSaveName(""); }} className={`${BTN_GHOST} !py-2.5 !text-sm`}>Cancel</button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setShowSave(true)} className={`${BTN_GHOST} !py-2.5 !text-sm`}>Save embed</button>
+          )}
+          {savedEmbeds.length > 0 && (
+            <Select value="" onChange={(v) => { if (v && confirm("Delete saved embed " + v + "?")) deleteEmbed(v); }} className={`${INPUT} !w-auto`}>
+              <option value="">Delete...</option>
+              {savedEmbeds.map((e) => <option key={e.name} value={e.name}>{e.name}</option>)}
+            </Select>
+          )}
+        </div>
         <div>
           {lbl("Format")}
           <div className="grid grid-cols-2 gap-2">
