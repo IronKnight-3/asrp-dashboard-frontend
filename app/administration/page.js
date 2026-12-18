@@ -1999,7 +1999,29 @@ function EmbedEditorTab() {
           <div className="space-y-2">
             {(node.buttons || []).map((b, i) => (
               <div key={b.id} className="flex items-start gap-2 bg-black/20 border border-white/5 rounded-lg p-2">
-                <div className="flex-1 min-w-0">{renderButtonFields(b, (p) => v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, ...p } : x)) }))}</div>
+                <div className="flex-1 min-w-0">
+                  {renderButtonFields(b, (p) => v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, ...p } : x)) }))}
+                  {b.response ? (
+                    <div className="space-y-2 border-t border-white/5 pt-2 mt-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">On click, shows</span>
+                        <button type="button" onClick={() => v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, response: null } : x)) })} className="text-[11px] font-bold text-zinc-400 hover:text-rose-300 cursor-pointer">Remove</button>
+                      </div>
+                      {(b.response.components || []).map((n) => renderNodeEditor(n, (p) => v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, response: { components: p((x.response?.components || [])) } } : x)) })))}
+                      <V2AddMenu label="Add component to response" options={V2_TOP_OPTIONS} onAdd={(t) => v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, response: { components: [...(x.response?.components || []), _blankNode(t)] } } : x)) })} />
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 mt-2">
+                      <button type="button" onClick={() => v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, response: { components: [_blankNode('container')] } } : x)) })} className="text-[11px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer">+ On click, show a message</button>
+                      {savedEmbeds.length > 0 && (
+                        <Select value="" onChange={(v) => { const e = savedEmbeds.find((x) => x.name === v); if (e && Array.isArray(e.v2comps)) { v2Set(node.id, { buttons: (node.buttons || []).map((x, j) => (j === i ? { ...x, response: { components: JSON.parse(JSON.stringify(e.v2comps)) } } : x)) }); } }} className="text-[11px] font-bold">
+                          <option value="">Or load a saved embed...</option>
+                          {savedEmbeds.map((e) => <option key={e.name} value={e.name}>{e.name}</option>)}
+                        </Select>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <button type="button" onClick={() => v2Set(node.id, { buttons: (node.buttons || []).filter((_, j) => j !== i) })} className="text-zinc-500 hover:text-rose-300 shrink-0 cursor-pointer mt-2" title="Remove button"><Trash2 className="w-4 h-4" /></button>
               </div>))}
             {(node.buttons || []).length < 5 && <button type="button" onClick={() => v2Set(node.id, { buttons: [...(node.buttons || []), { id: _uid(), label: '', style: 2, url: '', customId: '' }] })} className={`${BTN_GHOST}`}><Plus className="w-3.5 h-3.5" /> Add button</button>}
