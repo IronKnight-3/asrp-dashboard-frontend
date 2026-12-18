@@ -146,9 +146,8 @@ function InfractionsPanel() {
               <p className="text-zinc-600 text-[10px]">{fmtDT(r.timestamp || r.createdAt)} · by {r.issuerName || r.issuedById}</p>
               <div className="flex gap-1.5">
                 {r.status === "active" && <>
-                  {r.type === "investigation" && <button disabled={busyId === r._id} onClick={() => endInfraction(r, "completed")} title="Complete the investigation" className="inline-flex items-center gap-1 bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><CheckCircle className="w-3 h-3" /> Complete</button>}
                   <button disabled={busyId === r._id} onClick={() => endInfraction(r, "lifted")} title="Lift early (end it now, case still counts)" className="bg-amber-600/10 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer">Lift</button>
-                  <button disabled={busyId === r._id} onClick={() => endInfraction(r, "voided")} title="Void - as if it never happened" className="inline-flex items-center gap-1 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><Ban className="w-3 h-3" /> Void</button>
+                  
                 </>}
                 <button disabled={busyId === r._id} onClick={() => resyncInfraction(r)} title="Re-render the Discord announcement + log embeds from the current case status (and unrestrict the investigation ticket if needed)" className="inline-flex items-center gap-1 bg-zinc-600/10 hover:bg-zinc-600 text-zinc-300 hover:text-white border border-zinc-600/30 text-[10px] font-bold px-2.5 py-1 rounded transition-all disabled:opacity-50 cursor-pointer"><RefreshCw className="w-3 h-3" /> Resync</button>
               </div>
