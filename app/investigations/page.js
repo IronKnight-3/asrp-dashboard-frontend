@@ -117,6 +117,7 @@ export default function InvestigationsPage() {
   const [roleChecked, setRoleChecked] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
+  const [recent, setRecent] = useState([]);
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState("");
@@ -130,6 +131,21 @@ export default function InvestigationsPage() {
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setRole(d.role || null)).catch(() => {}).finally(() => setRoleChecked(true));
   }, []);
+
+  const loadRecent = async () => {
+    try {
+      const r = await apiFetch("/api/investigations/recent");
+      const d = await r.json();
+      setRecent(Array.isArray(d.investigations) ? d.investigations : []);
+    } catch { setRecent([]); }
+  };
+  useEffect(() => {
+    if (!roleChecked) return;
+    if (STAFF_ROLES.includes(role)) loadRecent();
+    else apiFetch("/api/investigations/mine").then((r) => r.json())
+      .then((d) => setRecent(Array.isArray(d.investigations) ? d.investigations : [])).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role, roleChecked]);
 
   const search = async () => {
     if (!q.trim()) return;
@@ -225,10 +241,23 @@ export default function InvestigationsPage() {
 
   if (roleChecked && !isStaff) {
     return (
-      <div className="max-w-xl mx-auto py-16 text-center">
-        <UserX className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-        <h2 className="text-white text-lg font-bold">No access</h2>
-        <p className="text-zinc-400 text-sm mt-1">Investigation files are limited to Management, Ownership, High Ranks and Moderation.</p>
+      <div className="max-w-2xl mx-auto space-y-3">
+        <h2 className="text-white font-bold text-xl flex items-center gap-2"><FolderSearch className="w-5 h-5 text-rose-400" /> Your investigations</h2>
+        <p className="text-zinc-500 text-sm">Files opened for you. You can follow progress here - results appear once a file is closed.</p>
+        {recent.length === 0 && <p className="text-zinc-500 text-sm italic">You have no investigations on record.</p>}
+        {recent.map((inv) => (
+          <div key={inv._id} className={CARD}>
+            <div className="flex items-center gap-2 flex-wrap mb-2">
+              <span className="text-white font-bold text-sm">{inv.title || "Investigation"}</span>
+              <ProgressBadge progress={inv.progress} />
+              <span className="text-xs text-zinc-500 ml-auto">{fmtDay(inv.startedAt)}</span>
+            </div>
+            <ProgressBar progress={inv.progress} />
+            {inv.status === "closed" && (
+              <p className="text-sm text-zinc-300 mt-2">Result: <code className="text-rose-300">{inv.result || "none"}</code></p>
+            )}
+          </div>
+        ))}
       </div>
     );
   }
@@ -241,6 +270,23 @@ export default function InvestigationsPage() {
         <h2 className="text-white font-bold text-xl flex items-center gap-2"><FolderSearch className="w-5 h-5 text-rose-400" /> Investigations</h2>
         <p className="text-zinc-500 text-sm mt-0.5">Investigation files open automatically when a member is issued an <span className="text-zinc-300 font-semibold">Investigation</span> infraction. Search a member to read their file, history and past results.</p>
       </div>
+
+      {recent.length > 0 && !file && (
+        <div className={CARD}>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-zinc-400 text-xs font-bold uppercase tracking-wider">Recent files</p>
+            <button onClick={loadRecent} className="text-xs text-zinc-400 hover:text-white cursor-pointer">Refresh</button>
+          </div>
+          {recent.map((inv) => (
+            <button key={inv._id} onClick={() => loadFile(inv.userId)} className="w-full text-left py-2 border-b border-zinc-800/60 last:border-0 hover:bg-zinc-900/60 rounded px-2 -mx-2 cursor-pointer flex items-center gap-2 flex-wrap">
+              <span className="text-white text-sm font-semibold font-mono">{inv.userId}</span>
+              {inv.caseNumber && <span className="text-zinc-500 text-xs">Case #{inv.caseNumber}</span>}
+              <ProgressBadge progress={inv.progress} />
+              <span className="text-xs text-zinc-500 ml-auto">{fmtDay(inv.startedAt)}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex gap-2 max-w-xl">
         <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") search(); }} placeholder="Search Discord username or paste a Discord ID..." className={INPUT} />
