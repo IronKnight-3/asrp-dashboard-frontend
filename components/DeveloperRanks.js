@@ -50,7 +50,7 @@ export default function DeveloperRanksSection({ onChanged, password = '', setPas
       const d = await r.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
       notify(editing.id ? "Rank updated." : "Rank created.", "success");
-      setEditing(null); setPassword(""); load(); onChanged?.();
+      setEditing(null); load(); onChanged?.();
     } catch (e) { notify(e.message, "error"); }
     finally { setBusy(false); }
   };
@@ -135,7 +135,7 @@ export default function DeveloperRanksSection({ onChanged, password = '', setPas
           ))}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button onClick={save} disabled={busy} className="text-xs font-bold px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"><Save className="w-3.5 h-3.5" /> {editing.id ? "Save changes" : "Create rank"}</button>
-            <button onClick={() => { setEditing(null); setPassword(""); }} className="text-xs font-bold px-3 py-2 rounded-lg bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 cursor-pointer">Cancel</button>
+            <button onClick={() => setEditing(null)} className="text-xs font-bold px-3 py-2 rounded-lg bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 cursor-pointer">Cancel</button>
           </div>
         </div>
       )}
