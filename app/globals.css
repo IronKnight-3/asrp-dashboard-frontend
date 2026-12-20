@@ -230,8 +230,7 @@ textarea {
   100% { transform: translate(var(--dx, 40px), var(--dy, -60px)) scale(0); opacity: 0; }
 }
 
-/* Full-width banner at the very top. Text only (no background colour), and
-   pinned to the viewport; it is click-through and sits under the sidebar. */
+/* Full-width banner at the very top. Text only, click-through, under sidebar. */
 .seasonal-banner {
   position: fixed;
   top: 0; left: 0; right: 0;
@@ -246,13 +245,9 @@ textarea {
   line-height: 1.2;
 }
 
-/* Snow settles on cards/buttons as a bright white cap of rounded drifts.
-   Hovering scatters it (the pieces fly outward and fade), then it is gone
-   until fresh snow builds up again. */
-html[data-season="christmas"] .card,
-html[data-season="christmas"] button:not(.fixed) { position: relative; }
-html[data-season="christmas"] .card::before,
-html[data-season="christmas"] button::before {
+/* Snow piles only on top-row cards/buttons (class added by JS). */
+.seasonal-snow-cap { position: relative; }
+.seasonal-snow-cap::before {
   content: "";
   position: absolute;
   left: 0; right: 0; top: 0;
@@ -273,9 +268,7 @@ html[data-season="christmas"] button::before {
   transform-origin: 50% 0;
   transition: opacity 0.18s ease 0.32s, transform 0.5s cubic-bezier(.2,.8,.3,1);
 }
-/* Scatter: scale up and fade while sliding off, like a puff of powder. */
-html[data-season="christmas"] .card:hover::before,
-html[data-season="christmas"] button:hover::before {
+.seasonal-snow-cap:hover::before {
   opacity: 0;
   transform: translateY(-10px) scaleX(1.6) scaleY(0.5);
   filter: blur(2px);
