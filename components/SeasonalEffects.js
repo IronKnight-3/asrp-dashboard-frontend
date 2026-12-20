@@ -61,7 +61,9 @@ export default function SeasonalEffects() {
 
   useEffect(() => {
     const update = () => {
-      setSeason(seasonFor(new Date()));
+      const s = seasonFor(new Date());
+      setSeason(s);
+      try { document.documentElement.dataset.season = s || ""; } catch {}
       try { setReduced(localStorage.getItem("aksrp-pref-motion") === "reduced"); } catch {}
     };
     update();

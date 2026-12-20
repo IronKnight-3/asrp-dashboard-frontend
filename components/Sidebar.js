@@ -359,7 +359,16 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       {/* Brand */}
       <div className={`h-16 flex items-center ${collapsed ? "px-2 justify-center" : "px-5"} border-b border-white/5 shrink-0`}>
         <div className="flex items-center gap-2.5 min-w-0">
-          <img src="/logo.svg" alt="AKSRP logo" className="w-9 h-9 rounded-lg shrink-0 drop-shadow-[0_0_10px_rgba(185,28,28,0.5)]" />
+          <span className="relative shrink-0">
+            <img src="/logo.svg" alt="AKSRP logo" className="w-9 h-9 rounded-lg drop-shadow-[0_0_10px_rgba(185,28,28,0.5)]" />
+            {new Date().getMonth() === 11 && (
+              <svg viewBox="0 0 40 26" aria-hidden="true" className="absolute -top-2.5 -right-1.5 w-6 h-4 rotate-12 drop-shadow">
+                <path d="M2 22 C10 10 26 2 38 6 L34 14 C24 12 12 16 6 24 Z" fill="#e11d48" />
+                <path d="M2 22 C8 20 14 20 20 22 L18 26 L4 26 Z" fill="#f8fafc" />
+                <circle cx="38" cy="6" r="3" fill="#f8fafc" />
+              </svg>
+            )}
+          </span>
           {!collapsed && (
             <div className="min-w-0 leading-tight">
               <p className="text-white font-extrabold text-[15px] tracking-tight truncate">AKSRP Panel</p>
