@@ -2,52 +2,73 @@
 import { useEffect, useRef, useState } from "react";
 import { Music, Music2 } from "lucide-react";
 
-// Faint, royalty-free Christmas music generated with the Web Audio API.
-// No audio files are shipped, so there are no copyright/licensing issues.
-// The melody is "Jingle Bells" (public domain, 1857). Playback only starts
-// after the user clicks the toggle - browsers block autoplay anyway.
-// Only active during the Christmas season.
+// Faint seasonal music generated with the Web Audio API. No audio files are
+// shipped, so there are no copyright/licensing issues - every melody is
+// public domain or a short original phrase. Playback only starts after the
+// user enables it (browsers block autoplay); the toggle lives in Personal
+// Settings (aksrp-pref-music) and as a small floating mute button.
 
-function isChristmas() {
-  const now = new Date();
-  const m = now.getMonth() + 1, d = now.getDate();
-  return (m === 12 && d >= 1) || (m === 1 && d <= 6);
+function seasonFor(date) {
+  const m = date.getMonth() + 1, d = date.getDate();
+  if ((m === 12 && d >= 1) || (m === 1 && d <= 6)) return "christmas";
+  if (m === 10) return "halloween";
+  if (m === 11 && d >= 15) return "thanksgiving";
+  if ((m === 6 && d >= 28) || (m === 7 && d <= 7)) return "july4";
+  return null;
 }
 
-// Jingle Bells melody (public domain) - note frequencies in Hz, durations
-// in beats. A tiny, gentle arrangement: sine waves + soft low-pass.
-const MELODY = [
-  // "Jingle bells, jingle bells, jingle all the way"
-  [659.25, 0.25], [659.25, 0.25], [659.25, 0.5], [659.25, 0.25], [659.25, 0.25], [659.25, 0.5],
-  [659.25, 0.25], [783.99, 0.25], [523.25, 0.375], [587.33, 0.125], [659.25, 1],
-  // "Oh what fun it is to ride in a one-horse open sleigh, hey!"
-  [698.46, 0.25], [698.46, 0.25], [698.46, 0.375], [698.46, 0.125], [698.46, 0.25], [659.25, 0.25], [659.25, 0.25], [659.25, 0.125], [659.25, 0.125],
-  [783.99, 0.25], [783.99, 0.25], [698.46, 0.25], [587.33, 0.25], [523.25, 1],
-];
+// Public-domain melodies / short original phrases (freq Hz, beats).
+const MELODIES = {
+  // Jingle Bells (1857, public domain)
+  christmas: [
+    [659.25, 1], [659.25, 1], [659.25, 2],
+    [659.25, 1], [659.25, 1], [659.25, 2],
+    [659.25, 1], [783.99, 1], [523.25, 1.5], [587.33, 0.5], [659.25, 4],
+    [698.46, 1], [698.46, 1], [698.46, 1.5], [698.46, 0.5], [698.46, 1], [659.25, 1], [659.25, 1], [659.25, 0.5], [659.25, 0.5],
+    [783.99, 1], [783.99, 1], [698.46, 1], [587.33, 1], [523.25, 4],
+  ],
+  // Original spooky minor phrase
+  halloween: [
+    [440, 2], [523.25, 1], [493.88, 1], [440, 3], [415.3, 3],
+    [440, 2], [523.25, 1], [587.33, 1], [493.88, 4],
+    [415.3, 2], [392, 1], [349.23, 1], [329.63, 4],
+  ],
+  // "Over the River and Through the Wood" (1844, public domain) - opening phrase
+  thanksgiving: [
+    [392, 1], [392, 1], [392, 2], [392, 1], [392, 1], [392, 2],
+    [392, 1], [440, 1], [392, 1], [349.23, 1], [329.63, 4],
+    [349.23, 1], [349.23, 1], [349.23, 2], [349.23, 1], [349.23, 1], [349.23, 2],
+  ],
+  // Yankee Doodle (public domain)
+  july4: [
+    [523.25, 1], [523.25, 1], [587.33, 1], [659.25, 1], [523.25, 1], [659.25, 1], [587.33, 1], [440, 3],
+    [523.25, 1], [523.25, 1], [587.33, 1], [659.25, 1], [523.25, 2], [440, 2],
+    [523.25, 1], [523.25, 1], [587.33, 1], [659.25, 1], [523.25, 1], [659.25, 1], [587.33, 1], [440, 3],
+  ],
+};
 
 export default function SeasonalMusic() {
+  const [season, setSeason] = useState(null);
   const [enabled, setEnabled] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const ctxRef = useRef(null);
-  const gainRef = useRef(null);
   const stopRef = useRef(null);
 
   useEffect(() => {
-    if (!isChristmas()) return;
-    try {
-      const saved = localStorage.getItem("aksrp-pref-music");
-      if (saved === "on") setEnabled(true);
-    } catch {}
+    const update = () => {
+      setSeason(seasonFor(new Date()));
+      try { setEnabled(localStorage.getItem("aksrp-pref-music") === "on"); } catch {}
+    };
+    update();
+    window.addEventListener("aksrp-prefs-changed", update);
+    const t = setInterval(update, 60 * 60 * 1000);
+    return () => { window.removeEventListener("aksrp-prefs-changed", update); clearInterval(t); };
   }, []);
 
   useEffect(() => {
-    if (!isChristmas()) return;
-    if (!enabled) {
+    if (!season || !enabled) {
       if (stopRef.current) { stopRef.current(); stopRef.current = null; }
-      setPlaying(false);
       return;
     }
-    // Build audio context lazily (must be after user gesture in most browsers).
     if (!ctxRef.current) {
       try { ctxRef.current = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
     }
@@ -55,24 +76,26 @@ export default function SeasonalMusic() {
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
     const master = ctx.createGain();
-    master.gain.value = 0.06; // faint
+    master.gain.value = 0.045; // faint
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.value = 1400;
+    lp.frequency.value = season === "halloween" ? 900 : 1500;
     lp.connect(master);
     master.connect(ctx.destination);
-    gainRef.current = master;
 
+    const melody = MELODIES[season] || MELODIES.christmas;
+    const bpm = season === "halloween" ? 88 : 104;
+    const beat = 60 / bpm;
     let cancelled = false;
     let timer = null;
+
     const playLoop = () => {
       if (cancelled) return;
-      const beat = 0.42; // seconds per beat
       let t = ctx.currentTime + 0.1;
-      MELODY.forEach(([freq, dur]) => {
+      melody.forEach(([freq, dur]) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
-        osc.type = "sine";
+        osc.type = season === "halloween" ? "triangle" : "sine";
         osc.frequency.value = freq;
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(0.9, t + 0.02);
@@ -82,36 +105,28 @@ export default function SeasonalMusic() {
         osc.stop(t + dur * beat);
         t += dur * beat;
       });
-      const total = MELODY.reduce((a, [, d]) => a + d, 0) * beat;
-      timer = setTimeout(playLoop, (total + 1.2) * 1000);
+      const total = melody.reduce((a, [, d]) => a + d, 0) * beat;
+      timer = setTimeout(playLoop, (total + 1.5) * 1000);
     };
     playLoop();
-    setPlaying(true);
 
-    stopRef.current = () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      try { master.disconnect(); } catch {}
-    };
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      try { master.disconnect(); } catch {}
-    };
-  }, [enabled]);
+    stopRef.current = () => { cancelled = true; if (timer) clearTimeout(timer); try { master.disconnect(); } catch {} };
+    return () => { cancelled = true; if (timer) clearTimeout(timer); try { master.disconnect(); } catch {} };
+  }, [season, enabled]);
 
   const toggle = () => {
     const next = !enabled;
     setEnabled(next);
     try { localStorage.setItem("aksrp-pref-music", next ? "on" : "off"); } catch {}
+    window.dispatchEvent(new Event("aksrp-prefs-changed"));
   };
 
-  if (!isChristmas()) return null;
+  if (!season) return null;
 
   return (
     <button
       onClick={toggle}
-      title={enabled ? "Mute Christmas music" : "Play faint Christmas music"}
+      title={enabled ? "Mute seasonal music" : "Play faint seasonal music"}
       className="fixed bottom-4 left-4 sm:left-6 z-40 w-10 h-10 rounded-full bg-rose-600/80 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95 backdrop-blur"
     >
       {enabled ? <Music2 className="w-4 h-4" /> : <Music className="w-4 h-4" />}

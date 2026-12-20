@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
-import { Settings, Clock, User, Zap, Save, Globe, Shield, Home, Sparkles, Bell, PanelLeft, Palette, Gauge, MessageCircle, FileText } from "lucide-react";
+import { Settings, Clock, User, Zap, Save, Globe, Shield, Home, Sparkles, Bell, PanelLeft, Palette, Gauge, MessageCircle, FileText, Music } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -42,6 +42,7 @@ export default function SettingsPage() {
   const [accent, setAccent] = useState("rose");
   const [clockPref, setClockPref] = useState("auto");
   const [density, setDensity] = useState("comfortable");
+  const [musicPref, setMusicPref] = useState("off");
   const [dmOnOutcome, setDmOnOutcome] = useState(true);
   const [dmShiftReminders, setDmShiftReminders] = useState(true);
   const [loaTemplate, setLoaTemplate] = useState("");
@@ -57,6 +58,7 @@ export default function SettingsPage() {
       setAccent(localStorage.getItem("aksrp-pref-accent") || "rose");
       setClockPref(localStorage.getItem("aksrp-pref-clock") || "auto");
       setDensity(localStorage.getItem("aksrp-pref-density") === "compact" ? "compact" : "comfortable");
+      setMusicPref(localStorage.getItem("aksrp-pref-music") === "on" ? "on" : "off");
     } catch {}
   }, []);
 
@@ -117,6 +119,7 @@ export default function SettingsPage() {
       localStorage.setItem("aksrp-pref-accent", accent);
       localStorage.setItem("aksrp-pref-clock", clockPref);
       localStorage.setItem("aksrp-pref-density", density);
+      localStorage.setItem("aksrp-pref-music", musicPref);
       window.dispatchEvent(new Event("aksrp-prefs-changed"));
     } catch {}
     try {
@@ -304,6 +307,14 @@ export default function SettingsPage() {
             <option value="compact">Compact</option>
           </Select>
           <p className="text-zinc-500 text-xs mt-2">Compact tightens spacing and card padding so more fits on screen.</p>
+        </div>
+        <div>
+          <label className="text-zinc-300 text-sm font-bold mb-2 flex items-center gap-2"><Music className="w-4 h-4 text-rose-400" /> Seasonal music</label>
+          <Select value={musicPref} onChange={(v) => setMusicPref(v)} className={INPUT}>
+            <option value="off">Off (default)</option>
+            <option value="on">On - faint music for the current season</option>
+          </Select>
+          <p className="text-zinc-500 text-xs mt-2">Faint, royalty-free music during Halloween, Thanksgiving, Christmas and the 4th of July. Also toggled by the small floating music button. Browsers only start audio after a click, so it begins when you enable it.</p>
         </div>
       </div>
 

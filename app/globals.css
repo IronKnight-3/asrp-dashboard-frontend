@@ -207,8 +207,8 @@ textarea {
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
-.seasonal-snowflake { color: #fff; opacity: 0.9; text-shadow: 0 0 5px rgba(255,255,255,0.9); }
-.seasonal-leaf { opacity: 0.9; }
+.seasonal-snowflake { color: #fff; opacity: 0.9; text-shadow: 0 0 5px rgba(255,255,255,0.9); animation-name: snowFall; }
+.seasonal-leaf { opacity: 0.9; animation-name: leafFall; }
 @keyframes snowFall {
   0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
   10% { opacity: 0.95; }
@@ -223,7 +223,9 @@ textarea {
   position: absolute;
   width: 4px; height: 4px;
   border-radius: 9999px;
-  animation: sparkBurst ease-out infinite;
+  animation-name: sparkBurst;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
 }
 @keyframes sparkBurst {
   0% { transform: translate(0,0) scale(1); opacity: 1; }
