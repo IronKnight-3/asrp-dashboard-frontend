@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ShieldAlert, LogIn, LogOut, Lock } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 
 // Gates an owner-only admin tab behind the owner password. Nothing below
 // renders until "Login" is pressed with a password, and once it is the
@@ -10,6 +11,22 @@ const CARD = "border border-white/10 bg-white/[0.02] rounded-xl p-4";
 export default function OwnerGate({ title, description, password, setPassword, logout, children }) {
   const [typed, setTyped] = useState("");
   const [show, setShow] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [err, setErr] = useState("");
+
+  // The password is verified by the API before the gate opens - anything
+  // else used to unlock the page locally and only fail on the next action.
+  const tryLogin = async () => {
+    if (!typed || checking) return;
+    setChecking(true); setErr("");
+    try {
+      await apiFetch("/api/admin/verify-owner-password", { method: "POST", body: JSON.stringify({ password: typed }) });
+      setPassword(typed);
+    } catch (e) {
+      setErr(e.message || "Invalid owner password.");
+    }
+    setChecking(false);
+  };
 
   if (!password) {
     return (
@@ -24,19 +41,20 @@ export default function OwnerGate({ title, description, password, setPassword, l
             type={show ? "text" : "password"}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && typed) setPassword(typed); }}
+            onKeyDown={(e) => { if (e.key === "Enter") tryLogin(); }}
             autoComplete="current-password"
             placeholder="Owner password"
             className="flex-1 min-w-[200px] rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/60"
           />
           <button
-            onClick={() => typed && setPassword(typed)}
-            disabled={!typed}
+            onClick={tryLogin}
+            disabled={!typed || checking}
             className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold rounded-lg px-4 py-2 cursor-pointer disabled:opacity-50"
           >
-            <LogIn className="w-4 h-4" /> Login
+            <LogIn className="w-4 h-4" /> {checking ? "Checking..." : "Login"}
           </button>
         </div>
+        {err && <p className="text-rose-400 text-xs mt-2">{err}</p>}
         <label className="flex items-center gap-2 mt-3 text-xs text-zinc-500 cursor-pointer">
           <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="accent-rose-500" /> Show password
         </label>

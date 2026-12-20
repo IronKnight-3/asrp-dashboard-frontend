@@ -58,7 +58,7 @@ const APPLICATION_TYPE_OPTIONS = [
   const save = async () => {
     setSaving(true);
     try {
-      const res = await apiFetch("/api/admin/bot-control", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(control) });
+      const res = await apiFetch("/api/admin/bot-control", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...control, password: wipePassword }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok) notify("Bot control saved - the bot applies changes within ~30 seconds.", "success");
       else notify(d.error || "Save failed", "error");
