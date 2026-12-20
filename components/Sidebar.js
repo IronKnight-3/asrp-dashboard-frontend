@@ -362,10 +362,11 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
           <span className="relative shrink-0">
             <img src="/logo.svg" alt="AKSRP logo" className="w-9 h-9 rounded-lg drop-shadow-[0_0_10px_rgba(185,28,28,0.5)]" />
             {new Date().getMonth() === 11 && (
-              <svg viewBox="0 0 40 26" aria-hidden="true" className="absolute -top-2.5 -right-1.5 w-6 h-4 rotate-12 drop-shadow">
-                <path d="M2 22 C10 10 26 2 38 6 L34 14 C24 12 12 16 6 24 Z" fill="#e11d48" />
-                <path d="M2 22 C8 20 14 20 20 22 L18 26 L4 26 Z" fill="#f8fafc" />
-                <circle cx="38" cy="6" r="3" fill="#f8fafc" />
+              <svg viewBox="0 0 48 32" aria-hidden="true" className="absolute -top-3 -right-2 w-7 h-5 rotate-[18deg] drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+                <path d="M6 28 C8 18 15 8 27 4 C34 1.5 42 4 43 10 C44 15 38 20 30 22 L9 30 Z" fill="#dc2626" />
+                <path d="M6 28 C8 18 15 8 27 4 C34 1.5 42 4 43 10 C38 11 30 15 22 19 L9 30 Z" fill="#b91c1c" opacity="0.5" />
+                <rect x="4" y="26" width="30" height="6" rx="3" fill="#f8fafc" />
+                <circle cx="43" cy="9" r="4" fill="#f8fafc" />
               </svg>
             )}
           </span>

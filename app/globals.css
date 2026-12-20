@@ -192,7 +192,8 @@ textarea {
     @apply inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border;
   }
 }
-/* Seasonal overlays (pointer-events: none, fixed behind content) */
+
+/* ── Seasonal overlays (purely cosmetic, click-through) ─────────────── */
 .seasonal-layer {
   position: fixed;
   inset: 0;
@@ -200,26 +201,20 @@ textarea {
   pointer-events: none;
   overflow: hidden;
 }
-.seasonal-snowflake {
+
+/* Falling particles */
+.seasonal-snowflake, .seasonal-leaf {
   position: absolute;
   top: -10vh;
-  color: #fff;
-  font-size: 14px;
-  opacity: 0.85;
-  animation: snowFall linear infinite;
-  text-shadow: 0 0 6px rgba(255,255,255,0.6);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
+.seasonal-snowflake { color: #fff; opacity: 0.85; text-shadow: 0 0 6px rgba(255,255,255,0.6); }
+.seasonal-leaf { opacity: 0.9; }
 @keyframes snowFall {
   0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
   10% { opacity: 0.9; }
   100% { transform: translate3d(var(--drift, 40px), 110vh, 0) rotate(360deg); opacity: 0; }
-}
-.seasonal-leaf {
-  position: absolute;
-  top: -8vh;
-  font-size: 18px;
-  animation: leafFall linear infinite;
-  opacity: 0.9;
 }
 @keyframes leafFall {
   0% { transform: translate3d(0, -8vh, 0) rotate(0deg); opacity: 0; }
@@ -236,87 +231,67 @@ textarea {
   0% { transform: translate(0,0) scale(1); opacity: 1; }
   100% { transform: translate(var(--dx, 40px), var(--dy, -60px)) scale(0); opacity: 0; }
 }
+
+/* Full-width banner at the very top of the viewport. Text only, no bg colour.
+   It lives above the page content (z-index 30) and is click-through. The
+   spacer element in SeasonalEffects gives the page its top margin so nothing
+   starts underneath the banner. */
 .seasonal-banner {
   position: fixed;
-  bottom: 12px; left: 50%; transform: translateX(-50%);
-  z-index: 30;
+  top: 0; left: 0; right: 0;
+  z-index: 15; /* below the sidebar (z-20) so it never covers the AKSRP panel */
   pointer-events: none;
   text-align: center;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 4px 0;
-  backdrop-filter: blur(6px);
+  padding: 5px 0;
+  color: inherit;
+  line-height: 1.2;
 }
 
-/* Seasonal overlays (pointer-events: none, purely cosmetic) */
-.seasonal-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
+/* Snow accumulates on visible buttons; mouse-enter removes the cap so it
+   “blows off”. The cap itself is a thin white pseudo-element defined in the
+   christmas rule below. */
+html[data-season="christmas"] .card,
+html[data-season="christmas"] button { position: relative; }
+html[data-season="christmas"] .card::before,
+html[data-season="christmas"] button::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 6px;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 8% 0, rgba(255,255,255,0.95) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 24% 0, rgba(255,255,255,0.85) 0 4px, transparent 4.5px),
+    radial-gradient(circle at 44% 0, rgba(255,255,255,0.95) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 63% 0, rgba(255,255,255,0.8) 0 5px, transparent 5.5px),
+    radial-gradient(circle at 82% 0, rgba(255,255,255,0.95) 0 3px, transparent 3.5px),
+    linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.12));
+  box-shadow: 0 1px 0 rgba(255,255,255,0.35), 0 3px 6px rgba(255,255,255,0.15);
   pointer-events: none;
-  overflow: hidden;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  opacity: 1;
 }
-.seasonal-snowflake {
-  position: absolute;
-  top: -10vh;
-  color: #fff;
-  font-size: 14px;
-  opacity: 0.85;
-  animation: snowFall linear infinite;
-  text-shadow: 0 0 6px rgba(255,255,255,0.6);
-}
-@keyframes snowFall {
-  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
-  10% { opacity: 0.9; }
-  100% { transform: translate3d(var(--drift, 40px), 110vh, 0) rotate(360deg); opacity: 0; }
-}
-.seasonal-leaf {
-  position: absolute;
-  top: -8vh;
-  font-size: 18px;
-  animation: leafFall linear infinite;
-  opacity: 0.9;
-}
-@keyframes leafFall {
-  0% { transform: translate3d(0, -8vh, 0) rotate(0deg); opacity: 0; }
-  15% { opacity: 0.95; }
-  100% { transform: translate3d(var(--drift, -60px), 110vh, 0) rotate(720deg); opacity: 0; }
-}
-.seasonal-spark {
-  position: absolute;
-  width: 4px; height: 4px;
-  border-radius: 9999px;
-  animation: sparkBurst ease-out infinite;
-}
-@keyframes sparkBurst {
-  0% { transform: translate(0,0) scale(1); opacity: 1; }
-  100% { transform: translate(var(--dx, 40px), var(--dy, -60px)) scale(0); opacity: 0; }
-}
-.seasonal-banner {
-  position: fixed;
-  bottom: 12px; left: 50%; transform: translateX(-50%);
-  z-index: 30;
-  pointer-events: none;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  padding: 4px 0;
-  backdrop-filter: blur(6px);
+html[data-season="christmas"] .card:hover::before,
+html[data-season="christmas"] button:hover::before {
+  opacity: 0;
+  transform: translateY(-6px) scaleX(1.08);
 }
 
-/* Christmas snow "settling" on surfaces: a soft white cap along the top
-   edge of cards and buttons, plus a faint frost on the sidebar header. */
-html[data-season="christmas"] .card {
-  box-shadow: inset 0 2px 0 rgba(255,255,255,0.22), inset 0 -2px 0 rgba(255,255,255,0.05), 0 10px 34px rgba(0,0,0,0.38);
+/* A subtle “ground” line at the very bottom of the viewport so the snow
+   doesn’t feel like it’s falling into nothing. */
+html[data-season="christmas"] .seasonal-layer::after {
+  content: "";
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 20px;
+  background: linear-gradient(to top, rgba(255,255,255,0.15), transparent);
+  pointer-events: none;
 }
-html[data-season="christmas"] button {
-  box-shadow: inset 0 2px 0 rgba(255,255,255,0.20), inset 0 -1px 0 rgba(255,255,255,0.05);
-}
-html[data-season="christmas"] .card:hover,
-html[data-season="christmas"] button:hover {
-  box-shadow: inset 0 3px 0 rgba(255,255,255,0.32), inset 0 -2px 0 rgba(255,255,255,0.06), 0 10px 34px rgba(0,0,0,0.42);
-}
+
+/* Snow-cap removal on hover via JS class; the CSS pseudo above is the
+   “piled” snow that stays until the mouse enters. */
+html[data-season="christmas"] .seasonal-btn-snow::before { display: none !important; }

@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useState } from "react";
 
 // Automatic seasonal decorations. Purely cosmetic: a fixed, click-through
-// overlay plus a small banner, so it never blocks the dashboard.
+// overlay plus a full-width banner, so it never blocks the dashboard.
 //   Halloween    Oct 1  - Oct 31  drifting bats/pumpkins
 //   Thanksgiving Nov 15 - Nov 30  falling leaves
-//   Christmas    Dec 1  - Jan 6   snow + a festive banner
+//   Christmas    Dec 1  - Jan 6   snowfall + snow piling on cards/buttons
 //   July 4th     Jun 28 - Jul 7   fireworks sparks in red/white/blue
 // Users who picked "reduced motion" in Personal Settings get the banner
 // but no falling particles.
@@ -21,38 +21,10 @@ function seasonFor(date) {
 }
 
 const CONFIG = {
-  halloween: {
-    banner: "🎃 Happy Halloween from Arkansas State Roleplay 👻",
-    bg: "linear-gradient(90deg, rgba(249,115,22,.22), rgba(88,28,135,.25), rgba(249,115,22,.22))",
-    color: "#fdba74",
-    count: 20,
-    kind: "leaf",
-    glyphs: ["🎃", "👻", "🦇", "🕸️", "💀"],
-  },
-  thanksgiving: {
-    banner: "🍁 Happy Thanksgiving from Arkansas State Roleplay 🦃",
-    bg: "linear-gradient(90deg, rgba(245,158,11,.20), rgba(180,83,9,.20), rgba(245,158,11,.20))",
-    color: "#fde68a",
-    count: 22,
-    kind: "leaf",
-    glyphs: ["🍂", "🍁", "🦃"],
-  },
-  christmas: {
-    banner: "🎄 Merry Christmas from Arkansas State Roleplay 🎁",
-    bg: "linear-gradient(90deg, rgba(225,29,72,.20), rgba(16,185,129,.18), rgba(225,29,72,.20))",
-    color: "#fecdd3",
-    count: 34,
-    kind: "snow",
-    glyphs: ["❄", "❅", "❆", "•"],
-  },
-  july4: {
-    banner: "🎆 Happy 4th of July from Arkansas State Roleplay 🎇",
-    bg: "linear-gradient(90deg, rgba(37,99,235,.22), rgba(255,255,255,.10), rgba(225,29,72,.22))",
-    color: "#dbeafe",
-    count: 30,
-    kind: "spark",
-    glyphs: [],
-  },
+  halloween: { banner: "🎃 Happy Halloween from Arkansas State Roleplay 👻", color: "#fdba74", count: 20, kind: "leaf", glyphs: ["🎃", "👻", "🦇", "🕸️", "💀"] },
+  thanksgiving: { banner: "🍁 Happy Thanksgiving from Arkansas State Roleplay 🦃", color: "#fde68a", count: 22, kind: "leaf", glyphs: ["🍂", "🍁", "🦃"] },
+  christmas: { banner: "🎄 Merry Christmas from Arkansas State Roleplay 🎁", color: "#fecdd3", count: 40, kind: "snow", glyphs: ["❄", "❅", "❆", "•"] },
+  july4: { banner: "🎆 Happy 4th of July from Arkansas State Roleplay 🎇", color: "#dbeafe", count: 30, kind: "spark", glyphs: [] },
 };
 
 export default function SeasonalEffects() {
@@ -81,6 +53,7 @@ export default function SeasonalEffects() {
     return Array.from({ length: cfg.count }, (_, i) => ({
       id: i,
       left: `${(rnd() * 100).toFixed(2)}%`,
+      top: `${(15 + rnd() * 75).toFixed(2)}%`,
       delay: `${(rnd() * 12).toFixed(2)}s`,
       duration: `${(cfg.kind === "spark" ? 2.2 + rnd() * 2 : 7 + rnd() * 10).toFixed(2)}s`,
       drift: `${Math.round((rnd() - 0.5) * 220)}px`,
@@ -89,8 +62,6 @@ export default function SeasonalEffects() {
       dx: `${Math.round((rnd() - 0.5) * 160)}px`,
       dy: `${Math.round(-40 - rnd() * 120)}px`,
       sparkColor: ["#ef4444", "#ffffff", "#3b82f6", "#fbbf24"][Math.floor(rnd() * 4)],
-      leftSpark: `${(rnd() * 100).toFixed(2)}%`,
-      topSpark: `${(20 + rnd() * 70).toFixed(2)}%`,
     }));
   }, [season, reduced]);
 
@@ -99,7 +70,7 @@ export default function SeasonalEffects() {
 
   return (
     <>
-      <div className="seasonal-banner" style={{ background: cfg.bg, color: cfg.color }}>{cfg.banner}</div>
+      <div className="seasonal-banner" style={{ color: cfg.color }}>{cfg.banner}</div>
       <div className="seasonal-layer" aria-hidden="true">
         {cfg.kind === "snow" && particles.map((p) => (
           <span key={p.id} className="seasonal-snowflake" style={{ left: p.left, animationDelay: p.delay, animationDuration: p.duration, fontSize: p.size, ["--drift"]: p.drift }}>{p.glyph}</span>
@@ -108,7 +79,7 @@ export default function SeasonalEffects() {
           <span key={p.id} className="seasonal-leaf" style={{ left: p.left, animationDelay: p.delay, animationDuration: p.duration, fontSize: p.size, ["--drift"]: p.drift }}>{p.glyph}</span>
         ))}
         {cfg.kind === "spark" && particles.map((p) => (
-          <span key={p.id} className="seasonal-spark" style={{ left: p.leftSpark, top: p.topSpark, background: p.sparkColor, boxShadow: `0 0 8px ${p.sparkColor}`, animationDelay: p.delay, animationDuration: p.duration, ["--dx"]: p.dx, ["--dy"]: p.dy }} />
+          <span key={p.id} className="seasonal-spark" style={{ left: p.left, top: p.top, background: p.sparkColor, boxShadow: `0 0 8px ${p.sparkColor}`, animationDelay: p.delay, animationDuration: p.duration, ["--dx"]: p.dx, ["--dy"]: p.dy }} />
         ))}
       </div>
     </>
