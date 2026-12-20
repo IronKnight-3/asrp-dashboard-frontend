@@ -220,8 +220,13 @@ export default function InvestigationsPage() {
     if (!inv) return;
     setBusy(true);
     try {
-      let infractionId = null;
-      // Apply the result: "none" only closes the file.
+      // Close the investigation FIRST. The demotion/termination endpoint
+      // refuses while an investigation is active, so the file has to be
+      // completed before the result is applied. "none" only closes it.
+      const c = await apiFetch(`/api/investigations/${modalFor}/close`, { method: "PATCH", body: JSON.stringify({ result, resultNotes: notes }) });
+      const cd = await c.json();
+      if (cd.error) throw new Error(cd.error);
+
       if (result !== "none") {
         const body = {
           staffId: inv.userId,
@@ -238,14 +243,10 @@ export default function InvestigationsPage() {
         });
         const d = await r.json();
         if (d.error) throw new Error(d.error);
-        infractionId = d.infraction?._id ? String(d.infraction._id) : null;
       }
-      const c = await apiFetch(`/api/investigations/${modalFor}/close`, { method: "PATCH", body: JSON.stringify({ result, resultNotes: notes, infractionId }) });
-      const cd = await c.json();
-      if (cd.error) throw new Error(cd.error);
       setModalFor(null);
       await load();
-      notify(result === "none" ? "Investigation closed." : "Result applied and investigation closed.", "success");
+      notify(result === "none" ? "Investigation closed." : "Investigation completed and result applied.", "success");
     } catch (e) { notify(e.message, "error"); }
     finally { setBusy(false); }
   };

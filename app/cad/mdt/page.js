@@ -57,6 +57,8 @@ function MdtClock({ lastSync }) {
 
 export default function MdtPage() {
   const [loading, setLoading] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const voiceRef = useRef(false);
   const [access, setAccess] = useState(null);
   const [session, setSession] = useState(null);
   const [loginCharId, setLoginCharId] = useState("");
@@ -86,6 +88,8 @@ export default function MdtPage() {
   const [lastSync, setLastSync] = useState(null);
   const sessionRef = useRef(null);
   useEffect(() => { sessionRef.current = session; }, [session]);
+  useEffect(() => { try { const v = localStorage.getItem("aksrp-cad-voice") === "1"; setVoiceOn(v); voiceRef.current = v; } catch {} }, []);
+  function toggleVoice() { const next = !voiceOn; setVoiceOn(next); voiceRef.current = next; try { localStorage.setItem("aksrp-cad-voice", next ? "1" : "0"); } catch {} if (next) speakText("Voice dispatch on."); }
 
   const ch = session?.character || null;
   const div = ch?.division || null;
@@ -114,6 +118,27 @@ export default function MdtPage() {
     const d = await j(`/api/cad/deployments?division=${division}`).catch(() => ({}));
     if (d && !d.error && Array.isArray(d.deployments)) setDepList(d.deployments);
   };
+  // Panic calls: read them out loud on the MDT when voice is on.
+  const seenPanicIdsRef = useRef(new Set());
+  const panicSoundRef = useRef(true);
+  const loadPanics = async () => {
+    try {
+      const d = await j("/api/cad/panics").catch(() => ({}));
+      if (Array.isArray(d.panics)) {
+        const fresh = d.panics.filter((p) => !seenPanicIdsRef.current.has(p._id));
+        if (fresh.length) {
+          fresh.forEach((p) => seenPanicIdsRef.current.add(p._id));
+          if (voiceRef.current) speakText(`Panic button activated by ${fresh[0].callsign}, ${DIV_LABELS[fresh[0].division] || fresh[0].division}.`);
+          if (panicSoundRef.current) {
+            try { const Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx) { const ctx = new Ctx(); [0, 0.25].forEach((off) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = 880; g.gain.value = 0.1; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + off); o.stop(ctx.currentTime + off + 0.16); }); } } catch {}
+          }
+        }
+      }
+    } catch {}
+  };
+  function speakText(text) {
+    try { if (typeof window === "undefined" || !("speechSynthesis" in window)) return; const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; window.speechSynthesis.speak(u); } catch {}
+  }
   const loadCallReports = async (id) => {
     const d = await j(`/api/cad/calls/${id}/reports`, { cadToken: sessionRef.current?.token }).catch(() => ({}));
     if (d && !d.error) setReportsByCall((p) => ({ ...p, [id]: d.reports || [] }));
@@ -146,7 +171,8 @@ export default function MdtPage() {
     if (!ch || div === "civ") return;
     loadCalls(div);
     loadDeployments(div);
-    const iv = setInterval(() => { loadCalls(div); loadDeployments(div); loadAccess(); loadSess(); }, rtLiveRef.current ? 60000 : 15000);
+    loadPanics();
+    const iv = setInterval(() => { loadCalls(div); loadDeployments(div); loadAccess(); loadSess(); loadPanics(); }, rtLiveRef.current ? 60000 : 15000);
     return () => clearInterval(iv);
   }, [ch?._id, div]);
 
@@ -604,7 +630,10 @@ export default function MdtPage() {
                         <p className="text-zinc-400 text-[12px] font-mono truncate mt-1">{ch.name.toUpperCase()}</p>
                       </div>
                       <button onClick={sendPanic} disabled={busy === "panic"} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-300/60 bg-red-600 hover:bg-red-500 active:scale-[0.96] transition-all px-3 py-2.5 font-mono text-sm font-extrabold tracking-widest text-white disabled:opacity-50 cursor-pointer shrink-0 shadow-[0_0_18px_rgba(220,38,38,0.35)]">
-                        <Siren className="w-4 h-4" /> PANIC
+                        <Siren className="w-4 h-4" />
+                      </button>
+                      <button onClick={toggleVoice} title={voiceOn ? "Mute voice dispatch" : "Read new calls out loud"} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm ${voiceOn ? "border-rose-500/50 bg-rose-500/15 text-rose-200" : "border-zinc-700 bg-zinc-800/70 text-zinc-200 hover:bg-zinc-800"}`}>
+                        {voiceOn ? "🔊" : "🔇"} Voice
                       </button>
                     </div>
                     <div className="flex items-center gap-2">

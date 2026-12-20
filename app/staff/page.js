@@ -355,12 +355,14 @@ export default function StaffPage() {
     }).catch(() => {});
     fetchShift(); fetchDuty(); fetchLogs(); fetchErlcStats(); fetchPlayers(); fetchQuota(); fetchReports(); fetchWatchdog();
     const i = setInterval(() => { fetchShift(); fetchQuota(); fetchErlcStats(); }, 15000);
-    const pi = setInterval(() => { fetchPlayers(); fetchReports(); fetchWatchdog(); fetchLogs(); fetchBolos(); }, 30000);
+    const pi = setInterval(() => { fetchPlayers(); fetchReports(); fetchWatchdog(); fetchLogs(); fetchBolos(); }, 15000);
     const wi = setInterval(fetchWatchdog, 15000);
     const di = setInterval(fetchDuty, 30000);
-    const onFocus = () => { fetchWatchdog(); fetchReports(); fetchBolos(); };
+    const onFocus = () => { fetchWatchdog(); fetchReports(); fetchBolos(); fetchLogs(); };
+    const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
     window.addEventListener("focus", onFocus);
-    return () => { clearInterval(i); clearInterval(pi); clearInterval(di); clearInterval(wi); window.removeEventListener("focus", onFocus); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(i); clearInterval(pi); clearInterval(di); clearInterval(wi); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
 
   const fetchShift = () => apiFetch('/api/staff/shift/me').then((r) => r.json()).then((d) => setShift(d.shift)).catch(() => {});
