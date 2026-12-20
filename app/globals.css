@@ -291,7 +291,3 @@ html[data-season="christmas"] .seasonal-layer::after {
   background: linear-gradient(to top, rgba(255,255,255,0.15), transparent);
   pointer-events: none;
 }
-
-/* Snow-cap removal on hover via JS class; the CSS pseudo above is the
-   “piled” snow that stays until the mouse enters. */
-html[data-season="christmas"] .seasonal-btn-snow::before { display: none !important; }
