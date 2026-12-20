@@ -315,9 +315,29 @@ export default function StaffPage() {
     window.addEventListener("aksrp:nav-hash", fromEvent);
     return () => { clearInterval(iv); window.removeEventListener("hashchange", poll); window.removeEventListener("pageshow", poll); window.removeEventListener("aksrp:nav-hash", fromEvent); };
   }, []);
-  const [form, setForm] = useState({ user: "", reason: "", action: "warn" });
+  const [form, setForm] = useState({ user: "", reason: "", action: "warn", notes: "" });
   const [boloForm, setBoloForm] = useState({ user: "", reason: "" });
+  const [userHistory, setUserHistory] = useState(null); // { loading, punishments, notes, error }
   const [loading, setLoading] = useState(false);
+
+  // When a username is entered in "Create Log", pull their previous
+  // punishments + notes so staff see the history before logging a new one.
+  useEffect(() => {
+    const name = (form.user || "").trim();
+    if (!name || name.length < 2) { setUserHistory(null); return; }
+    let cancelled = false;
+    setUserHistory({ loading: true, punishments: [], notes: [], error: null });
+    const t = setTimeout(() => {
+      Promise.all([
+        apiFetch(`/api/erlc/player-punishments?username=${encodeURIComponent(name)}`).then((r) => r.json()).catch(() => ({ punishments: [] })),
+        apiFetch(`/api/erlc/player-notes?username=${encodeURIComponent(name)}`).then((r) => r.json()).catch(() => ({ notes: [] })),
+      ]).then(([p, n]) => {
+        if (cancelled) return;
+        setUserHistory({ loading: false, punishments: p?.punishments || [], notes: n?.notes || [], error: null });
+      });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [form.user]);
 
   // Modals for High Rank actions
   const [editingLog, setEditingLog] = useState(null);
@@ -568,9 +588,9 @@ export default function StaffPage() {
   const submitPunish = async (e) => {
     e.preventDefault(); setLoading(true);
     try {
-      const res = await apiFetch('/api/erlc/punish', { method: "POST", body: JSON.stringify({ targetUsername: form.user, action: form.action, reason: form.reason }) });
+      const res = await apiFetch('/api/erlc/punish', { method: "POST", body: JSON.stringify({ targetUsername: form.user, action: form.action, reason: form.reason, notes: form.notes }) });
       const data = await res.json();
-      if (data.success) { setForm({ user: "", reason: "", action: "warn" }); fetchLogs(); notify("Punishment logged!"); } 
+      if (data.success) { setForm({ user: "", reason: "", action: "warn", notes: "" }); setUserHistory(null); fetchLogs(); notify("Punishment logged!"); } 
       else notify(`Error: ${data.error}`);
     } catch (err) { notify(err.message, "error"); }
     setLoading(false);
@@ -850,6 +870,28 @@ export default function StaffPage() {
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Roblox Username</label>
                 <RobloxUserInput value={form.user} onChange={(v) => setForm({ ...form, user: v })} placeholder="Enter username" required className={INPUT} />
+                {userHistory && (
+                  <div className="mt-3 rounded-xl border border-zinc-800 bg-[#09090b] p-3 space-y-2">
+                    {userHistory.loading ? (
+                      <p className="text-zinc-500 text-xs italic">Loading history...</p>
+                    ) : (
+                      <>
+                        <p className="text-zinc-300 text-xs font-bold">Previous punishments: {userHistory.punishments.length}</p>
+                        {userHistory.punishments.slice(0, 5).map((p) => (
+                          <p key={p._id} className="text-zinc-500 text-[11px]">• {(p.type || "warning").toUpperCase()} - {p.reason} <span className="text-zinc-600">({new Date(p.timestamp).toLocaleDateString()})</span></p>
+                        ))}
+                        {userHistory.notes.length > 0 && (
+                          <>
+                            <p className="text-zinc-300 text-xs font-bold mt-2">Notes: {userHistory.notes.length}</p>
+                            {userHistory.notes.slice(0, 5).map((n) => (
+                              <p key={n._id} className="text-zinc-500 text-[11px]">• {n.note}</p>
+                            ))}
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Action Type</label>
@@ -864,6 +906,10 @@ export default function StaffPage() {
               <div>
                 <label className="text-zinc-400 text-sm font-bold mb-2 block">Reason</label>
                 <textarea value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required placeholder="Reason for punishment..." className={`${INPUT} h-32`} />
+              </div>
+              <div>
+                <label className="text-zinc-400 text-sm font-bold mb-2 block">Notes (optional)</label>
+                <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Internal notes about this log..." className={`${INPUT} h-20`} />
               </div>
               <button type="submit" disabled={loading} className="w-full bg-rose-600 hover:bg-rose-500 text-white py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-rose-900/20 disabled:opacity-50">
                 {loading ? "Logging..." : "Submit Punishment"}
@@ -1087,6 +1133,7 @@ export default function StaffPage() {
                     {l.status === 'voided' && <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded">VOIDED</span>}
                   </div>
                   <p className={`text-xs line-clamp-2 ${l.status === 'voided' ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}>{l.reason}</p>
+                  {l.notes && <p className="text-zinc-500 text-[11px] mt-1 italic">Notes: {l.notes}</p>
                   {Array.isArray(l.evidenceUrls) && l.evidenceUrls.length > 0 && (
                     <div className="flex gap-1.5 mt-2 flex-wrap">
                       {l.evidenceUrls.slice(0, 3).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer"><img src={u} alt="evidence" className="w-16 h-11 object-cover rounded-md border border-white/10 hover:border-sky-400/50" /></a>))}
