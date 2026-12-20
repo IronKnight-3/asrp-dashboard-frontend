@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 function seasonFor(date) {
   const m = date.getMonth() + 1; // 1-12
   const d = date.getDate();
+  if ((m === 12 && d === 31) || (m === 1 && d === 1)) return "newyear";
   if ((m === 12 && d >= 1) || (m === 1 && d <= 6)) return "christmas";
   if (m === 10) return "halloween";
   if (m === 11 && d >= 15) return "thanksgiving";
@@ -24,6 +25,7 @@ function seasonFor(date) {
 const CONFIG = {
   halloween: { banner: "🎃 Happy Halloween from Arkansas State Roleplay 👻", color: "#fdba74", count: 20, kind: "leaf", glyphs: ["🎃", "👻", "🦇", "🕸️", "💀"] },
   thanksgiving: { banner: "🍁 Happy Thanksgiving from Arkansas State Roleplay 🦃", color: "#fde68a", count: 22, kind: "leaf", glyphs: ["🍂", "🍁", "🦃"] },
+  newyear: { banner: "🎆 Happy New Year from Arkansas State Roleplay 🥂", color: "#fde047", count: 60, kind: "spark", glyphs: [] },
   christmas: { banner: "🎄 Merry Christmas from Arkansas State Roleplay 🎁", color: "#fecdd3", count: 55, kind: "snow", glyphs: ["❄", "❅", "❆", "•"] },
   july4: { banner: "🎆 Happy 4th of July from Arkansas State Roleplay 🎇", color: "#dbeafe", count: 30, kind: "spark", glyphs: [] },
 };

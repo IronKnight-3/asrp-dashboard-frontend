@@ -10,6 +10,7 @@ import { Music, Music2 } from "lucide-react";
 
 function seasonFor(date) {
   const m = date.getMonth() + 1, d = date.getDate();
+  if ((m === 12 && d === 31) || (m === 1 && d === 1)) return "newyear";
   if ((m === 12 && d >= 1) || (m === 1 && d <= 6)) return "christmas";
   if (m === 10) return "halloween";
   if (m === 11 && d >= 15) return "thanksgiving";
@@ -38,6 +39,12 @@ const MELODIES = {
     [392, 1], [392, 1], [392, 2], [392, 1], [392, 1], [392, 2],
     [392, 1], [440, 1], [392, 1], [349.23, 1], [329.63, 4],
     [349.23, 1], [349.23, 1], [349.23, 2], [349.23, 1], [349.23, 1], [349.23, 2],
+  ],
+  // Auld Lang Syne (public domain, traditional)
+  newyear: [
+    [392, 2], [392, 1], [440, 1], [392, 1], [523.25, 1], [493.88, 4],
+    [392, 2], [392, 1], [440, 1], [392, 1], [587.33, 1], [523.25, 4],
+    [392, 2], [392, 1], [783.99, 1], [659.25, 1], [523.25, 1], [493.88, 1], [440, 4],
   ],
   // Yankee Doodle (public domain)
   july4: [
