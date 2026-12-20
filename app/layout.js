@@ -2,6 +2,7 @@ import "./globals.css";
 import { Inter } from "next/font/google";
 import AppShell from "@/components/AppShell";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import SeasonalEffects from "@/components/SeasonalEffects";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body className={`${inter.variable} font-sans bg-[#09090b] text-white antialiased`}>
         <AppShell>{children}</AppShell>
+        <SeasonalEffects />
         <ServiceWorkerRegister />
       </body>
     </html>

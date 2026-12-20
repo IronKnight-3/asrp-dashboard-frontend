@@ -192,3 +192,118 @@ textarea {
     @apply inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border;
   }
 }
+/* Seasonal overlays (pointer-events: none, fixed behind content) */
+.seasonal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.seasonal-snowflake {
+  position: absolute;
+  top: -10vh;
+  color: #fff;
+  font-size: 14px;
+  opacity: 0.85;
+  animation: snowFall linear infinite;
+  text-shadow: 0 0 6px rgba(255,255,255,0.6);
+}
+@keyframes snowFall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.9; }
+  100% { transform: translate3d(var(--drift, 40px), 110vh, 0) rotate(360deg); opacity: 0; }
+}
+.seasonal-leaf {
+  position: absolute;
+  top: -8vh;
+  font-size: 18px;
+  animation: leafFall linear infinite;
+  opacity: 0.9;
+}
+@keyframes leafFall {
+  0% { transform: translate3d(0, -8vh, 0) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.95; }
+  100% { transform: translate3d(var(--drift, -60px), 110vh, 0) rotate(720deg); opacity: 0; }
+}
+.seasonal-spark {
+  position: absolute;
+  width: 4px; height: 4px;
+  border-radius: 9999px;
+  animation: sparkBurst ease-out infinite;
+}
+@keyframes sparkBurst {
+  0% { transform: translate(0,0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx, 40px), var(--dy, -60px)) scale(0); opacity: 0; }
+}
+.seasonal-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 30;
+  pointer-events: none;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 0;
+  backdrop-filter: blur(6px);
+}
+
+/* Seasonal overlays (pointer-events: none, purely cosmetic) */
+.seasonal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.seasonal-snowflake {
+  position: absolute;
+  top: -10vh;
+  color: #fff;
+  font-size: 14px;
+  opacity: 0.85;
+  animation: snowFall linear infinite;
+  text-shadow: 0 0 6px rgba(255,255,255,0.6);
+}
+@keyframes snowFall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.9; }
+  100% { transform: translate3d(var(--drift, 40px), 110vh, 0) rotate(360deg); opacity: 0; }
+}
+.seasonal-leaf {
+  position: absolute;
+  top: -8vh;
+  font-size: 18px;
+  animation: leafFall linear infinite;
+  opacity: 0.9;
+}
+@keyframes leafFall {
+  0% { transform: translate3d(0, -8vh, 0) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.95; }
+  100% { transform: translate3d(var(--drift, -60px), 110vh, 0) rotate(720deg); opacity: 0; }
+}
+.seasonal-spark {
+  position: absolute;
+  width: 4px; height: 4px;
+  border-radius: 9999px;
+  animation: sparkBurst ease-out infinite;
+}
+@keyframes sparkBurst {
+  0% { transform: translate(0,0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx, 40px), var(--dy, -60px)) scale(0); opacity: 0; }
+}
+.seasonal-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 30;
+  pointer-events: none;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 0;
+  backdrop-filter: blur(6px);
+}
