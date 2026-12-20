@@ -20,10 +20,13 @@ export default function ChangelogPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`${API}/api/public/changelog`)
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 12000);
+    fetch(`${API}/api/public/changelog`, { signal: ctrl.signal })
       .then((r) => r.json())
       .then((d) => { if (d.error) throw new Error(d.error); setEntries(d.entries || []); })
-      .catch((e) => setError(e.message || "Could not load the changelog."));
+      .catch((e) => setError(e.name === "AbortError" ? "The API took too long to respond - check NEXT_PUBLIC_API_URL in Vercel." : (e.message || "Could not load the changelog.")));
+    return () => { clearTimeout(t); ctrl.abort(); };
   }, []);
 
   return (
