@@ -201,19 +201,17 @@ textarea {
   pointer-events: none;
   overflow: hidden;
 }
-
-/* Falling particles */
 .seasonal-snowflake, .seasonal-leaf {
   position: absolute;
   top: -10vh;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
-.seasonal-snowflake { color: #fff; opacity: 0.85; text-shadow: 0 0 6px rgba(255,255,255,0.6); }
+.seasonal-snowflake { color: #fff; opacity: 0.9; text-shadow: 0 0 5px rgba(255,255,255,0.9); }
 .seasonal-leaf { opacity: 0.9; }
 @keyframes snowFall {
   0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
-  10% { opacity: 0.9; }
+  10% { opacity: 0.95; }
   100% { transform: translate3d(var(--drift, 40px), 110vh, 0) rotate(360deg); opacity: 0; }
 }
 @keyframes leafFall {
@@ -232,14 +230,12 @@ textarea {
   100% { transform: translate(var(--dx, 40px), var(--dy, -60px)) scale(0); opacity: 0; }
 }
 
-/* Full-width banner at the very top of the viewport. Text only, no bg colour.
-   It lives above the page content (z-index 30) and is click-through. The
-   spacer element in SeasonalEffects gives the page its top margin so nothing
-   starts underneath the banner. */
+/* Full-width banner at the very top. Text only (no background colour), and
+   pinned to the viewport; it is click-through and sits under the sidebar. */
 .seasonal-banner {
   position: fixed;
   top: 0; left: 0; right: 0;
-  z-index: 15; /* below the sidebar (z-20) so it never covers the AKSRP panel */
+  z-index: 15;
   pointer-events: none;
   text-align: center;
   font-size: 12px;
@@ -247,47 +243,40 @@ textarea {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   padding: 5px 0;
-  color: inherit;
   line-height: 1.2;
 }
 
-/* Snow accumulates on visible buttons; mouse-enter removes the cap so it
-   “blows off”. The cap itself is a thin white pseudo-element defined in the
-   christmas rule below. */
+/* Snow settles on cards/buttons as a bright white cap of rounded drifts.
+   Hovering scatters it (the pieces fly outward and fade), then it is gone
+   until fresh snow builds up again. */
 html[data-season="christmas"] .card,
-html[data-season="christmas"] button { position: relative; }
+html[data-season="christmas"] button:not(.fixed) { position: relative; }
 html[data-season="christmas"] .card::before,
 html[data-season="christmas"] button::before {
   content: "";
   position: absolute;
   left: 0; right: 0; top: 0;
-  height: 6px;
+  height: 7px;
   border-radius: inherit;
   background:
-    radial-gradient(circle at 8% 0, rgba(255,255,255,0.95) 0 3px, transparent 3.5px),
-    radial-gradient(circle at 24% 0, rgba(255,255,255,0.85) 0 4px, transparent 4.5px),
-    radial-gradient(circle at 44% 0, rgba(255,255,255,0.95) 0 3px, transparent 3.5px),
-    radial-gradient(circle at 63% 0, rgba(255,255,255,0.8) 0 5px, transparent 5.5px),
-    radial-gradient(circle at 82% 0, rgba(255,255,255,0.95) 0 3px, transparent 3.5px),
-    linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.12));
-  box-shadow: 0 1px 0 rgba(255,255,255,0.35), 0 3px 6px rgba(255,255,255,0.15);
+    radial-gradient(circle at 6% 0, #ffffff 0 3px, transparent 3.6px),
+    radial-gradient(circle at 20% 0, #ffffff 0 4px, transparent 4.6px),
+    radial-gradient(circle at 36% 0, #ffffff 0 3px, transparent 3.6px),
+    radial-gradient(circle at 52% 0, #ffffff 0 5px, transparent 5.6px),
+    radial-gradient(circle at 68% 0, #ffffff 0 3px, transparent 3.6px),
+    radial-gradient(circle at 84% 0, #ffffff 0 4px, transparent 4.6px),
+    radial-gradient(circle at 96% 0, #ffffff 0 3px, transparent 3.6px),
+    linear-gradient(180deg, #ffffff, rgba(255,255,255,0.35) 55%, rgba(255,255,255,0));
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25));
   pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.35s ease;
   opacity: 1;
+  transform-origin: 50% 0;
+  transition: opacity 0.18s ease 0.32s, transform 0.5s cubic-bezier(.2,.8,.3,1);
 }
+/* Scatter: scale up and fade while sliding off, like a puff of powder. */
 html[data-season="christmas"] .card:hover::before,
 html[data-season="christmas"] button:hover::before {
   opacity: 0;
-  transform: translateY(-6px) scaleX(1.08);
-}
-
-/* A subtle “ground” line at the very bottom of the viewport so the snow
-   doesn’t feel like it’s falling into nothing. */
-html[data-season="christmas"] .seasonal-layer::after {
-  content: "";
-  position: absolute;
-  bottom: 0; left: 0; right: 0;
-  height: 20px;
-  background: linear-gradient(to top, rgba(255,255,255,0.15), transparent);
-  pointer-events: none;
+  transform: translateY(-10px) scaleX(1.6) scaleY(0.5);
+  filter: blur(2px);
 }

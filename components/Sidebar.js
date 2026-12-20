@@ -362,11 +362,12 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
           <span className="relative shrink-0">
             <img src="/logo.svg" alt="AKSRP logo" className="w-9 h-9 rounded-lg drop-shadow-[0_0_10px_rgba(185,28,28,0.5)]" />
             {new Date().getMonth() === 11 && (
-              <svg viewBox="0 0 48 32" aria-hidden="true" className="absolute -top-3 -right-2 w-7 h-5 rotate-[18deg] drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
-                <path d="M6 28 C8 18 15 8 27 4 C34 1.5 42 4 43 10 C44 15 38 20 30 22 L9 30 Z" fill="#dc2626" />
-                <path d="M6 28 C8 18 15 8 27 4 C34 1.5 42 4 43 10 C38 11 30 15 22 19 L9 30 Z" fill="#b91c1c" opacity="0.5" />
-                <rect x="4" y="26" width="30" height="6" rx="3" fill="#f8fafc" />
-                <circle cx="43" cy="9" r="4" fill="#f8fafc" />
+              <svg viewBox="0 0 64 44" aria-hidden="true" className="absolute -top-4 -right-3 w-8 h-6 rotate-[14deg] drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]">
+                {/* Santa hat: brim, conical body, pom-pom */}
+                <ellipse cx="31" cy="37" rx="29" ry="7" fill="#f8fafc" />
+                <path d="M3 35 C8 22 18 10 33 6 C42 3.5 51 8 50 16 C49 23 40 27 31 29 L6 39 Z" fill="#dc2626" />
+                <path d="M3 35 C8 22 18 10 33 6 C42 3.5 51 8 50 16 C43 17 34 21 25 26 L6 39 Z" fill="#991b1b" opacity="0.45" />
+                <circle cx="51" cy="8" r="6" fill="#f8fafc" />
               </svg>
             )}
           </span>
