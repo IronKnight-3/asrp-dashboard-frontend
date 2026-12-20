@@ -1133,7 +1133,7 @@ export default function StaffPage() {
                     {l.status === 'voided' && <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded">VOIDED</span>}
                   </div>
                   <p className={`text-xs line-clamp-2 ${l.status === 'voided' ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}>{l.reason}</p>
-                  {l.notes && <p className="text-zinc-500 text-[11px] mt-1 italic">Notes: {l.notes}</p>
+                  {l.notes && <p className="text-zinc-500 text-[11px] mt-1 italic">Notes: {l.notes}</p>}
                   {Array.isArray(l.evidenceUrls) && l.evidenceUrls.length > 0 && (
                     <div className="flex gap-1.5 mt-2 flex-wrap">
                       {l.evidenceUrls.slice(0, 3).map((u, i) => (<a key={i} href={u} target="_blank" rel="noopener noreferrer"><img src={u} alt="evidence" className="w-16 h-11 object-cover rounded-md border border-white/10 hover:border-sky-400/50" /></a>))}
