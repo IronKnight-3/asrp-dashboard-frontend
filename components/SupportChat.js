@@ -36,7 +36,6 @@ const TRACKS = {
     { title: "Happy New Year", src: "/music/newyear-happy-new-year.mp3" },
   ],
   july4: [
-    { title: "Yankee Doodle", src: "/music/july4-yankee-doodle.mp3" },
     { title: "Star-Spangled Banner", src: "/music/july4-star-spangled.mp3" },
   ],
 };
