@@ -17,13 +17,13 @@ function seasonFor(date) {
 
 const TRACKS = {
   christmas: [
-    { title: "Jingle Bells", src: "/music/christmas-jingle-bells.mp3" },
+    { title: "All I Want for Christmas", src: "/music/christmas-all-i-want.mp3" },
     { title: "Deck the Halls", src: "/music/christmas-deck-the-halls.mp3" },
-    { title: "Silent Night", src: "/music/christmas-silent-night.mp3" },
+    { title: "Jingle Bells", src: "/music/christmas-jingle-bells.mp3" },
   ],
   halloween: [
-    { title: "Spooky Theme", src: "/music/halloween-spooky.mp3" },
-    { title: "Ghost Waltz", src: "/music/halloween-ghost-waltz.mp3" },
+    { title: "Halloween Waltz", src: "/music/halloween-waltz.mp3" },
+    { title: "Halloween Music", src: "/music/halloween-music.mp3" },
   ],
   thanksgiving: [
     { title: "Turkey in the Straw", src: "/music/thanksgiving-turkey.mp3" },
