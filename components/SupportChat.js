@@ -1,15 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, X, Send, LifeBuoy, Music, Music2 } from "lucide-react";
+import { MessageCircle, X, Send, LifeBuoy, Music, Music2, Play, Pause, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
-// Floating website-help widget (bottom-right on every page). Asks the API's
-// /api/chat/support endpoint, which answers with AI when GROQ_API_KEY is
-// configured on the API, falls back to a built-in FAQ, and otherwise
-// redirects to a human support ticket.
 const QUICK_PROMPTS = ["I can't sign in", "How do appeals work?", "A page isn't loading"];
 
-// ---- Seasonal music (moved here from its own floating button) ----
 function seasonFor(date) {
   const m = date.getMonth() + 1, d = date.getDate();
   if ((m === 12 && d === 31) || (m === 1 && d === 1)) return "newyear";
@@ -20,59 +15,27 @@ function seasonFor(date) {
   return null;
 }
 
-// Public-domain melodies / short original phrases (freq Hz, beats).
-const MELODIES = {
+const TRACKS = {
   christmas: [
-    // Jingle Bells (1857, public domain)
-    [659.25, 1], [659.25, 1], [659.25, 2],
-    [659.25, 1], [659.25, 1], [659.25, 2],
-    [659.25, 1], [783.99, 1], [523.25, 1.5], [587.33, 0.5], [659.25, 4],
-    [698.46, 1], [698.46, 1], [698.46, 1.5], [698.46, 0.5], [698.46, 1], [659.25, 1], [659.25, 1], [659.25, 0.5], [659.25, 0.5],
-    [783.99, 1], [783.99, 1], [698.46, 1], [587.33, 1], [523.25, 4],
-    // Deck the Halls (public domain)
-    [523.25, 1], [587.33, 1], [659.25, 1], [698.46, 1], [783.99, 1], [698.46, 1], [659.25, 1], [587.33, 1],
-    [523.25, 2], [523.25, 1], [659.25, 1], [587.33, 2], [523.25, 2],
-    // Silent Night (public domain)
-    [392, 2], [440, 1], [392, 2], [329.63, 3],
-    [392, 2], [440, 1], [392, 2], [329.63, 3],
-    [523.25, 2], [523.25, 2], [659.25, 1], [587.33, 4],
-    [523.25, 2], [523.25, 2], [659.25, 1], [587.33, 4],
+    { title: "Jingle Bells", src: "/music/christmas-jingle-bells.mp3" },
+    { title: "Deck the Halls", src: "/music/christmas-deck-the-halls.mp3" },
+    { title: "Silent Night", src: "/music/christmas-silent-night.mp3" },
   ],
   halloween: [
-    // Original spooky minor phrase
-    [440, 2], [523.25, 1], [493.88, 1], [440, 3], [415.3, 3],
-    [440, 2], [523.25, 1], [587.33, 1], [493.88, 4],
-    [415.3, 2], [392, 1], [349.23, 1], [329.63, 4],
-    // Ghostly waltz
-    [493.88, 1], [523.25, 1], [587.33, 2], [493.88, 1], [440, 1], [392, 2],
-    [349.23, 2], [392, 1], [440, 1], [493.88, 2], [392, 2],
+    { title: "Spooky Theme", src: "/music/halloween-spooky.mp3" },
+    { title: "Ghost Waltz", src: "/music/halloween-ghost-waltz.mp3" },
   ],
   thanksgiving: [
-    // "Over the River and Through the Wood" (1844, public domain) - opening phrase
-    [392, 1], [392, 1], [392, 2], [392, 1], [392, 1], [392, 2],
-    [392, 1], [440, 1], [392, 1], [349.23, 1], [329.63, 4],
-    [349.23, 1], [349.23, 1], [349.23, 2], [349.23, 1], [349.23, 1], [349.23, 2],
-    // Turkey in the Straw (public domain)
-    [523.25, 0.5], [587.33, 0.5], [659.25, 1], [523.25, 1], [659.25, 1], [587.33, 1],
-    [523.25, 0.5], [587.33, 0.5], [659.25, 1], [523.25, 1], [587.33, 1], [523.25, 2],
+    { title: "Turkey in the Straw", src: "/music/thanksgiving-turkey.mp3" },
+    { title: "Over the River", src: "/music/thanksgiving-river.mp3" },
   ],
   newyear: [
-    // Auld Lang Syne (public domain, traditional)
-    [392, 2], [392, 1], [440, 1], [392, 1], [523.25, 1], [493.88, 4],
-    [392, 2], [392, 1], [440, 1], [392, 1], [587.33, 1], [523.25, 4],
-    [392, 2], [392, 1], [783.99, 1], [659.25, 1], [523.25, 1], [493.88, 1], [440, 4],
-    // For He's a Jolly Good Fellow (public domain)
-    [523.25, 1], [523.25, 1], [587.33, 1], [659.25, 1], [659.25, 1], [587.33, 1], [523.25, 1], [493.88, 1],
-    [523.25, 2], [523.25, 1], [659.25, 1], [587.33, 2], [523.25, 2],
+    { title: "Auld Lang Syne", src: "/music/newyear-auld-lang-syne.mp3" },
+    { title: "Jolly Good Fellow", src: "/music/newyear-jolly.mp3" },
   ],
   july4: [
-    // Yankee Doodle (public domain)
-    [523.25, 1], [523.25, 1], [587.33, 1], [659.25, 1], [523.25, 1], [659.25, 1], [587.33, 1], [440, 3],
-    [523.25, 1], [523.25, 1], [587.33, 1], [659.25, 1], [523.25, 2], [440, 2],
-    [523.25, 1], [523.25, 1], [587.33, 1], [659.25, 1], [523.25, 1], [659.25, 1], [587.33, 1], [440, 3],
-    // Star-Spangled Banner (public domain)
-    [440, 1], [440, 1], [493.88, 1], [523.25, 1], [587.33, 2], [523.25, 1], [493.88, 1], [440, 2],
-    [587.33, 1], [659.25, 1], [587.33, 1], [523.25, 1], [493.88, 2], [440, 2],
+    { title: "Yankee Doodle", src: "/music/july4-yankee-doodle.mp3" },
+    { title: "Star-Spangled Banner", src: "/music/july4-star-spangled.mp3" },
   ],
 };
 
@@ -85,11 +48,13 @@ export default function SupportChat() {
   const [sending, setSending] = useState(false);
   const scrollRef = useRef(null);
 
-  // ---- Seasonal music state ----
   const [season, setSeason] = useState(null);
   const [musicOn, setMusicOn] = useState(false);
-  const ctxRef = useRef(null);
-  const stopRef = useRef(null);
+  const [trackIdx, setTrackIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [volume, setVolume] = useState(0.3);
+  const [muted, setMuted] = useState(false);
+  const audioRef = useRef(null);
 
   useEffect(() => {
     const update = () => {
@@ -102,61 +67,48 @@ export default function SupportChat() {
     return () => { window.removeEventListener("aksrp-prefs-changed", update); clearInterval(t); };
   }, []);
 
+  const tracks = season ? (TRACKS[season] || []) : [];
+  const currentTrack = tracks[trackIdx] || null;
+
   useEffect(() => {
-    if (!season || !musicOn) {
-      if (stopRef.current) { stopRef.current(); stopRef.current = null; }
-      return;
+    if (!audioRef.current) return;
+    audioRef.current.volume = muted ? 0 : volume;
+  }, [volume, muted]);
+
+  useEffect(() => {
+    if (!currentTrack || !audioRef.current) return;
+    audioRef.current.src = currentTrack.src;
+    if (musicOn && playing) {
+      audioRef.current.play().catch(() => {});
     }
-    if (!ctxRef.current) {
-      try { ctxRef.current = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  }, [currentTrack, musicOn, playing]);
+
+  const togglePlay = () => {
+    if (!audioRef.current || !currentTrack) return;
+    if (playing) {
+      audioRef.current.pause();
+      setPlaying(false);
+    } else {
+      audioRef.current.play().then(() => setPlaying(true)).catch(() => {});
     }
-    const ctx = ctxRef.current;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  };
 
-    const master = ctx.createGain();
-    master.gain.value = 0.045;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = season === "halloween" ? 900 : 1500;
-    lp.connect(master);
-    master.connect(ctx.destination);
-
-    const melody = MELODIES[season] || MELODIES.christmas;
-    const bpm = season === "halloween" ? 88 : 104;
-    const beat = 60 / bpm;
-    let cancelled = false;
-    let timer = null;
-
-    const playLoop = () => {
-      if (cancelled) return;
-      let t = ctx.currentTime + 0.1;
-      melody.forEach(([freq, dur]) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = season === "halloween" ? "triangle" : "sine";
-        osc.frequency.value = freq;
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(0.9, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, t + dur * beat - 0.03);
-        osc.connect(g).connect(lp);
-        osc.start(t);
-        osc.stop(t + dur * beat);
-        t += dur * beat;
-      });
-      const total = melody.reduce((a, [, d]) => a + d, 0) * beat;
-      timer = setTimeout(playLoop, (total + 1.5) * 1000);
-    };
-    playLoop();
-
-    stopRef.current = () => { cancelled = true; if (timer) clearTimeout(timer); try { master.disconnect(); } catch {} };
-    return () => { cancelled = true; if (timer) clearTimeout(timer); try { master.disconnect(); } catch {} };
-  }, [season, musicOn]);
+  const nextTrack = () => {
+    setTrackIdx((i) => (i + 1) % tracks.length);
+    setPlaying(true);
+  };
 
   const toggleMusic = () => {
     const next = !musicOn;
     setMusicOn(next);
     try { localStorage.setItem("aksrp-pref-music", next ? "on" : "off"); } catch {}
     window.dispatchEvent(new Event("aksrp-prefs-changed"));
+    if (next && currentTrack) {
+      setPlaying(true);
+    } else {
+      if (audioRef.current) audioRef.current.pause();
+      setPlaying(false);
+    }
   };
 
   useEffect(() => {
@@ -177,7 +129,7 @@ export default function SupportChat() {
       if (!res.ok) throw new Error(d.error || "The helper is unavailable right now.");
       setMessages((prev) => [...prev, { role: "assistant", content: d.reply || "I couldn't answer that one." }]);
     } catch (e) {
-      setMessages((prev) => [...prev, { role: "assistant", content: "error placeholder" }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: "Something went wrong. Please try again or open a support ticket." }]);
     } finally {
       setSending(false);
     }
@@ -227,20 +179,43 @@ export default function SupportChat() {
             />
             <button type="submit" disabled={sending || !input.trim()} className="px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center" title="Send">
               <Send className="w-4 h-4" />
-            </button>
-          </form>
-        </div>
-      )}
-
+ 
       <div className="fixed bottom-4 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
-        {season && (
-          <button
-            onClick={toggleMusic}
-            title={musicOn ? "Mute seasonal music" : "Play faint seasonal music"}
-            className="w-10 h-10 rounded-full bg-rose-600/80 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95 backdrop-blur"
-          >
-            {musicOn ? <Music2 className="w-4 h-4" /> : <Music className="w-4 h-4" />}
-          </button>
+        {season && tracks.length > 0 && (
+          <div className="flex flex-col items-end gap-1.5">
+            {musicOn && currentTrack && (
+              <div className="bg-[#121214] border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-300 shadow-lg max-w-[200px]">
+                <p className="font-bold text-white truncate">{currentTrack.title}</p>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <button onClick={togglePlay} className="text-zinc-400 hover:text-white">
+                    {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  </button>
+                  <button onClick={nextTrack} className="text-zinc-400 hover:text-white">
+                    <SkipForward className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => setMuted((m) => !m)} className="text-zinc-400 hover:text-white">
+                    {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                  </button>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={muted ? 0 : volume}
+                    onChange={(e) => { setVolume(parseFloat(e.target.value)); setMuted(false); }}
+                    className="w-16 h-1 accent-rose-500"
+                  />
+                </div>
+              </div>
+            )}
+            <button
+              onClick={toggleMusic}
+              title={musicOn ? "Mute seasonal music" : "Play seasonal music"}
+              className={`w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${musicOn ? "bg-rose-600 hover:bg-rose-500 text-white" : "bg-rose-600/80 hover:bg-rose-500 text-white"}`}
+            >
+              {musicOn ? <Music2 className="w-4 h-4" /> : <Music className="w-4 h-4" />}
+            </button>
+          </div>
         )}
         <button
           onClick={() => setOpen((v) => !v)}
@@ -250,6 +225,8 @@ export default function SupportChat() {
           {open ? <X className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
         </button>
       </div>
+
+      <audio ref={audioRef} onEnded={nextTrack} preload="none" />
     </>
   );
 }
