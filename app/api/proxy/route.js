@@ -32,7 +32,7 @@ export async function POST(req) {
   const isEmergencyUnlock = pathname === '/api/webcontrol/emergency-unlock';
   if (!sessionToken && !legacyToken && !isEmergencyUnlock) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
-  const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
+  const API = process.env.NEXT_PUBLIC_API_URL || 'https://linus-schaber23465.prod.page';
   let migrated = null;
 
   const finish = (resp) => {

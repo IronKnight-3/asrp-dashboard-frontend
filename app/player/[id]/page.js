@@ -1,6 +1,6 @@
 import PlayerCard from "./PlayerCard";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
+const API = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
 async function fetchProfile(id) {
   try {

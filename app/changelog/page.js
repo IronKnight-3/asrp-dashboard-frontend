@@ -6,7 +6,7 @@ import DiscordMarkdown from "@/components/DiscordMarkdown";
 
 // Public changelog - no login required. Lists published entries from
 // GET /api/public/changelog (managed in Administration → Changelog).
-const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
+const API = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
 const TAG_STYLE = {
   update: { icon: Sparkles, label: "Update", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },

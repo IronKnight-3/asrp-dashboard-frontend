@@ -5,7 +5,7 @@ export const alt = "AKSRP player profile";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
+const API = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
 export default async function Image({ params }) {
   let name = "AKSRP Player";

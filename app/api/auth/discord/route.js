@@ -54,7 +54,7 @@ export async function GET(request) {
   // blast radius is this app only, not the victim's Discord token.
   // (Fallback: if the API is unreachable at login, store the Discord
   // token legacy-style; the proxy/me routes upgrade it on first use.)
-  const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
+  const API = process.env.NEXT_PUBLIC_API_URL || 'https://linus-schaber23465.prod.page';
   let sessionJwt = null;
   try {
     const ex = await fetch(`${API}/api/auth/exchange`, { method: 'POST', headers: { Authorization: `Bearer ${tokenData.access_token}` } });

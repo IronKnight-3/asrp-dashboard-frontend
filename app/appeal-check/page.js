@@ -6,7 +6,7 @@ import Link from "next/link";
 // Public appeal/application status lookup - no login required. Enter
 // your Discord User ID to see recent applications and appeals with
 // their current status (GET /api/public/appeal-check).
-const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
+const API = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
 function StatusChip({ status }) {

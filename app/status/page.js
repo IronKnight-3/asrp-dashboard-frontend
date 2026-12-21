@@ -8,7 +8,7 @@ import { useRealtime } from "@/lib/realtime";
 // 24h player-count chart, an 84-day bot uptime heatmap and recent
 // bot deploys. Live via the realtime bus (public `status` topic);
 // falls back to a 30s poll when the socket is unavailable.
-const API = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
+const API = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
 function fmtUptime(sec) {
   if (typeof sec !== "number") return "-";

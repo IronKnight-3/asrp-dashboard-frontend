@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 // directly. Uses the aksrp_session cookie when present; legacy
 // discord_token cookies are exchanged, replaced, and deleted.
 export async function GET(req) {
-  const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
+  const API = process.env.NEXT_PUBLIC_API_URL || 'https://linus-schaber23465.prod.page';
 
   let sessionToken = req.cookies.get('aksrp_session')?.value || null;
   const legacyToken = req.cookies.get('discord_token')?.value || null;

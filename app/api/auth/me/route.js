@@ -15,7 +15,7 @@ export async function GET(request) {
     // state so the shell can show the lock screen when the site is locked.
     let webControl = { siteLocked: false, lockedModules: [] };
     try {
-      const API0 = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
+      const API0 = process.env.NEXT_PUBLIC_API_URL || 'https://linus-schaber23465.prod.page';
       const r = await fetch(`${API0}/api/webcontrol/status`, { cache: 'no-store' });
       if (r.ok) { const d = await r.json(); webControl = { siteLocked: !!d.siteLocked, lockedModules: Array.isArray(d.lockedModules) ? d.lockedModules : [] }; }
     } catch {}
@@ -51,7 +51,7 @@ export async function GET(request) {
 
   if (bearer) {
     try {
-      const API = process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com';
+      const API = process.env.NEXT_PUBLIC_API_URL || 'https://linus-schaber23465.prod.page';
       const r = await fetch(`${API}/api/me/role`, {
         headers: { Authorization: `Bearer ${bearer}` },
         cache: 'no-store',

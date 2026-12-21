@@ -11,7 +11,7 @@ import Link from "next/link";
 import { isMemberRole } from "@/lib/roles";
 
 import Select from "@/components/Select";
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://asrp-dashboard-api.onrender.com";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 function fmtUptime(sec) {
   if (typeof sec !== "number") return "-";
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
