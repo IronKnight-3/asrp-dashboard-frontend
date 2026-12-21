@@ -69,6 +69,7 @@ export default function SupportChat() {
   const [volume, setVolume] = useState(0.3);
   const [muted, setMuted] = useState(false);
   const audioRef = useRef(getGlobalAudio());
+  const nextTrackRef = useRef(null);
 
   // Sync playing state with global audio on mount
   useEffect(() => {
@@ -179,10 +180,11 @@ export default function SupportChat() {
 
   useEffect(() => {
     if (!currentTrack || !audioRef.current) return;
-    // Don't overwrite src if audio is already playing the same track
-    if (audioRef.current.src && audioRef.current.src.includes(currentTrack.src) && !audioRef.current.paused) return;
-    audioRef.current.src = currentTrack.src;
-    if (musicOn && playing) {
+    // Only change src if it's actually different
+    if (!audioRef.current.src || !audioRef.current.src.includes(currentTrack.src)) {
+      audioRef.current.src = currentTrack.src;
+    }
+    if (musicOn && playing && audioRef.current.paused) {
       audioRef.current.play().catch(() => {});
     }
   }, [currentTrack, musicOn, playing]);
@@ -210,12 +212,17 @@ export default function SupportChat() {
     }
   };
 
-  // Wire up onended handler on the global audio element
+  // Keep nextTrackRef up to date on every render
+  nextTrackRef.current = nextTrack;
+
+  // Wire up ended listener once on the global audio element
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.onended = () => nextTrack();
-  }, [nextTrack]);
+    const handler = () => { if (nextTrackRef.current) nextTrackRef.current(); };
+    audio.addEventListener('ended', handler);
+    return () => audio.removeEventListener('ended', handler);
+  }, []);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
