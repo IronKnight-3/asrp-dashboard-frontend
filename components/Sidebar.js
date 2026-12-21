@@ -363,7 +363,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
             <img src="/logo.svg" alt="AKSRP logo" className="w-9 h-9 rounded-lg drop-shadow-[0_0_10px_rgba(185,28,28,0.5)]" />
             {new Date().getMonth() === 11 && (
               <img
-                src="https://s.sprunkiincredibox.games/image/Christmas-Hat.png"
+                src="/santa-hat.png"
                 alt="Santa hat"
                 aria-hidden="true"
                 className="absolute -top-5 -right-3 w-9 h-9 rotate-[12deg] drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)] pointer-events-none"
