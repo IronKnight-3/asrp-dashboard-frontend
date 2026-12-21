@@ -366,7 +366,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
                 src="/santa-hat.png"
                 alt="Santa hat"
                 aria-hidden="true"
-                className="absolute -top-5 -right-3 w-9 h-9 rotate-[12deg] drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)] pointer-events-none"
+                className="absolute -top-3 -right-2 w-9 h-9 rotate-[-5deg] drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)] pointer-events-none"
               />
             )}
           </span>
