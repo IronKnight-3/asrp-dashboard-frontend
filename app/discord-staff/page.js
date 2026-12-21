@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Gavel, RefreshCw, ShieldAlert, CheckCircle2, XCircle, Clock, Ban, UserMinus, Hammer, Eye, Search, History, UserRound, TriangleAlert, BookOpen, Paperclip, FileWarning, Plus, X, Upload, Save, Scale, TrendingUp } from "lucide-react";
 import AppealInfractionSelect from "@/components/AppealInfractionSelect";
 import { apiFetch } from "@/lib/api"
-import { RANK_ROLE_IDS } from "@/lib/rankIds";
 import Select from "@/components/Select";
 import HandbookSection from "@/components/HandbookSection";
 import VcTranscriptsSection from "@/components/VcTranscriptsSection";
@@ -907,7 +906,7 @@ function DsInfractionModal({ onClose, onCreated }) {
   const [evidenceFiles, setEvidenceFiles] = useState([]);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { apiFetch("/api/discord-staff/rank-roles").then((r) => r.json()).then((d) => Array.isArray(d) && setRankRoles(d.filter(x => RANK_ROLE_IDS.has(x.id)))).catch(() => {}); }, []);
+  useEffect(() => { apiFetch("/api/discord-staff/rank-roles").then((r) => r.json()).then((d) => { if (Array.isArray(d)) setRankRoles(d); }).catch(() => {}); }, []);
 
   const uploadEvidence = async (fileList) => {
     // Discord Staff evidence is stored on the dashboard only - files are
@@ -1048,7 +1047,7 @@ function DsPromotionModal({ onClose, onCreated }) {
   const [rankRoles, setRankRoles] = useState([]);
   const [form, setForm] = useState({ newRankId: "", oldRankId: "", reason: "", notes: "" });
   const [saving, setSaving] = useState(false);
-  useEffect(() => { apiFetch("/api/discord-staff/rank-roles").then((r) => r.json()).then((d) => Array.isArray(d) && setRankRoles(d.filter(x => RANK_ROLE_IDS.has(x.id)))).catch(() => {}); }, []);
+  useEffect(() => { apiFetch("/api/discord-staff/rank-roles").then((r) => r.json()).then((d) => { if (Array.isArray(d)) setRankRoles(d); }).catch(() => {}); }, []);
   const save = async () => {
     setSaving(true);
     try {
