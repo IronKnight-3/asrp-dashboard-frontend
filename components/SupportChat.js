@@ -116,11 +116,10 @@ export default function SupportChat() {
 
   // Generate shuffled order when shuffle is enabled or tracks change
   useEffect(() => {
-    if (shuffleOn && tracks.length > 0) {
+    if (shuffleOn && tracks.length > 0 && shuffledOrder.length === 0) {
       const order = [...Array(tracks.length).keys()].sort(() => Math.random() - 0.5);
       setShuffledOrder(order);
-      setTrackIdx(order[0]);
-    } else {
+    } else if (!shuffleOn) {
       setShuffledOrder([]);
     }
   }, [shuffleOn, season]);
@@ -129,25 +128,44 @@ export default function SupportChat() {
     const next = !shuffleOn;
     setShuffleOn(next);
     try { localStorage.setItem("aksrp-pref-shuffle", next ? "on" : "off"); } catch {}
+    if (next && tracks.length > 0) {
+      const order = [...Array(tracks.length).keys()].sort(() => Math.random() - 0.5);
+      setShuffledOrder(order);
+      const idx = order[0];
+      setTrackIdx(idx);
+      const t = tracks[idx];
+      if (t && audioRef.current) {
+        audioRef.current.src = t.src;
+        if (playing) audioRef.current.play().catch(() => {});
+      }
+    } else {
+      setShuffledOrder([]);
+    }
   };
 
   const nextTrack = () => {
     if (tracks.length === 0) return;
+    let nextIdx;
     if (shuffleOn && shuffledOrder.length > 0) {
       const currentPos = shuffledOrder.indexOf(trackIdx);
       const nextPos = (currentPos + 1) % shuffledOrder.length;
       if (nextPos === 0) {
-        // Reshuffle when we loop back
         const newOrder = [...Array(tracks.length).keys()].sort(() => Math.random() - 0.5);
         setShuffledOrder(newOrder);
-        setTrackIdx(newOrder[0]);
+        nextIdx = newOrder[0];
       } else {
-        setTrackIdx(shuffledOrder[nextPos]);
+        nextIdx = shuffledOrder[nextPos];
       }
     } else {
-      setTrackIdx((i) => (i + 1) % tracks.length);
+      nextIdx = (trackIdx + 1) % tracks.length;
     }
+    setTrackIdx(nextIdx);
     setPlaying(true);
+    const t = tracks[nextIdx];
+    if (t && audioRef.current) {
+      audioRef.current.src = t.src;
+      audioRef.current.play().catch(() => {});
+    }
   };
 
   useEffect(() => {
