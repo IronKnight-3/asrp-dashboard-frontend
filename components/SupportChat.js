@@ -159,8 +159,6 @@ export default function SupportChat() {
     if (!currentTrack || !audioRef.current) return;
     // Don't overwrite src if audio is already playing the same track
     if (audioRef.current.src && audioRef.current.src.includes(currentTrack.src) && !audioRef.current.paused) return;
-    // Don't overwrite src if audio is already playing a different track (navigation case)
-    if (audioRef.current.src && !audioRef.current.paused && audioRef.current.src !== "") return;
     audioRef.current.src = currentTrack.src;
     if (musicOn && playing) {
       audioRef.current.play().catch(() => {});
