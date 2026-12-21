@@ -59,6 +59,7 @@ export default function SupportChat() {
   // Draggable music player position
   const [pos, setPos] = useState({ x: null, y: null });
   const dragging = useRef(false);
+  const didDrag = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });
   const containerRef = useRef(null);
 
@@ -95,6 +96,7 @@ export default function SupportChat() {
   const onDragStart = (e) => {
     if (!containerRef.current) return;
     dragging.current = true;
+    didDrag.current = false;
     const rect = containerRef.current.getBoundingClientRect();
     dragOffset.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     e.preventDefault();
@@ -105,6 +107,11 @@ export default function SupportChat() {
       if (!dragging.current) return;
       const x = e.clientX - dragOffset.current.x;
       const y = e.clientY - dragOffset.current.y;
+      if (!didDrag.current) {
+        const dx = Math.abs(x - (pos.x ?? 0));
+        const dy = Math.abs(y - (pos.y ?? 0));
+        if (dx > 3 || dy > 3) didDrag.current = true;
+      }
       setPos({ x, y });
     };
     const onUp = () => { dragging.current = false; };
@@ -225,21 +232,16 @@ export default function SupportChat() {
             />
             <button type="submit" disabled={sending || !input.trim()} className="px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center" title="Send">
             </button>
-          </form>
-        </div>
-      )}
-
-      <div
-        ref={containerRef}
-        style={pos.x !== null ? { left: pos.x, top: pos.y, position: "fixed", right: "auto", bottom: "auto" } : {}}
-        className="fixed bottom-4 right-4 sm:right-6 z-40 flex flex-col items-end gap-2"
-      >
-        {season && tracks.length > 0 && (
-          <div className="flex flex-col items-end gap-1.5">
+      {season && tracks.length > 0 && (
+        <div
+          ref={containerRef}
+          style={pos.x !== null ? { left: pos.x, top: pos.y, position: "fixed", right: "auto", bottom: "auto" } : {}}
+          className="fixed bottom-4 right-20 sm:right-24 z-40 flex flex-col items-end gap-1.5"
+        >
             {musicOn && currentTrack && (
               <div
                 onMouseDown={onDragStart}
-                className="bg-[#121214] border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-300 shadow-lg max-w-[200px] cursor-move"
+                className="bg-[#121214] border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-300 shadow-lg max-w-[200px] cursor-move select-none"
               >
                 <p className="font-bold text-white truncate">{currentTrack.title}</p>
                 <div className="flex items-center gap-2 mt-1.5">
@@ -266,22 +268,22 @@ export default function SupportChat() {
             )}
             <button
               onMouseDown={onDragStart}
-              onClick={toggleMusic}
+              onClick={(e) => { if (!didDrag.current) toggleMusic(); didDrag.current = false; }}
               title="Drag to move, click to toggle music"
-              className={`w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-move ${musicOn ? "bg-rose-600 hover:bg-rose-500 text-white" : "bg-rose-600/80 hover:bg-rose-500 text-white"}`}
+              className={`w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-move select-none ${musicOn ? "bg-rose-600 hover:bg-rose-500 text-white" : "bg-rose-600/80 hover:bg-rose-500 text-white"}`}
             >
               {musicOn ? <Music2 className="w-4 h-4" /> : <Music className="w-4 h-4" />}
             </button>
-          </div>
-        )}
-        <button
-          onClick={() => setOpen((v) => !v)}
-          title="Website help chat"
-          className="w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95 animate-pulse-ring"
-        >
-          {open ? <X className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
-        </button>
-      </div>
+        </div>
+      )}
+
+      <button
+        onClick={() => setOpen((v) => !v)}
+        title="Website help chat"
+        className="fixed bottom-4 right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95 animate-pulse-ring"
+      >
+        {open ? <X className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
+      </button>
 
       <audio ref={audioRef} onEnded={nextTrack} preload="none" />
     </>
