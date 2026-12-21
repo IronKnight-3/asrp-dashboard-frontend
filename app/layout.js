@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Inter } from "next/font/google";
 import AppShell from "@/components/AppShell";
+import ApiStatusGate from "@/components/ApiStatusGate";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import SeasonalEffects from "@/components/SeasonalEffects";
 
@@ -33,7 +34,9 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className={`${inter.variable} font-sans bg-[#09090b] text-white antialiased`}>
-        <AppShell>{children}</AppShell>
+        <ApiStatusGate>
+          <AppShell>{children}</AppShell>
+        </ApiStatusGate>
         <SeasonalEffects />
         <ServiceWorkerRegister />
       </body>
