@@ -3,6 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send, LifeBuoy, Music, Music2, Play, Pause, SkipForward, Volume2, VolumeX, Shuffle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
+// Global audio element that persists across component mount/unmount cycles.
+let GLOBAL_AUDIO = null;
+function getGlobalAudio() {
+  if (typeof window === "undefined") return null;
+  if (!GLOBAL_AUDIO) {
+    GLOBAL_AUDIO = new Audio();
+    GLOBAL_AUDIO.preload = "none";
+  }
+  return GLOBAL_AUDIO;
+}
+
 const QUICK_PROMPTS = ["I can't sign in", "How do appeals work?", "A page isn't loading"];
 
 function seasonFor(date) {
@@ -53,7 +64,16 @@ export default function SupportChat() {
   const [shuffledOrder, setShuffledOrder] = useState([]);
   const [volume, setVolume] = useState(0.3);
   const [muted, setMuted] = useState(false);
-  const audioRef = useRef(null);
+  const audioRef = useRef(getGlobalAudio());
+
+  // Sync playing state with global audio on mount
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      setPlaying(true);
+      setMusicOn(true);
+    }
+  }, []);
   const musicOnRef = useRef(false);
   const playingRef = useRef(false);
 
@@ -137,6 +157,10 @@ export default function SupportChat() {
 
   useEffect(() => {
     if (!currentTrack || !audioRef.current) return;
+    // Don't overwrite src if audio is already playing the same track
+    if (audioRef.current.src && audioRef.current.src.includes(currentTrack.src) && !audioRef.current.paused) return;
+    // Don't overwrite src if audio is already playing a different track (navigation case)
+    if (audioRef.current.src && !audioRef.current.paused && audioRef.current.src !== "") return;
     audioRef.current.src = currentTrack.src;
     if (musicOn && playing) {
       audioRef.current.play().catch(() => {});
@@ -165,6 +189,13 @@ export default function SupportChat() {
       setPlaying(false);
     }
   };
+
+  // Wire up onended handler on the global audio element
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.onended = () => nextTrack();
+  }, [nextTrack]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -287,7 +318,6 @@ export default function SupportChat() {
         </button>
       </div>
 
-      <audio ref={audioRef} onEnded={nextTrack} preload="none" />
     </>
   );
 }
