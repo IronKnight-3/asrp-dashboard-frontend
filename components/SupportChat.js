@@ -33,6 +33,10 @@ const TRACKS = {
     { title: "Jingle Bells", src: "/music/christmas-jingle-bells.mp3" },
     { title: "Rockin' Around the Christmas Tree", src: "/music/christmas-rockin-around.mp3" },
     { title: "Last Christmas", src: "/music/christmas-last-christmas.mp3" },
+    { title: "Mary, Did You Know?", src: "/music/christmas-mary-did-you-know.mp3" },
+    { title: "Hallelujah", src: "/music/christmas-hallelujah.mp3" },
+    { title: "God Rest Ye Merry Gentlemen", src: "/music/christmas-god-rest-ye.mp3" },
+    { title: "Carol of the Bells", src: "/music/christmas-carol-of-the-bells.mp3" },
   ],
   halloween: [
     { title: "Halloween Waltz", src: "/music/halloween-waltz.mp3" },
