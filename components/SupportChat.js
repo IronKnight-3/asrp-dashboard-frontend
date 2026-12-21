@@ -233,6 +233,15 @@ export default function SupportChat() {
       )}
 
       <div className="fixed bottom-4 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
+        {season && (
+          <button
+            onClick={toggleMusic}
+            title={musicOn ? "Mute seasonal music" : "Play faint seasonal music"}
+            className="w-10 h-10 rounded-full bg-rose-600/80 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95 backdrop-blur"
+          >
+            {musicOn ? <Music2 className="w-4 h-4" /> : <Music className="w-4 h-4" />}
+          </button>
+        )}
         <button
           onClick={() => setOpen((v) => !v)}
           title="Website help chat"
