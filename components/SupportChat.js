@@ -10,7 +10,7 @@ function seasonFor(date) {
   if ((m === 12 && d === 31) || (m === 1 && d === 1)) return "newyear";
   if ((m === 12 && d >= 1) || (m === 1 && d <= 6)) return "christmas";
   if (m === 10) return "halloween";
-  if (m === 11 && d >= 15) return "thanksgiving";
+
   if ((m === 6 && d >= 28) || (m === 7 && d <= 7)) return "july4";
   return null;
 }
@@ -26,10 +26,6 @@ const TRACKS = {
   halloween: [
     { title: "Halloween Waltz", src: "/music/halloween-waltz.mp3" },
     { title: "Halloween Music", src: "/music/halloween-music.mp3" },
-  ],
-  thanksgiving: [
-    { title: "Turkey in the Straw", src: "/music/thanksgiving-turkey.mp3" },
-    { title: "Over the River", src: "/music/thanksgiving-river.mp3" },
   ],
   newyear: [
     { title: "Auld Lang Syne", src: "/music/newyear-auld-lang-syne.mp3" },
@@ -73,6 +69,16 @@ export default function SupportChat() {
 
   const tracks = season ? (TRACKS[season] || []) : [];
   const currentTrack = tracks[trackIdx] || null;
+
+  // Stop playback when season ends
+  useEffect(() => {
+    if (!season && audioRef.current) {
+      audioRef.current.pause();
+      setPlaying(false);
+      setMusicOn(false);
+      try { localStorage.setItem("aksrp-pref-music", "off"); } catch {}
+    }
+  }, [season]);
 
   // Generate shuffled order when shuffle is enabled or tracks change
   useEffect(() => {

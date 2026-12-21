@@ -362,12 +362,25 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
           <span className="relative shrink-0">
             <img src="/logo.svg" alt="AKSRP logo" className="w-9 h-9 rounded-lg drop-shadow-[0_0_10px_rgba(185,28,28,0.5)]" />
             {new Date().getMonth() === 11 && (
-              <svg viewBox="0 0 64 44" aria-hidden="true" className="absolute -top-4 -right-3 w-8 h-6 rotate-[14deg] drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]">
-                {/* Santa hat: brim, conical body, pom-pom */}
-                <ellipse cx="31" cy="37" rx="29" ry="7" fill="#f8fafc" />
-                <path d="M3 35 C8 22 18 10 33 6 C42 3.5 51 8 50 16 C49 23 40 27 31 29 L6 39 Z" fill="#dc2626" />
-                <path d="M3 35 C8 22 18 10 33 6 C42 3.5 51 8 50 16 C43 17 34 21 25 26 L6 39 Z" fill="#991b1b" opacity="0.45" />
-                <circle cx="51" cy="8" r="6" fill="#f8fafc" />
+              <svg viewBox="0 0 64 44" aria-hidden="true" className="absolute -top-5 -right-3 w-9 h-7 rotate-[12deg] drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)]">
+                {/* Santa hat: fluffy brim, conical body with shading, pom-pom */}
+                <ellipse cx="31" cy="38" rx="30" ry="6" fill="#f1f5f9" />
+                <ellipse cx="31" cy="38" rx="30" ry="6" fill="url(#brimGrad)" opacity="0.6" />
+                <path d="M4 36 C9 20 19 8 34 4 C44 1 54 6 52 15 C51 22 41 27 31 30 L5 38 Z" fill="#dc2626" />
+                <path d="M4 36 C9 20 19 8 34 4 C44 1 54 6 52 15 C44 16 35 20 26 25 L5 38 Z" fill="#991b1b" opacity="0.5" />
+                <path d="M4 36 C9 20 19 8 34 4 C38 3 42 3 45 4 C40 5 34 8 28 14 L5 38 Z" fill="#ef4444" opacity="0.4" />
+                <circle cx="53" cy="7" r="7" fill="#f8fafc" />
+                <circle cx="53" cy="7" r="7" fill="url(#pomGrad)" opacity="0.5" />
+                <defs>
+                  <radialGradient id="brimGrad" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#ffffff" />
+                    <stop offset="100%" stopColor="#cbd5e1" />
+                  </radialGradient>
+                  <radialGradient id="pomGrad" cx="40%" cy="40%" r="60%">
+                    <stop offset="0%" stopColor="#ffffff" />
+                    <stop offset="100%" stopColor="#e2e8f0" />
+                  </radialGradient>
+                </defs>
               </svg>
             )}
           </span>
