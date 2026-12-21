@@ -178,8 +178,11 @@ export default function SupportChat() {
               className="flex-1 min-w-0 bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600"
             />
             <button type="submit" disabled={sending || !input.trim()} className="px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center" title="Send">
-              <Send className="w-4 h-4" />
- 
+            </button>
+          </form>
+        </div>
+      )}
+
       <div className="fixed bottom-4 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
         {season && tracks.length > 0 && (
           <div className="flex flex-col items-end gap-1.5">
