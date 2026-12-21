@@ -3,6 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import ZoomMap from "@/components/ZoomMap";
 import { apiFetch } from "@/lib/api";
+
+// Persist seen panic IDs across component mount/unmount cycles so the
+// alert sound doesn't replay when navigating between CAD board and MDT.
+const globalSeenPanicIds = new Set();
 import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale, Car } from "lucide-react";
@@ -103,7 +107,7 @@ export default function CadPage() {
   const [hoverP, setHoverP] = useState(null);
   const [mapView, setMapView] = useState({ x: 0, y: 0, w: 800, h: 500 });
   const charByRoblox = (name) => units.find((u) => (u.robloxUsername || "").toLowerCase() === String(name || "").toLowerCase());
-  const seenPanicIdsRef = useRef(new Set());
+  const seenPanicIdsRef = useRef(globalSeenPanicIds);
   const [units, setUnits] = useState([]);
   const [showClosed, setShowClosed] = useState(false);
 
