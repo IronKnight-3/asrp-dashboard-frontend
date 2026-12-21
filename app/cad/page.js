@@ -1900,7 +1900,7 @@ export default function CadPage() {
         </div>
       )}
 
-      {reportCall && <CallReportsModal call={reportCall} cadToken={session?.token || undefined} onClose={() => setReportCall(null)} />}
+      {reportCall && <CallReportsModal call={reportCall} cadToken={session?.token || undefined} onClose={() => setReportCall(null)} onFiled={() => loadBoard(tabRef.current)} />}
 
       {timelineCall && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setTimelineCall(null)}>

@@ -73,7 +73,7 @@ export function ReportCard({ report, cadToken, onChanged }) {
   );
 }
 
-export function CallReportsModal({ call, cadToken, onClose }) {
+export function CallReportsModal({ call, cadToken, onClose, onFiled }) {
   const [reports, setReports] = useState(null);
   const [canWrite, setCanWrite] = useState(false);
   const [form, setForm] = useState({ title: "", outcome: "", body: "" });
@@ -99,6 +99,7 @@ export function CallReportsModal({ call, cadToken, onClose }) {
       notify("Report filed on this call.");
       setForm({ title: "", outcome: "", body: "" });
       load();
+      if (typeof onFiled === "function") onFiled();
     } finally { setBusy(false); }
   }
 
