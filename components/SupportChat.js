@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, X, Send, LifeBuoy, Music, Music2, Play, Pause, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { MessageCircle, X, Send, LifeBuoy, Music, Music2, Play, Pause, SkipForward, Volume2, VolumeX, Shuffle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 const QUICK_PROMPTS = ["I can't sign in", "How do appeals work?", "A page isn't loading"];
@@ -20,6 +20,8 @@ const TRACKS = {
     { title: "All I Want for Christmas", src: "/music/christmas-all-i-want.mp3" },
     { title: "Deck the Halls", src: "/music/christmas-deck-the-halls.mp3" },
     { title: "Jingle Bells", src: "/music/christmas-jingle-bells.mp3" },
+    { title: "Rockin' Around the Christmas Tree", src: "/music/christmas-rockin-around.mp3" },
+    { title: "Last Christmas", src: "/music/christmas-last-christmas.mp3" },
   ],
   halloween: [
     { title: "Halloween Waltz", src: "/music/halloween-waltz.mp3" },
@@ -52,6 +54,8 @@ export default function SupportChat() {
   const [musicOn, setMusicOn] = useState(false);
   const [trackIdx, setTrackIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [shuffleOn, setShuffleOn] = useState(false);
+  const [shuffledOrder, setShuffledOrder] = useState([]);
   const [volume, setVolume] = useState(0.3);
   const [muted, setMuted] = useState(false);
   const audioRef = useRef(null);
@@ -60,6 +64,7 @@ export default function SupportChat() {
     const update = () => {
       setSeason(seasonFor(new Date()));
       try { setMusicOn(localStorage.getItem("aksrp-pref-music") === "on"); } catch {}
+      try { setShuffleOn(localStorage.getItem("aksrp-pref-shuffle") === "on"); } catch {}
     };
     update();
     window.addEventListener("aksrp-prefs-changed", update);
@@ -69,6 +74,42 @@ export default function SupportChat() {
 
   const tracks = season ? (TRACKS[season] || []) : [];
   const currentTrack = tracks[trackIdx] || null;
+
+  // Generate shuffled order when shuffle is enabled or tracks change
+  useEffect(() => {
+    if (shuffleOn && tracks.length > 0) {
+      const order = [...Array(tracks.length).keys()].sort(() => Math.random() - 0.5);
+      setShuffledOrder(order);
+      setTrackIdx(order[0]);
+    } else {
+      setShuffledOrder([]);
+    }
+  }, [shuffleOn, season]);
+
+  const toggleShuffle = () => {
+    const next = !shuffleOn;
+    setShuffleOn(next);
+    try { localStorage.setItem("aksrp-pref-shuffle", next ? "on" : "off"); } catch {}
+  };
+
+  const nextTrack = () => {
+    if (tracks.length === 0) return;
+    if (shuffleOn && shuffledOrder.length > 0) {
+      const currentPos = shuffledOrder.indexOf(trackIdx);
+      const nextPos = (currentPos + 1) % shuffledOrder.length;
+      if (nextPos === 0) {
+        // Reshuffle when we loop back
+        const newOrder = [...Array(tracks.length).keys()].sort(() => Math.random() - 0.5);
+        setShuffledOrder(newOrder);
+        setTrackIdx(newOrder[0]);
+      } else {
+        setTrackIdx(shuffledOrder[nextPos]);
+      }
+    } else {
+      setTrackIdx((i) => (i + 1) % tracks.length);
+    }
+    setPlaying(true);
+  };
 
   useEffect(() => {
     if (!audioRef.current) return;
@@ -91,11 +132,6 @@ export default function SupportChat() {
     } else {
       audioRef.current.play().then(() => setPlaying(true)).catch(() => {});
     }
-  };
-
-  const nextTrack = () => {
-    setTrackIdx((i) => (i + 1) % tracks.length);
-    setPlaying(true);
   };
 
   const toggleMusic = () => {
@@ -195,6 +231,9 @@ export default function SupportChat() {
                   </button>
                   <button onClick={nextTrack} className="text-zinc-400 hover:text-white">
                     <SkipForward className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={toggleShuffle} className={`text-zinc-400 hover:text-white ${shuffleOn ? "text-rose-400" : ""}`} title="Shuffle">
+                    <Shuffle className="w-3.5 h-3.5" />
                   </button>
                   <button onClick={() => setMuted((m) => !m)} className="text-zinc-400 hover:text-white">
                     {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
