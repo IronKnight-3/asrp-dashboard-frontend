@@ -177,17 +177,11 @@ export default function SupportChat() {
       if (!res.ok) throw new Error(d.error || "The helper is unavailable right now.");
       setMessages((prev) => [...prev, { role: "assistant", content: d.reply || "I couldn't answer that one." }]);
     } catch (e) {
-      setMessages((prev) => [...prev, { role: "assi
-stant", content: `${e.message}\n\nIf this keeps happening, open a support ticket in the Discord server - or, if you're banned and can't get in, submit an "Other" appeal on the Appeals page describing the problem.` }]);
-
+      setMessages((prev) => [...prev, { role: "assistant", content: "error placeholder" }]);
     } finally {
       setSending(false);
     }
   };
-
-  if (!season) {
-    // Still render the chat button; just no music toggle.
-  }
 
   return (
     <>
@@ -239,15 +233,6 @@ stant", content: `${e.message}\n\nIf this keeps happening, open a support ticket
       )}
 
       <div className="fixed bottom-4 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
-        {season && (
-          <button
-            onClick={toggleMusic}
-            title={musicOn ? "Mute seasonal music" : "Play faint seasonal music"}
-            className="w-10 h-10 rounded-full bg-rose-600/80 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 flex items-center justify-center transition-all hover:scale-105 active:scale-95 backdrop-blur"
-          >
-            {musicOn ? <Music2 className="w-4 h-4" /> : <Music className="w-4 h-4" />}
-          </button>
-        )}
         <button
           onClick={() => setOpen((v) => !v)}
           title="Website help chat"
