@@ -54,6 +54,11 @@ export default function SupportChat() {
   const [volume, setVolume] = useState(0.3);
   const [muted, setMuted] = useState(false);
   const audioRef = useRef(null);
+  const musicOnRef = useRef(false);
+  const playingRef = useRef(false);
+
+  useEffect(() => { musicOnRef.current = musicOn; }, [musicOn]);
+  useEffect(() => { playingRef.current = playing; }, [playing]);
 
   useEffect(() => {
     const update = () => {
@@ -64,7 +69,16 @@ export default function SupportChat() {
     update();
     window.addEventListener("aksrp-prefs-changed", update);
     const t = setInterval(update, 60 * 60 * 1000);
-    return () => { window.removeEventListener("aksrp-prefs-changed", update); clearInterval(t); };
+
+    // Resume playback when tab becomes visible again
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && musicOnRef.current && playingRef.current && audioRef.current) {
+        audioRef.current.play().catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => { window.removeEventListener("aksrp-prefs-changed", update); clearInterval(t); document.removeEventListener("visibilitychange", onVisibility); };
   }, []);
 
   const tracks = season ? (TRACKS[season] || []) : [];

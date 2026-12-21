@@ -362,26 +362,12 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
           <span className="relative shrink-0">
             <img src="/logo.svg" alt="AKSRP logo" className="w-9 h-9 rounded-lg drop-shadow-[0_0_10px_rgba(185,28,28,0.5)]" />
             {new Date().getMonth() === 11 && (
-              <svg viewBox="0 0 64 44" aria-hidden="true" className="absolute -top-5 -right-3 w-9 h-7 rotate-[12deg] drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)]">
-                {/* Santa hat: fluffy brim, conical body with shading, pom-pom */}
-                <ellipse cx="31" cy="38" rx="30" ry="6" fill="#f1f5f9" />
-                <ellipse cx="31" cy="38" rx="30" ry="6" fill="url(#brimGrad)" opacity="0.6" />
-                <path d="M4 36 C9 20 19 8 34 4 C44 1 54 6 52 15 C51 22 41 27 31 30 L5 38 Z" fill="#dc2626" />
-                <path d="M4 36 C9 20 19 8 34 4 C44 1 54 6 52 15 C44 16 35 20 26 25 L5 38 Z" fill="#991b1b" opacity="0.5" />
-                <path d="M4 36 C9 20 19 8 34 4 C38 3 42 3 45 4 C40 5 34 8 28 14 L5 38 Z" fill="#ef4444" opacity="0.4" />
-                <circle cx="53" cy="7" r="7" fill="#f8fafc" />
-                <circle cx="53" cy="7" r="7" fill="url(#pomGrad)" opacity="0.5" />
-                <defs>
-                  <radialGradient id="brimGrad" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#ffffff" />
-                    <stop offset="100%" stopColor="#cbd5e1" />
-                  </radialGradient>
-                  <radialGradient id="pomGrad" cx="40%" cy="40%" r="60%">
-                    <stop offset="0%" stopColor="#ffffff" />
-                    <stop offset="100%" stopColor="#e2e8f0" />
-                  </radialGradient>
-                </defs>
-              </svg>
+              <img
+                src="https://s.sprunkiincredibox.games/image/Christmas-Hat.png"
+                alt="Santa hat"
+                aria-hidden="true"
+                className="absolute -top-5 -right-3 w-9 h-9 rotate-[12deg] drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)] pointer-events-none"
+              />
             )}
           </span>
           {!collapsed && (
