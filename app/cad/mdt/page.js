@@ -42,6 +42,7 @@ function ago(iso) {
 function MdtClock({ lastSync }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { loadOnDuty(); const t = setInterval(loadOnDuty, 30000); return () => clearInterval(t); }, []);
   const clock = now.toLocaleTimeString([], { hour12: false });
   const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
   return (
@@ -77,6 +78,8 @@ export default function MdtPage() {
   const [fineReason, setFineReason] = useState("");
   const [warrantReason, setWarrantReason] = useState("");
   const [warrantType, setWarrantType] = useState("arrest");
+  const [onDuty, setOnDuty] = useState([]);
+  const loadOnDuty = () => { apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); };
   const [boloReason, setBoloReason] = useState("");
   const [arrestCharge, setArrestCharge] = useState("");
   const [arrestMins, setArrestMins] = useState("");
@@ -609,6 +612,16 @@ export default function MdtPage() {
           )}
           <div className="relative z-0 p-2.5 sm:p-4 space-y-3 flex flex-col flex-1 min-h-0">
             {statusBar}
+
+            <details className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2">
+              <summary className="cursor-pointer text-[11px] font-extrabold tracking-widest text-emerald-300">ON DUTY ({onDuty.length})</summary>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {onDuty.map((u) => (
+                  <span key={u.discordId} className="text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5">{u.callsign ? `${u.callsign} · ` : ""}{u.name}{u.division ? ` · ${u.division.toUpperCase()}` : ""}</span>
+                ))}
+                {onDuty.length === 0 && <span className="text-zinc-500 text-[11px] italic">No units on duty.</span>}
+              </div>
+            </details>
 
             {loading ? (
               <div className="py-24 flex-1 flex flex-col items-center justify-center gap-3 text-zinc-400">
