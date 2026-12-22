@@ -83,6 +83,7 @@ export default function MdtPage() {
   const [boloReason, setBoloReason] = useState("");
   const [arrestCharge, setArrestCharge] = useState("");
   const [arrestMins, setArrestMins] = useState("");
+  const [arrestCharIdx, setArrestCharIdx] = useState(0);
   const [arresting, setArresting] = useState(false);
   const [checking, setChecking] = useState(false);
   const [sess, setSess] = useState(null);
@@ -335,7 +336,7 @@ export default function MdtPage() {
     if (div !== "le") return notify("Arrests are logged from Law Enforcement.", "error");
     const charge = arrestCharge.trim();
     if (!charge) return notify("Enter the charge for this arrest.", "error");
-    const checkedChar = checkRes?.characters?.[0] || null;
+    const checkedChar = checkRes?.characters?.[arrestCharIdx] || checkRes?.characters?.[0] || null;
     const subjectName = checkedChar?.name || checkQ.trim();
     if (!subjectName) return notify("Run a record check first \u2014 the arrest uses that subject.", "error");
     const minutes = Math.min(10080, Math.max(0, Number(arrestMins) || 0));
@@ -915,6 +916,11 @@ export default function MdtPage() {
                               {div === "le" && (
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> LOG ARREST - "{(checkQ.trim() || "...").toUpperCase()}"</span>
+                                  {(checkRes?.characters || []).length > 1 && (
+                                    <select value={arrestCharIdx} onChange={(e) => setArrestCharIdx(Number(e.target.value))} className={`${INPUT} !w-[180px]`}>
+                                      {checkRes.characters.map((c, i) => <option key={i} value={i}>{c.callsign} · {c.name}</option>)}
+                                    </select>
+                                  )}
                                   <input value={arrestCharge} onChange={(e) => setArrestCharge(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") logArrestMdt(); }} placeholder="Charge (e.g. Reckless driving)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                   <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} !w-[150px]`} />
                                   <button onClick={logArrestMdt} disabled={arresting || !checkQ.trim() || !arrestCharge.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-400/50 bg-blue-600/80 hover:bg-blue-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">{arresting ? "LOGGING\u2026" : "LOG ARREST"}</button>
