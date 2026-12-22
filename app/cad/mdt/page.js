@@ -377,18 +377,21 @@ export default function MdtPage() {
     if (action === "confiscate") {
       reason = await promptAction({ title: `Confiscate ${label}?`, message: `Confiscating ${c.name}'s ${label}. Add a reason for the record (optional).`, placeholder: "Reason (optional)", confirmText: "Confiscate", danger: true });
       if (reason === null) return;
+    } else if (action === "unconfiscate") {
+      if (!(await confirmAction({ title: `Return ${label}?`, message: `This returns ${c.name}'s confiscated ${label}. It will be valid again.`, confirmText: "Return license" }))) return;
     } else if (!(await confirmAction({ title: `Remove ${label}?`, message: `This permanently removes ${c.name}'s ${label}. They will need to apply again.`, confirmText: "Remove license", danger: true }))) return;
     try {
       const d = await j("/api/cad/licenses/revoke", { method: "POST", body: JSON.stringify({ characterId: c._id, type, action, reason: reason || undefined }) });
       if (d.error) return notify(d.error, "error");
-      notify(action === "confiscate" ? `${label} confiscated from ${c.name}.` : `${label} removed from ${c.name}.`);
+      notify(action === "confiscate" ? `${label} confiscated from ${c.name}.` : action === "unconfiscate" ? `${label} returned to ${c.name}.` : `${label} removed from ${c.name}.`);
       runCheck();
     } catch { notify("Could not reach the server.", "error"); }
   }
   const licenseActions = (c) => {
     if (ch?.division !== "le" || !c._id) return null;
     const held = ["drivers", "firearms", "business", "watercraft"].filter((t) => c.licenses?.[t]);
-    if (!held.length) return null;
+    const confiscated = (c.confiscatedLicenses || []).map((x) => x.type);
+    if (!held.length && !confiscated.length) return null;
     return (
       <div className="flex flex-wrap gap-1.5">
         {held.map((t) => (
@@ -396,6 +399,9 @@ export default function MdtPage() {
             <button onClick={() => revokeMdtLicense(c, t, "confiscate")} className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-600/20 hover:bg-amber-600/30 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-amber-100 cursor-pointer"><CreditCard className="w-3.5 h-3.5" /> CONFISCATE {t.toUpperCase()}</button>
             <button onClick={() => revokeMdtLicense(c, t, "remove")} className="inline-flex items-center gap-1 rounded-md border border-red-400/40 bg-red-600/20 hover:bg-red-600/30 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-red-100 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /> REMOVE {t.toUpperCase()}</button>
           </span>
+        ))}
+        {confiscated.map((t) => (
+          <button key={`uc-${t}`} onClick={() => revokeMdtLicense(c, t, "unconfiscate")} className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-600/20 hover:bg-emerald-600/30 active:scale-[0.97] transition-all px-2.5 py-2 font-mono text-[10px] font-extrabold tracking-widest text-emerald-100 cursor-pointer"><CreditCard className="w-3.5 h-3.5" /> RETURN {t.toUpperCase()}</button>
         ))}
       </div>
     );
