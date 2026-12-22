@@ -16,12 +16,41 @@ export default function ApiStatusGate({ children }) {
       setStatus("checking");
       try {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 20000);
-        const res = await fetch(API_URL, { signal: controller.signal, mode: "no-cors" }).catch(() => null);
-        // no-cors mode returns opaque response, but if fetch resolves, API is up
+        const timeout = setTimeout(() => controller.abort(), 30000);
+        // Use the proxy to hit a public endpoint that requires the full stack (DB + API)
+        const res = await fetch('/api/proxy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: '/api/public/changelog', method: 'GET' }),
+          signal: controller.signal,
+        }).catch(() => null);
         clearTimeout(timeout);
         if (cancelled) return;
-        if (res) {
+        if (res && res.ok) {
+          // Verify we got valid JSON with actual data
+          const data = await res.json().catch(() => null);
+          if (!data) {
+            setWasDown(true);
+            setStatus("down");
+            scheduleRetry();
+            return;
+          }
+          // Extra delay to ensure API is fully ready (auth, DB, etc.)
+          await new Promise((r) => setTimeout(r, 3000));
+          if (cancelled) return;
+          // Re-check once more to confirm stability
+          const res2 = await fetch('/api/proxy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: '/api/public/changelog', method: 'GET' }),
+          }).catch(() => null);
+          if (cancelled) return;
+          if (!res2 || !res2.ok) {
+            setWasDown(true);
+            setStatus("down");
+            scheduleRetry();
+            return;
+          }
           if (wasDown) {
             // API just came back online - reload to re-check auth/membership
             window.location.reload();
@@ -42,7 +71,7 @@ export default function ApiStatusGate({ children }) {
     };
 
     const scheduleRetry = () => {
-      let secs = 10;
+      let secs = 15;
       setRetryIn(secs);
       const countdown = setInterval(() => {
         secs -= 1;
@@ -52,7 +81,7 @@ export default function ApiStatusGate({ children }) {
       timer = setTimeout(() => {
         clearInterval(countdown);
         check();
-      }, 10000);
+      }, 15000);
     };
 
     check();
