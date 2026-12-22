@@ -5,6 +5,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.p
 export default function ApiStatusGate({ children }) {
   const [status, setStatus] = useState("checking"); // checking | ok | down
   const [retryIn, setRetryIn] = useState(0);
+  const [wasDown, setWasDown] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -21,13 +22,20 @@ export default function ApiStatusGate({ children }) {
         clearTimeout(timeout);
         if (cancelled) return;
         if (res) {
+          if (wasDown) {
+            // API just came back online - reload to re-check auth/membership
+            window.location.reload();
+            return;
+          }
           setStatus("ok");
         } else {
+          setWasDown(true);
           setStatus("down");
           scheduleRetry();
         }
       } catch {
         if (cancelled) return;
+        setWasDown(true);
         setStatus("down");
         scheduleRetry();
       }

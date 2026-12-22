@@ -7,6 +7,22 @@
 // [links](url), bare URLs, <@user>/<@&role>/< #channel> mention chips,
 // and server emojis <:name:id> / <a:name:id> via the Discord CDN.
 
+const EMOJI_NAME_TO_ID = {
+  Arkansas_Logo: "1576645425304183095", WIFI: "1509564205131628704",
+  _active: "1516101614229000212", _offline: "1516101632419561643",
+  announcement: "1509563789992005652", arrow_right: "1515840416107466853",
+  check_mark: "1515840419848786012", cheers: "1515840421727834214",
+  cmgt: "1516048706707914903", confetti: "1515840427251597332",
+  developerr: "1516086278142300210", directive: "1516048006699548794",
+  divider_White: "1482034782891147435", document: "1515840428996562946",
+  dot: "1515840430938259588", dot_Blue: "1516055559219187732",
+  folder: "1509564562322751719", hazard: "1516053028258451456",
+  id_card: "1515840433547116685", internet: "1509564951487057970",
+  members: "1509563971190001764", partnerships: "1516048354449031281",
+  plane: "1515840437091303557", roblox: "1509564878560690356",
+  robux: "1515840439452696586", shield: "1509567078250582056",
+  staff: "1535976101682090005", checkmark: "1515840419848786012",
+};
 const EMOJI_RE = /^<(a)?:([A-Za-z0-9_]+):(\d+)>/;
 const MENTION_RE = /^<@([!&]?)(\d+)>/;
 const CHANNEL_RE = /^<#(\d+)>/;
@@ -43,6 +59,18 @@ function parseInline(text, depth = 0) {
         flush();
         nodes.push(<code key={key++} className={CODE_CLS}>{text.slice(i + 1, end)}</code>);
         i = end + 1;
+        continue;
+      }
+    }
+
+    if (ch === ":") {
+      const m = rest.match(/^:([A-Za-z0-9_]+):/);
+      if (m && EMOJI_NAME_TO_ID[m[1]]) {
+        flush();
+        nodes.push(
+          <img key={key++} src={`https://cdn.discordapp.com/emojis/${EMOJI_NAME_TO_ID[m[1]]}.png?size=96`} alt={`:${m[1]}:`} title={`:${m[1]}:`} loading="lazy" draggable={false} className="inline-block h-[1.375em] w-[1.375em] align-[-0.25em] mx-[1px]" />
+        );
+        i += m[0].length;
         continue;
       }
     }
