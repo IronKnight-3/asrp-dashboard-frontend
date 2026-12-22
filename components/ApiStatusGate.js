@@ -11,48 +11,33 @@ export default function ApiStatusGate({ children }) {
     let cancelled = false;
     let timer = null;
 
+    const ping = async () => {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        // no-cors: fetch resolves if server responds, rejects/timeouts if down
+        await fetch(API_URL, { signal: controller.signal, mode: "no-cors" });
+        clearTimeout(timeout);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     const check = async () => {
       if (cancelled) return;
       setStatus("checking");
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 30000);
-        // Use the proxy to hit a public endpoint that requires the full stack (DB + API)
-        const res = await fetch('/api/proxy', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path: '/api/public/changelog', method: 'GET' }),
-          signal: controller.signal,
-        }).catch(() => null);
-        clearTimeout(timeout);
+      const ok = await ping();
+      if (cancelled) return;
+      if (ok) {
+        // Wait a bit to ensure API is fully ready (DB, auth, etc.)
+        await new Promise((r) => setTimeout(r, 5000));
         if (cancelled) return;
-        if (res && res.ok) {
-          // Verify we got valid JSON with actual data
-          const data = await res.json().catch(() => null);
-          if (!data) {
-            setWasDown(true);
-            setStatus("down");
-            scheduleRetry();
-            return;
-          }
-          // Extra delay to ensure API is fully ready (auth, DB, etc.)
-          await new Promise((r) => setTimeout(r, 3000));
-          if (cancelled) return;
-          // Re-check once more to confirm stability
-          const res2 = await fetch('/api/proxy', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ path: '/api/public/changelog', method: 'GET' }),
-          }).catch(() => null);
-          if (cancelled) return;
-          if (!res2 || !res2.ok) {
-            setWasDown(true);
-            setStatus("down");
-            scheduleRetry();
-            return;
-          }
+        // Ping again to confirm stability
+        const ok2 = await ping();
+        if (cancelled) return;
+        if (ok2) {
           if (wasDown) {
-            // API just came back online - reload to re-check auth/membership
             window.location.reload();
             return;
           }
@@ -62,8 +47,7 @@ export default function ApiStatusGate({ children }) {
           setStatus("down");
           scheduleRetry();
         }
-      } catch {
-        if (cancelled) return;
+      } else {
         setWasDown(true);
         setStatus("down");
         scheduleRetry();
