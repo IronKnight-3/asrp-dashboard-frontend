@@ -2,50 +2,44 @@
 import { useEffect, useState } from "react";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
-// Module-level flag: once confirmed up, never show gate again this session
-let _apiUp = false;
+// Module-level: survives component remounts during client-side navigation
+let _apiConfirmedUp = false;
 
 export default function ApiStatusGate({ children }) {
-  const [status, setStatus] = useState(_apiUp ? "ok" : "checking");
+  const [ready, setReady] = useState(_apiConfirmedUp);
 
   useEffect(() => {
-    if (_apiUp) { setStatus("ok"); return; }
+    if (_apiConfirmedUp) { setReady(true); return; }
     let cancelled = false;
 
     const ping = async () => {
       try {
         const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 15000);
-        await fetch(API_URL, { signal: controller.signal, mode: "no-cors" });
+        const t = setTimeout(() => controller.abort(), 20000);
+        // Direct fetch to a public endpoint that requires DB (full stack)
+        const res = await fetch(API_URL + "/api/public/changelog", {
+          signal: controller.signal,
+          mode: "cors",
+        });
         clearTimeout(t);
-        return true;
+        if (!res.ok) return false;
+        const data = await res.json().catch(() => null);
+        return !!data;
       } catch {
         return false;
       }
     };
 
     const run = async () => {
-      // Try up to 30 times (about 5 minutes) before giving up
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 60; i++) {
         if (cancelled) return;
         const ok = await ping();
         if (cancelled) return;
         if (ok) {
-          // Stabilize: wait 5s then ping again
-          await new Promise((r) => setTimeout(r, 5000));
-          if (cancelled) return;
-          const ok2 = await ping();
-          if (cancelled) return;
-          if (ok2) {
-            _apiUp = true;
-            setStatus("ok");
-            // Reload to re-check auth/membership with fresh session
-            if (i > 0) window.location.reload();
-            return;
-          }
+          _apiConfirmedUp = true;
+          setReady(true);
+          return;
         }
-        if (cancelled) return;
-        setStatus("down");
         await new Promise((r) => setTimeout(r, 10000));
       }
     };
@@ -54,7 +48,7 @@ export default function ApiStatusGate({ children }) {
     return () => { cancelled = true; };
   }, []);
 
-  if (status === "ok" || _apiUp) return children;
+  if (ready || _apiConfirmedUp) return children;
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#09090b] text-white">
