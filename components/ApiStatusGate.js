@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
-// Module-level: survives component remounts during client-side navigation
 let _apiConfirmedUp = false;
+try { if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("aksrp-api-up") === "1") _apiConfirmedUp = true; } catch {}
 
 export default function ApiStatusGate({ children }) {
   const [ready, setReady] = useState(_apiConfirmedUp);
@@ -16,7 +16,6 @@ export default function ApiStatusGate({ children }) {
       try {
         const controller = new AbortController();
         const t = setTimeout(() => controller.abort(), 20000);
-        // Direct fetch to a public endpoint that requires DB (full stack)
         const res = await fetch(API_URL + "/api/public/changelog", {
           signal: controller.signal,
           mode: "cors",
@@ -37,6 +36,7 @@ export default function ApiStatusGate({ children }) {
         if (cancelled) return;
         if (ok) {
           _apiConfirmedUp = true;
+          try { sessionStorage.setItem("aksrp-api-up", "1"); } catch {}
           setReady(true);
           return;
         }
