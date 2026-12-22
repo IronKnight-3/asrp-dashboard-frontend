@@ -59,6 +59,8 @@ export default function MdtPage() {
   const [loading, setLoading] = useState(true);
   const [voiceOn, setVoiceOn] = useState(false);
   const voiceRef = useRef(false);
+  const seenCallIdsRef = useRef(null);
+  const myAssignedRef = useRef(new Set());
   const [access, setAccess] = useState(null);
   const [session, setSession] = useState(null);
   const [loginCharId, setLoginCharId] = useState("");
@@ -111,9 +113,43 @@ export default function MdtPage() {
   };
   const loadCalls = async (division) => {
     const d = await j(`/api/cad/calls?division=${division}`).catch(() => ({}));
-    if (d && !d.error && Array.isArray(d.calls)) { setCalls(d.calls); setLastSync(new Date()); }
+    if (d && !d.error && Array.isArray(d.calls)) {
+      announceCalls(d.calls);
+      setCalls(d.calls);
+      setLastSync(new Date());
+    }
     if (d && typeof d.serverUp === "boolean") setServerUp(d.serverUp);
   };
+
+  function announceCalls(list) {
+    if (!Array.isArray(list)) return;
+    const myId = sessionRef.current?.character?._id;
+    if (seenCallIdsRef.current === null) {
+      seenCallIdsRef.current = new Set(list.map((c) => c._id));
+      if (myId) list.forEach((c) => { if (c.assignedCharacterId === myId) myAssignedRef.current.add(c._id); });
+      return;
+    }
+    const fresh = list.filter((c) => !seenCallIdsRef.current.has(c._id));
+    fresh.forEach((c) => seenCallIdsRef.current.add(c._id));
+    if (voiceRef.current && fresh.length && fresh.length <= 3) {
+      [...fresh].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)).forEach((c) => {
+        const src = c.source === "erlc" ? "New ER:LC call. " : "New call. ";
+        const p = c.priority === 1 ? "Priority 1 critical" : c.priority === 2 ? "Priority 2" : "Priority 3";
+        const where = c.location && c.location !== "Not provided" ? ` at ${c.location}` : "";
+        try { window.speechSynthesis.speak(new SpeechSynthesisUtterance(`${src}${p}. ${c.type}${where}.`)); } catch {}
+      });
+    }
+    if (myId) {
+      list.forEach((c) => {
+        if (c.assignedCharacterId === myId && !myAssignedRef.current.has(c._id)) {
+          myAssignedRef.current.add(c._id);
+          if (voiceRef.current) {
+            try { window.speechSynthesis.speak(new SpeechSynthesisUtterance(`You have been assigned. ${c.type}${c.location && c.location !== "Not provided" ? ` at ${c.location}` : ""}.`)); } catch {}
+          }
+        }
+      });
+    }
+  }
   const loadDeployments = async (division) => {
     const d = await j(`/api/cad/deployments?division=${division}`).catch(() => ({}));
     if (d && !d.error && Array.isArray(d.deployments)) setDepList(d.deployments);
@@ -367,7 +403,7 @@ export default function MdtPage() {
 
   const myCall = ch ? calls.find((c) => String(c.assignedCharacterId) === String(ch._id) && c.status !== "closed") : null;
   const attachedCalls = ch ? calls.filter((c) => c.status !== "closed" && (c.attachedUnits || []).some((u) => String(u.characterId) === String(ch._id))) : [];
-  const pendingCalls = calls.filter((c) => c.status === "pending" && !c.assignedCharacterId);
+  const pendingCalls = calls.filter((c) => c.status === "pending" && !c.assignedCharacterId && !(c.attachedUnits || []).some((u) => String(u.characterId) === String(ch?._id)));
   const visibleCalls = calls.filter((c) => c.status !== "closed");
   const unitChars = (access?.characters || []).filter((c) => c.division !== "civ");
 
