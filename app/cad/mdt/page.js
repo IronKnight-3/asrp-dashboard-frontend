@@ -76,6 +76,7 @@ export default function MdtPage() {
   const [fineAmt, setFineAmt] = useState("");
   const [fineReason, setFineReason] = useState("");
   const [warrantReason, setWarrantReason] = useState("");
+  const [warrantType, setWarrantType] = useState("arrest");
   const [boloReason, setBoloReason] = useState("");
   const [arrestCharge, setArrestCharge] = useState("");
   const [arrestMins, setArrestMins] = useState("");
@@ -312,11 +313,20 @@ export default function MdtPage() {
   }
   async function issueWarrantMdt() {
     if (!checkQ.trim()) return notify("Run a record check first - the warrant uses that name.", "error");
-    const d = await j("/api/cad/warrants", { method: "POST", body: JSON.stringify({ division: div, subjectName: checkQ.trim(), reason: warrantReason.trim() }) });
+    const d = await j("/api/cad/warrants", { method: "POST", body: JSON.stringify({ division: div, subjectName: checkQ.trim(), reason: warrantReason.trim(), warrantType }) });
     if (d.error) return notify(d.error, "error");
     notify(d.warrant?.status === "requested" ? `Warrant requested for ${checkQ.trim()} - a judge must sign it (Civilian CAD) before it flags.` : `Warrant active for ${checkQ.trim()}.`);
     setWarrantReason("");
     runCheck(checkQ.trim());
+  }
+  async function serveWarrantMdt(w) {
+    if (!(await confirmAction({ title: "Serve warrant?", message: `Mark warrant for ${w.subjectName} as served?`, confirmText: "Serve" }))) return;
+    try {
+      const d = await j(`/api/cad/warrants/${w._id}/serve`, { method: "POST" });
+      if (d.error) return notify(d.error, "error");
+      notify(`Warrant served for ${w.subjectName}.`);
+      runCheck(checkQ.trim());
+    } catch { notify("Could not reach the server.", "error"); }
   }
   async function logArrestMdt() {
     if (div !== "le") return notify("Arrests are logged from Law Enforcement.", "error");
@@ -853,7 +863,7 @@ export default function MdtPage() {
                           {(checkRes.warrants || []).length > 0 && (
                             <div className="space-y-1.5">
                               <p className="text-red-300 text-[10px] font-extrabold tracking-[0.2em]">ACTIVE WARRANTS</p>
-                              {checkRes.warrants.map((w, i) => <p key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 text-red-100 text-[13px] font-semibold">{w.subjectName}{w.reason ? ` - ${w.reason}` : ""}{w.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {w.issuedByName}</span> : null}</p>)}
+                              {checkRes.warrants.map((w, i) => <div key={i} className="bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2 flex items-center justify-between gap-2"><div className="flex-1"><p className="text-red-100 text-[13px] font-semibold">{w.subjectName}{w.reason ? ` - ${w.reason}` : ""}{w.warrantType ? <span className="ml-1 text-[10px] text-red-300/80 font-normal">({w.warrantType})</span> : null}</p>{w.issuedByName ? <span className="block text-[11px] text-red-300/80 font-normal">by {w.issuedByName}</span> : null}</div><button onClick={() => serveWarrantMdt(w)} className="shrink-0 inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-600/20 hover:bg-emerald-600/30 active:scale-[0.97] transition-all px-2.5 py-1.5 font-mono text-[10px] font-extrabold tracking-widest text-emerald-100 cursor-pointer">SERVE</button></div>)}
                             </div>
                           )}
                           {(checkRes.bolos || []).length > 0 && (
@@ -872,6 +882,12 @@ export default function MdtPage() {
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> WARRANT FOR "{(checkQ.trim() || "...").toUpperCase()}"</span>
+                                <select value={warrantType} onChange={(e) => setWarrantType(e.target.value)} className={`${INPUT} !w-[150px]`}>
+                                  <option value="arrest">Arrest warrant</option>
+                                  <option value="search">Search warrant</option>
+                                  <option value="bench">Bench warrant</option>
+                                  <option value="failure_to_appear">Failure to appear</option>
+                                </select>
                                 <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueWarrantMdt(); }} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                 <button onClick={issueWarrantMdt} disabled={!checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-400/50 bg-red-600/80 hover:bg-red-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE WARRANT</button>
                               </div>
