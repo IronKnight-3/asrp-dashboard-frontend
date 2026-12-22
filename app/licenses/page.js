@@ -217,7 +217,7 @@ export default function LicensesPage() {
         {heldJobs.filter((c) => c.job).length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {heldJobs.filter((c) => c.job).map((c) => (
-              <span key={c._id || c.callsign} className="text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{c.callsign} · {(JOBS.find((j) => j.key === c.job) || {}).label || AUTO_JOB_LABELS[c.job] || c.job}</span>
+              <span key={c._id || c.callsign} className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{c.callsign} · {(JOBS.find((j) => j.key === c.job) || {}).label || AUTO_JOB_LABELS[c.job] || c.job}<button onClick={async () => { if (!(await confirmAction({ title: `Quit job?`, message: `Quit ${(JOBS.find((j) => j.key === c.job) || {}).label || c.job} on ${c.callsign}?`, confirmText: "Quit", danger: true }))) return; const d = await apiFetch("/api/jobs/quit", { method: "POST", body: JSON.stringify({ job: c.job }) }).then((r) => r.json()).catch((e) => ({ error: e.message })); if (d.error) return notify(d.error, "error"); notify("Resigned from job."); loadJobs(); }} className="ml-1 text-rose-400 hover:text-rose-200 cursor-pointer font-extrabold" title="Quit job">×</button></span>
             ))}
           </div>
         )}
