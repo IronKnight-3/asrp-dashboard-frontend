@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import CourtCases from "@/components/CourtCases";
+import CourtVerdict from "@/components/CourtVerdict";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
 import Select from "@/components/Select";
@@ -30,6 +31,7 @@ export default function CourtPage() {
   function toggleCourtSession() { const next = !courtInSession; setCourtInSession(next); try { localStorage.setItem("aksrp-court-session", next ? "1" : "0"); } catch {} notify(next ? "Court is now in session." : "Court is now out of session."); }
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState({}); // warrantId -> {charge, minutes}
+  const [verdicts, setVerdicts] = useState({}); // warrantId -> { judge, prosecutor, defense, defendant, evidence, outcome, sentence }
   const [division, setDivision] = useState("le");
   const [backlog, setBacklog] = useState(null);
 
@@ -200,6 +202,7 @@ export default function CourtPage() {
               </span>
             )}
             <span className="text-zinc-600 text-[11px]">by {w.signedByName || "-"} · {w.signedAt ? new Date(w.signedAt).toLocaleString() : ""}</span>
+            <CourtVerdict warrant={w} charge={sel[w._id]?.charge || w.reason} />
           </div>
         ))}
       </div>
