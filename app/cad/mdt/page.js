@@ -84,6 +84,10 @@ export default function MdtPage() {
   const loadOnDuty = () => { apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); };
   const [boloReason, setBoloReason] = useState("");
   const [arrestCharge, setArrestCharge] = useState("");
+  const [fdIncident, setFdIncident] = useState("");
+  const [fdPatient, setFdPatient] = useState("");
+  const [dotViolation, setDotViolation] = useState("");
+  const [dotPlate, setDotPlate] = useState("");
   const [arrestMins, setArrestMins] = useState("");
   const [arrestCharIdx, setArrestCharIdx] = useState(0);
   const [arresting, setArresting] = useState(false);
@@ -928,6 +932,22 @@ export default function MdtPage() {
                                   <input value={arrestCharge} onChange={(e) => setArrestCharge(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") logArrestMdt(); }} placeholder="Charge (e.g. Reckless driving)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                   <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} !w-[150px]`} />
                                   <button onClick={logArrestMdt} disabled={arresting || !checkQ.trim() || !arrestCharge.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-400/50 bg-blue-600/80 hover:bg-blue-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">{arresting ? "LOGGING\u2026" : "LOG ARREST"}</button>
+                                </div>
+                              )}
+                              {div === "fd" && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-orange-400" /> FD INCIDENT - "{(checkQ.trim() || "...").toUpperCase()}"</span>
+                                  <input value={fdIncident} onChange={(e) => setFdIncident(e.target.value)} placeholder="Incident type (e.g. Structure fire, MVC)" className={`${INPUT} flex-1 min-w-[140px]`} />
+                                  <input value={fdPatient} onChange={(e) => setFdPatient(e.target.value)} placeholder="Patient name (optional)" className={`${INPUT} flex-1 min-w-[140px]`} />
+                                  <button onClick={() => { if (!fdIncident.trim()) return notify("Enter incident type.", "error"); notify("FD incident logged: " + fdIncident + (fdPatient ? " - patient " + fdPatient : "")); setFdIncident(""); setFdPatient(""); }} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-orange-400/50 bg-orange-600/80 hover:bg-orange-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">LOG INCIDENT</button>
+                                </div>
+                              )}
+                              {div === "dot" && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Truck className="w-3.5 h-3.5 text-yellow-400" /> DOT STOP - "{(checkQ.trim() || "...").toUpperCase()}"</span>
+                                  <input value={dotViolation} onChange={(e) => setDotViolation(e.target.value)} placeholder="Violation (e.g. Overweight, Expired registration)" className={`${INPUT} flex-1 min-w-[140px]`} />
+                                  <input value={dotPlate} onChange={(e) => setDotPlate(e.target.value)} placeholder="Plate (optional)" className={`${INPUT} !w-[120px]`} />
+                                  <button onClick={() => { if (!dotViolation.trim()) return notify("Enter violation.", "error"); notify("DOT stop logged: " + dotViolation + (dotPlate ? " - plate " + dotPlate : "")); setDotViolation(""); setDotPlate(""); }} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-yellow-400/50 bg-yellow-600/80 hover:bg-yellow-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">LOG STOP</button>
                                 </div>
                               )}
                             </div>
