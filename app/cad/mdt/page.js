@@ -4,6 +4,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import { MdtSounds } from "@/lib/mdtSounds";
 import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car, FileText, Link2, Megaphone, Trash2, Eye } from "lucide-react";
 
 import Select from "@/components/Select";
@@ -42,6 +43,7 @@ function ago(iso) {
 function MdtClock({ lastSync }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { MdtSounds.boot(); }, []);
   useEffect(() => { loadOnDuty(); const t = setInterval(loadOnDuty, 30000); return () => clearInterval(t); }, []);
   const clock = now.toLocaleTimeString([], { hour12: false });
   const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
@@ -319,6 +321,7 @@ export default function MdtPage() {
     if (!checkQ.trim()) return notify("Run a record check first - the warrant uses that name.", "error");
     const d = await j("/api/cad/warrants", { method: "POST", body: JSON.stringify({ division: div, subjectName: checkQ.trim(), reason: warrantReason.trim(), warrantType }) });
     if (d.error) return notify(d.error, "error");
+    MdtSounds.warrant();
     notify(d.warrant?.status === "requested" ? `Warrant requested for ${checkQ.trim()} - a judge must sign it (Civilian CAD) before it flags.` : `Warrant active for ${checkQ.trim()}.`);
     setWarrantReason("");
     runCheck(checkQ.trim());
@@ -344,6 +347,7 @@ export default function MdtPage() {
     try {
       const d = await j("/api/cad/arrest", { method: "POST", body: JSON.stringify({ subjectName, charge, minutes, targetDiscordId: checkedChar?.discordId || null }) });
       if (d.error) return notify(d.error, "error");
+      MdtSounds.arrest();
       notify(`Arrest logged \u2014 ${subjectName}: ${charge}${minutes > 0 ? ` (${d.sentence?.durationMin || minutes}m jail)` : ""}${d.jailQueued ? ` · in-game :jail x${d.jailQueued} (${d.jailTarget}) queued` : ""}${d.jailSkippedSelf ? " · in-game jail skipped (that's you)" : ""}${minutes > 0 && !d.jailQueued && !d.jailSkippedSelf ? " · in-game jail NOT queued (no Roblox username on file)" : ""}${d.warrantsCleared ? ` \u00b7 ${d.warrantsCleared} warrant(s) cleared` : ""}${d.bountiesPaid ? ` \u00b7 bounty paid $${Number(d.bountyAmount || 0).toLocaleString()}` : ""}.`);
       setArrestCharge(""); setArrestMins("");
       runCheck(subjectName);
@@ -595,7 +599,7 @@ export default function MdtPage() {
   );
 
   return (
-    <div className="min-h-[88vh] px-1.5 sm:px-3 py-2 sm:py-5" style={{ background: "radial-gradient(1100px 500px at 50% -10%, rgba(244,63,94,0.14), transparent 60%), radial-gradient(800px 420px at 50% 115%, rgba(16,185,129,0.07), transparent 60%)" }}>
+    <div className="min-h-[88vh] px-1.5 sm:px-3 py-2 sm:py-5" style={{ background: "radial-gradient(1100px 500px at 50% -10%, rgba(59,130,246,0.18), transparent 60%), radial-gradient(800px 420px at 50% 115%, rgba(30,64,175,0.12), transparent 60%), radial-gradient(600px 300px at 80% 20%, rgba(239,68,68,0.06), transparent 50%)" }}>
       <div className="relative w-full max-w-[1480px] mx-auto rounded-[18px] sm:rounded-[28px] border-[6px] sm:border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)] flex flex-col lg:h-[calc(100dvh-9rem)]">
         <span className={`${screw} top-1.5 left-1.5`} /><span className={`${screw} top-1.5 right-1.5`} /><span className={`${screw} bottom-1.5 left-1.5`} /><span className={`${screw} bottom-1.5 right-1.5`} />
         <div className="relative overflow-hidden rounded-[12px] sm:rounded-[17px] bg-[#05080a] flex flex-col flex-1 min-h-0">
