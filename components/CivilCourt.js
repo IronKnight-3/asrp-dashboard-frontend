@@ -322,5 +322,3 @@ export default function CivilCourt({ division }) {
     </div>
   );
 }
-EOF
-echo "File written"
