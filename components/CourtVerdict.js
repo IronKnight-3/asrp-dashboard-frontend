@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
-import { Scale, User, FileText } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Scale, User, FileText, Upload, Trash2, FileImage, File } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none focus:border-violet-500/50 placeholder:text-zinc-600";
@@ -8,10 +9,54 @@ const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1.5
 export default function CourtVerdict({ warrant, charge }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState({ judge: "", prosecutor: "", defense: "", defendant: warrant?.subjectName || "", outcome: "", evidence: "", sentence: "" });
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState(false);
   const sug = charge ? getSuggestion(charge) : null;
+
+  useEffect(() => {
+    if (!open || !warrant?._id) return;
+    apiFetch(`/api/court/evidence?warrantId=${warrant._id}`).then((r) => r.json()).then((d) => { if (d.files) setFiles(d.files); }).catch(() => {});
+  }, [open, warrant?._id]);
 
   function autoSentence() {
     if (sug) setData((d) => ({ ...d, sentence: String(Math.round((sug.minMonths + sug.maxMonths) / 2)) }));
+  }
+
+  async function uploadFile(e) {
+    const file = e.target.files?.[0];
+    if (!file || !warrant?._id) return;
+    if (file.size > 5 * 1024 * 1024) { alert("File too large (max 5MB)."); return; }
+    setUploading(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64 = reader.result.split(",")[1];
+        const r = await apiFetch("/api/court/evidence", { method: "POST", body: JSON.stringify({ warrantId: warrant._id, fileName: file.name, fileType: file.type, data: base64 }) });
+        const d = await r.json().catch(() => ({}));
+        if (d.error) { alert(d.error); return; }
+        setFiles((f) => [{ id: d.id, fileName: d.fileName, fileType: d.fileType, uploadedBy: "", uploadedAt: new Date().toISOString() }, ...f]);
+      };
+      reader.readAsDataURL(file);
+    } catch (err) { alert(err.message); }
+    finally { setUploading(false); e.target.value = ""; }
+  }
+
+  async function deleteFile(id) {
+    if (!confirm("Delete this evidence file?")) return;
+    try {
+      await apiFetch(`/api/court/evidence/${id}`, { method: "DELETE" });
+      setFiles((f) => f.filter((x) => x.id !== id));
+    } catch (err) { alert(err.message); }
+  }
+
+  function viewFile(id) {
+    apiFetch(`/api/court/evidence/${id}`).then((r) => r.json()).then((d) => {
+      if (d.data) {
+        const blob = new Blob([Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0))], { type: d.fileType });
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+      }
+    }).catch(() => {});
   }
 
   if (!open) return (
@@ -44,8 +89,29 @@ export default function CourtVerdict({ warrant, charge }) {
         {sug && <button onClick={autoSentence} className="px-2 py-1.5 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[10px] font-bold whitespace-nowrap">Auto (Ark. law)</button>}
       </div>
       {sug && <p className="text-[10px] text-violet-300">Ark. {sug.statute} · {sug.class} · Range: {sug.minMonths}-{sug.maxMonths}m · Fine up to ${sug.fine.toLocaleString()}</p>}
-      <textarea value={data.evidence} onChange={(e) => setData({ ...data, evidence: e.target.value })} placeholder="Evidence & notes" rows={3} className={INPUT} />
-      <button onClick={() => { if (!data.outcome) return alert("Select a verdict outcome."); alert("Verdict logged: " + data.outcome + " - " + (data.sentence || 0) + "m"); }} className="w-full px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">
+      <textarea value={data.evidence} onChange={(e) => setData({ ...data, evidence: e.target.value })} placeholder="Evidence & notes (text)" rows={3} className={INPUT} />
+
+      {/* File upload */}
+      <div className="space-y-1.5">
+        <label className="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/30 text-violet-300 text-[11px] font-bold">
+          <Upload className="w-3.5 h-3.5" /> {uploading ? "Uploading..." : "Upload evidence file"}
+          <input type="file" className="hidden" onChange={uploadFile} disabled={uploading} accept="image/*,.pdf,.doc,.docx,.txt" />
+        </label>
+        {files.length > 0 && (
+          <div className="space-y-1">
+            {files.map((f) => (
+              <div key={f.id} className="flex items-center gap-2 bg-black/40 rounded-lg px-2.5 py-1.5 border border-white/5">
+                {f.fileType?.startsWith("image/") ? <FileImage className="w-3.5 h-3.5 text-sky-400" /> : <File className="w-3.5 h-3.5 text-zinc-400" />}
+                <button onClick={() => viewFile(f.id)} className="text-[11px] text-white font-bold hover:text-violet-300 truncate flex-1 text-left">{f.fileName}</button>
+                <span className="text-[9px] text-zinc-500">{f.uploadedAt ? new Date(f.uploadedAt).toLocaleDateString() : ""}</span>
+                <button onClick={() => deleteFile(f.id)} className="text-red-400 hover:text-red-300"><Trash2 className="w-3.5 h-3.5" /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <button onClick={() => { if (!data.outcome) { alert("Select a verdict outcome."); return; } alert("Verdict logged: " + data.outcome + " - " + (data.sentence || 0) + "m"); }} className="w-full px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">
         Log verdict
       </button>
     </div>
