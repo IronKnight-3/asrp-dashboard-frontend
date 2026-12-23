@@ -7,6 +7,8 @@ import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { MdtSounds } from "@/lib/mdtSounds";
 import LrpdBadge from "@/components/LrpdBadge";
 import MdtHeader from "@/components/MdtHeader";
+import DispatchQueue from "@/components/DispatchQueue";
+import UnitStatusBoard from "@/components/UnitStatusBoard";
 import RadioPanel from "@/components/RadioPanel";
 import { Siren, Search, LogOut, MapPin, ChevronDown, Radio, Shield, Flame, Truck, Gavel, CreditCard, Navigation, Flag, StickyNote, UserSearch, Signal, BatteryFull, Power, Car, FileText, Link2, Megaphone, Trash2, Eye } from "lucide-react";
 
@@ -623,6 +625,8 @@ export default function MdtPage() {
           )}
           <div className="relative z-0 p-2.5 sm:p-4 space-y-3 flex flex-col flex-1 min-h-0">
             <RadioPanel />
+            <DispatchQueue division={div} />
+            <UnitStatusBoard division={div} />
             {statusBar}
 
             <details className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2">
