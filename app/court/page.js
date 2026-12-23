@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import CourtCases from "@/components/CourtCases";
+import CivilCourt from "@/components/CivilCourt";
 import CourtVerdict from "@/components/CourtVerdict";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
@@ -27,6 +28,7 @@ export default function CourtPage() {
   const [history, setHistory] = useState([]);
   const [notJudge, setNotJudge] = useState(false);
   const [courtInSession, setCourtInSession] = useState(false);
+  const [courtTab, setCourtTab] = useState("criminal");
   useEffect(() => { try { setCourtInSession(localStorage.getItem("aksrp-court-session") === "1"); } catch {} }, []);
   function toggleCourtSession() { const next = !courtInSession; setCourtInSession(next); try { localStorage.setItem("aksrp-court-session", next ? "1" : "0"); } catch {} notify(next ? "Court is now in session." : "Court is now out of session."); }
   const [loading, setLoading] = useState(true);
@@ -207,7 +209,11 @@ export default function CourtPage() {
         ))}
       </div>
 
-      <CourtCases division={division} />
+      <div className="flex gap-2 mb-3">
+        <button onClick={() => setCourtTab("criminal")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "criminal" ? "bg-rose-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Criminal court</button>
+        <button onClick={() => setCourtTab("civil")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "civil" ? "bg-violet-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Civil court</button>
+      </div>
+      {courtTab === "criminal" ? <CourtCases division={division} /> : <CivilCourt division={division} />}
     </div>
   );
 }
