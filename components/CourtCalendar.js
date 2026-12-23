@@ -9,7 +9,6 @@ export default function CourtCalendar({ division }) {
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    setLoading(true);
     try {
       const [crimRes, civilRes] = await Promise.all([
         apiFetch(`/api/cad/cases?division=${division}`).then((r) => r.json()).catch(() => ({})),

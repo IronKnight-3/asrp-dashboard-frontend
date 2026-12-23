@@ -14,7 +14,6 @@ export default function DistrictAttorney({ division }) {
   const [pleaOffer, setPleaOffer] = useState({ charge: "", sentence: "", fine: "" });
 
   const load = async () => {
-    setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}&da=true`);
       const d = await res.json().catch(() => ({}));

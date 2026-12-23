@@ -10,7 +10,6 @@ export default function CourtAppeals({ division }) {
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));

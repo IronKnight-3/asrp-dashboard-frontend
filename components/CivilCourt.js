@@ -34,7 +34,6 @@ export default function CivilCourt({ division }) {
   const [busyId, setBusyId] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/civil-cases?division=${division}`);
       if (res.status === 404) { setCases([]); setStaffView(false); return; }

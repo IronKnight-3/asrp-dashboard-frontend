@@ -11,7 +11,6 @@ export default function CourtTranscripts({ division }) {
   const [selected, setSelected] = useState(null);
 
   const load = async () => {
-    setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));

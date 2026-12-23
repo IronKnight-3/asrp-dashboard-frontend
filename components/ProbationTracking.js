@@ -10,7 +10,6 @@ export default function ProbationTracking({ division }) {
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/probation?division=${division}`);
       const d = await res.json().catch(() => ({}));

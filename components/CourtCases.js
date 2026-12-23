@@ -38,7 +38,6 @@ export default function CourtCases({ division }) {
   const [busyId, setBusyId] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));

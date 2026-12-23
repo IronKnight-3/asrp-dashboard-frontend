@@ -12,7 +12,6 @@ export default function JurySelection({ division }) {
   const [jurorName, setJurorName] = useState("");
 
   const load = async () => {
-    setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));
