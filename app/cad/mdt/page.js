@@ -602,8 +602,8 @@ export default function MdtPage() {
   );
 
   return (
-    <div className="min-h-[88vh] px-1.5 sm:px-3 py-2 sm:py-5" style={{ background: "radial-gradient(1100px 500px at 50% -10%, rgba(59,130,246,0.18), transparent 60%), radial-gradient(800px 420px at 50% 115%, rgba(30,64,175,0.12), transparent 60%), radial-gradient(600px 300px at 80% 20%, rgba(239,68,68,0.06), transparent 50%)" }}>
-      <div className="relative w-full max-w-[1480px] mx-auto rounded-[18px] sm:rounded-[28px] border-[6px] sm:border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)] flex flex-col lg:h-[calc(100dvh-9rem)]">
+    <div className="min-h-[88vh] px-0 sm:px-1.5 sm:px-3 py-0 sm:py-2 sm:py-5" style={{ background: "radial-gradient(1100px 500px at 50% -10%, rgba(59,130,246,0.18), transparent 60%), radial-gradient(800px 420px at 50% 115%, rgba(30,64,175,0.12), transparent 60%), radial-gradient(600px 300px at 80% 20%, rgba(239,68,68,0.06), transparent 50%)" }}>
+      <div className="relative w-full max-w-[1480px] mx-auto rounded-none sm:rounded-[18px] sm:rounded-[28px] border-0 sm:border-[6px] sm:border-[10px] border-zinc-800 bg-zinc-900 shadow-[0_35px_90px_-18px_rgba(0,0,0,0.95)] flex flex-col lg:h-[calc(100dvh-9rem)]">
         <span className={`${screw} top-1.5 left-1.5`} /><span className={`${screw} top-1.5 right-1.5`} /><span className={`${screw} bottom-1.5 left-1.5`} /><span className={`${screw} bottom-1.5 right-1.5`} />
         <div className="relative overflow-hidden rounded-[12px] sm:rounded-[17px] bg-[#05080a] flex flex-col flex-1 min-h-0">
           <div className="pointer-events-none absolute inset-0 z-20 opacity-[0.55]" style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 3px)" }} />
