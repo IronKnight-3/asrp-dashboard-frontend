@@ -14,6 +14,7 @@ import ProbationTracking from "@/components/ProbationTracking";
 import RestitutionOrders from "@/components/RestitutionOrders";
 import DefendantPortal from "@/components/DefendantPortal";
 import JurySelection from "@/components/JurySelection";
+import CourtTranscripts from "@/components/CourtTranscripts";
 import CourtVerdict from "@/components/CourtVerdict";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
@@ -228,8 +229,9 @@ export default function CourtPage() {
         <button onClick={() => setCourtTab("restitution")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "restitution" ? "bg-emerald-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Restitution</button>
         <button onClick={() => setCourtTab("defendant")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "defendant" ? "bg-sky-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Defendant portal</button>
         <button onClick={() => setCourtTab("jury")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "jury" ? "bg-purple-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Jury</button>
+        <button onClick={() => setCourtTab("transcripts")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "transcripts" ? "bg-zinc-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Transcripts</button>
       </div>
-      {courtTab === "criminal" ? <CourtCases division={division} /> : courtTab === "civil" ? <CivilCourt division={division} /> : courtTab === "mywarrants" ? <MyWarrants division={division} /> : courtTab === "da" ? <DistrictAttorney division={division} /> : courtTab === "calendar" ? <CourtCalendar division={division} /> : courtTab === "appeals" ? <CourtAppeals division={division} /> : courtTab === "probation" ? <ProbationTracking division={division} /> : courtTab === "restitution" ? <RestitutionOrders division={division} /> : courtTab === "defendant" ? <DefendantPortal division={division} /> : <JurySelection division={division} />}
+      {courtTab === "criminal" ? <CourtCases division={division} /> : courtTab === "civil" ? <CivilCourt division={division} /> : courtTab === "mywarrants" ? <MyWarrants division={division} /> : courtTab === "da" ? <DistrictAttorney division={division} /> : courtTab === "calendar" ? <CourtCalendar division={division} /> : courtTab === "appeals" ? <CourtAppeals division={division} /> : courtTab === "probation" ? <ProbationTracking division={division} /> : courtTab === "restitution" ? <RestitutionOrders division={division} /> : courtTab === "defendant" ? <DefendantPortal division={division} /> : courtTab === "jury" ? <JurySelection division={division} /> : <CourtTranscripts division={division} />}
     </div>
   );
 }
