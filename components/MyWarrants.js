@@ -26,8 +26,9 @@ export default function MyWarrants({ division }) {
 
   const load = async () => {
     setLoading(true);
-    try {
-      const res = await apiFetch(`/api/cad/warrants?division=${division}&mine=true`);
+      const res = await apiFetch(`/api/cad/warrants?division=${division}`);
+      const res = await apiFetch(`/api/cad/warrants?division=`);
+      if (res.status === 404) { setWarrants([]); return; }
       const d = await res.json().catch(() => ({}));
       setWarrants(Array.isArray(d.warrants) ? d.warrants : (Array.isArray(d) ? d : []));
     } catch {

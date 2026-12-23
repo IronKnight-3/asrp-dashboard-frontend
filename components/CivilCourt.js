@@ -37,6 +37,7 @@ export default function CivilCourt({ division }) {
     setLoading(true);
     try {
       const res = await apiFetch(`/api/cad/civil-cases?division=${division}`);
+      if (res.status === 404) { setCases([]); setStaffView(false); return; }
       const d = await res.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
       setCases(Array.isArray(d.cases) ? d.cases : []);
@@ -296,7 +297,7 @@ export default function CivilCourt({ division }) {
       {loading ? (
         <p className="text-zinc-500 text-sm italic">Loading civil cases...</p>
       ) : cases.length === 0 ? (
-        <p className="text-zinc-500 text-sm italic">No civil cases filed. Click "File a civil case" to start one.</p>
+        <p className="text-zinc-500 text-sm italic">No civil cases filed yet. Click "File a civil case" to start one. (Note: API endpoints need to be set up on the backend.)</p>
       ) : (
         <div className="space-y-2">
           {groups.upcoming.length > 0 && (
