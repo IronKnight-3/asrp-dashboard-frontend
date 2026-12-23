@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import CourtCases from "@/components/CourtCases";
+import { getSuggestion } from "@/lib/arkansasLaw";
 
 import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
@@ -59,7 +60,7 @@ export default function CourtPage() {
       const ok = await confirmAction({ title: `Sign warrant - ${w.subjectName}?`, message: minutes > 0 ? `It becomes active now and ${w.subjectName} is sentenced to ${minutes} minute(s) in jail (${charge || w.reason || "court sentence"}).` : "It becomes active immediately on calls and record checks.", confirmText: "Sign warrant" });
       if (!ok) return;
     }
-    const res = await apiFetch(`/api/cad/warrants/${w._id}/sign`, { method: "PATCH", body: JSON.stringify({ decision, reason, charge, sentenceMinutes: minutes, hearingAt: sel[w._id]?.hearing ? new Date(sel[w._id].hearing).toISOString() : null }) });
+    const res = await apiFetch(`/api/cad/warrants/${w._id}/sign`, { method: "PATCH", body: JSON.stringify({ decision, reason, charge, sentenceMinutes: minutes, hearingAt: sel[w._id]?.hearing ? new Date(sel[w._id].hearing).toISOString() : null, notes: sel[w._id]?.notes || null }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
     notify(decision === "deny" ? "Warrant denied - officer DM'd." : d.sentence ? `Warrant signed - ${w.subjectName} jailed for ${minutes} minute(s).` : "Warrant signed and active.");
@@ -146,8 +147,12 @@ export default function CourtPage() {
                   <option value="">Charge (optional)...</option>
                   {CHARGES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </Select>
+                {sel[w._id]?.charge && getSuggestion(sel[w._id].charge) && (
+                  <span className="text-[10px] text-violet-300 font-bold bg-violet-500/10 border border-violet-500/30 rounded-lg px-2 py-1">Ark. {getSuggestion(sel[w._id].charge).statute} · {getSuggestion(sel[w._id].charge).class} · Suggested: {getSuggestion(sel[w._id].charge).minMonths}-{getSuggestion(sel[w._id].charge).maxMonths}m jail · Fine up to ${getSuggestion(sel[w._id].charge).fine.toLocaleString()}</span>
+                )
                 <input value={sel[w._id]?.minutes || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) } })} inputMode="numeric" placeholder="Sentence (minutes, 0 = none)" className={`${INPUT} max-w-[210px]`} />
                 <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className={`${INPUT} max-w-[220px]`} title="Court hearing date/time (optional)" />
+                <input value={sel[w._id]?.notes || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], notes: e.target.value } })} placeholder="Judge notes / evidence" className={`${INPUT} max-w-[220px]`} />
                 <button onClick={() => decide(w, "sign")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Sign warrant</button>
                 <button onClick={() => decide(w, "deny")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold"><X className="w-3.5 h-3.5" /> Deny</button>
               </div>
