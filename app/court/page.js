@@ -149,8 +149,11 @@ export default function CourtPage() {
                 </Select>
                 {sel[w._id]?.charge && getSuggestion(sel[w._id].charge) && (
                   <span className="text-[10px] text-violet-300 font-bold bg-violet-500/10 border border-violet-500/30 rounded-lg px-2 py-1">Ark. {getSuggestion(sel[w._id].charge).statute} · {getSuggestion(sel[w._id].charge).class} · Suggested: {getSuggestion(sel[w._id].charge).minMonths}-{getSuggestion(sel[w._id].charge).maxMonths}m jail · Fine up to ${getSuggestion(sel[w._id].charge).fine.toLocaleString()}</span>
-                )
+                )}
                 <input value={sel[w._id]?.minutes || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], minutes: e.target.value.replace(/[^\d]/g, "").slice(0, 5) } })} inputMode="numeric" placeholder="Sentence (minutes, 0 = none)" className={`${INPUT} max-w-[210px]`} />
+                {sel[w._id]?.charge && getSuggestion(sel[w._id].charge) && (
+                  <button onClick={() => { const s = getSuggestion(sel[w._id].charge); setSel({ ...sel, [w._id]: { ...sel[w._id], minutes: String(Math.round((s.minMonths + s.maxMonths) / 2)) } }); }} className="px-2 py-1 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[10px] font-bold" title="Auto-fill suggested sentence (midpoint of Arkansas range)">Auto-suggest</button>
+                )}
                 <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className={`${INPUT} max-w-[220px]`} title="Court hearing date/time (optional)" />
                 <input value={sel[w._id]?.notes || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], notes: e.target.value } })} placeholder="Judge notes / evidence" className={`${INPUT} max-w-[220px]`} />
                 <button onClick={() => decide(w, "sign")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Sign warrant</button>
