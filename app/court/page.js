@@ -8,7 +8,17 @@ import CourtCases from "@/components/CourtCases";
 
 import Select from "@/components/Select";
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600";
-const CHARGES = ["Failure to appear", "Evading arrest", "Resisting arrest", "Assault on an officer", "Felony speeding", "Reckless driving", "DUI", "Criminal mischief", "Disorderly conduct", "Other"];
+const CHARGES = [
+  "Failure to appear", "Evading arrest", "Resisting arrest", "Assault on an officer", "Felony speeding", "Reckless driving", "DUI", "Criminal mischief", "Disorderly conduct",
+  "Aggravated assault (Ark. Code 5-13-204)", "Battery 2nd degree (5-13-202)", "Battery 3rd degree (5-13-203)", "Terroristic threatening (5-13-301)",
+  "Robbery (5-12-102)", "Aggravated robbery (5-12-103)", "Theft of property (5-36-103)", "Theft by receiving (5-36-106)", "Burglary (5-39-201)", "Residential burglary (5-39-201)",
+  "Criminal trespass (5-39-203)", "Breaking or entering (5-39-202)", "Arson (5-38-301)", "Criminal mischief 1st (5-38-203)",
+  "Possession of controlled substance (5-64-401)", "Possession with intent to deliver (5-64-401)", "Delivery of controlled substance (5-64-401)", "DWI (5-65-103)",
+  "Public intoxication (5-71-212)", "Disorderly conduct (5-71-207)", "Obstructing governmental operations (5-54-102)", "Fleeing (5-54-125)",
+  "Kidnapping (5-11-102)", "False imprisonment (5-11-103)", "Endangering welfare of minor (5-27-205)", "Domestic battery (5-26-303)",
+  "Stalking (5-71-229)", "Harassment (5-71-208)", "Terroristic act (5-13-310)", "Murder 1st degree (5-10-102)", "Murder 2nd degree (5-10-103)",
+  "Manslaughter (5-10-104)", "Negligent homicide (5-10-105)", "Other"
+];
 
 export default function CourtPage() {
   const [pending, setPending] = useState([]);
