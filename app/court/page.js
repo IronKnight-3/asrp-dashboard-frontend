@@ -9,6 +9,7 @@ import CivilCourt from "@/components/CivilCourt";
 import MyWarrants from "@/components/MyWarrants";
 import DistrictAttorney from "@/components/DistrictAttorney";
 import CourtCalendar from "@/components/CourtCalendar";
+import CourtAppeals from "@/components/CourtAppeals";
 import CourtVerdict from "@/components/CourtVerdict";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
@@ -218,8 +219,9 @@ export default function CourtPage() {
         <button onClick={() => setCourtTab("mywarrants")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "mywarrants" ? "bg-sky-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>My warrants</button>
         <button onClick={() => setCourtTab("da")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "da" ? "bg-amber-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>District Attorney</button>
         <button onClick={() => setCourtTab("calendar")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "calendar" ? "bg-cyan-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Calendar</button>
+        <button onClick={() => setCourtTab("appeals")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "appeals" ? "bg-orange-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Appeals</button>
       </div>
-      {courtTab === "criminal" ? <CourtCases division={division} /> : courtTab === "civil" ? <CivilCourt division={division} /> : courtTab === "mywarrants" ? <MyWarrants division={division} /> : courtTab === "da" ? <DistrictAttorney division={division} /> : <CourtCalendar division={division} />}
+      {courtTab === "criminal" ? <CourtCases division={division} /> : courtTab === "civil" ? <CivilCourt division={division} /> : courtTab === "mywarrants" ? <MyWarrants division={division} /> : courtTab === "da" ? <DistrictAttorney division={division} /> : courtTab === "calendar" ? <CourtCalendar division={division} /> : <CourtAppeals division={division} />}
     </div>
   );
 }
