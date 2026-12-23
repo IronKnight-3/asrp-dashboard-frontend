@@ -7,6 +7,7 @@ import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import CourtCases from "@/components/CourtCases";
 import CivilCourt from "@/components/CivilCourt";
 import MyWarrants from "@/components/MyWarrants";
+import DistrictAttorney from "@/components/DistrictAttorney";
 import CourtVerdict from "@/components/CourtVerdict";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
@@ -214,8 +215,9 @@ export default function CourtPage() {
         <button onClick={() => setCourtTab("criminal")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "criminal" ? "bg-rose-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Criminal court</button>
         <button onClick={() => setCourtTab("civil")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "civil" ? "bg-violet-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Civil court</button>
         <button onClick={() => setCourtTab("mywarrants")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "mywarrants" ? "bg-sky-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>My warrants</button>
+        <button onClick={() => setCourtTab("da")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "da" ? "bg-amber-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>District Attorney</button>
       </div>
-      {courtTab === "criminal" ? <CourtCases division={division} /> : courtTab === "civil" ? <CivilCourt division={division} /> : <MyWarrants division={division} />}
+      {courtTab === "criminal" ? <CourtCases division={division} /> : courtTab === "civil" ? <CivilCourt division={division} /> : courtTab === "mywarrants" ? <MyWarrants division={division} /> : <DistrictAttorney division={division} />}
     </div>
   );
 }
