@@ -1,6 +1,14 @@
+"use client";
+import { useState, useEffect } from "react";
 import LrpdBadge from "./LrpdBadge";
 
-export default function MdtHeader({ time, freq = "154.950" }) {
+export default function MdtHeader({ freq = "154.950" }) {
+  const [time, setTime] = useState("");
+  useEffect(() => {
+    setTime(new Date().toLocaleTimeString());
+    const t = setInterval(() => setTime(new Date().toLocaleTimeString()), 1000);
+    return () => clearInterval(t);
+  }, []);
   return (
     <div className="relative z-30 flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-blue-950/90 via-slate-900/90 to-blue-950/90 border-b border-blue-800/50">
       <LrpdBadge size={36} />

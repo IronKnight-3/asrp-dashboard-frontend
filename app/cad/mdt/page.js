@@ -610,7 +610,7 @@ export default function MdtPage() {
         <div className="relative overflow-hidden rounded-[12px] sm:rounded-[17px] bg-[#020617] flex flex-col flex-1 min-h-0">
           <div className="pointer-events-none absolute inset-0 z-20 opacity-[0.55]" style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 3px)" }} />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-40 z-10 bg-gradient-to-b from-white/[0.07] to-transparent" />
-          <MdtHeader time={now.toLocaleTimeString()} />
+          <MdtHeader />
           {serverDown && session && (
             <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-[2px] p-4">
               <div className="max-w-md text-center space-y-3">
