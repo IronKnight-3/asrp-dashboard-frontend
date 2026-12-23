@@ -153,5 +153,3 @@ export default function CourtTranscripts({ division }) {
     </div>
   );
 }
-EOF
-echo "Created"

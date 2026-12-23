@@ -91,5 +91,3 @@ export default function CourtCalendar({ division }) {
     </div>
   );
 }
-EOF
-echo "Created CourtCalendar component"

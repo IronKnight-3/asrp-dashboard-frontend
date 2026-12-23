@@ -96,5 +96,3 @@ export default function RestitutionOrders({ division }) {
     </div>
   );
 }
-EOF
-echo "Created"

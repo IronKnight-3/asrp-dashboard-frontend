@@ -78,5 +78,3 @@ export default function CourtAppeals({ division }) {
     </div>
   );
 }
-EOF
-echo "Created CourtAppeals"

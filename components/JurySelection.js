@@ -99,5 +99,3 @@ export default function JurySelection({ division }) {
     </div>
   );
 }
-EOF
-echo "Created"

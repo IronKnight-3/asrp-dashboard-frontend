@@ -1,0 +1,103 @@
+"use client";
+import { useEffect, useState } from "react";
+import { User, DollarSign, Scale, Check, X, FileText, Clock } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/realtime";
+import { notify, confirmAction } from "@/lib/dialog";
+
+export default function DefendantPortal({ division }) {
+  const [cases, setCases] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await apiFetch(`/api/cad/cases?division=${division}`);
+      const d = await res.json().catch(() => ({}));
+      // Filter to cases where user is the defendant
+      const myCases = (d.cases || []).filter((c) => c.defendantDiscordId === (typeof window !== "undefined" ? null : null));
+      setCases(d.cases || []);
+    } catch {
+      setCases([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, [division, load]);
+  useAutoRefresh(["court"], load, 30000);
+
+  async function postBail(c) {
+    const ok = await confirmAction({ title: `Post bail - $${(c.bailAmount || 0).toLocaleString()}?`, message: "This will deduct from your bank account.", confirmText: "Post bail" });
+    if (!ok) return;
+    try {
+      const res = await apiFetch(`/api/cad/cases/${c._id}/bail/post`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify("Bail posted successfully. You are released.");
+      load();
+    } catch (e) { notify(e.message || "Failed to post bail.", "error"); }
+  }
+
+  async function respondToPlea(c, accept) {
+    const ok = await confirmAction({ title: `${accept ? "Accept" : "Decline"} plea deal?`, message: accept ? "You will be sentenced according to the plea terms." : "The case will proceed to trial.", confirmText: accept ? "Accept" : "Decline", danger: !accept });
+    if (!ok) return;
+    try {
+      const res = await apiFetch(`/api/cad/cases/${c._id}/plea/respond`, { method: "POST", body: JSON.stringify({ accept }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify(accept ? "Plea deal accepted." : "Plea deal declined.");
+      load();
+    } catch (e) { notify(e.message || "Failed.", "error"); }
+  }
+
+  const casesWithBail = cases.filter((c) => c.bailAmount > 0 && !c.bailPosted && c.status !== "decided");
+  const casesWithPlea = cases.filter((c) => c.pleaOffer && c.pleaOffer.status === "pending");
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-white text-sm font-extrabold flex items-center gap-2">
+        <User size={16} className="text-sky-400" /> Defendant portal
+      </h3>
+
+      {casesWithBail.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-extrabold tracking-widest text-amber-300">BAIL AVAILABLE ({casesWithBail.length})</p>
+          {casesWithBail.map((c) => (
+            <div key={c._id} className="bg-black/40 border border-amber-500/30 rounded-xl px-3.5 py-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-white text-sm font-bold">{c.caseNumber} · {c.defendantName}</span>
+                <span className="text-amber-300 text-sm font-extrabold">${(c.bailAmount || 0).toLocaleString()}</span>
+              </div>
+              <button onClick={() => postBail(c)} className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold">Post bail</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {casesWithPlea.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-extrabold tracking-widest text-violet-300">PLEA DEALS OFFERED ({casesWithPlea.length})</p>
+          {casesWithPlea.map((c) => (
+            <div key={c._id} className="bg-black/40 border border-violet-500/30 rounded-xl px-3.5 py-3 space-y-2">
+              <p className="text-white text-sm font-bold">{c.caseNumber} · {c.defendantName}</p>
+              <div className="bg-violet-500/10 rounded-lg px-3 py-2 text-xs text-violet-200 space-y-1">
+                <p><span className="font-bold">Charge:</span> {c.pleaOffer.charge}</p>
+                <p><span className="font-bold">Sentence:</span> {c.pleaOffer.sentenceMinutes} minute(s)</p>
+                <p><span className="font-bold">Fine:</span> ${c.pleaOffer.fineAmount.toLocaleString()}</p>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => respondToPlea(c, true)} className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1"><Check size={12} /> Accept</button>
+                <button onClick={() => respondToPlea(c, false)} className="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[11px] font-bold flex items-center gap-1"><X size={12} /> Decline</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {casesWithBail.length === 0 && casesWithPlea.length === 0 && (
+        <p className="text-zinc-500 text-sm italic">No bail or plea deals pending for you.</p>
+      )}
+    </div>
+  );
+}

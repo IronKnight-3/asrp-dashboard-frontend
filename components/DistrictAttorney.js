@@ -114,5 +114,3 @@ export default function DistrictAttorney({ division }) {
     </div>
   );
 }
-EOF
-echo "Created DistrictAttorney component"

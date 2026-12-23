@@ -92,5 +92,3 @@ export default function MyWarrants({ division }) {
     </div>
   );
 }
-EOF
-echo "Created"

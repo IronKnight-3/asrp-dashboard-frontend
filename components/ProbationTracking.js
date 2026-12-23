@@ -102,5 +102,3 @@ export default function ProbationTracking({ division }) {
     </div>
   );
 }
-EOF
-echo "Created"
