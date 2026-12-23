@@ -341,7 +341,7 @@ export default function CourtCases({ division }) {
           <div className="grid gap-2 sm:grid-cols-2">
             <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.callsign || d.robloxId })); }}>
               <option value="">Select defendant (CAD character) *</option>
-              {characters.map((c) => <option key={c.discordId + c.name} value={c.name}>{c.label} ({c.division})</option>)}
+              {characters.map((c) => <option key={c.discordId + c.name} value={c.name}>{c.label}</option>)}
             </select>
             <input className={INPUT} placeholder="Defendant Roblox username (optional)" value={draft.robloxId} onChange={(e) => setDraft((d) => ({ ...d, robloxId: e.target.value }))} />
           </div>

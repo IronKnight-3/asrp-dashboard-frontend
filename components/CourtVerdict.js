@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Scale, User, FileText, Upload, Trash2, FileImage, File } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify, confirmAction } from "@/lib/dialog";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none focus:border-violet-500/50 placeholder:text-zinc-600";
@@ -25,7 +26,7 @@ export default function CourtVerdict({ warrant, charge }) {
   async function uploadFile(e) {
     const file = e.target.files?.[0];
     if (!file || !warrant?._id) return;
-    if (file.size > 5 * 1024 * 1024) { alert("File too large (max 5MB)."); return; }
+    if (file.size > 5 * 1024 * 1024) { notify("File too large (max 5MB).", "error"); return; }
     setUploading(true);
     try {
       const reader = new FileReader();
@@ -33,20 +34,20 @@ export default function CourtVerdict({ warrant, charge }) {
         const base64 = reader.result.split(",")[1];
         const r = await apiFetch("/api/court/evidence", { method: "POST", body: JSON.stringify({ warrantId: warrant._id, fileName: file.name, fileType: file.type, data: base64 }) });
         const d = await r.json().catch(() => ({}));
-        if (d.error) { alert(d.error); return; }
+        if (d.error) { notify(d.error, "error"); return; }
         setFiles((f) => [{ id: d.id, fileName: d.fileName, fileType: d.fileType, uploadedBy: "", uploadedAt: new Date().toISOString() }, ...f]);
       };
       reader.readAsDataURL(file);
-    } catch (err) { alert(err.message); }
+    } catch (err) { notify(err.message, "error"); }
     finally { setUploading(false); e.target.value = ""; }
   }
 
   async function deleteFile(id) {
-    if (!confirm("Delete this evidence file?")) return;
+    if (!(await confirmAction({ title: "Delete evidence file?", message: "This cannot be undone.", confirmText: "Delete", danger: true }))) return;
     try {
       await apiFetch(`/api/court/evidence/${id}`, { method: "DELETE" });
       setFiles((f) => f.filter((x) => x.id !== id));
-    } catch (err) { alert(err.message); }
+    } catch (err) { notify(err.message, "error"); }
   }
 
   function viewFile(id) {
@@ -111,7 +112,7 @@ export default function CourtVerdict({ warrant, charge }) {
         )}
       </div>
 
-      <button onClick={() => { if (!data.outcome) { alert("Select a verdict outcome."); return; } alert("Verdict logged: " + data.outcome + " - " + (data.sentence || 0) + "m"); }} className="w-full px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">
+      <button onClick={() => { if (!data.outcome) { notify("Select a verdict outcome.", "error"); return; } notify("Verdict logged: " + data.outcome + " - " + (data.sentence || 0) + "m"); }} className="w-full px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">
         Log verdict
       </button>
     </div>
