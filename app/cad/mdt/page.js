@@ -43,7 +43,7 @@ function ago(iso) {
 function MdtClock({ lastSync }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { const fn = () => { apiFetch("/api/cad/on-duty", { cadToken: sessionRef.current?.token }).then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); }; fn(); const t = setInterval(fn, 30000); return () => clearInterval(t); }, [session]);
+  // on-duty fetch handled by parent
   const clock = now.toLocaleTimeString([], { hour12: false });
   const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
   return (
@@ -99,6 +99,7 @@ export default function MdtPage() {
   const [lastSync, setLastSync] = useState(null);
   const sessionRef = useRef(null);
   useEffect(() => { sessionRef.current = session; }, [session]);
+  useEffect(() => { const fn = () => { apiFetch("/api/cad/on-duty", { cadToken: sessionRef.current?.token }).then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); }; fn(); const t = setInterval(fn, 30000); return () => clearInterval(t); }, [session]);
   useEffect(() => { try { const v = localStorage.getItem("aksrp-cad-voice") === "1"; setVoiceOn(v); voiceRef.current = v; } catch {} }, []);
   function toggleVoice() { const next = !voiceOn; setVoiceOn(next); voiceRef.current = next; try { localStorage.setItem("aksrp-cad-voice", next ? "1" : "0"); } catch {} if (next) speakText("Voice dispatch on."); }
 
