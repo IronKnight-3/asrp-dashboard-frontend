@@ -44,7 +44,7 @@ function MdtClock({ lastSync }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { try { MdtSounds.boot(); } catch {} }, []);
-  useEffect(() => { loadOnDuty(); const t = setInterval(loadOnDuty, 30000); return () => clearInterval(t); }, []);
+  useEffect(() => { const fn = () => { apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); }; fn(); const t = setInterval(fn, 30000); return () => clearInterval(t); }, []);
   const clock = now.toLocaleTimeString([], { hour12: false });
   const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
   return (
@@ -81,7 +81,6 @@ export default function MdtPage() {
   const [warrantReason, setWarrantReason] = useState("");
   const [warrantType, setWarrantType] = useState("arrest");
   const [onDuty, setOnDuty] = useState([]);
-  function loadOnDuty() { apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); }
   const [boloReason, setBoloReason] = useState("");
   const [arrestCharge, setArrestCharge] = useState("");
   const [fdIncident, setFdIncident] = useState("");
