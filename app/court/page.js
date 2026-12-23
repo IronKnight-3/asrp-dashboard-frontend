@@ -126,7 +126,7 @@ export default function CourtPage() {
             <option value="fd">Fire / EMS court</option>
             <option value="dot">DOT court</option>
           </Select>
-          <button onClick={toggleCourtSession} className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold ${courtInSession ? "bg-emerald-600/80 hover:bg-emerald-500 border-emerald-500/50 text-white" : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-300"}`}>{courtInSession ? "End session" : "Start session"}</button>
+          <button onClick={() => { const next = !courtInSession; setCourtInSession(next); try { localStorage.setItem("aksrp-court-session", next ? "1" : "0"); } catch {} notify(next ? "Court is now in session." : "Court is now out of session."); }} className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-bold min-h-[44px] ${courtInSession ? "bg-emerald-600/80 hover:bg-emerald-500 border-emerald-500/50 text-white" : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-300"}`}>{courtInSession ? "End session" : "Start session"}</button>
           <button onClick={() => load()} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-bold"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>
       </div>
