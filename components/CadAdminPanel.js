@@ -4,7 +4,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign, Clock, Flag } from "lucide-react";
+import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign, Clock, Flag, AlertTriangle } from "lucide-react";
 
 import Select from "@/components/Select";
 const DIVS = ["le", "fd", "dot", "civ"];
@@ -786,6 +786,18 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
           )}
         </>
       )}
+    <div className="card p-5 space-y-3 border border-red-500/30 bg-red-500/5 mt-5">
+      <h2 className="text-white font-extrabold flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-red-400" /> Danger zone - CAD data reset</h2>
+      <p className="text-zinc-400 text-xs">Permanently delete CAD records for this guild. Administration+ only. Cannot be undone.</p>
+      <div className="flex flex-wrap gap-2">
+        {["all","warrants","arrests","sentences","bolos","calls","court"].map((s) => (
+          <button key={s} onClick={async () => {
+            if (!(await confirmAction({ title: "Reset " + s + "?", message: "This permanently deletes all " + (s === "all" ? "CAD data (warrants, arrests, sentences, BOLOs, calls, court cases)" : s) + " for this guild. This cannot be undone.", confirmText: "Reset", danger: true }))) return;
+            try { const r = await apiFetch("/api/cad/admin/reset", { method: "POST", body: JSON.stringify({ scope: s }) }); const d = await r.json().catch(() => ({})); if (d.error) return notify(d.error, "error"); notify("Reset complete: " + JSON.stringify(d.results)); } catch { notify("Could not reach the server.", "error"); }
+          }} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold"><Trash2 className="w-3.5 h-3.5" /> Reset {s}</button>
+        ))}
+      </div>
+    </div>
     </div>
   );
 }
