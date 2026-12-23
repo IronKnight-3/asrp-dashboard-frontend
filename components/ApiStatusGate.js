@@ -15,7 +15,7 @@ export default function ApiStatusGate({ children }) {
     const ping = async () => {
       try {
         const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 20000);
+        const t = setTimeout(() => controller.abort(), 60000);
         const res = await fetch(API_URL + "/api/public/changelog", {
           signal: controller.signal,
           mode: "cors",
@@ -30,7 +30,7 @@ export default function ApiStatusGate({ children }) {
     };
 
     const run = async () => {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 20; i++) {
         if (cancelled) return;
         const ok = await ping();
         if (cancelled) return;
@@ -40,7 +40,7 @@ export default function ApiStatusGate({ children }) {
           setReady(true);
           return;
         }
-        await new Promise((r) => setTimeout(r, 10000));
+        await new Promise((r) => setTimeout(r, 5000));
       }
     };
 
