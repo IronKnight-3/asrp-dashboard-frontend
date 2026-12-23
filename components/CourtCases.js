@@ -29,6 +29,7 @@ export default function CourtCases({ division }) {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
   const [people, setPeople] = useState(null);
+  const [characters, setCharacters] = useState([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState({ defendantName: "", robloxId: "", charges: "", reason: "" });
   const [evDraft, setEvDraft] = useState({});
@@ -57,7 +58,18 @@ export default function CourtCases({ division }) {
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiFetch(`/api/cad/court/people?division=${division}`);
+        const res = await apiFetch(`/api/cad/court/characters`);
+        const d = await res.json().catch(() => ({}));
+        setCharacters(Array.isArray(d.characters) ? d.characters : []);
+      } catch {
+        setCharacters([]);
+      }
+    })();
+  }, []);
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await apiFetch(`/api/cad/court/people?division=`);
         const d = await res.json().catch(() => ({}));
         if (d.error) throw new Error(d.error);
         setPeople({ judges: d.judges || [], lawyers: d.lawyers || [] });
@@ -327,7 +339,10 @@ export default function CourtCases({ division }) {
       {createOpen && staffView && (
         <div className="rounded-xl border border-white/10 bg-black/30 p-3.5 space-y-2.5">
           <div className="grid gap-2 sm:grid-cols-2">
-            <input className={INPUT} placeholder="Defendant name (character or Roblox name) *" value={draft.defendantName} onChange={(e) => setDraft((d) => ({ ...d, defendantName: e.target.value }))} />
+            <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.callsign || d.robloxId })); }}>
+              <option value="">Select defendant (CAD character) *</option>
+              {characters.map((c) => <option key={c.discordId + c.name} value={c.name}>{c.label} ({c.division})</option>)}
+            </select>
             <input className={INPUT} placeholder="Defendant Roblox username (optional)" value={draft.robloxId} onChange={(e) => setDraft((d) => ({ ...d, robloxId: e.target.value }))} />
           </div>
           <input className={INPUT} placeholder="Charges - comma separated (e.g. Felony speeding, Evading arrest)" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
