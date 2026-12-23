@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
 let _apiConfirmedUp = false;
-try { if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("aksrp-api-up") === "1") _apiConfirmedUp = true; } catch {}
+try { if (typeof localStorage !== "undefined" && localStorage.getItem("aksrp-api-up") === "1") _apiConfirmedUp = true; } catch {}
 
 export default function ApiStatusGate({ children }) {
   const [ready, setReady] = useState(_apiConfirmedUp);
@@ -36,7 +36,7 @@ export default function ApiStatusGate({ children }) {
         if (cancelled) return;
         if (ok) {
           _apiConfirmedUp = true;
-          try { sessionStorage.setItem("aksrp-api-up", "1"); } catch {}
+          try { localStorage.setItem("aksrp-api-up", "1"); } catch {}
           setReady(true);
           return;
         }
