@@ -24,6 +24,9 @@ export default function CourtPage() {
   const [pending, setPending] = useState([]);
   const [history, setHistory] = useState([]);
   const [notJudge, setNotJudge] = useState(false);
+  const [courtInSession, setCourtInSession] = useState(false);
+  useEffect(() => { try { setCourtInSession(localStorage.getItem("aksrp-court-session") === "1"); } catch {} }, []);
+  function toggleCourtSession() { const next = !courtInSession; setCourtInSession(next); try { localStorage.setItem("aksrp-court-session", next ? "1" : "0"); } catch {} notify(next ? "Court is now in session." : "Court is now out of session."); }
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState({}); // warrantId -> {charge, minutes}
   const [division, setDivision] = useState("le");
@@ -108,6 +111,10 @@ export default function CourtPage() {
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3"><Gavel className="w-8 h-8 text-rose-400" /> Court</h1>
+          <div className={`mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border ${courtInSession ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-zinc-500/15 text-zinc-400 border-zinc-500/30"}`}>
+            <span className={`w-2 h-2 rounded-full ${courtInSession ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
+            {courtInSession ? "Court in session" : "Court not in session"}
+          </div>
           <p className="text-zinc-400 mt-1">Warrant requests from LEO land here for a judge&apos;s signature. Signing can include charges and an immediate jail sentence.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -116,6 +123,7 @@ export default function CourtPage() {
             <option value="fd">Fire / EMS court</option>
             <option value="dot">DOT court</option>
           </Select>
+          <button onClick={toggleCourtSession} className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold ${courtInSession ? "bg-emerald-600/80 hover:bg-emerald-500 border-emerald-500/50 text-white" : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-300"}`}>{courtInSession ? "End session" : "Start session"}</button>
           <button onClick={() => load()} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-bold"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>
       </div>
