@@ -43,7 +43,7 @@ function ago(iso) {
 function MdtClock({ lastSync }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { const fn = () => { apiFetch("/api/staff/on-duty").then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); }; fn(); const t = setInterval(fn, 30000); return () => clearInterval(t); }, []);
+  useEffect(() => { const fn = () => { apiFetch("/api/cad/on-duty", { cadToken: sessionRef.current?.token }).then((r) => r.json()).then((d) => { if (d && !d.error) setOnDuty(d.onDuty || []); }).catch(() => {}); }; fn(); const t = setInterval(fn, 30000); return () => clearInterval(t); }, [session]);
   const clock = now.toLocaleTimeString([], { hour12: false });
   const syncAge = lastSync ? Math.max(0, Math.floor((now.getTime() - lastSync.getTime()) / 1000)) : null;
   return (
