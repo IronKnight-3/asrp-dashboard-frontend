@@ -7,9 +7,11 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
 import Select from "@/components/Select";
+import { ARKANSAS_CHARGES } from "@/lib/arkansasLaw";
 const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
 const BTN_SM = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold transition disabled:opacity-50";
 const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-[11px] font-bold transition disabled:opacity-50";
+const CHARGE_SUGGESTIONS = [...new Map(ARKANSAS_CHARGES.map((item) => [item.charge, `${item.charge} (Ark. Code § ${item.statute})`])).values()];
 const SIDE_PILL = {
   prosecution: "bg-rose-500/15 text-rose-300 border-rose-500/30",
   defense: "bg-sky-500/15 text-sky-300 border-sky-500/30",
@@ -67,7 +69,7 @@ export default function CourtCases({ division }) {
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiFetch(`/api/cad/court/people?division=`);
+        const res = await apiFetch(`/api/cad/court/people?division=${division}`);
         const d = await res.json().catch(() => ({}));
         if (d.error) throw new Error(d.error);
         setPeople({ judges: d.judges || [], lawyers: d.lawyers || [], prosecutors: d.prosecutors || [] });
@@ -136,14 +138,24 @@ export default function CourtCases({ division }) {
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       if (!clear) {
-        // Auto-start court session
-        try { localStorage.setItem("aksrp-court-session", "1"); } catch {}
-        notify(`Hearing set for ${c.defendantName} - court session started automatically.`);
+        notify(`Hearing scheduled for ${c.defendantName}. Open the session when the courtroom is ready.`);
       } else {
         notify("Hearing cleared.");
       }
       load();
     } catch (e) { notify(e.message || "Hearing update failed.", "error"); } finally { setBusyId(""); }
+  }
+
+  async function openHearing(c) {
+    setBusyId(c._id);
+    try {
+      const res = await apiFetch(`/api/cad/cases/${c._id}/hearing/start`, { method: "PATCH" });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) throw new Error(d.error);
+      setHearingScreen(d.case || c);
+      load();
+    } catch (e) { notify(e.message || "Could not open this hearing.", "error"); }
+    finally { setBusyId(""); }
   }
 
   async function recordVerdict(c) {
@@ -214,7 +226,7 @@ export default function CourtCases({ division }) {
               <div><span className="text-zinc-500">Lawyer:</span> <span className="text-zinc-200 ml-1">{c.lawyerName || "Unassigned"}</span></div>
               {c.prosecutorName && <div><span className="text-zinc-500">Prosecutor:</span> <span className="text-zinc-200 ml-1">{c.prosecutorName}</span></div>}
               {c.hearingAt && <div><span className="text-zinc-500">Hearing:</span> <span className="text-zinc-200 ml-1">{fmt(c.hearingAt)}</span></div>}
-            {c.hearingAt && <button onClick={() => setHearingScreen(c)} className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold"><Gavel size={13} /> Open court hearing</button>}
+            {c.hearingAt && <button onClick={() => openHearing(c)} disabled={busyId === c._id} className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold disabled:opacity-50"><Gavel size={13} /> Call case to order</button>}
             </div>
             {decided && c.verdict && (
               <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-zinc-200">
@@ -333,13 +345,15 @@ export default function CourtCases({ division }) {
       {createOpen && (
         <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
-            <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.callsign || d.robloxId })); }}>
+            <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.robloxUsername || "" })); }}>
               <option value="">Select defendant (CAD character) *</option>
               {characters.map((c) => <option key={c.discordId + c.name} value={c.name}>{c.label || c.name}</option>)}
             </select>
             <input className={INPUT} placeholder="Defendant Roblox username (optional)" value={draft.robloxId} onChange={(e) => setDraft((d) => ({ ...d, robloxId: e.target.value }))} />
           </div>
-          <input className={INPUT} placeholder="Charges - comma separated" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
+          <input className={INPUT} list="arkansas-court-charge-suggestions" placeholder="Arkansas charges — comma separated; type to see statute suggestions" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
+          <datalist id="arkansas-court-charge-suggestions">{CHARGE_SUGGESTIONS.map((charge) => <option key={charge} value={charge} />)}</datalist>
+          <p className="text-[11px] text-zinc-500">Suggested citations are for roleplay reference. Follow your server’s court and sentencing rules.</p>
           <input className={INPUT} placeholder="Summary / arrest notes (optional)" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} />
           <button onClick={createCase} className={BTN_SM}>File case</button>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gavel, RefreshCw, Scale, FileText, Users, Shield, BookOpen, Clock, ChevronDown, ChevronRight } from "lucide-react";
+import { Gavel, RefreshCw, Scale, FileText, Users, Shield, BookOpen, Clock, ChevronDown, ChevronRight, Landmark } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -10,20 +10,12 @@ import CourtAppeals from "@/components/CourtAppeals";
 import DefendantPortal from "@/components/DefendantPortal";
 import JurySelection from "@/components/JurySelection";
 import CourtTranscripts from "@/components/CourtTranscripts";
+import CivilCourt from "@/components/CivilCourt";
 
 import Select from "@/components/Select";
+import { ARKANSAS_CHARGES } from "@/lib/arkansasLaw";
 const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
-const CHARGES = [
-  "Failure to appear", "Evading arrest", "Resisting arrest", "Assault on an officer", "Felony speeding", "Reckless driving", "DUI", "Criminal mischief", "Disorderly conduct",
-  "Aggravated assault (Ark. Code 5-13-204)", "Battery 2nd degree (5-13-202)", "Battery 3rd degree (5-13-203)", "Terroristic threatening (5-13-301)",
-  "Robbery (5-12-102)", "Aggravated robbery (5-12-103)", "Theft of property (5-36-103)", "Theft by receiving (5-36-106)", "Burglary (5-39-201)", "Residential burglary (5-39-201)",
-  "Criminal trespass (5-39-203)", "Breaking or entering (5-39-202)", "Arson (5-38-301)", "Criminal mischief 1st (5-38-203)",
-  "Possession of controlled substance (5-64-401)", "Possession with intent to deliver (5-64-401)", "Delivery of controlled substance (5-64-401)", "DWI (5-65-103)",
-  "Public intoxication (5-71-212)", "Disorderly conduct (5-71-207)", "Obstructing governmental operations (5-54-102)", "Fleeing (5-54-125)",
-  "Kidnapping (5-11-102)", "False imprisonment (5-11-103)", "Endangering welfare of minor (5-27-205)", "Domestic battery (5-26-303)",
-  "Stalking (5-71-229)", "Harassment (5-71-208)", "Terroristic act (5-13-310)", "Murder 1st degree (5-10-102)", "Murder 2nd degree (5-10-103)",
-  "Manslaughter (5-10-104)", "Negligent homicide (5-10-105)", "Other"
-];
+const CHARGES = [...new Map(ARKANSAS_CHARGES.map((item) => [item.charge, `${item.charge} (Ark. Code § ${item.statute})`])).values(), "Failure to appear (ER:LC RP)", "Other (ER:LC RP)"];
 
 export default function CourtPage() {
   const [cadJob, setCadJob] = useState(null);
@@ -50,6 +42,8 @@ export default function CourtPage() {
         apiFetch(`/api/cad/warrants?division=${div}&status=history`).then((r) => r.json()).catch(() => ({})),
         apiFetch(`/api/cad/court/backlog?division=${div}`).then((r) => r.json()).catch(() => ({})),
       ]);
+      const session = await apiFetch(`/api/cad/court/session?division=${div}`).then((r) => r.json()).catch(() => ({}));
+      setCourtInSession(!!session.active);
       if (p.error || b.error) { setNotJudge(true); setPending([]); setBacklog(null); }
       else { setNotJudge(false); setPending(p.warrants || []); setBacklog(b); }
       setHistory(h.warrants || []);
@@ -57,6 +51,16 @@ export default function CourtPage() {
   };
   useEffect(() => { load(); }, [division]);
   useAutoRefresh(["court"], () => load(), 30000);
+
+  async function toggleCourtSession() {
+    try {
+      const res = await apiFetch("/api/cad/court/session", { method: "PATCH", body: JSON.stringify({ division, active: !courtInSession }) });
+      const data = await res.json().catch(() => ({}));
+      if (data.error) throw new Error(data.error);
+      setCourtInSession(!!data.active);
+      notify(data.active ? "Court session opened for this division." : "Court session ended.");
+    } catch (e) { notify(e.message || "Could not update the court session.", "error"); }
+  }
 
   async function decide(w, decision) {
     const charge = sel[w._id]?.charge || "";
@@ -82,9 +86,7 @@ export default function CourtPage() {
     const res = await apiFetch(`/api/cad/warrants/${w._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: new Date(v).toISOString() }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
-    try { localStorage.setItem("aksrp-court-session", "1"); } catch {}
-    setCourtInSession(true);
-    notify(`Hearing set for ${w.subjectName} - court session started.`);
+    notify(`Hearing scheduled for ${w.subjectName}. Open the session when the courtroom is ready.`);
     load();
   }
 
@@ -114,6 +116,7 @@ export default function CourtPage() {
 
   const views = [
     { key: "cases", label: "Cases & warrants" },
+    { key: "civil", label: "Civil claims" },
     { key: "calendar", label: "Calendar" },
     { key: "appeals", label: "Appeals" },
     { key: "defendant", label: "Defendant portal" },
@@ -122,44 +125,52 @@ export default function CourtPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <div className="border-b border-zinc-800 bg-zinc-900/80 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between flex-wrap gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-amber-600/20 border-2 border-amber-500/50 flex items-center justify-center">
-              <Gavel className="w-6 h-6 text-amber-400" />
+    <div className="court-page min-h-screen bg-[#eee9df] text-[#182b40]">
+      <header className="relative overflow-hidden border-b-4 border-[#b99458] bg-[#132b45] text-[#fffdf8]">
+        <div className="court-hero-glow absolute inset-0 pointer-events-none" />
+        <div className="relative max-w-7xl mx-auto px-5 sm:px-8 py-8 sm:py-11">
+          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-7">
+            <div className="flex items-center gap-5">
+              <div className="court-seal shrink-0 w-[76px] h-[76px] sm:w-[92px] sm:h-[92px] rounded-full border border-[#d7bd85] flex items-center justify-center">
+                <div className="w-[62px] h-[62px] sm:w-[76px] sm:h-[76px] rounded-full border border-[#d7bd85]/70 flex flex-col items-center justify-center text-[#e2c98e]">
+                  <Landmark className="w-7 h-7 sm:w-8 sm:h-8" strokeWidth={1.4} />
+                  <span className="text-[7px] sm:text-[8px] tracking-[.18em] font-bold mt-0.5">ARKANSAS</span>
+                </div>
+              </div>
+              <div>
+                <p className="text-[10px] sm:text-xs font-bold tracking-[.28em] text-[#e2c98e] uppercase">State of Arkansas · ER:LC Roleplay</p>
+                <h1 className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>Circuit Court</h1>
+                <p className="mt-1 text-sm text-blue-100/70">{division === "le" ? "Criminal docket · Law enforcement division" : division === "fd" ? "Criminal docket · Fire and EMS division" : "Criminal docket · Transportation division"}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-bold tracking-[0.3em] text-amber-400/80 uppercase" style={{ fontFamily: "Georgia, serif" }}>State of Arkansas</p>
-              <h1 className="text-xl font-bold text-white tracking-tight" style={{ fontFamily: "Georgia, serif" }}>
-                {division.toUpperCase()} Division Court
-              </h1>
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <label className="block min-w-[210px]">
+                <span className="block mb-1.5 text-[10px] tracking-[.18em] text-blue-100/65 uppercase font-bold">Court docket</span>
+                <Select value={division} onChange={(v) => setDivision(v)} className="w-full bg-[#1d3a59] border border-[#47617a] rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-[#d7bd85]">
+                  <option value="le">Law enforcement</option>
+                  <option value="fd">Fire / EMS</option>
+                  <option value="dot">Transportation</option>
+                </Select>
+              </label>
+              <div className="flex gap-2">
+                <button onClick={toggleCourtSession} className={`inline-flex items-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-bold transition ${courtInSession ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-100" : "border-white/15 bg-white/5 text-blue-100/75 hover:bg-white/10"}`}>
+                  {courtInSession ? <><span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" /> Session in progress · End</> : <><Scale className="w-4 h-4 text-[#e2c98e]" /> Open court session</>}
+                </button>
+                <button onClick={() => load()} aria-label="Refresh court docket" className="px-3 py-2.5 rounded-lg bg-[#1d3a59] hover:bg-[#294b6c] border border-[#47617a] text-white transition"><RefreshCw className="w-4 h-4" /></button>
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            {courtInSession && (
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold border bg-emerald-500/10 text-emerald-300 border-emerald-500/40">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                IN SESSION
-              </div>
-            )}
-            <Select value={division} onChange={(v) => setDivision(v)} className={`${INPUT} w-full sm:w-[180px]`}>
-              <option value="le">Law Enforcement</option>
-              <option value="fd">Fire / EMS</option>
-              <option value="dot">DOT</option>
-            </Select>
-            <button onClick={() => load()} className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-xs font-bold">
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
+          <div className="mt-7 pt-4 border-t border-white/10 flex flex-wrap items-center gap-x-7 gap-y-2 text-[10px] tracking-[.16em] text-blue-100/65 uppercase font-bold">
+            <span>Criminal docket</span><span className="text-[#d7bd85]">•</span><span>Case filings</span><span className="text-[#d7bd85]">•</span><span>Hearings &amp; rulings</span><span className="text-[#d7bd85]">•</span><span>Arkansas Code references</span>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="max-w-7xl mx-auto px-6 py-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
         <>
             {pending.length > 0 && (
-              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-5 space-y-3">
-                <h2 className="text-zinc-200 font-bold text-sm tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Pending warrants ({pending.length})</h2>
+              <div className="rounded-xl border border-[#d8d0c0] bg-[#fffdf8] shadow-sm p-5 space-y-3">
+                <h2 className="text-[#193653] font-bold text-sm tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Warrant applications awaiting review ({pending.length})</h2>
                 {pending.map((w) => (
                   <div key={w._id} className="bg-zinc-900/40 border border-red-500/30 rounded-lg p-4 space-y-2">
                     <div>
@@ -209,16 +220,17 @@ export default function CourtPage() {
           </>
 
         {/* View tabs */}
-        <div className="flex gap-1 border-b border-zinc-800 pb-2 overflow-x-auto">
+        <div className="flex gap-1 border-b border-[#cfc5b2] pb-2 overflow-x-auto">
           {views.map((v) => (
-            <button key={v.key} onClick={() => setView(v.key)} className={`px-4 py-2.5 text-xs font-bold tracking-wider uppercase whitespace-nowrap border-b-2 transition ${view === v.key ? "border-amber-400 text-amber-300" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}>
+            <button key={v.key} onClick={() => setView(v.key)} className={`px-4 py-2.5 text-xs font-bold tracking-wider uppercase whitespace-nowrap border-b-2 transition ${view === v.key ? "border-[#a9803d] text-[#765522]" : "border-transparent text-[#687586] hover:text-[#203a56]"}`}>
               {v.label}
             </button>
           ))}
         </div>
 
-        <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-5">
+        <div className="court-content rounded-xl border border-[#d8d0c0] bg-[#fffdf8] shadow-[0_8px_24px_rgba(27,39,54,.06)] p-4 sm:p-6">
           {view === "cases" && <CourtCases division={division} />}
+          {view === "civil" && <CivilCourt division={division} />}
           {view === "calendar" && <CourtCalendar division={division} />}
           {view === "appeals" && <CourtAppeals division={division} />}
           {view === "defendant" && <DefendantPortal division={division} />}
@@ -226,6 +238,20 @@ export default function CourtPage() {
           {view === "transcripts" && canSeeTranscripts && <CourtTranscripts division={division} />}
         </div>
       </div>
+      <style jsx global>{`
+        .court-page { background-image: linear-gradient(135deg, rgba(255,255,255,.28), transparent 42%); }
+        .court-hero-glow { background: radial-gradient(ellipse at 85% 15%, rgba(201,166,96,.18), transparent 37%), linear-gradient(115deg, transparent 50%, rgba(255,255,255,.025) 50%); }
+        .court-seal { background: radial-gradient(circle, rgba(208,178,115,.13), rgba(11,30,50,.55) 72%); box-shadow: inset 0 0 0 5px rgba(215,189,133,.06), 0 5px 18px rgba(0,0,0,.18); }
+        .court-content :global([class*="bg-zinc-950"]), .court-content :global([class*="bg-zinc-900"]) { background-color: #f7f4ed !important; }
+        .court-content :global([class*="bg-zinc-800"]), .court-content :global([class*="bg-zinc-700"]) { background-color: #ebe6da !important; }
+        .court-content :global([class*="bg-black/40"]), .court-content :global([class*="bg-black/50"]) { background-color: #f2eee5 !important; }
+        .court-content :global([class*="border-zinc-800"]), .court-content :global([class*="border-zinc-700"]) { border-color: #d7cebd !important; }
+        .court-content :global(.text-white:not(button)), .court-content :global([class*="text-zinc-100"]), .court-content :global([class*="text-zinc-200"]), .court-content :global([class*="text-zinc-300"]) { color: #20364e !important; }
+        .court-content :global([class*="text-zinc-500"]), .court-content :global([class*="text-zinc-600"]) { color: #687586 !important; }
+        .court-content :global(input), .court-content :global(select), .court-content :global(textarea) { color: #20364e; }
+        .court-content :global(input::placeholder), .court-content :global(textarea::placeholder) { color: #8a9099; }
+        .court-content :global(a.text-amber-300) { color: #765522 !important; }
+      `}</style>
     </div>
   );
 }
