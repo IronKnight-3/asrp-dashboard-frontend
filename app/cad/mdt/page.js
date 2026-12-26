@@ -969,6 +969,12 @@ export default function MdtPage() {
                               {checkRes.sentences.slice(0, 5).map((s, i) => <p key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{s.charge} <span className="text-zinc-500">· {s.status} · {s.durationMin} min</span></p>)}
                             </div>
                           )}
+                          {(checkRes.courtCases || []).length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">COURT CASES</p>
+                              {checkRes.courtCases.slice(0, 5).map((c, i) => <p key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{c.caseNumber || "Case"} · {(c.charges || []).join(", ") || "no charges"} <span className="text-zinc-500">· {c.status}{c.outcome ? ` · ${c.outcome.replace("_", " ")}` : ""}{c.sentenceMinutes ? ` · ${c.sentenceMinutes}m` : ""}{c.hearingAt ? ` · hearing ${new Date(c.hearingAt).toLocaleDateString()}` : ""}</span></p>)}
+                            </div>
+                          )
                           {(checkRes.calls || []).length > 0 && (
                             <div className="space-y-1.5">
                               <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">RECENT CALLS INVOLVING THEM</p>

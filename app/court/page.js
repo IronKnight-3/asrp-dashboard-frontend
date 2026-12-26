@@ -123,7 +123,9 @@ export default function CourtPage() {
   );
 
   return (
-    <div className="space-y-6 animate-fade-in max-w-4xl">
+    <div className="space-y-6 animate-fade-in max-w-4xl relative">
+      <div className="absolute inset-0 -z-10 opacity-20 pointer-events-none rounded-3xl" style={{background:"radial-gradient(ellipse at top, #7f1d1d 0%, #1c1917 60%, #09090b 100%)"}} />
+      <div className="absolute inset-0 -z-10 opacity-10 pointer-events-none" style={{backgroundImage:"repeating-linear-gradient(45deg, transparent 0 12px, rgba(255,255,255,0.03) 12px 13px)"}} />
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3"><Gavel className="w-8 h-8 text-rose-400" /> Court</h1>
@@ -145,13 +147,17 @@ export default function CourtPage() {
       </div>
 
       {courtInSession && (
-        <div className="card p-4 border-emerald-500/30 bg-emerald-500/[0.04] flex flex-wrap items-center gap-3">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <div className="flex-1 min-w-[200px]">
-            <p className="text-emerald-200 text-sm font-extrabold">Court is in session</p>
-            <p className="text-zinc-400 text-xs">Active docket for {division.toUpperCase()} division. Use the tabs below to manage cases, warrants, hearings and transcripts.</p>
+        <div className="relative overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-br from-amber-900/30 via-zinc-900 to-zinc-950 p-5 flex flex-wrap items-center gap-4 shadow-[0_0_40px_rgba(245,158,11,0.15)]">
+          <div className="absolute -top-6 -right-6 w-32 h-32 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
+          <div className="flex items-center gap-3">
+            <span className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
+            <Gavel className="w-8 h-8 text-amber-300" />
           </div>
-          <button onClick={toggleCourtSession} className="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold">End session</button>
+          <div className="flex-1 min-w-[200px]">
+            <p className="text-amber-200 text-lg font-extrabold tracking-tight">COURT IN SESSION</p>
+            <p className="text-zinc-300 text-xs">Arkansas State Roleplay · {division.toUpperCase()} Division · Active docket. Verdicts rendered here apply to the defendant's record.</p>
+          </div>
+          <button onClick={toggleCourtSession} className="px-4 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold border border-red-500/50">End session</button>
         </div>
       )}
 
