@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Briefcase, ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Scale, UserCheck, X, Gavel } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import CourtHearingScreen from "@/components/CourtHearingScreen";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
@@ -31,6 +32,7 @@ export default function CourtCases({ division }) {
   const [hearingSel, setHearingSel] = useState({});
   const [verdictSel, setVerdictSel] = useState({});
   const [busyId, setBusyId] = useState("");
+  const [hearingScreen, setHearingScreen] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -212,6 +214,7 @@ export default function CourtCases({ division }) {
               <div><span className="text-zinc-500">Lawyer:</span> <span className="text-zinc-200 ml-1">{c.lawyerName || "Unassigned"}</span></div>
               {c.prosecutorName && <div><span className="text-zinc-500">Prosecutor:</span> <span className="text-zinc-200 ml-1">{c.prosecutorName}</span></div>}
               {c.hearingAt && <div><span className="text-zinc-500">Hearing:</span> <span className="text-zinc-200 ml-1">{fmt(c.hearingAt)}</span></div>}
+            {c.hearingAt && <button onClick={() => setHearingScreen(c)} className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold"><Gavel size={13} /> Open court hearing</button>}
             </div>
             {decided && c.verdict && (
               <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-zinc-200">
@@ -352,6 +355,7 @@ export default function CourtCases({ division }) {
           {groupSection("Decided", groups.decided, "Nothing decided yet.")}
         </>
       )}
+      {hearingScreen && <CourtHearingScreen c={hearingScreen} cadJob={null} onClose={() => setHearingScreen(null)} onRefresh={load} />}
     </div>
   );
 }
