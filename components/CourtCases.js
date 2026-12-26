@@ -1,18 +1,18 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Briefcase, ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Scale, UserCheck, X } from "lucide-react";
+import { Briefcase, ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Scale, UserCheck, X, Gavel } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
 import Select from "@/components/Select";
-const INPUT = "w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-600";
+const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
 const BTN_SM = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold transition disabled:opacity-50";
-const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-[11px] font-bold transition disabled:opacity-50";
+const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-[11px] font-bold transition disabled:opacity-50";
 const SIDE_PILL = {
   prosecution: "bg-rose-500/15 text-rose-300 border-rose-500/30",
   defense: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  court: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+  court: "bg-amber-500/15 text-amber-300 border-amber-500/30",
 };
 const OUTCOME_LABEL = { guilty: "Guilty", not_guilty: "Not guilty", dismissed: "Dismissed" };
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
@@ -105,17 +105,27 @@ export default function CourtCases({ division }) {
 
   async function applyAssign(c) {
     const sel = assignSel[c._id] || {};
+    const judgeId = sel.judgeId ?? c.judgeId ?? "";
+    const prosecutorId = sel.prosecutorId ?? c.prosecutorId ?? "";
+    if (!judgeId) return notify("A judge must be assigned before setting a hearing.", "error");
+    if (!prosecutorId) return notify("A prosecutor must be assigned before setting a hearing.", "error");
     setBusyId(c._id);
     try {
-      const res = await apiFetch(`/api/cad/cases/${c._id}/assign`, { method: "PATCH", body: JSON.stringify({ judgeId: sel.judgeId ?? c.judgeId ?? "", lawyerId: sel.lawyerId ?? c.lawyerId ?? "", prosecutorId: sel.prosecutorId ?? c.prosecutorId ?? "" }) });
+      const res = await apiFetch(`/api/cad/cases/${c._id}/assign`, { method: "PATCH", body: JSON.stringify({ judgeId, lawyerId: sel.lawyerId ?? c.lawyerId ?? "", prosecutorId }) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify("Assignments updated.");
+      notify("Assignments updated. Judge and prosecutor assigned.");
       load();
     } catch (e) { notify(e.message || "Assignment failed.", "error"); } finally { setBusyId(""); }
   }
 
   async function setHearing(c, clear) {
+    if (!clear) {
+      const judgeId = (assignSel[c._id]?.judgeId ?? c.judgeId);
+      const prosecutorId = (assignSel[c._id]?.prosecutorId ?? c.prosecutorId);
+      if (!judgeId) return notify("Assign a judge before setting a hearing.", "error");
+      if (!prosecutorId) return notify("Assign a prosecutor before setting a hearing.", "error");
+    }
     const v = clear ? null : hearingSel[c._id];
     if (!clear && !v) return notify("Pick a hearing date/time first.", "error");
     setBusyId(c._id);
@@ -123,7 +133,13 @@ export default function CourtCases({ division }) {
       const res = await apiFetch(`/api/cad/cases/${c._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: v ? new Date(v).toISOString() : null }) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify(clear ? "Hearing cleared." : `Hearing set for ${c.defendantName}.`);
+      if (!clear) {
+        // Auto-start court session
+        try { localStorage.setItem("aksrp-court-session", "1"); } catch {}
+        notify(`Hearing set for ${c.defendantName} - court session started automatically.`);
+      } else {
+        notify("Hearing cleared.");
+      }
       load();
     } catch (e) { notify(e.message || "Hearing update failed.", "error"); } finally { setBusyId(""); }
   }
@@ -157,21 +173,38 @@ export default function CourtCases({ division }) {
     } catch (e) { notify(e.message || "Could not add evidence.", "error"); } finally { setBusyId(""); }
   }
 
+  async function addVictimStatement(c) {
+    const text = await promptAction({ title: `Victim statement - ${c.defendantName}`, message: "Enter the victim's statement.", placeholder: "Statement...", confirmText: "Submit", required: true });
+    if (!text) return;
+    setBusyId(c._id);
+    try {
+      const res = await apiFetch(`/api/cad/cases/${c._id}/victim-statement`, { method: "PATCH", body: JSON.stringify({ text }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify("Victim statement added.");
+      load();
+    } catch (e) { notify(e.message || "Failed.", "error"); } finally { setBusyId(""); }
+  }
+
   function caseCard(c) {
     const isOpen = expanded === c._id;
     const decided = c.status === "decided";
+    const hasJudge = !!(c.judgeId || (assignSel[c._id]?.judgeId));
+    const hasProsecutor = !!(c.prosecutorId || (assignSel[c._id]?.prosecutorId));
     return (
       <div key={c._id} className="bg-zinc-900/60 border border-zinc-800 rounded-lg overflow-hidden">
-        <button onClick={() => setExpanded(isOpen ? null : c._id)} className="w-full flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-left hover:bg-white/[0.03] transition">
+        <button onClick={() => setExpanded(isOpen ? null : c._id)} className="w-full flex flex-wrap items-center gap-2 px-4 py-3 text-left hover:bg-zinc-800/40 transition">
           {isOpen ? <ChevronDown size={15} className="text-zinc-500 shrink-0" /> : <ChevronRight size={15} className="text-zinc-500 shrink-0" />}
           <span className="min-w-0 flex-1">
             <span className="text-white text-sm font-bold">{c.caseNumber || "Case"} · {c.defendantName}</span>
-            <span className="text-zinc-500 text-[11px] block truncate">{(c.charges || []).join(" · ") || "No charges"}{c.judgeName ? ` · Judge ${c.judgeName}` : ""}{c.lawyerName ? ` · Lawyer ${c.lawyerName}` : ""}</span>
+            <span className="text-zinc-500 text-[11px] block truncate">{(c.charges || []).join(" · ") || "No charges"}{c.judgeName ? ` · Judge ${c.judgeName}` : " · No judge"}{c.prosecutorName ? ` · Prosecutor ${c.prosecutorName}` : " · No prosecutor"}</span>
           </span>
-          <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${decided ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-zinc-800 text-zinc-300 border-zinc-700"}`}>{decided ? (OUTCOME_LABEL[c.verdict?.outcome] || "Decided") : c.status}</span>
+          <span className={`text-[10px] font-bold uppercase rounded-full border px-2 py-0.5 ${decided ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-zinc-800 text-zinc-300 border-zinc-700"}`}>{decided ? (OUTCOME_LABEL[c.verdict?.outcome] || "Decided") : c.status}</span>
+          {!hasJudge && <span className="text-[10px] font-bold text-red-400">⚠ No judge</span>}
+          {!hasProsecutor && <span className="text-[10px] font-bold text-red-400">⚠ No prosecutor</span>}
         </button>
         {isOpen && (
-          <div className="border-t border-zinc-800 px-3.5 py-3 space-y-3">
+          <div className="border-t border-zinc-800 px-4 py-4 space-y-4">
             <div className="grid gap-2 text-xs sm:grid-cols-2">
               <div><span className="text-zinc-500">Defendant:</span> <span className="text-zinc-200 ml-1">{c.defendantName}</span></div>
               <div><span className="text-zinc-500">Filed by:</span> <span className="text-zinc-200 ml-1">{c.createdByName || "-"} · {fmt(c.createdAt)}</span></div>
@@ -181,17 +214,18 @@ export default function CourtCases({ division }) {
               {c.hearingAt && <div><span className="text-zinc-500">Hearing:</span> <span className="text-zinc-200 ml-1">{fmt(c.hearingAt)}</span></div>}
             </div>
             {decided && c.verdict && (
-              <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs text-zinc-200">
+              <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-zinc-200">
                 <span className="font-bold text-emerald-300">{OUTCOME_LABEL[c.verdict.outcome] || c.verdict.outcome}</span>
                 {c.verdict.sentenceMinutes ? ` · ${c.verdict.sentenceMinutes}m jail` : ""}
                 {c.verdict.fineAmount ? ` · $${Number(c.verdict.fineAmount).toLocaleString()} fine` : ""}
               </div>
             )}
             {people && !decided && (
-              <div className="space-y-3 rounded-lg border border-zinc-700 bg-black/30 p-3">
-                <div className="flex flex-wrap items-end gap-2">
+              <div className="space-y-4 rounded-lg border border-zinc-700 bg-zinc-900/40 p-4">
+                <h4 className="text-zinc-200 text-xs font-bold tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Assignments (required before hearing)</h4>
+                <div className="flex flex-wrap items-end gap-3">
                   <div className="flex-1 min-w-[160px]">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Judge</label>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Judge *</label>
                     <Select className={INPUT} value={assignSel[c._id]?.judgeId ?? c.judgeId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), judgeId: v } }))}>
                       <option value="">Unassigned</option>
                       {(people.judges || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
@@ -205,7 +239,7 @@ export default function CourtCases({ division }) {
                     </Select>
                   </div>
                   <div className="flex-1 min-w-[160px]">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Prosecutor</label>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Prosecutor *</label>
                     <Select className={INPUT} value={assignSel[c._id]?.prosecutorId ?? c.prosecutorId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), prosecutorId: v } }))}>
                       <option value="">Unassigned</option>
                       {(people.prosecutors || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
@@ -213,24 +247,26 @@ export default function CourtCases({ division }) {
                   </div>
                   <button onClick={() => applyAssign(c)} disabled={busyId === c._id} className={BTN_SM}><UserCheck size={13} /> Assign</button>
                 </div>
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-wrap items-end gap-3">
                   <div className="flex-1 min-w-[200px]">
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Hearing date &amp; time</label>
                     <input type="datetime-local" className={INPUT} value={hearingSel[c._id] || ""} onChange={(e) => setHearingSel((m) => ({ ...m, [c._id]: e.target.value }))} />
                   </div>
-                  <button onClick={() => setHearing(c, false)} disabled={busyId === c._id} className={BTN_SM}>Set hearing</button>
+                  <button onClick={() => setHearing(c, false)} disabled={busyId === c._id} className={BTN_SM}>Set hearing (auto-starts session)</button>
                   {c.hearingAt && <button onClick={() => setHearing(c, true)} disabled={busyId === c._id} className={BTN_GHOST}>Clear</button>}
                 </div>
-                <div className="space-y-2">
+                {!hasJudge && <p className="text-red-400 text-[11px]">⚠ A judge must be assigned before setting a hearing.</p>}
+                {!hasProsecutor && <p className="text-red-400 text-[11px]">⚠ A prosecutor must be assigned before setting a hearing.</p>}
+                <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">
                     <Select className={`${INPUT} max-w-[160px]`} value={verdictSel[c._id]?.outcome || "guilty"} onChange={(v) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), outcome: v } }))}>
                       <option value="guilty">Guilty</option>
                       <option value="not_guilty">Not guilty</option>
                       <option value="dismissed">Dismissed</option>
                     </Select>
-                    <input className={`${INPUT} max-w-[120px]`} inputMode="numeric" placeholder="Jail (min)" value={verdictSel[c._id]?.sentenceMinutes || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), sentenceMinutes: e.target.value.replace(/[^\\d]/g, "") } }))} />
-                    <input className={`${INPUT} max-w-[120px]`} inputMode="numeric" placeholder="Fine ($)" value={verdictSel[c._id]?.fineAmount || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), fineAmount: e.target.value.replace(/[^\\d]/g, "") } }))} />
-                    <input className={`${INPUT} max-w-[120px]`} inputMode="numeric" placeholder="License pts" value={verdictSel[c._id]?.licensePoints || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), licensePoints: e.target.value.replace(/[^\\d]/g, "") } }))} />
+                    <input className={`${INPUT} max-w-[120px]`} inputMode="numeric" placeholder="Jail (min)" value={verdictSel[c._id]?.sentenceMinutes || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), sentenceMinutes: e.target.value.replace(/[^\d]/g, "") } }))} />
+                    <input className={`${INPUT} max-w-[120px]`} inputMode="numeric" placeholder="Fine ($)" value={verdictSel[c._id]?.fineAmount || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), fineAmount: e.target.value.replace(/[^\d]/g, "") } }))} />
+                    <input className={`${INPUT} max-w-[120px]`} inputMode="numeric" placeholder="License pts" value={verdictSel[c._id]?.licensePoints || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), licensePoints: e.target.value.replace(/[^\d]/g, "") } }))} />
                   </div>
                   <input className={INPUT} placeholder="Verdict note (optional)" value={verdictSel[c._id]?.note || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), note: e.target.value } }))} />
                   <button onClick={() => recordVerdict(c)} disabled={busyId === c._id} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">Record verdict</button>
@@ -238,11 +274,11 @@ export default function CourtCases({ division }) {
               </div>
             )}
             <div>
-              <h4 className="text-zinc-300 text-xs font-bold mb-1.5">Evidence ({(c.evidence || []).length})</h4>
+              <h4 className="text-zinc-300 text-xs font-bold mb-2 tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Evidence ({(c.evidence || []).length})</h4>
               {(c.evidence || []).length === 0 ? <p className="text-zinc-600 text-xs italic">No evidence attached.</p> : (
                 <div className="space-y-1">
                   {(c.evidence || []).map((e, i) => (
-                    <div key={i} className="flex flex-wrap items-center gap-2 bg-black/40 border border-zinc-800 rounded-lg px-3 py-2 text-xs">
+                    <div key={i} className="flex flex-wrap items-center gap-2 bg-zinc-900/40 border border-zinc-800 rounded-lg px-3 py-2 text-xs">
                       <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${SIDE_PILL[e.side] || SIDE_PILL.court}`}>{e.side}</span>
                       <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-amber-300 font-semibold hover:underline break-all">{e.label || "Evidence link"}</a>
                       <span className="text-zinc-500 ml-auto shrink-0 text-[10px]">{e.byName || ""} · {fmt(e.at)}</span>
@@ -256,6 +292,20 @@ export default function CourtCases({ division }) {
                 <button onClick={() => addEvidence(c)} disabled={busyId === c._id} className={BTN_SM}>Add link</button>
               </div>
             </div>
+            <div>
+              <h4 className="text-zinc-300 text-xs font-bold mb-2 tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Victim statements ({(c.victimStatements || []).length})</h4>
+              {(c.victimStatements || []).length === 0 ? <p className="text-zinc-600 text-xs italic">No victim statements.</p> : (
+                <div className="space-y-1">
+                  {(c.victimStatements || []).map((v, i) => (
+                    <div key={i} className="bg-zinc-900/40 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200">
+                      <p>{v.text}</p>
+                      <p className="text-zinc-500 text-[10px] mt-1">{v.byName || ""} · {fmt(v.at)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button onClick={() => addVictimStatement(c)} disabled={busyId === c._id} className={`${BTN_GHOST} mt-2`}>Add victim statement</button>
+            </div>
           </div>
         )}
       </div>
@@ -264,7 +314,7 @@ export default function CourtCases({ division }) {
 
   const groupSection = (title, list, empty) => (
     <div className="space-y-2">
-      <h3 className="text-zinc-300 text-xs font-bold tracking-widest uppercase">{title} ({list.length})</h3>
+      <h3 className="text-zinc-300 text-xs font-bold tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>{title} ({list.length})</h3>
       {list.length === 0 ? <p className="text-zinc-600 text-xs italic">{empty}</p> : list.map(caseCard)}
     </div>
   );
@@ -272,7 +322,7 @@ export default function CourtCases({ division }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-zinc-100 font-bold text-sm tracking-widest uppercase flex items-center gap-2"><Briefcase size={16} className="text-amber-400" /> Court cases</h2>
+        <h2 className="text-zinc-100 font-bold text-sm tracking-widest uppercase flex items-center gap-2" style={{ fontFamily: "Georgia, serif" }}><Briefcase size={16} className="text-amber-400" /> Court cases</h2>
         {staffView && (
           <button onClick={() => setCreateOpen((v) => !v)} className={BTN_SM}>
             {createOpen ? <X size={13} /> : <Plus size={13} />} {createOpen ? "Close" : "File case"}
@@ -280,7 +330,7 @@ export default function CourtCases({ division }) {
         )}
       </div>
       {createOpen && staffView && (
-        <div className="rounded-lg border border-zinc-800 bg-black/30 p-3.5 space-y-2.5">
+        <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.callsign || d.robloxId })); }}>
               <option value="">Select defendant (CAD character) *</option>

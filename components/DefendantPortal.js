@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
-const INPUT = "w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-600";
+const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
 
 export default function DefendantPortal({ division }) {
   const [cases, setCases] = useState([]);
@@ -60,14 +60,14 @@ export default function DefendantPortal({ division }) {
 
   return (
     <div className="space-y-3">
-      <h3 className="text-zinc-300 text-xs font-bold tracking-widest uppercase flex items-center gap-2">
+      <h3 className="text-zinc-300 text-xs font-bold tracking-widest uppercase flex items-center gap-2" style={{ fontFamily: "Georgia, serif" }}>
         <User size={14} className="text-sky-400" /> Defendant portal
       </h3>
       {cases.map((c) => (
-        <div key={c._id} className="bg-zinc-900/60 border border-zinc-800 rounded-lg px-3.5 py-3 space-y-2">
+        <div key={c._id} className="bg-zinc-900/60 border border-zinc-800 rounded-lg px-4 py-3 space-y-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="text-white text-sm font-bold">{c.caseNumber || "Case"} · {c.defendantName}</span>
-            <span className="text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 bg-zinc-800 text-zinc-300 border-zinc-700">{c.status}</span>
+            <span className="text-[10px] font-bold uppercase rounded-full border px-2 py-0.5 bg-zinc-800 text-zinc-300 border-zinc-700">{c.status}</span>
           </div>
           <p className="text-zinc-500 text-[11px]">{(c.charges || []).join(" · ") || "No charges"}</p>
           <p className="text-zinc-500 text-[11px]">Judge: {c.judgeName || "Unassigned"} · Lawyer: {c.lawyerName || "Unassigned"}</p>

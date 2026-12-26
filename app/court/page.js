@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gavel, Check, X, RefreshCw, Scale } from "lucide-react";
+import { Gavel, Check, X, RefreshCw, Scale, FileText, Users, Shield, BookOpen, Clock, Gavel as GavelIcon } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -15,11 +15,10 @@ import RestitutionOrders from "@/components/RestitutionOrders";
 import DefendantPortal from "@/components/DefendantPortal";
 import JurySelection from "@/components/JurySelection";
 import CourtTranscripts from "@/components/CourtTranscripts";
-import CourtVerdict from "@/components/CourtVerdict";
 import { getSuggestion } from "@/lib/arkansasLaw";
 
 import Select from "@/components/Select";
-const INPUT = "w-full bg-black/60 border border-white/15 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-600";
+const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
 const CHARGES = [
   "Failure to appear", "Evading arrest", "Resisting arrest", "Assault on an officer", "Felony speeding", "Reckless driving", "DUI", "Criminal mischief", "Disorderly conduct",
   "Aggravated assault (Ark. Code 5-13-204)", "Battery 2nd degree (5-13-202)", "Battery 3rd degree (5-13-203)", "Terroristic threatening (5-13-301)",
@@ -38,13 +37,13 @@ export default function CourtPage() {
   const canSeeTranscripts = cadJob === "judge" || cadJob === "lawyer" || cadJob === "district_attorney" || cadJob === "das_office";
   const isStaff = cadJob === "judge" || cadJob === "district_attorney" || cadJob === "das_office" || cadJob === "lawyer";
   const isDA = cadJob === "district_attorney" || cadJob === "das_office";
+  const isJudge = cadJob === "judge";
   const [pending, setPending] = useState([]);
   const [history, setHistory] = useState([]);
   const [notJudge, setNotJudge] = useState(false);
   const [courtInSession, setCourtInSession] = useState(false);
   const [courtTab, setCourtTab] = useState("criminal");
   useEffect(() => { try { setCourtInSession(localStorage.getItem("aksrp-court-session") === "1"); } catch {} }, []);
-  function toggleCourtSession() { const next = !courtInSession; setCourtInSession(next); try { localStorage.setItem("aksrp-court-session", next ? "1" : "0"); } catch {} notify(next ? "Court is now in session." : "Court is now out of session."); }
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState({});
   const [division, setDivision] = useState("le");
@@ -90,7 +89,10 @@ export default function CourtPage() {
     const res = await apiFetch(`/api/cad/warrants/${w._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: new Date(v).toISOString() }) });
     const d = await res.json().catch(() => ({}));
     if (d.error) return notify(d.error, "error");
-    notify(`Hearing set for ${w.subjectName} - they get a DM reminder.`);
+    // Auto-start court session when hearing is set
+    setCourtInSession(true);
+    try { localStorage.setItem("aksrp-court-session", "1"); } catch {}
+    notify(`Hearing set for ${w.subjectName} - court session started automatically.`);
     load();
   }
 
@@ -103,7 +105,7 @@ export default function CourtPage() {
   }
 
   const backlogRow = (w, tone) => (
-    <div key={w._id} className={`flex flex-wrap items-center gap-2 bg-black/40 rounded-lg px-3.5 py-2.5 border ${tone}`}>
+    <div key={w._id} className={`flex flex-wrap items-center gap-2 bg-zinc-900/40 rounded-lg px-3.5 py-2.5 border ${tone}`}>
       <div className="flex-1 min-w-[190px]">
         <p className="text-white text-sm font-bold">{w.subjectName}</p>
         <p className="text-zinc-500 text-[11px]">{w.issuedByName ? `Requested by ${w.issuedByName} · ` : ""}{w.createdAt ? new Date(w.createdAt).toLocaleDateString() : ""}{w.reason ? ` · ${w.reason}` : ""}</p>
@@ -111,9 +113,9 @@ export default function CourtPage() {
       {w.hearingAt ? <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> {new Date(w.hearingAt).toLocaleString()}</span> : <span className="text-[11px] font-bold text-zinc-500">No hearing scheduled</span>}
       {w.expiresAt && <span className="text-[11px] text-zinc-500">expires {new Date(w.expiresAt).toLocaleDateString()}</span>}
       <span className="flex items-center gap-1.5 ml-auto">
-        <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className="bg-black/60 border border-white/15 rounded-lg px-2 py-1 text-zinc-100 text-xs font-mono" />
+        <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-zinc-100 text-xs" />
         <button onClick={() => setHearing(w)} className="px-2 py-1 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold">Set hearing</button>
-        {w.hearingAt && <button onClick={() => clearHearing(w)} className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-bold">Clear</button>}
+        {w.hearingAt && <button onClick={() => clearHearing(w)} className="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-[11px] font-bold">Clear</button>}
       </span>
     </div>
   );
@@ -125,8 +127,8 @@ export default function CourtPage() {
   );
 
   const tabs = [
-    { key: "criminal", label: "Criminal", show: isStaff },
-    { key: "civil", label: "Civil", show: isStaff },
+    { key: "criminal", label: "Criminal cases", show: isStaff },
+    { key: "civil", label: "Civil cases", show: isStaff },
     { key: "mywarrants", label: "My warrants", show: true },
     { key: "da", label: "District attorney", show: isDA },
     { key: "calendar", label: "Calendar", show: true },
@@ -139,32 +141,34 @@ export default function CourtPage() {
   ].filter((t) => t.show);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-zinc-100 font-mono">
-      {/* Header bar */}
-      <div className="border-b border-zinc-800 bg-black/60 backdrop-blur-sm sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <Gavel className="w-6 h-6 text-amber-400" />
+    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      {/* Header bar - American court style */}
+      <div className="border-b border-zinc-800 bg-zinc-900/80 sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-amber-600/20 border-2 border-amber-500/50 flex items-center justify-center">
+              <Gavel className="w-6 h-6 text-amber-400" />
+            </div>
             <div>
-              <p className="text-[10px] font-bold tracking-[0.3em] text-amber-400/70 uppercase">State of Arkansas</p>
-              <h1 className="text-lg font-bold text-white tracking-tight" style={{ fontFamily: "Georgia, serif" }}>
+              <p className="text-xs font-bold tracking-[0.3em] text-amber-400/80 uppercase">State of Arkansas</p>
+              <h1 className="text-xl font-bold text-white tracking-tight" style={{ fontFamily: "Georgia, serif" }}>
                 {division.toUpperCase()} Division Court
               </h1>
+              <p className="text-xs text-zinc-500 mt-0.5">American Court System</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold border ${courtInSession ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/40" : "bg-zinc-800/60 text-zinc-400 border-zinc-700"}`}>
-              <span className={`w-2 h-2 rounded-full ${courtInSession ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
-              {courtInSession ? "IN SESSION" : "CLOSED"}
-            </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            {courtInSession && (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold border bg-emerald-500/10 text-emerald-300 border-emerald-500/40">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                IN SESSION
+              </div>
+            )}
             <Select value={division} onChange={(v) => setDivision(v)} className={`${INPUT} w-full sm:w-[180px]`}>
               <option value="le">Law Enforcement</option>
               <option value="fd">Fire / EMS</option>
               <option value="dot">DOT</option>
             </Select>
-            <button onClick={toggleCourtSession} className={`px-3 py-2 rounded-lg text-xs font-bold border ${courtInSession ? "bg-red-600/80 hover:bg-red-500 border-red-500/50 text-white" : "bg-emerald-600/80 hover:bg-emerald-500 border-emerald-500/50 text-white"}`}>
-              {courtInSession ? "End session" : "Start session"}
-            </button>
             <button onClick={() => load()} className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-xs font-bold">
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -172,7 +176,7 @@ export default function CourtPage() {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-6 py-6 space-y-6">
         {notJudge ? (
           <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-6 text-zinc-400 text-sm">
             Access restricted to characters with the <span className="text-zinc-100 font-bold">Judge</span> job (or LE heads / management). Apply on the <a href="/licenses" className="text-amber-400 font-bold hover:underline">Licenses page</a>.
@@ -180,13 +184,13 @@ export default function CourtPage() {
         ) : (
           <>
             {pending.length > 0 && (
-              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-                <h2 className="text-zinc-200 font-bold text-sm tracking-widest uppercase">Waiting for signature ({pending.length})</h2>
+              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-5 space-y-3">
+                <h2 className="text-zinc-200 font-bold text-sm tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Waiting for signature ({pending.length})</h2>
                 {pending.map((w) => (
-                  <div key={w._id} className="bg-black/40 border border-red-500/30 rounded-lg p-3 space-y-2">
+                  <div key={w._id} className="bg-zinc-900/40 border border-red-500/30 rounded-lg p-4 space-y-2">
                     <div>
                       <p className="text-white font-bold">{w.subjectName}</p>
-                      <p className="text-zinc-500 text-[11px]">Requested by {w.issuedByName || "-"} · {w.createdAt ? new Date(w.createdAt).toLocaleString() : ""}{w.reason ? ` · ${w.reason}` : ""}</p>
+                      <p className="text-zinc-500 text-[11px]">Requested by {w.issuedByName || "-"} · {w.createdAt ? new Date(w.createdAt).toLocaleDateString() : ""}{w.reason ? ` · ${w.reason}` : ""}</p>
                     </div>
                     <div className="flex flex-wrap gap-2 items-center">
                       <Select value={sel[w._id]?.charge || ""} onChange={(v) => setSel({ ...sel, [w._id]: { ...sel[w._id], charge: v } })} className={`${INPUT} w-full sm:max-w-[200px]`}>
@@ -205,17 +209,17 @@ export default function CourtPage() {
             )}
 
             {backlog && (
-              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-                <h2 className="text-zinc-200 font-bold text-sm tracking-widest uppercase">Backlog</h2>
+              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-5 space-y-3">
+                <h2 className="text-zinc-200 font-bold text-sm tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Backlog</h2>
                 <div className="flex flex-wrap gap-1.5">
                   <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-zinc-800 text-zinc-200">Pending {backlog.counts?.pending ?? 0}</span>
-                  <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-violet-500/15 text-violet-200">Upcoming {backlog.counts?.upcoming ?? 0}</span>
+                  <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-500/15 text-amber-200">Upcoming {backlog.counts?.upcoming ?? 0}</span>
                   <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-red-500/15 text-red-200">Overdue {backlog.counts?.overdue ?? 0}</span>
                   <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-zinc-800 text-zinc-300">No hearing {backlog.counts?.noHearing ?? 0}</span>
                   <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-500/15 text-amber-200">Expiring {backlog.counts?.expiring ?? 0}</span>
                 </div>
                 {backlogSection("Overdue", backlog.overdueHearings || [], "border-red-500/30", "Nothing overdue.")}
-                {backlogSection("Upcoming", backlog.upcomingHearings || [], "border-violet-500/25", "No hearings scheduled.")}
+                {backlogSection("Upcoming", backlog.upcomingHearings || [], "border-amber-500/25", "No hearings scheduled.")}
                 {backlogSection("No hearing", backlog.activeNoHearing || [], "border-zinc-700", "All active warrants have hearing dates.")}
                 {backlogSection("Expiring soon", backlog.expiringSoon || [], "border-amber-500/30", "None expiring.")}
               </div>
@@ -226,13 +230,13 @@ export default function CourtPage() {
         {/* Tab bar */}
         <div className="flex gap-1 border-b border-zinc-800 pb-2 overflow-x-auto">
           {tabs.map((t) => (
-            <button key={t.key} onClick={() => setCourtTab(t.key)} className={`px-3 py-2 text-xs font-bold tracking-wider uppercase whitespace-nowrap border-b-2 transition ${courtTab === t.key ? "border-amber-400 text-amber-300" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}>
+            <button key={t.key} onClick={() => setCourtTab(t.key)} className={`px-4 py-2.5 text-xs font-bold tracking-wider uppercase whitespace-nowrap border-b-2 transition ${courtTab === t.key ? "border-amber-400 text-amber-300" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}>
               {t.label}
             </button>
           ))}
         </div>
 
-        <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-4">
+        <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-5">
           {courtTab === "criminal" ? <CourtCases division={division} /> :
            courtTab === "civil" ? <CivilCourt division={division} /> :
            courtTab === "mywarrants" ? <MyWarrants division={division} /> :
