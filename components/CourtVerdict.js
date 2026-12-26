@@ -17,10 +17,45 @@ export default function CourtVerdict({ warrant, charge }) {
   useEffect(() => {
     if (!open || !warrant?._id) return;
     apiFetch(`/api/court/evidence?warrantId=${warrant._id}`).then((r) => r.json()).then((d) => { if (d.files) setFiles(d.files); }).catch(() => {});
+    if (warrant.verdict) {
+      const v = warrant.verdict;
+      setData((d) => ({ ...d,
+        judge: v.judge || d.judge,
+        prosecutor: v.prosecutor || d.prosecutor,
+        defense: v.defense || d.defense,
+        defendant: v.defendant || d.defendant,
+        outcome: v.outcome || d.outcome,
+        sentence: v.sentenceMinutes != null ? String(v.sentenceMinutes) : d.sentence,
+        evidence: v.evidence || d.evidence,
+      }));
+    }
   }, [open, warrant?._id]);
 
   function autoSentence() {
     if (sug) setData((d) => ({ ...d, sentence: String(Math.round((sug.minMonths + sug.maxMonths) / 2)) }));
+  }
+
+  async function logVerdict() {
+    if (!data.outcome) { notify("Select a verdict outcome.", "error"); return; }
+    const minutes = Math.max(0, Math.round(Number(data.sentence) || 0));
+    try {
+      const res = await apiFetch(`/api/cad/warrants/${warrant?._id}/verdict`, { method: "PATCH", body: JSON.stringify({ outcome: data.outcome, sentenceMinutes: minutes, judge: data.judge, prosecutor: data.prosecutor, defense: data.defense, defendant: data.defendant, evidence: data.evidence }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify("Verdict logged: " + data.outcome + (minutes > 0 ? " - " + minutes + "m" : ""));
+      if (d.warrant?.verdict) {
+        const v = d.warrant.verdict;
+        setData((cur) => ({ ...cur,
+          judge: v.judge || cur.judge,
+          prosecutor: v.prosecutor || cur.prosecutor,
+          defense: v.defense || cur.defense,
+          defendant: v.defendant || cur.defendant,
+          outcome: v.outcome || cur.outcome,
+          sentence: v.sentenceMinutes != null ? String(v.sentenceMinutes) : cur.sentence,
+          evidence: v.evidence || cur.evidence,
+        }));
+      }
+    } catch (e) { notify(e.message || "Failed to log verdict.", "error"); }
   }
 
   async function uploadFile(e) {
@@ -112,7 +147,7 @@ export default function CourtVerdict({ warrant, charge }) {
         )}
       </div>
 
-      <button onClick={() => { if (!data.outcome) { notify("Select a verdict outcome.", "error"); return; } notify("Verdict logged: " + data.outcome + " - " + (data.sentence || 0) + "m"); }} className="w-full px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">
+      <button onClick={logVerdict} className="w-full px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">
         Log verdict
       </button>
     </div>

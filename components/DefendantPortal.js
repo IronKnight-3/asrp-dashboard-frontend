@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { User, DollarSign, Scale, Check, X, FileText, Clock } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
@@ -8,22 +8,32 @@ import { notify, confirmAction } from "@/lib/dialog";
 export default function DefendantPortal({ division }) {
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [meId, setMeId] = useState(null);
 
-  const load = async () => {
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch("/api/me/role").then((r) => r.json()).then((d) => { if (!cancelled) setMeId(d?.discordId || null); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));
-      // Filter to cases where user is the defendant
-      const myCases = (d.cases || []).filter((c) => c.defendantDiscordId === (typeof window !== "undefined" ? null : null));
-      setCases(d.cases || []);
+      // Show only cases where the current user is a party (defendant, lawyer, judge, or creator).
+      const mine = (d.cases || []).filter((c) => {
+        if (!meId) return true;
+        return [c.defendantDiscordId, c.lawyerId, c.judgeId, c.createdById].some((id) => String(id) === String(meId));
+      });
+      setCases((prev) => (prev.length === mine.length && prev.every((c, i) => c && c._id === (mine[i]?._id || null)) ? prev : mine));
     } catch {
       setCases([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [division, meId]);
 
-  useEffect(() => { load(); }, [division, load]);
+  useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
 
   async function postBail(c) {

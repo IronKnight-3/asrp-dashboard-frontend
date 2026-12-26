@@ -45,7 +45,6 @@ export default function CourtPage() {
   function toggleCourtSession() { const next = !courtInSession; setCourtInSession(next); try { localStorage.setItem("aksrp-court-session", next ? "1" : "0"); } catch {} notify(next ? "Court is now in session." : "Court is now out of session."); }
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState({}); // warrantId -> {charge, minutes}
-  const [verdicts, setVerdicts] = useState({}); // warrantId -> { judge, prosecutor, defense, defendant, evidence, outcome, sentence }
   const [division, setDivision] = useState("le");
   const [backlog, setBacklog] = useState(null);
 

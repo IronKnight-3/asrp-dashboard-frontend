@@ -2,15 +2,12 @@
 import { useEffect, useState } from "react";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://linus-schaber23465.prod.page";
 
-let _apiConfirmedUp = false;
-try { if (typeof localStorage !== "undefined" && localStorage.getItem("aksrp-api-up") === "1") _apiConfirmedUp = true; } catch {}
-
 export default function ApiStatusGate({ children }) {
-  const [ready, setReady] = useState(_apiConfirmedUp);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (_apiConfirmedUp) { setReady(true); return; }
     let cancelled = false;
+    let observedDown = false;
 
     const ping = async () => {
       try {
@@ -30,16 +27,25 @@ export default function ApiStatusGate({ children }) {
     };
 
     const run = async () => {
-      for (let i = 0; i < 20; i++) {
-        if (cancelled) return;
-        const ok = await ping();
-        if (cancelled) return;
-        if (ok) {
-          _apiConfirmedUp = true;
-          try { localStorage.setItem("aksrp-api-up", "1"); } catch {}
-          setReady(true);
-          return;
+      while (!cancelled) {
+        for (let i = 0; i < 20; i++) {
+          if (cancelled) return;
+          const ok = await ping();
+          if (cancelled) return;
+          if (ok) {
+            try { localStorage.setItem("aksrp-api-up", "1"); } catch {}
+            setReady(true);
+            if (observedDown) {
+              // The API was asleep when this page loaded. Reload so the
+              // app picks up the live API again.
+              window.location.reload();
+            }
+            return;
+          }
+          observedDown = true;
+          await new Promise((r) => setTimeout(r, 5000));
         }
+        if (cancelled) return;
         await new Promise((r) => setTimeout(r, 5000));
       }
     };
@@ -48,7 +54,7 @@ export default function ApiStatusGate({ children }) {
     return () => { cancelled = true; };
   }, []);
 
-  if (ready || _apiConfirmedUp) return children;
+  if (ready) return children;
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#09090b] text-white">
