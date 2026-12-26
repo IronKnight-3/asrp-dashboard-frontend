@@ -129,7 +129,7 @@ export default function CourtTranscripts({ division }) {
       ) : (
         <div className="space-y-2">
           {cases.map((c) => (
-            <div key={c._id} className="bg-black/40 border border-white/10 rounded-xl px-3.5 py-3 space-y-2">
+            <div key={c._id} className="bg-zinc-900/40 border border-zinc-700 rounded-xl px-3.5 py-3 space-y-2">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <span className="text-white text-sm font-bold">{c.caseNumber} · {c.defendantName}</span>

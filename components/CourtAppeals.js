@@ -51,9 +51,9 @@ export default function CourtAppeals({ division }) {
       ) : (
         <div className="space-y-2">
           {appeals.map((c) => (
-            <div key={c._id} className="bg-black/40 border border-white/10 rounded-xl px-3.5 py-3 space-y-2">
+            <div key={c._id} className="bg-zinc-900/40 border border-zinc-700 rounded-xl px-3.5 py-3 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${c.appeal.status === "pending" ? "bg-amber-500/15 text-amber-300 border-amber-500/30" : c.appeal.decision === "upheld" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : c.appeal.decision === "overturned" ? "bg-red-500/15 text-red-300 border-red-500/30" : "bg-violet-500/15 text-violet-300 border-violet-500/30"}`}>
+                <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${c.appeal.status === "pending" ? "bg-amber-500/15 text-amber-300 border-amber-500/30" : c.appeal.decision === "upheld" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : c.appeal.decision === "overturned" ? "bg-red-500/15 text-red-300 border-red-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}`}>
                   {c.appeal.status === "pending" ? "Pending review" : (c.appeal.decision || "Reviewed").replace(/_/g, " ")}
                 </span>
                 <span className="text-white text-sm font-bold">{c.caseNumber} · {c.defendantName}</span>
@@ -64,7 +64,7 @@ export default function CourtAppeals({ division }) {
                 <div className="flex gap-2">
                   <button onClick={() => reviewAppeal(c, "upheld")} className="px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold">Uphold</button>
                   <button onClick={() => reviewAppeal(c, "overturned")} className="px-2.5 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[11px] font-bold">Overturn</button>
-                  <button onClick={() => reviewAppeal(c, "modified")} className="px-2.5 py-1.5 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold">Modify</button>
+                  <button onClick={() => reviewAppeal(c, "modified")} className="px-2.5 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold">Modify</button>
                 </div>
               )}
               {c.appeal.status === "reviewed" && c.appeal.note && (

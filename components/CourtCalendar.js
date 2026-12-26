@@ -42,7 +42,7 @@ export default function CourtCalendar({ division }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h3 className="text-white text-sm font-extrabold flex items-center gap-2">
-          <Calendar size={16} className="text-violet-400" /> Court calendar ({events.length} hearings)
+          <Calendar size={16} className="text-amber-400" /> Court calendar ({events.length} hearings)
         </h3>
         <button onClick={async () => { try { const r = await apiFetch(`/api/cad/court/calendar/sync`, { method: "POST", body: JSON.stringify({ division }) }); const d = await r.json().catch(() => ({})); if (d.error) return notify(d.error, "error"); notify(`Synced ${d.count || 0} hearings to Discord.`); } catch (e) { notify(e.message || "Sync failed.", "error"); } }} className="px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-[11px] font-bold">Sync to Discord</button>
       </div>
@@ -54,18 +54,18 @@ export default function CourtCalendar({ division }) {
         <div className="space-y-3">
           {upcoming.length > 0 && (
             <div className="space-y-1">
-              <p className="text-[10px] font-extrabold tracking-widest text-violet-300">UPCOMING ({upcoming.length})</p>
+              <p className="text-[10px] font-extrabold tracking-widest text-amber-300">UPCOMING ({upcoming.length})</p>
               {upcoming.map((e) => (
-                <div key={e._id} className="flex items-center gap-3 bg-black/40 border border-violet-500/20 rounded-xl px-3.5 py-2.5">
+                <div key={e._id} className="flex items-center gap-3 bg-zinc-900/40 border border-amber-500/20 rounded-xl px-3.5 py-2.5">
                   <div className="text-center shrink-0 w-14">
-                    <p className="text-[10px] font-bold text-violet-300">{new Date(e.hearingAt).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
+                    <p className="text-[10px] font-bold text-amber-300">{new Date(e.hearingAt).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
                     <p className="text-[11px] font-extrabold text-white">{new Date(e.hearingAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-white text-sm font-bold truncate">{e.name} · {e.party}</p>
                     <p className="text-zinc-500 text-[11px]">{e.type === "civil" ? "Civil" : "Criminal"} · {e.judgeName || "No judge assigned"}</p>
                   </div>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${e.type === "civil" ? "bg-violet-500/15 text-violet-300 border-violet-500/30" : "bg-rose-500/15 text-rose-300 border-rose-500/30"}`}>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${e.type === "civil" ? "bg-amber-500/15 text-amber-300 border-amber-500/30" : "bg-rose-500/15 text-rose-300 border-rose-500/30"}`}>
                     {e.type === "civil" ? "CIVIL" : "CRIMINAL"}
                   </span>
                 </div>
@@ -76,7 +76,7 @@ export default function CourtCalendar({ division }) {
             <div className="space-y-1">
               <p className="text-[10px] font-extrabold tracking-widest text-zinc-500">PAST ({past.length})</p>
               {past.map((e) => (
-                <div key={e._id} className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 opacity-60">
+                <div key={e._id} className="flex items-center gap-3 bg-zinc-900/40 border border-white/5 rounded-xl px-3.5 py-2.5 opacity-60">
                   <div className="text-center shrink-0 w-14">
                     <p className="text-[10px] font-bold text-zinc-500">{new Date(e.hearingAt).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
                     <p className="text-[11px] font-extrabold text-zinc-400">{new Date(e.hearingAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>

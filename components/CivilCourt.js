@@ -6,14 +6,14 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
 import Select from "@/components/Select";
-const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500/50 placeholder:text-zinc-600";
-const BTN_SM = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold transition disabled:opacity-50";
-const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-[11px] font-bold transition disabled:opacity-50";
+const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
+const BTN_SM = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold transition disabled:opacity-50";
+const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-zinc-700 text-zinc-200 text-[11px] font-bold transition disabled:opacity-50";
 
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
 const STATUS_PILL = {
-  filed: "bg-white/5 text-zinc-300 border-white/10",
-  scheduled: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+  filed: "bg-white/5 text-zinc-300 border-zinc-700",
+  scheduled: "bg-amber-500/15 text-amber-300 border-amber-500/30",
   decided: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   settled: "bg-sky-500/15 text-sky-300 border-sky-500/30",
 };
@@ -167,7 +167,7 @@ export default function CivilCourt({ division }) {
     const decided = c.status === "decided" || c.status === "settled" || c.status === "dismissed";
     const overdue = !decided && c.hearingAt && new Date(c.hearingAt).getTime() < Date.now();
     return (
-      <div key={c._id} className="bg-black/40 border border-white/10 rounded-xl overflow-hidden">
+      <div key={c._id} className="bg-zinc-900/40 border border-zinc-700 rounded-xl overflow-hidden">
         <button onClick={() => setExpanded(isOpen ? null : c._id)} className="w-full flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-left hover:bg-white/[0.03] transition">
           {isOpen ? <ChevronDown size={15} className="text-zinc-500 shrink-0" /> : <ChevronRight size={15} className="text-zinc-500 shrink-0" />}
           <span className="min-w-0 flex-1">
@@ -178,7 +178,7 @@ export default function CivilCourt({ division }) {
             </span>
           </span>
           {c.hearingAt && !decided && (
-            <span className={`text-[11px] font-bold flex items-center gap-1 ${overdue ? "text-rose-300" : "text-violet-300"}`}>
+            <span className={`text-[11px] font-bold flex items-center gap-1 ${overdue ? "text-rose-300" : "text-amber-300"}`}>
               <Scale size={12} /> {fmt(c.hearingAt)}{overdue ? " (overdue)" : ""}
             </span>
           )}
@@ -188,7 +188,7 @@ export default function CivilCourt({ division }) {
         </button>
 
         {isOpen && (
-          <div className="border-t border-white/10 px-3.5 py-3 space-y-3">
+          <div className="border-t border-zinc-700 px-3.5 py-3 space-y-3">
             <div className="grid gap-2 text-xs sm:grid-cols-2">
               <div><span className="text-zinc-500 font-bold">Plaintiff:</span> <span className="text-zinc-200">{c.plaintiffName}</span></div>
               <div><span className="text-zinc-500 font-bold">Defendant:</span> <span className="text-zinc-200">{c.defendantName}</span></div>
@@ -202,7 +202,7 @@ export default function CivilCourt({ division }) {
             </div>
 
             {decided && c.verdict && (
-              <div className="rounded-lg bg-black/40 border border-emerald-500/25 px-3 py-2 text-xs text-zinc-200">
+              <div className="rounded-lg bg-zinc-900/40 border border-emerald-500/25 px-3 py-2 text-xs text-zinc-200">
                 <span className="font-extrabold text-emerald-300">{OUTCOME_LABEL[c.verdict.outcome] || c.verdict.outcome}</span>
                 {c.verdict.damages ? ` · $${Number(c.verdict.damages).toLocaleString()} damages` : ""}
                 {c.verdict.note ? ` · ${c.verdict.note}` : ""}
@@ -215,11 +215,11 @@ export default function CivilCourt({ division }) {
                   <div className="flex flex-wrap gap-2 items-center">
                     <Select value={assignSel[c._id]?.judgeId ?? c.judgeId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), judgeId: v } }))} className={`${INPUT} !w-auto min-w-[140px]`}>
                       <option value="">Judge (none)</option>
-                      {people.judges.map((j) => <option key={j._id} value={j._id}>{j.name}</option>)}
+                      {people.judges.map((j) => <option key={j.discordId} value={j.discordId}>{j.name}</option>)}
                     </Select>
                     <Select value={assignSel[c._id]?.lawyerId ?? c.lawyerId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), lawyerId: v } }))} className={`${INPUT} !w-auto min-w-[140px]`}>
                       <option value="">Lawyer (none)</option>
-                      {people.lawyers.map((l) => <option key={l._id} value={l._id}>{l.name}</option>)}
+                      {people.lawyers.map((l) => <option key={l.discordId} value={l.discordId}>{l.name}</option>)}
                     </Select>
                     <button onClick={() => applyAssign(c)} disabled={busyId === c._id} className={BTN_SM}>Apply</button>
                   </div>
@@ -239,14 +239,14 @@ export default function CivilCourt({ division }) {
                 {(c.evidence || []).length > 0 && (
                   <div className="space-y-1">
                     {c.evidence.map((e, i) => (
-                      <a key={i} href={e.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[11px] text-violet-300 hover:text-violet-200">
+                      <a key={i} href={e.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[11px] text-amber-300 hover:text-amber-200">
                         <FileText size={12} /> {e.label || e.url}
                       </a>
                     ))}
                   </div>
                 )}
 
-                <div className="space-y-2 pt-2 border-t border-white/10">
+                <div className="space-y-2 pt-2 border-t border-zinc-700">
                   <p className="text-white text-xs font-extrabold">Record verdict</p>
                   <div className="flex flex-wrap gap-2 items-center">
                     <Select value={(verdictSel[c._id] || {}).outcome || "plaintiff_wins"} onChange={(v) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), outcome: v } }))} className={`${INPUT} !w-auto`}>
@@ -271,12 +271,12 @@ export default function CivilCourt({ division }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h3 className="text-white text-sm font-extrabold flex items-center gap-2"><Scale size={16} className="text-violet-400" /> Civil cases ({cases.length})</h3>
+        <h3 className="text-white text-sm font-extrabold flex items-center gap-2"><Scale size={16} className="text-amber-400" /> Civil cases ({cases.length})</h3>
         <button onClick={() => setCreateOpen((v) => !v)} className={BTN_SM}><Plus size={14} /> File a civil case</button>
       </div>
 
       {createOpen && (
-        <div className="bg-black/40 border border-white/10 rounded-xl p-3 space-y-2">
+        <div className="bg-zinc-900/40 border border-zinc-700 rounded-xl p-3 space-y-2">
           <div className="grid gap-2 sm:grid-cols-2">
             <input value={draft.plaintiffName} onChange={(e) => setDraft((d) => ({ ...d, plaintiffName: e.target.value }))} placeholder="Plaintiff name" className={INPUT} />
             <input value={draft.defendantName} onChange={(e) => setDraft((d) => ({ ...d, defendantName: e.target.value }))} placeholder="Defendant name" className={INPUT} />
@@ -301,7 +301,7 @@ export default function CivilCourt({ division }) {
         <div className="space-y-2">
           {groups.upcoming.length > 0 && (
             <div className="space-y-1">
-              <p className="text-[10px] font-extrabold tracking-widest text-violet-300">UPCOMING HEARINGS ({groups.upcoming.length})</p>
+              <p className="text-[10px] font-extrabold tracking-widest text-amber-300">UPCOMING HEARINGS ({groups.upcoming.length})</p>
               {groups.upcoming.map(caseCard)}
             </div>
           )}
