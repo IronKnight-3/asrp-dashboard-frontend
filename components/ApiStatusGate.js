@@ -22,6 +22,16 @@ export default function ApiStatusGate({ children }) {
         const data = await res.json().catch(() => null);
         return !!data;
       } catch {
+        // The cross-origin CORS read can be blocked (the API only allows
+        // specific frontend origins). Fall back to a reachability check:
+        // a no-cors fetch resolves (opaque) as long as the server answered.
+      }
+      try {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 60000);
+        await fetch(API_URL + "/api/public/changelog", { signal: controller.signal, mode: "no-cors" });
+        return true;
+      } catch {
         return false;
       }
     };
