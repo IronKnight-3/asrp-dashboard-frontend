@@ -121,6 +121,24 @@ export default function CourtCases({ division }) {
     } catch (e) { notify(e.message || "Could not add evidence.", "error"); } finally { setBusyId(""); }
   }
 
+  async function uploadEvidenceFile(c, file) {
+    if (!file) return;
+    setBusyId(c._id);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+      const res = await apiFetch(`/api/cad/cases/${c._id}/evidence/upload`, { method: "POST", body: JSON.stringify({ dataUrl, label: file.name }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      notify("File uploaded to the case file.");
+      load();
+    } catch (e) { notify(e.message || "Upload failed.", "error"); } finally { setBusyId(""); }
+  }
+
   async function applyAssign(c) {
     const sel = assignSel[c._id] || {};
     setBusyId(c._id);
@@ -257,9 +275,13 @@ export default function CourtCases({ division }) {
                   {(c.evidence || []).map((e, i) => (
                     <div key={i} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-lg px-3 py-2 text-xs">
                       <span className={`text-[10px] font-bold uppercase rounded-full border px-1.5 py-0.5 ${SIDE_PILL[e.side] || SIDE_PILL.court}`}>{e.side}</span>
-                      <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-rose-300 font-semibold hover:underline inline-flex items-center gap-1 break-all">
-                        {e.label || "Evidence link"} <ExternalLink size={11} />
-                      </a>
+                      {e.uploaded && /^data:image\//.test(e.url) ? (
+                        <img src={e.url} alt={e.label || "evidence"} className="max-h-32 rounded-lg border border-white/10" />
+                      ) : (
+                        <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-rose-300 font-semibold hover:underline inline-flex items-center gap-1 break-all">
+                          {e.label || "Evidence link"} <ExternalLink size={11} />
+                        </a>
+                      )}
                       <span className="text-zinc-500 ml-auto shrink-0">{e.byName || ""} · {fmt(e.at)}</span>
                     </div>
                   ))}
@@ -268,8 +290,36 @@ export default function CourtCases({ division }) {
               <div className="flex flex-wrap gap-2 mt-2">
                 <input className={`${INPUT} flex-1 min-w-[220px]`} placeholder="https:// evidence link..." value={evDraft[c._id]?.url || ""} onChange={(e) => setEvDraft((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), url: e.target.value } }))} />
                 <input className={`${INPUT} max-w-[200px]`} placeholder="Label (optional)" value={evDraft[c._id]?.label || ""} onChange={(e) => setEvDraft((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), label: e.target.value } }))} />
-                <button onClick={() => addEvidence(c)} disabled={busyId === c._id} className={BTN_SM}><Plus size={13} /> Add evidence</button>
+                <button onClick={() => addEvidence(c)} disabled={busyId === c._id} className={BTN_SM}><Plus size={13} /> Add link</button>
+                <label className={`${BTN_SM} cursor-pointer`}>
+                  <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => uploadEvidenceFile(c, e.target.files?.[0])} />
+                  <Paperclip size={13} /> Upload file
+                </label>
               </div>
+
+              {/* Victim impact statements + subpoenas (collapsible) */}
+              <details className="mt-2">
+                <summary className="text-[11px] font-bold text-zinc-400 cursor-pointer hover:text-zinc-200">Victim statements &amp; subpoenas ({(c.victimStatements || []).length + (c.subpoenas || []).length})</summary>
+                <div className="mt-2 space-y-2">
+                  {(c.victimStatements || []).map((v, i) => (
+                    <div key={i} className="bg-black/40 border border-rose-500/20 rounded-lg px-3 py-2 text-xs">
+                      <p className="text-zinc-200">{v.text}</p>
+                      <p className="text-zinc-500 text-[10px] mt-1">— {v.byName} · {v.at ? new Date(v.at).toLocaleString() : ""}</p>
+                    </div>
+                  ))}
+                  {(c.subpoenas || []).map((s, i) => (
+                    <div key={i} className="bg-black/40 border border-amber-500/20 rounded-lg px-3 py-2 text-xs flex items-center gap-2">
+                      <span className="text-amber-300 font-bold">Subpoena:</span>
+                      <span className="text-zinc-200">{s.witnessName}</span>
+                      <span className="text-zinc-500 text-[10px] ml-auto">{s.status} · {s.at ? new Date(s.at).toLocaleDateString() : ""}</span>
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap gap-2">
+                    <input className={`${INPUT} flex-1 min-w-[220px]`} placeholder="Victim impact statement..." onKeyDown={(e) => { if (e.key === "Enter" && e.target.value.trim()) { apiFetch(`/api/cad/cases/${c._id}/victim-statement`, { method: "PATCH", body: JSON.stringify({ text: e.target.value.trim() }) }).then(() => { notify("Statement added."); load(); e.target.value = ""; }).catch(() => notify("Failed.", "error")); } }} />
+                    <button className={BTN_SM} onClick={() => { const name = prompt("Witness name to subpoena:"); if (name) apiFetch(`/api/cad/cases/${c._id}/subpoena`, { method: "PATCH", body: JSON.stringify({ witnessName: name }) }).then(() => { notify("Subpoena issued."); load(); }).catch(() => notify("Failed.", "error")); }}>Subpoena witness</button>
+                  </div>
+                </div>
+              </details>
             </div>
 
             {people && !decided && (
