@@ -226,7 +226,7 @@ export default function CourtPage() {
               </span>
             )}
             <span className="text-zinc-600 text-[11px]">by {w.signedByName || "-"} · {w.signedAt ? new Date(w.signedAt).toLocaleString() : ""}</span>
-            <CourtVerdict warrant={w} charge={sel[w._id]?.charge || w.reason} />
+            <CourtVerdict warrant={w} charge={sel[w._id]?.charge || w.reason} onLogged={() => load()} />
           </div>
         ))}
       </div>

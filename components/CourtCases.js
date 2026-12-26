@@ -142,8 +142,21 @@ export default function CourtCases({ division }) {
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       notify(clear ? "Hearing cleared." : `Hearing set - ${c.defendantName} gets a DM.`);
+      if (!clear) { try { localStorage.setItem("aksrp-court-session", "1"); } catch {} }
       load();
     } catch (e) { notify(e.message || "Hearing update failed.", "error"); } finally { setBusyId(""); }
+  }
+
+  async function startHearing(c) {
+    setBusyId(c._id);
+    try {
+      const res = await apiFetch(`/api/cad/cases/${c._id}/hearing/start`, { method: "PATCH" });
+      const d = await res.json().catch(() => ({}));
+      if (d.error) return notify(d.error, "error");
+      try { localStorage.setItem("aksrp-court-session", "1"); } catch {}
+      notify(`Hearing started for ${c.defendantName}.`);
+      load();
+    } catch (e) { notify(e.message || "Failed to start hearing.", "error"); } finally { setBusyId(""); }
   }
 
   async function recordVerdict(c) {
@@ -293,6 +306,8 @@ export default function CourtCases({ division }) {
                   </div>
                   <button onClick={() => setHearing(c, false)} disabled={busyId === c._id} className={BTN_SM}><Scale size={13} /> Set hearing</button>
                   {c.hearingAt && <button onClick={() => setHearing(c, true)} disabled={busyId === c._id} className={BTN_GHOST}>Clear</button>}
+                  {c.status === "scheduled" && c.hearingAt && <button onClick={() => startHearing(c)} disabled={busyId === c._id} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold"><Scale size={13} /> Start hearing</button>}
+                  {c.status === "in_hearing" && <span className="text-[11px] font-bold text-emerald-300 px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30">Hearing in progress</span>
                 </div>
 
                 <div className="space-y-2">

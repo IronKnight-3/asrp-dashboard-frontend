@@ -7,7 +7,7 @@ import { getSuggestion } from "@/lib/arkansasLaw";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none focus:border-violet-500/50 placeholder:text-zinc-600";
 
-export default function CourtVerdict({ warrant, charge }) {
+export default function CourtVerdict({ warrant, charge, onLogged }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState({ judge: "", prosecutor: "", defense: "", defendant: warrant?.subjectName || "", outcome: "", evidence: "", sentence: "" });
   const [files, setFiles] = useState([]);
@@ -42,7 +42,8 @@ export default function CourtVerdict({ warrant, charge }) {
       const res = await apiFetch(`/api/cad/warrants/${warrant?._id}/verdict`, { method: "PATCH", body: JSON.stringify({ outcome: data.outcome, sentenceMinutes: minutes, judge: data.judge, prosecutor: data.prosecutor, defense: data.defense, defendant: data.defendant, evidence: data.evidence }) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify("Verdict logged: " + data.outcome + (minutes > 0 ? " - " + minutes + "m" : ""));
+      notify("Verdict logged: " + data.outcome + (minutes > 0 ? " - " + minutes + "m" : "") + " (sentence applied)");
+      if (typeof onLogged === "function") onLogged();
       if (d.warrant?.verdict) {
         const v = d.warrant.verdict;
         setData((cur) => ({ ...cur,
