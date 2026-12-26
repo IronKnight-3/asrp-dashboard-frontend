@@ -461,11 +461,6 @@ export default function CourtCases({ division }) {
             {createOpen ? <X size={13} /> : <Plus size={13} />} {createOpen ? "Close" : "File a case"}
           </button>
         )}
-        {staffView && (
-          <button onClick={() => setBenchView((v) => !v)} className={BTN_SM}>
-            <Scale size={13} /> {benchView ? "List view" : "Bench view"}
-          </button>
-        )}
       </div>
 
       {createOpen && staffView && (
