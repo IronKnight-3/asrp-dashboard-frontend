@@ -156,12 +156,7 @@ export default function CourtPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-6 py-6 space-y-6">
-        {notJudge ? (
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-6 text-zinc-400 text-sm">
-            Access restricted. Apply for the <span className="text-zinc-100 font-bold">Judge</span> job on the <a href="/licenses" className="text-amber-400 font-bold hover:underline">Licenses page</a>.
-          </div>
-        ) : (
-          <>
+        <>
             {pending.length > 0 && (
               <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-5 space-y-3">
                 <h2 className="text-zinc-200 font-bold text-sm tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Pending warrants ({pending.length})</h2>
@@ -212,7 +207,6 @@ export default function CourtPage() {
               </div>
             )}
           </>
-        )}
 
         {/* View tabs */}
         <div className="flex gap-1 border-b border-zinc-800 pb-2 overflow-x-auto">

@@ -223,7 +223,7 @@ export default function CourtCases({ division }) {
                 {c.verdict.fineAmount ? ` · $${Number(c.verdict.fineAmount).toLocaleString()} fine` : ""}
               </div>
             )}
-            {people && !decided && (
+             {!decided && (
               <div className="space-y-4 rounded-lg border border-zinc-700 bg-zinc-900/40 p-4">
                 <h4 className="text-zinc-200 text-xs font-bold tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Assignments (required before hearing)</h4>
                 <div className="flex flex-wrap items-end gap-3">
@@ -326,13 +326,11 @@ export default function CourtCases({ division }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-zinc-100 font-bold text-sm tracking-widest uppercase flex items-center gap-2" style={{ fontFamily: "Georgia, serif" }}><Briefcase size={16} className="text-amber-400" /> Court cases</h2>
-        {staffView && (
-          <button onClick={() => setCreateOpen((v) => !v)} className={BTN_SM}>
-            {createOpen ? <X size={13} /> : <Plus size={13} />} {createOpen ? "Close" : "File case"}
-          </button>
-        )}
+        <button onClick={() => setCreateOpen((v) => !v)} className={BTN_SM}>
+          {createOpen ? <X size={13} /> : <Plus size={13} />} {createOpen ? "Close" : "File case"}
+        </button>
       </div>
-      {createOpen && staffView && (
+      {createOpen && (
         <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.callsign || d.robloxId })); }}>
