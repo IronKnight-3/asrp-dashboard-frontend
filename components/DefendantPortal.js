@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { User, DollarSign, Scale, Check, X, FileText, Clock } from "lucide-react";
+import { User, DollarSign, Scale, Check, X, FileText, Clock, Gavel } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
@@ -63,8 +63,16 @@ export default function DefendantPortal({ division }) {
   const casesWithBail = cases.filter((c) => c.bailAmount > 0 && !c.bailPosted && c.status !== "decided");
   const casesWithPlea = cases.filter((c) => c.pleaOffer && c.pleaOffer.status === "pending");
 
+  const inSession = cases.some((c) => c.status === "in_hearing" || (c.status === "scheduled" && c.hearingAt && new Date(c.hearingAt) <= new Date(Date.now() + 30 * 60000)));
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 relative rounded-2xl p-3 ${inSession ? "bg-gradient-to-br from-amber-900/20 via-zinc-900/40 to-zinc-950 border border-amber-500/30" : ""}`}>
+      {inSession && <div className="absolute inset-0 -z-10 opacity-30 pointer-events-none rounded-2xl" style={{background:"radial-gradient(ellipse at top, #7f1d1d 0%, #1c1917 60%, #09090b 100%)"}} />}
+      {inSession && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30">
+          <Gavel size={16} className="text-amber-300" />
+          <span className="text-amber-200 text-xs font-extrabold">A hearing involving you is in session</span>
+        </div>
+      )}
       <h3 className="text-white text-sm font-extrabold flex items-center gap-2">
         <User size={16} className="text-sky-400" /> Defendant portal
       </h3>

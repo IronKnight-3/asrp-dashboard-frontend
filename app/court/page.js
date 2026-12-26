@@ -124,8 +124,9 @@ export default function CourtPage() {
 
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl relative">
-      <div className="absolute inset-0 -z-10 opacity-20 pointer-events-none rounded-3xl" style={{background:"radial-gradient(ellipse at top, #7f1d1d 0%, #1c1917 60%, #09090b 100%)"}} />
-      <div className="absolute inset-0 -z-10 opacity-10 pointer-events-none" style={{backgroundImage:"repeating-linear-gradient(45deg, transparent 0 12px, rgba(255,255,255,0.03) 12px 13px)"}} />
+      <div className="absolute inset-0 -z-10 opacity-40 pointer-events-none rounded-3xl" style={{background:"radial-gradient(ellipse at top, #7f1d1d 0%, #1c1917 50%, #09090b 100%)"}} />
+      <div className="absolute inset-0 -z-10 opacity-20 pointer-events-none" style={{backgroundImage:"repeating-linear-gradient(45deg, transparent 0 12px, rgba(255,255,255,0.04) 12px 13px)"}} />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-48 -z-10 opacity-30 pointer-events-none blur-3xl" style={{background:"radial-gradient(circle, #f59e0b 0%, transparent 70%)"}} />
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3"><Gavel className="w-8 h-8 text-rose-400" /> Court</h1>
