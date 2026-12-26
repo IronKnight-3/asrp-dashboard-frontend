@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Briefcase, ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Scale, UserCheck, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { useAutoRefresh } from "@/lib/realtime";
+import { useAutoRefresh, useRealtime } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 
 import Select from "@/components/Select";
@@ -31,6 +31,7 @@ export default function CourtCases({ division }) {
   const [benchView, setBenchView] = useState(false);
   const [benchCaseId, setBenchCaseId] = useState(null);
   const [verdictModal, setVerdictModal] = useState(null);
+  const [pendingVerdictId, setPendingVerdictId] = useState(null);
   const [people, setPeople] = useState(null);
   const [characters, setCharacters] = useState([]);
   const [createOpen, setCreateOpen] = useState(false);
@@ -59,6 +60,14 @@ export default function CourtCases({ division }) {
 
   useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
+  useRealtime(["court"], (m) => {
+    if (m && m.verdictCaseId) setPendingVerdictId(m.verdictCaseId);
+  });
+  useEffect(() => {
+    if (!pendingVerdictId) return;
+    const c = (cases || []).find((x) => x._id === pendingVerdictId);
+    if (c && c.verdict) { setVerdictModal({ ...c, verdict: c.verdict }); setPendingVerdictId(null); }
+  }, [cases, pendingVerdictId]);
   useEffect(() => {
     (async () => {
       try {

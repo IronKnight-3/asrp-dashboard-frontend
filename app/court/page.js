@@ -131,6 +131,7 @@ export default function CourtPage() {
       <div className="absolute inset-0 -z-10 opacity-40 pointer-events-none rounded-3xl" style={{background:"radial-gradient(ellipse at top, #7f1d1d 0%, #1c1917 50%, #09090b 100%)"}} />
       <div className="absolute inset-0 -z-10 opacity-20 pointer-events-none" style={{backgroundImage:"repeating-linear-gradient(45deg, transparent 0 12px, rgba(255,255,255,0.04) 12px 13px)"}} />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-48 -z-10 opacity-30 pointer-events-none blur-3xl" style={{background:"radial-gradient(circle, #f59e0b 0%, transparent 70%)"}} />
+      <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Courtroom_interior.jpg/1280px-Courtroom_interior.jpg" alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 -z-10 w-full h-full object-cover opacity-[0.18] pointer-events-none" />
       <svg className="absolute inset-0 -z-10 w-full h-full opacity-[0.07] pointer-events-none" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
         <rect x="0" y="320" width="800" height="80" fill="#5c3a1e" />
         <rect x="320" y="200" width="160" height="120" fill="#3f2a14" />
