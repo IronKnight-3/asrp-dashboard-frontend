@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Calendar, Scale, Clock } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
+import { notify } from "@/lib/dialog";
 
 export default function CourtCalendar({ division }) {
   const [events, setEvents] = useState([]);
@@ -39,9 +40,12 @@ export default function CourtCalendar({ division }) {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-white text-sm font-extrabold flex items-center gap-2">
-        <Calendar size={16} className="text-violet-400" /> Court calendar ({events.length} hearings)
-      </h3>
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h3 className="text-white text-sm font-extrabold flex items-center gap-2">
+          <Calendar size={16} className="text-violet-400" /> Court calendar ({events.length} hearings)
+        </h3>
+        <button onClick={async () => { try { const r = await apiFetch(`/api/cad/court/calendar/sync`, { method: "POST", body: JSON.stringify({ division }) }); const d = await r.json().catch(() => ({})); if (d.error) return notify(d.error, "error"); notify(`Synced ${d.count || 0} hearings to Discord.`); } catch (e) { notify(e.message || "Sync failed.", "error"); } }} className="px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-[11px] font-bold">Sync to Discord</button>
+      </div>
       {loading ? (
         <p className="text-zinc-500 text-sm italic">Loading calendar...</p>
       ) : events.length === 0 ? (
