@@ -152,5 +152,3 @@ export default function JurySelection({ division }) {
     </div>
   );
 }
-PY
-echo done

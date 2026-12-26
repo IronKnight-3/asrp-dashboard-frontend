@@ -386,7 +386,6 @@ export default function CourtCases({ division }) {
                   {c.hearingAt && <button onClick={() => setHearing(c, true)} disabled={busyId === c._id} className={BTN_GHOST}>Clear</button>}
                   {c.status === "scheduled" && c.hearingAt && <button onClick={() => startHearing(c)} disabled={busyId === c._id} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold"><Scale size={13} /> Start hearing</button>}
                   {c.status === "in_hearing" && <span className="text-[11px] font-bold text-emerald-300 px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30">Hearing in progress</span>
-                  {!decided && (
                     <div className="w-full mt-2 pt-2 border-t border-white/5">
                       <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Plea deal offer</p>
                       <div className="flex flex-wrap gap-2">
@@ -399,7 +398,6 @@ export default function CourtCases({ division }) {
                         <p className="text-[11px] text-amber-300 mt-1">Pending plea: {c.pleaOffer.charge} · {c.pleaOffer.sentenceMinutes}m · ${c.pleaOffer.fineAmount} (awaiting defendant response)</p>
                       )}
                     </div>
-                  )
                 </div>
 
                 <div className="space-y-2">
