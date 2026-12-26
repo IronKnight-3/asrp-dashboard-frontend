@@ -35,7 +35,11 @@ const CHARGES = [
 export default function CourtPage() {
   const [cadJob, setCadJob] = useState(null);
   useEffect(() => { try { const r = localStorage.getItem("aksrp-cad-character"); if (r) setCadJob(JSON.parse(r)?.job || null); } catch {} }, []);
-  const canSeeTranscripts = cadJob === "judge" || cadJob === "lawyer" || cadJob === "district_attorney";
+  const canSeeTranscripts = cadJob === "judge" || cadJob === "lawyer" || cadJob === "district_attorney" || cadJob === "das_office";
+  const isJudge = cadJob === "judge";
+  const isDA = cadJob === "district_attorney" || cadJob === "das_office";
+  const isLawyer = cadJob === "lawyer";
+  const isStaff = isJudge || isDA || isLawyer;
   const [pending, setPending] = useState([]);
   const [history, setHistory] = useState([]);
   const [notJudge, setNotJudge] = useState(false);
@@ -123,13 +127,17 @@ export default function CourtPage() {
   );
 
   return (
-    <div className="space-y-6 animate-fade-in max-w-4xl relative">
+    <div className={`space-y-6 animate-fade-in max-w-4xl relative rounded-2xl p-1 ${courtInSession ? "ring-2 ring-emerald-500/40" : "ring-1 ring-zinc-800/60"}`}>
+      <div className="absolute inset-0 -z-10 opacity-40 pointer-events-none rounded-3xl" style={{background:"radial-gradient(ellipse at top, #7f1d1d 0%, #1c1917 50%, #09090b 100%)"}} />
+      <div className="absolute inset-0 -z-10 opacity-20 pointer-events-none" style={{backgroundImage:"repeating-linear-gradient(45deg, transparent 0 12px, rgba(255,255,255,0.04) 12px 13px)"}} />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-48 -z-10 opacity-30 pointer-events-none blur-3xl" style={{background:"radial-gradient(circle, #f59e0b 0%, transparent 70%)"}} />
       <div className="absolute inset-0 -z-10 opacity-40 pointer-events-none rounded-3xl" style={{background:"radial-gradient(ellipse at top, #7f1d1d 0%, #1c1917 50%, #09090b 100%)"}} />
       <div className="absolute inset-0 -z-10 opacity-20 pointer-events-none" style={{backgroundImage:"repeating-linear-gradient(45deg, transparent 0 12px, rgba(255,255,255,0.04) 12px 13px)"}} />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-48 -z-10 opacity-30 pointer-events-none blur-3xl" style={{background:"radial-gradient(circle, #f59e0b 0%, transparent 70%)"}} />
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3"><Gavel className="w-8 h-8 text-rose-400" /> Court</h1>
+          <p className="text-[10px] font-bold tracking-[0.3em] text-amber-300/80 uppercase mb-1" style={{fontFamily:"Georgia, serif"}}>State of Arkansas · {division.toUpperCase()} Division Court</p>
+          <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight flex items-center gap-3" style={{fontFamily:"Georgia, serif"}}><Gavel className="w-8 h-8 text-amber-400" /> Courtroom</h1>
           <div className={`mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border ${courtInSession ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-zinc-500/15 text-zinc-400 border-zinc-500/30"}`}>
             <span className={`w-2 h-2 rounded-full ${courtInSession ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
             {courtInSession ? "Court in session" : "Court not in session"}

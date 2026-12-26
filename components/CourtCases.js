@@ -342,8 +342,23 @@ export default function CourtCases({ division }) {
     </div>
   );
 
+  const activeHearing = (cases || []).find((c) => c.status === "in_hearing");
   return (
     <div className="card p-5 space-y-3">
+      {activeHearing && (
+        <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-gradient-to-br from-amber-900/40 via-zinc-900 to-zinc-950 p-6 text-center shadow-[0_0_60px_rgba(245,158,11,0.25)]">
+          <div className="absolute inset-0 opacity-20 pointer-events-none" style={{backgroundImage:"repeating-linear-gradient(45deg, transparent 0 14px, rgba(255,255,255,0.05) 14px 15px)"}} />
+          <p className="text-[11px] font-bold tracking-[0.4em] text-amber-300/80 uppercase mb-2">Hearing in progress</p>
+          <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-1" style={{fontFamily:"Georgia, serif"}}>{activeHearing.caseNumber || "Case"}</h2>
+          <p className="text-zinc-300 text-sm mb-1">Defendant: <span className="text-white font-bold">{activeHearing.defendantName}</span></p>
+          <p className="text-zinc-400 text-xs mb-3">{(activeHearing.charges || []).join(" · ") || "No charges listed"}</p>
+          <p className="text-zinc-500 text-xs">Judge: {activeHearing.judgeName || "Unassigned"} · Lawyer: {activeHearing.lawyerName || "Unassigned"} · Prosecutor: {activeHearing.prosecutorName || "Unassigned"}</p>
+          <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span className="text-amber-200 text-xs font-extrabold tracking-widest">VERDICT PENDING</span>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-white font-extrabold flex items-center gap-2"><Briefcase size={16} className="text-rose-400" /> Court cases</h2>

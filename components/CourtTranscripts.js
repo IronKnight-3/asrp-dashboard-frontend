@@ -64,6 +64,13 @@ export default function CourtTranscripts({ division }) {
       });
       lines.push("");
     }
+    if (c.events && c.events.length) {
+      lines.push("───────────────────────────────────────");
+      lines.push("EVENT LOG");
+      lines.push("───────────────────────────────────────");
+      c.events.forEach((e) => lines.push(`${new Date(e.at).toLocaleString()} - ${e.type}${e.outcome ? " (" + e.outcome + ")" : ""}`));
+      lines.push("");
+    }
     lines.push("───────────────────────────────────────");
     lines.push("VERDICT");
     lines.push("───────────────────────────────────────");
