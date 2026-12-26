@@ -72,7 +72,7 @@ export default function CourtCases({ division }) {
         const res = await apiFetch(`/api/cad/court/people?division=`);
         const d = await res.json().catch(() => ({}));
         if (d.error) throw new Error(d.error);
-        setPeople({ judges: d.judges || [], lawyers: d.lawyers || [] });
+        setPeople({ judges: d.judges || [], lawyers: d.lawyers || [], prosecutors: d.prosecutors || [] });
       } catch {
         setPeople(null);
       }
@@ -125,7 +125,7 @@ export default function CourtCases({ division }) {
     const sel = assignSel[c._id] || {};
     setBusyId(c._id);
     try {
-      const res = await apiFetch(`/api/cad/cases/${c._id}/assign`, { method: "PATCH", body: JSON.stringify({ judgeId: sel.judgeId ?? c.judgeId ?? "", lawyerId: sel.lawyerId ?? c.lawyerId ?? "" }) });
+      const res = await apiFetch(`/api/cad/cases/${c._id}/assign`, { method: "PATCH", body: JSON.stringify({ judgeId: sel.judgeId ?? c.judgeId ?? "", lawyerId: sel.lawyerId ?? c.lawyerId ?? "", prosecutorId: sel.prosecutorId ?? c.prosecutorId ?? "" }) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       notify("Assignments updated - judge and lawyer get a DM.");
@@ -274,6 +274,13 @@ export default function CourtCases({ division }) {
                     <Select className={INPUT} value={selFor(assignSel, c._id, {})?.lawyerId ?? c.lawyerId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(selFor(m, c._id, {}) || {}), lawyerId: v } }))}>
                       <option value="">Unassigned</option>
                       {people.lawyers.map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
+                    </Select>
+                  </div>
+                  <div className="flex-1 min-w-[180px]">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Prosecutor</label>
+                    <Select className={INPUT} value={selFor(assignSel, c._id, {})?.prosecutorId ?? c.prosecutorId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(selFor(m, c._id, {}) || {}), prosecutorId: v } }))}>
+                      <option value="">Unassigned</option>
+                      {(people.prosecutors || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
                     </Select>
                   </div>
                   <button onClick={() => applyAssign(c)} disabled={busyId === c._id} className={BTN_SM}><UserCheck size={13} /> Assign</button>

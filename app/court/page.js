@@ -144,6 +144,17 @@ export default function CourtPage() {
         </div>
       </div>
 
+      {courtInSession && (
+        <div className="card p-4 border-emerald-500/30 bg-emerald-500/[0.04] flex flex-wrap items-center gap-3">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="flex-1 min-w-[200px]">
+            <p className="text-emerald-200 text-sm font-extrabold">Court is in session</p>
+            <p className="text-zinc-400 text-xs">Active docket for {division.toUpperCase()} division. Use the tabs below to manage cases, warrants, hearings and transcripts.</p>
+          </div>
+          <button onClick={toggleCourtSession} className="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold">End session</button>
+        </div>
+      )}
+
       {notJudge ? (
         <div className="card p-5 text-zinc-400 text-sm">Only characters with the <span className="text-zinc-100 font-bold">Judge</span> job (or LE heads / management) can access the court docket. Apply for Judge on the <a href="/licenses" className="text-rose-300 font-bold hover:underline">Licenses page</a> - staff approve applications.</div>
       ) : (
@@ -220,7 +231,9 @@ export default function CourtPage() {
         ))}
       </div>
 
-      <div className="flex gap-2 mb-3">
+      <div className="relative">
+        <div className="flex gap-2 mb-3 overflow-x-auto pb-2 scrollbar-thin" style={{scrollbarWidth:'thin'}}>
+          <span className="sr-only">Court sections</span>
         <button onClick={() => setCourtTab("criminal")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "criminal" ? "bg-rose-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Criminal court</button>
         <button onClick={() => setCourtTab("civil")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "civil" ? "bg-violet-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Civil court</button>
         <button onClick={() => setCourtTab("mywarrants")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "mywarrants" ? "bg-sky-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>My warrants</button>
@@ -232,6 +245,7 @@ export default function CourtPage() {
         <button onClick={() => setCourtTab("defendant")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "defendant" ? "bg-sky-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Defendant portal</button>
         <button onClick={() => setCourtTab("jury")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "jury" ? "bg-purple-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Jury</button>
         {canSeeTranscripts && <button onClick={() => setCourtTab("transcripts")} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${courtTab === "transcripts" ? "bg-zinc-600/80 text-white" : "bg-zinc-900 text-zinc-300 border border-zinc-800"}`}>Transcripts</button>}
+      </div>
       </div>
       {courtTab === "criminal" ? <CourtCases division={division} /> : courtTab === "civil" ? <CivilCourt division={division} /> : courtTab === "mywarrants" ? <MyWarrants division={division} /> : courtTab === "da" ? <DistrictAttorney division={division} /> : courtTab === "calendar" ? <CourtCalendar division={division} /> : courtTab === "appeals" ? <CourtAppeals division={division} /> : courtTab === "probation" ? <ProbationTracking division={division} /> : courtTab === "restitution" ? <RestitutionOrders division={division} /> : courtTab === "defendant" ? <DefendantPortal division={division} /> : courtTab === "jury" ? <JurySelection division={division} /> : courtTab === "transcripts" && canSeeTranscripts ? <CourtTranscripts division={division} /> : <CourtCases division={division} />}
     </div>

@@ -16,6 +16,8 @@ const TYPES = [
 const JOBS = [
   { key: "judge", label: "Judge", blurb: "Signs or denies warrants requested by LEO (in Civilian CAD)" },
   { key: "lawyer", label: "Lawyer", blurb: "Defends clients in court RP" },
+  { key: "district_attorney", label: "District Attorney", blurb: "Prosecutes cases on behalf of the state" },
+  { key: "das_office", label: "DA's Office", blurb: "Works in the District Attorney's office" },
   { key: "mechanic", label: "Mechanic", blurb: "Repairs and services vehicles" },
   { key: "tow_operator", label: "Tow Operator", blurb: "Impounds and tows vehicles" },
   { key: "trucker", label: "Trucker", blurb: "Hauls freight around the county" },
