@@ -249,5 +249,3 @@ export default function CourtPage() {
     </div>
   );
 }
-PY
-echo "written"
