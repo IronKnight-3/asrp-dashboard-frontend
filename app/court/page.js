@@ -37,6 +37,7 @@ export default function CourtPage() {
   useEffect(() => { try { const r = localStorage.getItem("aksrp-cad-character"); if (r) setCadJob(JSON.parse(r)?.job || null); } catch {} }, []);
   const canSeeTranscripts = cadJob === "judge" || cadJob === "lawyer" || cadJob === "district_attorney" || cadJob === "das_office";
   const isStaff = cadJob === "judge" || cadJob === "district_attorney" || cadJob === "das_office" || cadJob === "lawyer";
+  const isDA = cadJob === "district_attorney" || cadJob === "das_office";
   const [pending, setPending] = useState([]);
   const [history, setHistory] = useState([]);
   const [notJudge, setNotJudge] = useState(false);
