@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Briefcase, ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Scale, UserCheck, X, Gavel } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import CourtHearingScreen from "@/components/CourtHearingScreen";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
@@ -35,7 +34,6 @@ export default function CourtCases({ division }) {
   const [hearingSel, setHearingSel] = useState({});
   const [verdictSel, setVerdictSel] = useState({});
   const [busyId, setBusyId] = useState("");
-  const [hearingScreen, setHearingScreen] = useState(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -157,7 +155,6 @@ export default function CourtCases({ division }) {
       const res = await apiFetch(`/api/cad/cases/${c._id}/hearing/start`, { method: "PATCH" });
       const d = await res.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
-      setHearingScreen(d.case || c);
       load();
     } catch (e) { notify(e.message || "Could not open this hearing.", "error"); }
     finally { setBusyId(""); }
@@ -383,7 +380,6 @@ export default function CourtCases({ division }) {
           {groupSection("Decided", groups.decided, "Nothing decided yet.")}</>}
         </>
       )}
-      {hearingScreen && <CourtHearingScreen c={hearingScreen} cadJob={null} onClose={() => setHearingScreen(null)} onRefresh={load} />}
     </div>
   );
 }

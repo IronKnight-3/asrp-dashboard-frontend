@@ -30,6 +30,9 @@ export default function CourtPage() {
   const [division, setDivision] = useState("le");
   const [backlog, setBacklog] = useState(null);
   const [view, setView] = useState("cases");
+  const [courtPeople, setCourtPeople] = useState({ judges: [], lawyers: [], prosecutors: [] });
+  const [hearingModal, setHearingModal] = useState(null);
+  const [hearingSaving, setHearingSaving] = useState(false);
 
   const load = async (div = division) => {
     setLoading(true);
@@ -47,6 +50,13 @@ export default function CourtPage() {
   };
   useEffect(() => { load(); }, [division]);
   useAutoRefresh(["court"], () => load(), 30000);
+  useEffect(() => {
+    let active = true;
+    apiFetch(`/api/cad/court/people?division=${division}`).then((r) => r.json()).then((d) => {
+      if (active && !d.error) setCourtPeople({ judges: d.judges || [], lawyers: d.lawyers || [], prosecutors: d.prosecutors || [] });
+    }).catch(() => { if (active) setCourtPeople({ judges: [], lawyers: [], prosecutors: [] }); });
+    return () => { active = false; };
+  }, [division]);
 
   async function toggleCourtSession() {
     try {
@@ -76,14 +86,27 @@ export default function CourtPage() {
     load();
   }
 
-  async function setHearing(w) {
-    const v = sel[w._id]?.hearing || "";
-    if (!v) return notify("Pick a hearing date/time first.", "error");
-    const res = await apiFetch(`/api/cad/warrants/${w._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: new Date(v).toISOString() }) });
-    const d = await res.json().catch(() => ({}));
-    if (d.error) return notify(d.error, "error");
-    notify(`Hearing scheduled for ${w.subjectName}. Open the session when the courtroom is ready.`);
-    load();
+  function setHearing(w) {
+    const now = new Date(Date.now() + 60 * 60 * 1000);
+    const localDate = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    setHearingModal({ warrant: w, hearingAt: w.hearingAt ? localDate(new Date(w.hearingAt)) : localDate(now), judgeId: "", lawyerId: "", prosecutorId: "" });
+  }
+
+  async function saveHearing() {
+    if (!hearingModal?.hearingAt) return notify("Choose the hearing date and time.", "error");
+    if (!hearingModal.judgeId) return notify("Assign a judge before scheduling this hearing.", "error");
+    if (!hearingModal.prosecutorId) return notify("Assign a district attorney before scheduling this hearing.", "error");
+    setHearingSaving(true);
+    try {
+      const { warrant, hearingAt, judgeId, lawyerId, prosecutorId } = hearingModal;
+      const res = await apiFetch(`/api/cad/warrants/${warrant._id}/hearing`, { method: "PATCH", body: JSON.stringify({ hearingAt: new Date(hearingAt).toISOString(), judgeId, lawyerId, prosecutorId }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.error) throw new Error(d.error || "Could not schedule hearing.");
+      notify(`Hearing scheduled for ${warrant.subjectName} with the assigned court team.`);
+      setHearingModal(null);
+      load();
+    } catch (e) { notify(e.message || "Could not schedule hearing.", "error"); }
+    finally { setHearingSaving(false); }
   }
 
   async function clearHearing(w) {
@@ -103,8 +126,7 @@ export default function CourtPage() {
       {w.hearingAt ? <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> {new Date(w.hearingAt).toLocaleString()}</span> : <span className="text-[11px] font-bold text-zinc-500">No hearing scheduled</span>}
       {w.expiresAt && <span className="text-[11px] text-zinc-500">expires {new Date(w.expiresAt).toLocaleDateString()}</span>}
       <span className="flex items-center gap-1.5 ml-auto">
-        <input type="datetime-local" value={sel[w._id]?.hearing || ""} onChange={(e) => setSel({ ...sel, [w._id]: { ...sel[w._id], hearing: e.target.value } })} className="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-zinc-100 text-xs" />
-        <button onClick={() => setHearing(w)} className="px-2 py-1 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold">Set hearing</button>
+        <button onClick={() => setHearing(w)} className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold">{w.hearingAt ? "Edit hearing" : "Set hearing"}</button>
         {w.hearingAt && <button onClick={() => clearHearing(w)} className="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-[11px] font-bold">Clear</button>}
       </span>
     </div>
@@ -229,6 +251,23 @@ export default function CourtPage() {
           {view === "transcripts" && canSeeTranscripts && <CourtTranscripts division={division} />}
         </div>
       </div>
+      {hearingModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-zinc-950/75 p-4 backdrop-blur-md" onClick={() => setHearingModal(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="schedule-court-hearing-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-zinc-900 via-zinc-900 to-rose-950/30 shadow-2xl shadow-black/50">
+            <header className="border-b border-white/10 px-5 py-4"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-rose-300">Court calendar</p><h2 id="schedule-court-hearing-title" className="mt-1 text-xl font-bold text-white">Schedule hearing</h2><p className="mt-1 text-sm text-zinc-400">{hearingModal.warrant.subjectName} · {hearingModal.warrant.reason || "Warrant hearing"}</p></header>
+            <div className="space-y-4 p-5">
+              <label className="block space-y-1.5"><span className="text-xs font-bold text-zinc-300">Date and time</span><input type="datetime-local" value={hearingModal.hearingAt} onChange={(e) => setHearingModal({ ...hearingModal, hearingAt: e.target.value })} className={INPUT} /></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1.5"><span className="block text-xs font-bold text-zinc-300">Presiding judge <span className="text-rose-300">Required</span></span><Select value={hearingModal.judgeId} onChange={(v) => setHearingModal({ ...hearingModal, judgeId: v })} className={INPUT}><option value="">Choose judge...</option>{courtPeople.judges.map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}</Select></label>
+                <label className="space-y-1.5"><span className="block text-xs font-bold text-zinc-300">District attorney <span className="text-rose-300">Required</span></span><Select value={hearingModal.prosecutorId} onChange={(v) => setHearingModal({ ...hearingModal, prosecutorId: v })} className={INPUT}><option value="">Choose prosecutor...</option>{courtPeople.prosecutors.map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}</Select></label>
+                <label className="space-y-1.5 sm:col-span-2"><span className="block text-xs font-bold text-zinc-300">Defense lawyer <span className="font-normal text-zinc-500">Optional</span></span><Select value={hearingModal.lawyerId} onChange={(v) => setHearingModal({ ...hearingModal, lawyerId: v })} className={INPUT}><option value="">No lawyer assigned</option>{courtPeople.lawyers.map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}</Select></label>
+              </div>
+              {(!courtPeople.judges.length || !courtPeople.prosecutors.length) && <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">A judge and district attorney need approved civilian jobs before this hearing can be scheduled.</p>}
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-white/10 bg-black/10 px-5 py-4"><button type="button" onClick={() => setHearingModal(null)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-zinc-300 hover:bg-white/10">Cancel</button><button type="button" onClick={saveHearing} disabled={hearingSaving || !courtPeople.judges.length || !courtPeople.prosecutors.length} className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50">{hearingSaving ? "Scheduling..." : "Schedule hearing"}</button></footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

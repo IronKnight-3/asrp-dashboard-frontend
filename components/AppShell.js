@@ -10,6 +10,7 @@ import Sidebar from "./Sidebar";
 import DialogHost from "./DialogHost";
 import CommandPalette from "./CommandPalette";
 import SupportChat from "./SupportChat";
+import CourtSessionOverlay from "./CourtSessionOverlay";
 import { usePathname } from "next/navigation";
 
 // 12h/24h clock preference (Personal Settings, aksrp-pref-clock): wrap
@@ -278,6 +279,7 @@ export default function AppShell({ children }) {
       <DialogHost />
       <CommandPalette user={user} />
       <SupportChat />
+      <CourtSessionOverlay user={user} />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto pt-16 lg:pt-0 relative">

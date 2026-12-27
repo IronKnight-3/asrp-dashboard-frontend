@@ -130,13 +130,13 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "CAD", kind: "group", icon: Siren, roles: EVERYONE, children: [
         { name: "CAD Board", href: "/cad", icon: Siren },
         { name: "MDT", href: "/cad/mdt", icon: Smartphone },
+        { name: "Court", href: "/court", icon: Gavel },
+        { name: "Jobs & Licenses", href: "/licenses", icon: CreditCard },
         { name: "Businesses", href: "/businesses", icon: Store },
         { name: "Bank", href: "/bank", icon: Landmark },
         { name: "Map History", href: "/map-history", icon: MapIcon },
         { name: "District Attorney", href: "/district-attorney", icon: Scale },
-        { name: "CAD Admin", href: "/cad/admin", icon: Settings },
       ]},
-      { name: "Department Administration", href: "/department-admin", icon: Building2, roles: [], flag: (u) => !!u?.isDeptAdmin },
     ]},
     { id: "community", label: "Community", items: [
       { name: "Suggestions", href: "/suggestions", icon: Lightbulb, roles: EVERYONE },
@@ -151,6 +151,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Handbook", href: "/staff#handbook", icon: BookOpen },
       ]},
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
+      { name: "CAD Admin", href: "/cad/admin", icon: Settings, roles: [], flag: (u) => !!u?.isDeptAdmin },
+      { name: "Department Administration", href: "/department-admin", icon: Building2, roles: [], flag: (u) => !!u?.isDeptAdmin },
       { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
         { name: "Trainings", href: "/trainings#trainings", icon: Megaphone },
         { name: "Manage Trainings", href: "/trainings#manage", icon: GraduationCap, flag: (u) => !!u?.isTrainer },
