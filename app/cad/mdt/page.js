@@ -971,8 +971,30 @@ export default function MdtPage() {
                           )}
                           {(checkRes.courtCases || []).length > 0 && (
                             <div className="space-y-1.5">
-                              <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">COURT CASES</p>
-                              {checkRes.courtCases.slice(0, 5).map((c, i) => <p key={i} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{c.caseNumber || "Case"} · {(c.charges || []).join(", ") || "no charges"} <span className="text-zinc-500">· {c.status}{c.outcome ? ` · ${c.outcome.replace("_", " ")}` : ""}{c.sentenceMinutes ? ` · ${c.sentenceMinutes}m` : ""}{c.appeal ? ` · appeal: ${c.appeal.status}` : ""}{c.hearingAt ? ` · hearing ${new Date(c.hearingAt).toLocaleDateString()}` : ""}</span></p>)}
+                              <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">COURT RECORD &amp; VERDICT LOG</p>
+                              {checkRes.courtCases.slice(0, 25).map((c, i) => (
+                                <details key={`${c.caseNumber || "case"}-${i}`} className="group rounded-lg border border-white/10 bg-zinc-950/45 px-3 py-2.5">
+                                  <summary className="cursor-pointer list-none text-[13px] text-zinc-200">
+                                    <span className="font-bold">{c.caseNumber || "Case"}</span> · {(c.charges || []).join(", ") || "No charges"}
+                                    <span className="text-zinc-500"> · {c.status}{c.outcome ? ` · ${c.outcome.replaceAll("_", " ")}` : ""}{c.sentenceMinutes ? ` · ${c.sentenceMinutes}m jail` : ""}{c.hearingAt ? ` · hearing ${new Date(c.hearingAt).toLocaleDateString()}` : ""}</span>
+                                    <span className="float-right ml-2 text-zinc-600 group-open:rotate-180">⌄</span>
+                                  </summary>
+                                  <div className="mt-2 space-y-1 border-t border-white/[0.07] pt-2 text-xs text-zinc-400">
+                                    <p>{c.judgeName ? `Judge: ${c.judgeName}` : "Judge: not listed"}{c.decidedAt ? ` · Decided ${new Date(c.decidedAt).toLocaleString()}` : ""}</p>
+                                    {c.fineAmount > 0 && <p>Fine: ${Number(c.fineAmount).toLocaleString()}</p>}
+                                    {c.licensePoints > 0 && <p>License points added: {c.licensePoints}</p>}
+                                    {c.verdictNote && <p className="text-zinc-300">Verdict note: {c.verdictNote}</p>}
+                                    {c.appeal && <p>Appeal: {c.appeal.status}{c.appeal.decision ? ` · ${c.appeal.decision}` : ""}</p>}
+                                    {!!c.recordLog?.length && <ol className="mt-2 space-y-1 border-l border-zinc-700 pl-3">{c.recordLog.map((event, eventIndex) => <li key={`${event.type}-${eventIndex}`}>{event.type.replaceAll("_", " ")} · {event.at ? new Date(event.at).toLocaleString() : "Date not recorded"}{event.outcome ? ` · ${event.outcome.replaceAll("_", " ")}` : ""}</li>)}</ol>}
+                                  </div>
+                                </details>
+                              ))}
+                            </div>
+                          )}
+                          {(checkRes.warrantVerdicts || []).length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="text-zinc-400 text-[10px] font-extrabold tracking-[0.2em]">WARRANT VERDICT LOG</p>
+                              {checkRes.warrantVerdicts.slice(0, 10).map((w, i) => <p key={`${w.subjectName || "warrant"}-${i}`} className="rounded-lg border border-white/10 bg-zinc-950/45 px-3 py-2 text-xs text-zinc-300"><span className="font-bold text-white">{w.subjectName || "Warrant"}</span> · {String(w.outcome || "decided").replaceAll("_", " ")}{w.sentenceMinutes ? ` · ${w.sentenceMinutes}m jail` : ""}{w.judgeName ? ` · Judge ${w.judgeName}` : ""}{w.at ? ` · ${new Date(w.at).toLocaleString()}` : ""}{w.note ? <span className="block mt-1 text-zinc-400">{w.note}</span> : null}</p>)}
                             </div>
                           )}
                           {(checkRes.calls || []).length > 0 && (
@@ -981,7 +1003,7 @@ export default function MdtPage() {
                               {checkRes.calls.slice(0, 5).map((c) => <p key={c._id} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-[13px] text-zinc-200">{c.type} <span className="text-zinc-500">· {c.location || ""} · {S_LABELS[c.status] || c.status} · {ago(c.createdAt)}</span></p>)}
                             </div>
                           )}
-                          {!Array.isArray(checkRes.vehicles) && !(checkRes.warrants || []).length && !(checkRes.bolos || []).length && !(checkRes.characters || []).length && !(checkRes.sentences || []).length && !(checkRes.arrests || []).length && !(checkRes.calls || []).length && (
+                          {!Array.isArray(checkRes.vehicles) && !(checkRes.warrants || []).length && !(checkRes.bolos || []).length && !(checkRes.characters || []).length && !(checkRes.sentences || []).length && !(checkRes.arrests || []).length && !(checkRes.courtCases || []).length && !(checkRes.warrantVerdicts || []).length && !(checkRes.calls || []).length && (
                             <p className="text-zinc-500 text-sm italic">No records found for "{checkQ.trim()}".</p>
                           )}
                         </div>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
-import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign, Clock, Flag, AlertTriangle } from "lucide-react";
+import { Settings2, ArrowLeft, Crown, Trash2, Plus, Users, GraduationCap, Radio, Video, Megaphone, DollarSign, Clock, Flag, AlertTriangle, History, RefreshCw } from "lucide-react";
 import OwnerGate from "@/components/OwnerGate";
 import TargetedDataWipe from "@/components/TargetedDataWipe";
 import { useOwnerLogin } from "@/lib/ownerLogin";
@@ -24,6 +24,53 @@ const CAD_PERMS = [
 async function j(path, opts = {}) {
   const r = await apiFetch(path, opts);
   return r.json().catch(() => ({}));
+}
+
+function CourtRecordLog({ division }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const [criminal, civil] = await Promise.all([
+        j(`/api/cad/cases?division=${division}&status=all`),
+        j(`/api/cad/civil-cases?division=${division}`),
+      ]);
+      const failed = criminal.error || civil.error;
+      if (failed) throw new Error(failed);
+      const all = [...(criminal.cases || []), ...(civil.cases || [])].sort((a, b) => new Date(b.decidedAt || b.createdAt || 0) - new Date(a.decidedAt || a.createdAt || 0));
+      setRows(all);
+    } catch (e) { setError(e.message || "Could not load court records."); }
+    finally { setLoading(false); }
+  }, [division]);
+  useEffect(() => { setLoading(true); load(); }, [load]);
+  useAutoRefresh([], load);
+  const visible = rows.filter((c) => `${c.caseNumber || ""} ${c.defendantName || ""} ${c.plaintiffName || ""} ${(c.charges || []).join(" ")}`.toLowerCase().includes(query.toLowerCase())).slice(0, 40);
+  return (
+    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2"><History className="h-4 w-4 text-rose-300" /><h2 className="font-semibold text-white">Court records &amp; verdict log</h2></div>
+        <button onClick={load} disabled={loading} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
+      </div>
+      <p className="mt-1 text-xs text-zinc-500">Court case outcomes and linked record history for this division. Private team notes are not shown here.</p>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search case number, person, or charge" className="mt-3 w-full rounded-lg border border-zinc-700 bg-zinc-950/60 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-rose-500/50 focus:outline-none" />
+      {error ? <p className="mt-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.05] p-3 text-sm text-rose-200">{error}</p> : loading && !rows.length ? <p className="mt-3 text-sm text-zinc-500">Loading court records…</p> : !visible.length ? <p className="mt-3 text-sm text-zinc-500">No matching court records.</p> : (
+        <div className="mt-3 space-y-2">
+          {visible.map((c, i) => <details key={c._id || `${c.caseNumber}-${i}`} className="rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2.5">
+            <summary className="cursor-pointer list-none text-sm text-zinc-200"><span className="font-bold text-white">{c.caseNumber || "Case"}</span> · {c.caseType === "civil" ? `${c.plaintiffName || "Plaintiff"} v. ${c.defendantName || "Defendant"}` : c.defendantName || "Unknown defendant"}<span className="float-right ml-2 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] uppercase text-zinc-400">{c.verdict?.outcome || c.status || "filed"}</span></summary>
+            <div className="mt-2 space-y-1 border-t border-white/[0.06] pt-2 text-xs text-zinc-400">
+              <p>{(c.charges || []).join(" · ") || c.claim || c.reason || "No charge details"}</p>
+              <p>{c.judgeName ? `Judge: ${c.judgeName}` : "Judge: not listed"}{c.createdAt ? ` · Filed ${new Date(c.createdAt).toLocaleString()}` : ""}{c.decidedAt ? ` · Decided ${new Date(c.decidedAt).toLocaleString()}` : ""}</p>
+              {c.verdict && <p className="text-zinc-300">{String(c.verdict.outcome || "Verdict").replaceAll("_", " ")}{c.verdict.sentenceMinutes ? ` · ${c.verdict.sentenceMinutes}m jail` : ""}{c.verdict.fineAmount ? ` · $${Number(c.verdict.fineAmount).toLocaleString()} fine` : ""}{c.verdict.licensePoints ? ` · ${c.verdict.licensePoints} license points` : ""}{c.verdict.note ? ` · ${c.verdict.note}` : ""}</p>}
+              {!!c.events?.length && <ol className="mt-2 space-y-1 border-l border-zinc-700 pl-3">{c.events.slice(-20).map((event, eventIndex) => <li key={`${event.type || "event"}-${eventIndex}`}>{String(event.type || "case update").replaceAll("_", " ")} · {event.at ? new Date(event.at).toLocaleString() : "Date not recorded"}{event.outcome ? ` · ${String(event.outcome).replaceAll("_", " ")}` : ""}</li>)}</ol>}
+            </div>
+          </details>)}
+        </div>
+      )}
+    </section>
+  );
 }
 
 export default function CadAdminPanel({ embedded = false, requireDeptAdmin = false } = {}) {
@@ -551,6 +598,7 @@ export default function CadAdminPanel({ embedded = false, requireDeptAdmin = fal
 
       {tab && (
         <>
+          <CourtRecordLog division={tab} />
           {/* Ranks */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <h2 className="font-semibold text-white flex items-center gap-2"><GraduationCap className="w-4 h-4 text-rose-400" /> {DIV_LABELS[tab]} Ranks</h2>

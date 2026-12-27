@@ -123,11 +123,9 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     { id: "main", label: null, items: [
       { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
       { name: "Play", href: "/play", icon: Gamepad2, roles: EVERYONE },
-      { name: "Court", href: "/court", icon: Gavel, roles: EVERYONE },
-      { name: "Jobs & Licenses", href: "/licenses", icon: CreditCard, roles: EVERYONE },
     ]},
-    { id: "cad", label: "CAD System", items: [
-      { name: "CAD", kind: "group", icon: Siren, roles: EVERYONE, children: [
+    { id: "cad", label: "Whitelisted Roleplay", items: [
+      { name: "Whitelisted Roleplay", kind: "group", icon: Siren, roles: EVERYONE, children: [
         { name: "CAD Board", href: "/cad", icon: Siren },
         { name: "MDT", href: "/cad/mdt", icon: Smartphone },
         { name: "Court", href: "/court", icon: Gavel },

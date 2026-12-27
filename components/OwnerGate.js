@@ -58,7 +58,7 @@ export default function OwnerGate({ title, description, password, setPassword, l
         <label className="flex items-center gap-2 mt-3 text-xs text-zinc-500 cursor-pointer">
           <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="accent-rose-500" /> Show password
         </label>
-        <p className="text-zinc-500 text-xs mt-3">The password is checked by the API on every owner action and kept only for this browser tab - it is asked once per session.</p>
+        <p className="text-zinc-500 text-xs mt-3">The API checks the password before opening this area and again for each owner action. It stays in page memory and is cleared on reload.</p>
       </div>
     );
   }
@@ -67,7 +67,7 @@ export default function OwnerGate({ title, description, password, setPassword, l
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] px-4 py-2.5">
         <p className="text-emerald-300 text-sm font-bold flex items-center gap-2"><ShieldAlert className="w-4 h-4" /> Owner session active</p>
-        <span className="text-zinc-500 text-xs">The password is reused for every card below - no need to type it again.</span>
+        <span className="text-zinc-500 text-xs">The password stays in memory until you log out or reload this page.</span>
         <button onClick={logout} className="ml-auto inline-flex items-center gap-1.5 text-xs font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2.5 py-1.5 cursor-pointer">
           <LogOut className="w-3.5 h-3.5" /> Log out
         </button>

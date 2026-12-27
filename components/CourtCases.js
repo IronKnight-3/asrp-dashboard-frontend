@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Briefcase, ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Scale, UserCheck, X, Gavel } from "lucide-react";
+import { Briefcase, ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Scale, UserCheck, X, Gavel, History } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
@@ -18,6 +18,39 @@ const SIDE_PILL = {
 };
 const OUTCOME_LABEL = { guilty: "Guilty", not_guilty: "Not guilty", dismissed: "Dismissed" };
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
+
+function PriorCourtHistory({ caseId }) {
+  const [history, setHistory] = useState(null);
+  useEffect(() => {
+    let active = true;
+    apiFetch(`/api/cad/cases/${caseId}/history`).then((r) => r.json()).then((d) => {
+      if (active) setHistory(d.error ? { error: d.error, cases: [] } : { cases: d.cases || [] });
+    }).catch(() => { if (active) setHistory({ error: "Could not load prior court history.", cases: [] }); });
+    return () => { active = false; };
+  }, [caseId]);
+
+  return (
+    <section className="rounded-xl border border-rose-500/15 bg-rose-500/[0.035] p-4">
+      <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-200"><History size={14} className="text-rose-300" /> Prior court history</h4>
+      {history === null ? <p className="mt-2 text-xs text-zinc-500">Loading linked cases…</p> : history.error ? <p className="mt-2 text-xs text-amber-300">{history.error}</p> : !history.cases.length ? <p className="mt-2 text-xs text-zinc-500">No earlier cases linked to this defendant.</p> : (
+        <div className="mt-3 space-y-2">
+          {history.cases.map((item, index) => (
+            <article key={`${item.caseNumber || "prior"}-${index}`} className="rounded-lg border border-white/[0.07] bg-zinc-950/45 px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="font-bold text-white">{item.caseNumber || "Case"}</span>
+                <span className="text-zinc-400">{item.charges.join(" · ") || "No charges"}</span>
+                <span className="ml-auto text-zinc-500">{item.decidedAt ? fmt(item.decidedAt) : `Filed ${fmt(item.at)}`}</span>
+              </div>
+              <p className="mt-1 text-xs text-zinc-300">{item.outcome ? <><span className="font-semibold text-rose-200">{OUTCOME_LABEL[item.outcome] || item.outcome}</span>{item.sentenceMinutes ? ` · ${item.sentenceMinutes}m jail` : ""}{item.fineAmount ? ` · $${Number(item.fineAmount).toLocaleString()} fine` : ""}{item.licensePoints ? ` · ${item.licensePoints} license points` : ""}</> : `Status: ${item.status}`}{item.judgeName ? ` · Judge ${item.judgeName}` : ""}</p>
+              {item.verdictNote && <p className="mt-1 text-xs leading-relaxed text-zinc-400">Verdict note: {item.verdictNote}</p>}
+              {!!item.recordLog?.length && <details className="mt-2 text-[11px] text-zinc-500"><summary className="cursor-pointer select-none hover:text-zinc-300">Record log ({item.recordLog.length})</summary><ol className="mt-2 space-y-1 border-l border-zinc-700 pl-3">{item.recordLog.map((event, eventIndex) => <li key={`${event.type}-${eventIndex}`}>{event.type.replaceAll("_", " ")} · {fmt(event.at)}{event.outcome ? ` · ${OUTCOME_LABEL[event.outcome] || event.outcome}` : ""}</li>)}</ol></details>}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function CourtCases({ division }) {
   const [cases, setCases] = useState([]);
@@ -230,6 +263,7 @@ export default function CourtCases({ division }) {
               {c.hearingAt && <div><span className="text-zinc-500">Hearing:</span> <span className="text-zinc-200 ml-1">{fmt(c.hearingAt)}</span></div>}
             {c.hearingAt && <button onClick={() => openHearing(c)} disabled={busyId === c._id} className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold disabled:opacity-50"><Gavel size={13} /> Call case to order</button>}
             </div>
+            {presideCaseIds.includes(c._id) && <PriorCourtHistory caseId={c._id} />}
             {decided && c.verdict && (
               <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-zinc-200">
                 <span className="font-bold text-emerald-300">{OUTCOME_LABEL[c.verdict.outcome] || c.verdict.outcome}</span>
