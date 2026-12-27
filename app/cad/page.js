@@ -913,6 +913,9 @@ export default function CadPage() {
 
   const statusKeys = codes?.statuses ? Object.keys(codes.statuses) : ["pending", "dispatched", "enroute", "onscene", "closed"];
   const statusLabel = (s) => codes?.statuses?.[s] || s;
+  const activeCalls = calls.filter((c) => c.status !== "closed");
+  const availableUnits = units.filter((u) => !!u.available);
+  const unassignedCalls = activeCalls.filter((c) => !c.assignedCharacterId);
 
   async function loginCharacter() {
     if (!loginCharId) return notify("Pick a character to log in with.");
@@ -1035,6 +1038,21 @@ export default function CadPage() {
     } catch (e) { notify(e.message || "Could not create call."); }
     finally { setCreatingCall(false); }
   }
+  async function createDispatchCall() {
+    if (!tab || tab === "civmine") return;
+    if (!newCall.callType) return notify("Select a call type.", "error");
+    setCreatingCall(true);
+    try {
+      const body = { division: tab, callType: newCall.callType, location: newCall.location.trim(), description: newCall.description.trim(), autoAssign: false };
+      if (newCall.priority) body.priority = Number(newCall.priority);
+      const d = await j("/api/cad/dispatch/calls", { method: "POST", body: JSON.stringify(body) });
+      if (d.error) return notify(d.error, "error");
+      notify(`Dispatch call created${d.aiAssigned ? ` and assigned to ${d.aiAssigned}` : ""}.`);
+      setNewCall({ callType: "", location: "", description: "", priority: "", subjectName: "" });
+      await loadBoard(tab);
+    } catch (e) { notify(e.message || "Could not create dispatch call.", "error"); }
+    finally { setCreatingCall(false); }
+  }
 
   async function patchCall(call, patch, successMsg) {
     setBusyCall(call._id);
@@ -1144,6 +1162,40 @@ export default function CadPage() {
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
           You don&apos;t have CAD access yet. You need the CAD whitelist role for a division (Law Enforcement / Fire / DOT / Civilian) to create a character. If you think this is a mistake, ask staff in Discord.
         </div>
+      )}
+
+      {tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && (
+        <section className="rounded-2xl border border-rose-500/20 bg-zinc-950/75 p-4 shadow-inner shadow-rose-950/10 sm:p-5" aria-label="Dispatch overview">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1"><p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-rose-300">Live operations</p><h2 className="mt-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-white"><Radio className="h-4 w-4 text-rose-400" /> {DIV_LABELS[tab]} dispatch overview</h2></div>
+            <button type="button" onClick={() => document.getElementById("dispatch-live-map")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-rose-500/40 hover:text-white">Open live map</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {[
+              { label: "Units available", value: availableUnits.length, tone: "text-emerald-300", hint: `${units.length} total units` },
+              { label: "Active calls", value: activeCalls.length, tone: "text-white", hint: "Open incidents" },
+              { label: "Unassigned", value: unassignedCalls.length, tone: unassignedCalls.length ? "text-amber-300" : "text-zinc-200", hint: "Need a unit" },
+              { label: "Panics", value: panics.filter((p) => p.division === tab).length, tone: panics.some((p) => p.division === tab) ? "text-red-300" : "text-zinc-200", hint: "Require acknowledgement" },
+            ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.07] bg-zinc-900/80 px-3 py-3"><p className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">{item.label}</p><p className={`mt-1 font-mono text-2xl font-extrabold ${item.tone}`}>{item.value}</p><p className="mt-0.5 text-[10px] text-zinc-600">{item.hint}</p></div>)}
+          </div>
+          <div className="mt-3 grid gap-2 lg:grid-cols-2">
+            <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
+              <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Call queue</p>
+              {activeCalls.length ? <div className="space-y-1.5">{[...activeCalls].sort((a, b) => (Number(a.priority) || 3) - (Number(b.priority) || 3)).slice(0, 4).map((call) => <div key={call._id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/[0.05] bg-black/20 px-2.5 py-2 text-xs"><span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${P_STYLES[Number(call.priority) || 3] || P_STYLES[3]}`}>{P_LABELS[Number(call.priority) || 3]?.split(" · ")[0] || "P3"}</span><span className="font-bold text-zinc-200">{call.type || "Call"}</span><span className="min-w-0 flex-1 truncate text-zinc-500">{call.location || "Location pending"}</span><span className="font-mono text-[9px] uppercase text-zinc-500">{call.assignedCallsign || "Unassigned"}</span></div>)}</div> : <p className="text-xs italic text-zinc-600">No active calls in this division.</p>}
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
+              <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Unit status</p>
+              {units.length ? <div className="flex flex-wrap gap-1.5">{units.slice(0, 12).map((unit) => <span key={unit._id} className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold ${unit.available ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200" : "border-zinc-700 bg-zinc-900 text-zinc-400"}`}><span className={`h-1.5 w-1.5 rounded-full ${unit.available ? "bg-emerald-400" : "bg-zinc-600"}`} />{unit.callsign || "Unit"} · {unit.activeCalls || 0}</span>)}</div> : <p className="text-xs italic text-zinc-600">No units are registered on this board yet.</p>}
+              <p className="mt-2 text-[10px] text-zinc-600">Unit positions and call pins are shown on the ER:LC map below.</p>
+            </div>
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); createDispatchCall(); }} className="mt-3 grid gap-2 rounded-xl border border-rose-500/15 bg-black/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="space-y-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500"><span>Call type</span><Select required value={newCall.callType} onChange={(v) => setNewCall({ ...newCall, callType: v })} className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"><option value="">Select incident</option>{(codes?.callTypes || []).filter((t) => t.division === tab || t.type === "Other").map((t) => <option key={`${t.division}-${t.type}`} value={t.type}>{t.code10 ? `${t.code10} · ` : ""}{t.type}</option>)}</Select></label>
+            <label className="space-y-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500"><span>Location / postal</span><input value={newCall.location} onChange={(e) => setNewCall({ ...newCall, location: e.target.value })} placeholder="Street, postal, or landmark" className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600" /></label>
+            <label className="space-y-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500"><span>Details</span><input value={newCall.description} onChange={(e) => setNewCall({ ...newCall, description: e.target.value })} placeholder="Incident details for responding units" className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600" /></label>
+            <button type="submit" disabled={creatingCall || !newCall.callType} className="self-end rounded-lg border border-rose-400/40 bg-rose-600/90 px-3 py-2 font-mono text-[10px] font-extrabold uppercase tracking-wider text-white hover:bg-rose-500 disabled:opacity-50">{creatingCall ? "Creating…" : "+ Create dispatch call"}</button>
+          </form>
+        </section>
       )}
 
       {/* Character session */}
@@ -1606,7 +1658,7 @@ export default function CadPage() {
 
       {/* Live map */}
       {tab && tab !== "civmine" && (
-        <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
+        <div id="dispatch-live-map" className="scroll-mt-24 rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
           <h2 className="text-white font-extrabold flex items-center gap-2"><MapPin className="w-4 h-4 text-rose-400" /> Live map - {DIV_LABELS[tab]}</h2>
           <p className="text-[11px] text-zinc-400">
             {locInfo.total > 0
@@ -1805,7 +1857,7 @@ export default function CadPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-white font-semibold">{call.code10 ? `${call.code10} · ` : ""}{call.type}</span>
                 {(() => { const f = callFlag(call); return f ? <span className="text-[11px] font-bold rounded-full bg-red-500/20 text-red-300 border border-red-500/50 px-2 py-0.5" title={f.reason || ""}>! {f.kind}{call.subjectName ? `: ${call.subjectName}` : ""}</span> : null; })()}
-                <span className={`text-[11px] font-semibold rounded-full border px-2 py-0.5 ${P_STYLES[call.priority] || P_STYLES[3]}`}>{P_LABELS[call.priority] || `P${call.priority}`}</span>
+                <span className={`text-[11px] font-semibold rounded-full border px-2 py-0.5 ${P_STYLES[Number(call.priority) || 3] || P_STYLES[3]}`}>{P_LABELS[call.priority] || `P${call.priority}`}</span>
                 <span className={`text-[11px] font-semibold rounded-full border px-2 py-0.5 ${S_STYLES[call.status] || S_STYLES.pending}`}>{statusLabel(call.status)}</span>
                 {call.source && <span className="text-[11px] rounded-full border border-zinc-700 bg-zinc-800/70 text-zinc-400 px-2 py-0.5 capitalize">{call.source === "erlc" ? "ER:LC" : call.source}</span>}
                 <span className="ml-auto text-[11px] text-zinc-500">{fmtTime(call.createdAt)} · {DIV_LABELS[call.division] || call.division}</span>
