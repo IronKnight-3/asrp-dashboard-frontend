@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import ZoomMap from "@/components/ZoomMap";
 import { apiFetch } from "@/lib/api";
 
@@ -9,7 +10,7 @@ import { apiFetch } from "@/lib/api";
 const globalSeenPanicIds = new Set();
 import { useRealtime } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
-import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Settings2, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale, Car } from "lucide-react";
+import { Siren, Plus, LogIn, LogOut, Shield, Flame, Truck, User, Radio, Trash2, PhoneCall, Volume2, VolumeX, Video, Mic, MicOff, Upload, MapPin, Search, Eye, Gavel, Clock, Wallet, Star, Trophy, Scale, Car } from "lucide-react";
 import { CallReportsModal, ReportsSection } from "@/components/CadCallReports";
 import { DeploymentsPanel } from "@/components/CadDeployments";
 
@@ -83,7 +84,13 @@ function fmtTime(iso) {
 }
 
 export default function CadPage() {
+  const pathname = usePathname();
+  const isFireEms = pathname === "/cad/fire-ems";
+  const isDot = pathname === "/cad/dot";
+  const isDispatch = pathname === "/cad/dispatch";
+  const isOverview = !isFireEms && !isDot && !isDispatch;
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [access, setAccess] = useState(null);
   const [codes, setCodes] = useState(null);
   const [tab, setTab] = useState(null);
@@ -776,12 +783,13 @@ export default function CadPage() {
         if (tok && chRaw) {
           try { setSession({ token: tok, character: JSON.parse(chRaw) }); } catch {}
         }
-        const [acc, cd] = await Promise.all([
-          j("/api/cad/access").catch(() => ({})),
-          j("/api/cad/codes").catch(() => null),
-        ]);
+        const [acc, cd] = await Promise.all([j("/api/cad/access"), j("/api/cad/codes")]);
+        if (!acc || acc?.error) throw new Error(acc?.error || "CAD access response was empty.");
+        if (cd?.error) throw new Error(cd.error);
         if (acc && !acc.error) setAccess(acc);
         if (cd && !cd.error) setCodes(cd);
+      } catch (error) {
+        setLoadError(error?.message || "The CAD API could not be reached. Please retry when the API is online.");
       } finally {
         setLoading(false);
       }
@@ -799,15 +807,25 @@ export default function CadPage() {
     return DIVS.filter((d) => out.has(d));
   }, [access, chars]);
   const hasCiv = chars.some((c) => c.division === "civ");
-  const canAdmin = !!(access?.isMgmt || (access?.headOf || []).length);
+  const fireEmsDenied = (isFireEms && !!access && !access.isMgmt && !boardDivs.includes("fd")) || (isDot && !!access && !access.isMgmt && !boardDivs.includes("dot"));
 
   // Default tab: last board used (server-side CAD preference) first
   useEffect(() => {
+    if (isFireEms || isDot) {
+      const requiredDivision = isFireEms ? "fd" : "dot";
+      if (!fireEmsDenied && tab !== requiredDivision) setTab(requiredDivision);
+      return;
+    }
+    if (isDispatch && boardDivs.length) {
+      const dispatchBoard = boardDivs.includes("le") ? "le" : boardDivs[0];
+      if (tab !== dispatchBoard) setTab(dispatchBoard);
+      return;
+    }
     if (tab) return;
     if (access?.lastBoard && boardDivs.includes(access.lastBoard)) setTab(access.lastBoard);
     else if (boardDivs.length) setTab(boardDivs[0]);
     else if (hasCiv) setTab("civmine");
-  }, [tab, boardDivs, hasCiv, access?.lastBoard]);
+  }, [tab, boardDivs, hasCiv, access?.lastBoard, isDispatch, isFireEms, isDot, fireEmsDenied]);
 
   // Remember the board so CAD reopens on it next visit.
   useEffect(() => {
@@ -1112,8 +1130,8 @@ export default function CadPage() {
             <Siren className="w-5 h-5 text-rose-400" />
           </span>
           <div>
-            <h1 className="font-mono text-lg font-extrabold uppercase tracking-[0.12em] text-white leading-tight sm:text-xl">Dispatch Center</h1>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">CAD live operations · ER:LC calls sync automatically</p>
+            <h1 className="font-mono text-lg font-extrabold uppercase tracking-[0.12em] text-white leading-tight sm:text-xl">{isOverview ? "CAD Overview" : isFireEms ? "Fire & EMS Operations" : isDot ? "DOT Operations" : "Dispatch Center"}</h1>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">{isOverview ? "Character setup · duty sign-in · roleplay services" : isFireEms ? "Fire and emergency medical response · live unit board" : isDot ? "Transportation response · road incidents · live unit board" : "CAD live operations · ER:LC calls sync automatically"}</p>
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -1122,24 +1140,28 @@ export default function CadPage() {
               <Radio className="w-4 h-4" /> MDT
             </Link>
           )}
-          {canAdmin && (
-            <Link href="/cad/admin" className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">
-              <Settings2 className="w-4 h-4" /> CAD Admin
-            </Link>
-          )}
-          <button onClick={() => loadBoard(tab)} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">
+          {!isOverview && <button onClick={() => loadBoard(tab)} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">
             <Radio className="w-4 h-4" /> Refresh
-          </button>
-          {session?.character && session.character.division !== "civ" && (
+          </button>}
+          {isDispatch && session?.character && session.character.division !== "civ" && (
             <button onClick={sendPanic} title="Send an emergency panic alert to dispatchers" className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/60 bg-red-600 px-3 py-2 text-sm font-extrabold text-white hover:bg-red-500 active:scale-[0.97] transition-all">
               <Siren className="w-4 h-4" /> PANIC
             </button>
           )}
-          <button onClick={toggleVoice} title={voiceOn ? "Mute voice dispatch" : "Read new calls out loud"} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${voiceOn ? "border-rose-500/50 bg-rose-500/15 text-rose-200" : "border-zinc-700 bg-zinc-800/70 text-zinc-200 hover:bg-zinc-800"}`}>
+          {isDispatch && <button onClick={toggleVoice} title={voiceOn ? "Mute voice dispatch" : "Read new calls out loud"} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${voiceOn ? "border-rose-500/50 bg-rose-500/15 text-rose-200" : "border-zinc-700 bg-zinc-800/70 text-zinc-200 hover:bg-zinc-800"}`}>
             {voiceOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />} {voiceOn ? "Voice On" : "Voice"}
-          </button>
+          </button>}
         </div>
       </div>
+
+      <nav aria-label="Whitelisted Roleplay" className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
+        {[["/cad", "Overview"], ["/cad/dispatch", "Dispatch"], ["/cad/fire-ems", "Fire & EMS"], ["/cad/dot", "DOT"]].map(([href, label]) => {
+          const active = href === "/cad" ? isOverview : href === "/cad/dispatch" ? isDispatch : href === "/cad/fire-ems" ? isFireEms : isDot;
+          return <Link key={href} href={href} className={`rounded-lg border px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${active ? "border-rose-500/40 bg-rose-500/15 text-rose-200" : "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:text-white"}`}>{label}</Link>;
+        })}
+      </nav>
+
+      {loadError && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">CAD data could not be loaded: {loadError}. This does not mean your records are empty. Use Refresh after the API is available.</div>}
 
       {panics.length > 0 && (
         <div className="rounded-2xl border-2 border-red-500 bg-red-950/70 p-4 space-y-1 shadow-lg shadow-red-900/40">
@@ -1158,13 +1180,15 @@ export default function CadPage() {
         </div>
       )}
 
-      {!access?.hasAccess && (
+      {!loadError && !access?.hasAccess && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
           You don&apos;t have CAD access yet. You need the CAD whitelist role for a division (Law Enforcement / Fire / DOT / Civilian) to create a character. If you think this is a mistake, ask staff in Discord.
         </div>
       )}
 
-      {tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && (
+      {fireEmsDenied && <div role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">{isDot ? "DOT Operations requires an approved DOT CAD role." : "Fire & EMS Operations requires an approved Fire/EMS CAD role."} Ask a department administrator to assign your role in WL Admin.</div>}
+
+      {!isOverview && tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && (
         <section className="rounded-2xl border border-rose-500/20 bg-zinc-950/75 p-4 shadow-inner shadow-rose-950/10 sm:p-5" aria-label="Dispatch overview">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1"><p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-rose-300">Live operations</p><h2 className="mt-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-white"><Radio className="h-4 w-4 text-rose-400" /> {DIV_LABELS[tab]} dispatch overview</h2></div>
@@ -1199,7 +1223,7 @@ export default function CadPage() {
       )}
 
       {/* Character session */}
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className={`grid gap-4 ${isOverview ? "md:grid-cols-2" : "md:grid-cols-1"}`}>
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><User className="w-4 h-4 text-rose-400" /> My CAD Characters</h2>
           {chars.filter((c) => !c.isMirror).length === 0 ? (
@@ -1257,7 +1281,7 @@ export default function CadPage() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+        {isOverview && <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><Plus className="w-4 h-4 text-rose-400" /> Create Character</h2>
           {createDivOptions.length === 0 ? (
             <p className="text-sm text-zinc-400 mt-2">No division is available for you yet - you need that division&apos;s CAD role.</p>
@@ -1279,9 +1303,10 @@ export default function CadPage() {
               <p className="text-[11px] text-zinc-500">Character names and callsigns must be unique per division - no two characters can share a name or callsign. You need this PIN every time you log a character into CAD. One character per person: your department character is also your civilian identity whenever you are off duty - no separate civilian character to manage.</p>
             </form>
           )}
-        </div>
+        </div>}
       </div>
 
+      {!isOverview && !fireEmsDenied && <>
       {/* Board tabs */}
       {(boardDivs.length > 0 || hasCiv) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -1998,6 +2023,7 @@ export default function CadPage() {
           </div>
         </details>
       )}
+      </>}
       </div>
     </div>
   );

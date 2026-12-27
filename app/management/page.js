@@ -13,6 +13,7 @@ const TicketTranscriptModal = dynamic(() => import("@/components/TicketTranscrip
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { useRealtime, useAutoRefresh } from "@/lib/realtime";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
+import { useSavedFilter } from "@/lib/useSavedFilter";
 import Select from "@/components/Select";
 
 const BASE_BTN = "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 ease-out active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
@@ -364,26 +365,30 @@ function TicketsTab() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showClosed, setShowClosed] = useState(false);
-  const [closedQ, setClosedQ] = useState("");
+  const [closedQ, setClosedQ] = useSavedFilter("management.closed-tickets.search", "");
   const [closedTickets, setClosedTickets] = useState([]);
   const [closedLoading, setClosedLoading] = useState(false);
+  const [ticketError, setTicketError] = useState("");
+  const [closedTicketError, setClosedTicketError] = useState("");
   const [transcriptTicket, setTranscriptTicket] = useState(null);
 
   const loadClosed = () => {
+    setClosedTicketError("");
     setClosedLoading(true);
     apiFetch(`/api/management/tickets?status=closed&q=${encodeURIComponent(closedQ.trim())}`)
-      .then(r => r.json())
+      .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok || d?.error) throw new Error(d?.error || `Could not load closed tickets (${r.status}).`); return d; })
       .then(d => setClosedTickets(Array.isArray(d) ? d : []))
-      .catch(e => notify(e.message, "error"))
+      .catch(e => { setClosedTicketError(e.message || "Could not reach the API."); })
       .finally(() => setClosedLoading(false));
   };
 
   const load = () => {
+    setTicketError("");
     setLoading(true);
     apiFetch("/api/management/tickets")
-      .then(r => r.json())
+      .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok || d?.error) throw new Error(d?.error || `Could not load tickets (${r.status}).`); return d; })
       .then(d => setTickets(Array.isArray(d) ? d : []))
-      .catch(e => notify(e.message, "error"))
+      .catch(e => { setTicketError(e.message || "Could not reach the API."); })
       .finally(() => setLoading(false));
   };
 
@@ -410,7 +415,9 @@ function TicketsTab() {
         <button onClick={load} disabled={loading} className={`${BTN_GHOST} p-2 rounded-xl`}><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /></button>
       </div>
 
-      {loading && tickets.length === 0 ? <p className="text-zinc-500 text-sm text-center py-10">Loading tickets...</p> : tickets.length === 0 ? (
+      {ticketError && <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-200">Open tickets could not be loaded: {ticketError}. The ticket list is unavailable, not empty.</p>}
+
+      {loading && tickets.length === 0 ? <p className="text-zinc-500 text-sm text-center py-10">Loading tickets...</p> : ticketError && tickets.length === 0 ? null : tickets.length === 0 ? (
         <div className="text-center py-16 border border-dashed border-zinc-800 rounded-xl bg-[#09090b]">
           <TicketIcon className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
           <p className="text-zinc-500 text-sm italic">No open tickets right now.</p>
@@ -466,8 +473,10 @@ function TicketsTab() {
               <input value={closedQ} onChange={(e) => setClosedQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") loadClosed(); }} placeholder="Search closed tickets by #, opener name or ID..." className="flex-1 min-w-[220px] bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 placeholder:text-zinc-600" />
               <button onClick={loadClosed} disabled={closedLoading} className={`${BTN_PRIMARY} px-4 py-2.5 rounded-xl text-xs`}>{closedLoading ? "Searching..." : "Search"}</button>
             </div>
+            <p className="mb-2 text-[10px] text-zinc-600">This search filter is saved in this browser.</p>
+            {closedTicketError && <p role="alert" className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">Closed tickets could not be loaded: {closedTicketError}.</p>}
             {closedLoading ? <p className="text-zinc-500 text-sm italic py-6 text-center">Loading closed tickets...</p>
-              : closedTickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-6 text-center">No closed tickets match.</p>
+              : closedTicketError ? null : closedTickets.length === 0 ? <p className="text-zinc-500 text-sm italic py-6 text-center">No closed tickets match.</p>
               : (
                 <div className="space-y-2">
                   {closedTickets.map((t) => (

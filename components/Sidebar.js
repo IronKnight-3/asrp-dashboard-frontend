@@ -126,6 +126,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     ]},
     { id: "cad", label: "Whitelisted Roleplay", items: [
       { name: "Whitelisted Roleplay", kind: "group", icon: Siren, roles: EVERYONE, children: [
+        { name: "Overview", href: "/cad", icon: Home },
         { name: "Civilian", kind: "label" },
         { name: "Jobs & Licenses", href: "/licenses", icon: CreditCard },
         { name: "Businesses", href: "/businesses", icon: Store },
@@ -134,11 +135,12 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Court", href: "/court", icon: Gavel },
         { name: "District Attorney", href: "/district-attorney", icon: Scale },
         { name: "Law Enforcement", kind: "label" },
-        { name: "Dispatch Center", href: "/cad", icon: Siren },
+        { name: "Dispatch Center", href: "/cad/dispatch", icon: Siren },
         { name: "MDT", href: "/cad/mdt", icon: Smartphone },
         { name: "Records & Map History", href: "/map-history", icon: MapIcon },
-        { name: "Fire / EMS / DOT", kind: "label" },
-        { name: "Fire / EMS & DOT Board", href: "/cad", icon: Radio },
+        { name: "Emergency Services", kind: "label" },
+        { name: "Fire & EMS Operations", href: "/cad/fire-ems", icon: Radio },
+        { name: "DOT Operations", href: "/cad/dot", icon: Truck },
         { name: "WL Admin", href: "/cad/admin", icon: Settings, flag: (u) => !!u?.isDeptAdmin || ["management", "ownership", "administration"].includes(u?.role) },
       ]},
     ]},
@@ -155,7 +157,6 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Handbook", href: "/staff#handbook", icon: BookOpen },
       ]},
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
-      { name: "CAD Admin", href: "/cad/admin", icon: Settings, roles: [], flag: (u) => !!u?.isDeptAdmin },
       { name: "Department Administration", href: "/department-admin", icon: Building2, roles: [], flag: (u) => !!u?.isDeptAdmin },
       { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
         { name: "Trainings", href: "/trainings#trainings", icon: Megaphone },

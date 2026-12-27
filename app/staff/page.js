@@ -10,6 +10,7 @@ import RobloxUserInput from "@/components/RobloxUserInput";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 import { useRealtime } from "@/lib/realtime";
 import { isHighRank } from "@/lib/roles";
+import { useSavedFilter } from "@/lib/useSavedFilter";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 focus:ring-1 focus:ring-rose-500/50 transition-all placeholder:text-zinc-600";
 
@@ -220,9 +221,10 @@ export default function StaffPage() {
   const [playersOnline, setPlayersOnline] = useState(null);
   const [playersError, setPlayersError] = useState(null);
 
-  const [playerSearch, setPlayerSearch] = useState("");
+  const [playerSearch, setPlayerSearch] = useSavedFilter("staff.player-search", "");
   const [playerResults, setPlayerResults] = useState([]);
   const [playerSearching, setPlayerSearching] = useState(false);
+  const [playerSearchError, setPlayerSearchError] = useState("");
   const [punishView, setPunishView] = useState(null);
   const [quota, setQuota] = useState(null);
   const [playerMenu, setPlayerMenu] = useState(null);
@@ -288,7 +290,7 @@ export default function StaffPage() {
   const [watchdogBusy, setWatchdogBusy] = useState(null);
   const [reportDialog, setReportDialog] = useState(null);
   const [reportForm, setReportForm] = useState({ punishmentType: "warning", reason: "" });
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useSavedFilter("staff.records-search", "");
   const [tab, setTab] = useState("punish");
 
   // Deep-links (/staff#handbook etc.): Next.js swaps #hash via
@@ -377,11 +379,12 @@ export default function StaffPage() {
   // matches live players, linked accounts and punishment-log names.
   useEffect(() => {
     const q = playerSearch.trim();
-    if (q.length < 2) { setPlayerResults([]); setPlayerSearching(false); return; }
+    if (q.length < 2) { setPlayerResults([]); setPlayerSearching(false); setPlayerSearchError(""); return; }
     setPlayerSearching(true);
+    setPlayerSearchError("");
     let cancelled = false;
     const t = setTimeout(() => {
-      apiFetch(`/api/erlc/player-search?q=${encodeURIComponent(q)}`).then((r) => r.json()).then((d) => { if (!cancelled) setPlayerResults(Array.isArray(d.results) ? d.results : []); }).catch(() => { if (!cancelled) setPlayerResults([]); }).finally(() => { if (!cancelled) setPlayerSearching(false); });
+      apiFetch(`/api/erlc/player-search?q=${encodeURIComponent(q)}`).then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok || d?.error) throw new Error(d?.error || `Search failed (${r.status}).`); return d; }).then((d) => { if (!cancelled) setPlayerResults(Array.isArray(d.results) ? d.results : []); }).catch((e) => { if (!cancelled) setPlayerSearchError(e?.message || "Could not reach the player search service."); }).finally(() => { if (!cancelled) setPlayerSearching(false); });
     }, 400);
     return () => { cancelled = true; clearTimeout(t); };
   }, [playerSearch]);
@@ -1051,11 +1054,13 @@ export default function StaffPage() {
               <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
               <input value={playerSearch} onChange={(e) => setPlayerSearch(e.target.value)} placeholder="Search players - in-game or offline..." className="w-full bg-[#09090b] border border-zinc-800 rounded-xl pl-9 pr-4 py-2.5 text-white text-sm focus:outline-none focus:border-rose-500/50 transition-colors placeholder:text-zinc-600" />
             </div>
+            <p className="-mt-1 mb-2 text-[10px] text-zinc-600">Your last player search is saved in this browser.</p>
+            {playerSearchError && playerSearch.trim().length >= 2 && <p role="alert" className="mb-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">Player search is unavailable: {playerSearchError}. No search results are being shown as empty.</p>}
             {playerSearch.trim().length >= 2 && (
               <div className="mb-3 rounded-xl border border-zinc-800/70 bg-[#09090b] p-2 space-y-1">
                 {playerSearching ? (
                   <p className="text-zinc-500 text-xs italic px-2 py-1.5">Searching...</p>
-                ) : playerResults.length === 0 ? (
+                ) : playerSearchError ? null : playerResults.length === 0 ? (
                   <p className="text-zinc-500 text-xs italic px-2 py-1.5">No matches found.</p>
                 ) : playerResults.map((r, i) => (
                   <div key={`${r.robloxId || r.username}-${i}`} className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-white/5">

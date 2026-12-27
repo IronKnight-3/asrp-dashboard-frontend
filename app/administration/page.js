@@ -26,6 +26,7 @@ const BotControlTab = dynamic(() => import("@/components/BotControlTab"), { ssr:
 const TicketsAdminTab = dynamic(() => import("@/components/TicketsAdminTab"), { ssr: false });
 const AutomationTab = dynamic(() => import("@/components/AutomationTab"), { ssr: false });
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/roles";
+import { useSavedFilter } from "@/lib/useSavedFilter";
 
 import Select from "@/components/Select";
 import { devHas } from "@/lib/devPerms";
@@ -350,6 +351,7 @@ function TrainingRequirementsTab() {
 function TabBar({ tab, setTab, isServerOwner, isDeveloper, devPerms }) {
   const tabs = [
     { id: "overview", label: "Overview", icon: Gauge },
+    { id: "system", label: "System Health", icon: Activity },
     { id: "activity", label: "Staff Activity", icon: Activity },
     { id: "community", label: "Community", icon: Handshake },
     { id: "quotas", label: "Quota Settings", icon: TimerReset },
@@ -393,6 +395,76 @@ function TabBar({ tab, setTab, isServerOwner, isDeveloper, devPerms }) {
   );
 }
 
+function SystemHealthTab() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
+  async function load() {
+    setError("");
+    try {
+      const response = await apiFetch("/api/admin/system-health");
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.error) throw new Error(body.error || `System status request failed (${response.status}).`);
+      setData(body);
+      setLastUpdated(new Date());
+    } catch (e) {
+      setError(e?.message || "Could not reach the API. System status is unavailable.");
+    } finally { setLoading(false); }
+  }
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const checks = data?.checks || {};
+  const items = [
+    { key: "api", label: "Dashboard API", detail: checks.api?.uptimeSec != null ? `Uptime ${Math.floor(checks.api.uptimeSec / 3600)}h ${Math.floor((checks.api.uptimeSec % 3600) / 60)}m` : "API response" },
+    { key: "database", label: "Database", detail: "MongoDB connection" },
+    { key: "erlc", label: "ER:LC", detail: checks.erlc?.serverName || checks.erlc?.detail || (checks.erlc?.players != null ? `${checks.erlc.players} players online` : "Server API connection") },
+    { key: "bot", label: "Discord bot", detail: checks.bot?.heartbeatAt ? `Last heartbeat ${new Date(checks.bot.heartbeatAt).toLocaleString()}` : "No recent heartbeat" },
+  ];
+  const tone = (status) => status === "up" ? "border-emerald-500/25 bg-emerald-500/[0.07] text-emerald-200" : status === "down" ? "border-red-500/30 bg-red-500/[0.07] text-red-200" : "border-amber-500/25 bg-amber-500/[0.06] text-amber-200";
+  return (
+    <div className="space-y-4">
+      <section className="card p-5 space-y-4">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-white font-extrabold flex items-center gap-2"><Activity className="w-4 h-4 text-rose-400" /> System health</h2>
+            <p className="text-zinc-500 text-xs mt-1">Live checks for the API, database, ER:LC and bot heartbeat. Refreshes every 30 seconds.</p>
+          </div>
+          <button onClick={load} disabled={loading} className={`${BTN_GHOST} py-2`}><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button>
+        </div>
+        {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">Could not load system status: {error}. The cards below may show the last successful check.</div>}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {items.map((item) => {
+            const check = checks[item.key];
+            const status = check?.status || "unknown";
+            return <article key={item.key} className={`rounded-xl border p-4 ${tone(status)}`}>
+              <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-sm">{item.label}</h3><span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">{status}</span></div>
+              <p className="mt-2 text-xs opacity-80">{item.detail}</p>
+              {check?.players != null && <p className="mt-1 text-[11px] opacity-70">Queue: {check.queue ?? "—"}</p>}
+            </article>;
+          })}
+        </div>
+        <p className="text-zinc-600 text-[11px]">{lastUpdated ? `Last checked ${lastUpdated.toLocaleTimeString()}` : loading ? "Checking services…" : "No successful check has completed yet."}</p>
+      </section>
+      <section className="card p-5 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex-1"><h2 className="text-white font-extrabold flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-400" /> Recent failed background jobs</h2><p className="text-zinc-500 text-xs mt-1">Failed ER:LC commands recorded in the shared command queue.</p></div>
+          <a href="/administration#audit" className="text-xs font-bold text-rose-300 hover:text-rose-200">Open existing Audit Logs →</a>
+        </div>
+        {loading && !data ? <p className="text-zinc-500 text-sm">Loading recent job results…</p> : error && !data ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-200">Failed job history is unavailable while the API connection is down.</p> : (data?.failedJobs || []).length === 0 ? <p className="rounded-xl border border-white/5 bg-black/20 p-4 text-sm text-zinc-500">No failed ER:LC jobs were found in the retained command queue.</p> : <div className="space-y-2">
+          {data.failedJobs.map((job) => <article key={job.id} className="rounded-xl border border-red-500/15 bg-red-500/[0.04] p-3">
+            <div className="flex flex-wrap items-start gap-2"><strong className="min-w-0 flex-1 text-sm text-zinc-200 break-all">{job.name}</strong><time className="text-[11px] text-zinc-500">{job.failedAt ? new Date(job.failedAt).toLocaleString() : "Time unavailable"}</time></div>
+            <p className="mt-1 text-xs text-red-200/80">{job.message}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-zinc-600">{job.source}</p>
+          </article>)}
+        </div>}
+      </section>
+    </div>
+  );
+}
+
 export default function AdministrationPage() {
   const [role, setRole] = useState(null);
   const [isServerOwner, setIsServerOwner] = useState(false);
@@ -412,7 +484,7 @@ export default function AdministrationPage() {
   // instant same-page switch. TabBar clicks sync the hash (below), so
   // polling never fights user tab clicks.
   useEffect(() => {
-    const VALID = ["overview", "activity", "community", "quotas", "discord", "tickets", "verified", "members360", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "audit", "automations", "trainingsettings", "appealsettings", "export"];
+    const VALID = ["overview", "system", "activity", "community", "quotas", "discord", "tickets", "verified", "members360", "hints", "analytics", "changelog", "handbook", "botcontrol", "preview", "webcontrol", "audit", "automations", "trainingsettings", "appealsettings", "export"];
     // Old tab ids (pre-merge) deep-link into their new hub + sub-view; the
     // hash is canonicalized so the 150ms poll below never fights sub-nav clicks.
     const ALIAS = { embed: ["discord", null], roleaudit: ["audit", "roles"], auditlog: ["audit", "dashboard"], marketplace: ["community", "marketplace"], partnerships: ["community", "partnerships"], giveaways: ["community", "giveaways"], watchdog: ["automations", "watchdog"] };
@@ -472,6 +544,7 @@ export default function AdministrationPage() {
       </div>
       <TabBar tab={tab} setTab={(t) => { setTab(t); if (t === "community") setCommunitySub("marketplace"); if (t === "audit") setAuditSub("dashboard"); if (t === "automations") setAutoSub("automations"); try { window.history.replaceState(null, "", `#${t}`); } catch {} }} isServerOwner={isServerOwner} isDeveloper={isDeveloper} devPerms={devPerms} />
       {tab === "overview" && (<><WatchdogStats /><OverviewTab /></>)}
+      {tab === "system" && <SystemHealthTab />}
       {tab === "activity" && <StaffActivityTab />}
       {tab === "community" && <CommunityHub sub={communitySub} setSub={setCommunitySub} />}
       {tab === "quotas" && <QuotasAdminTab />}
@@ -940,14 +1013,16 @@ function OverviewTab() {
   const [overview, setOverview] = useState(null);
   const [audit, setAudit] = useState([]);
   const [reviewQueue, setReviewQueue] = useState(null);
-  const [auditQuery, setAuditQuery] = useState("");
+  const [auditQuery, setAuditQuery] = useSavedFilter("administration.audit-search", "");
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [voteOpen, setVoteOpen] = useState(false);
   const [voteBusy, setVoteBusy] = useState(false);
   const [voteRequired, setVoteRequired] = useState("");
 
   const load = () => {
+    setLoadError("");
     Promise.all([
       apiFetch("/api/admin/session/status").then((r) => r.json()).catch(() => null),
       apiFetch("/api/stats/dashboard").then((r) => r.json()).catch(() => null),
@@ -955,6 +1030,9 @@ function OverviewTab() {
       apiFetch("/api/management/audit?limit=100").then((r) => r.json()).catch(() => null),
       apiFetch("/api/management/review-queue").then((r) => r.json()).catch(() => null),
     ]).then(([s, d, o, a, rq]) => {
+      if (!s || s?.error || !d || d?.error || !o || o?.error || !a || a?.error || !rq || rq?.error) {
+        setLoadError("One or more dashboard services did not respond. Missing counts and activity are unavailable, not zero.");
+      }
       setStatus(s && !s.error ? s : null);
       setStats(d && !d.error ? d : null);
       setOverview(o && !o.error ? o : null);
@@ -1076,6 +1154,7 @@ function OverviewTab() {
 
   return (
     <div className="space-y-6">
+      {loadError && <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-200">{loadError} Use Refresh after the API is back online.</p>}
       <div className="flex justify-end">
         <button onClick={load} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white p-2 rounded-lg transition-all active:scale-[0.95]" title="Refresh everything">
           <RefreshCw className="w-4 h-4" />
