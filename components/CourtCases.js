@@ -310,6 +310,7 @@ export default function CourtCases({ division }) {
                   <button onClick={() => setHearing(c, false)} disabled={busyId === c._id} className={BTN_SM}>Set hearing (auto-starts session)</button>
                   {c.hearingAt && <button onClick={() => setHearing(c, true)} disabled={busyId === c._id} className={BTN_GHOST}>Clear</button>}
                 </div>
+                {c.inSession && <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] p-3"><h4 className="text-[11px] font-bold uppercase tracking-widest text-emerald-300">Court is in session · verdict</h4>
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">
                     <Select className={`${INPUT} max-w-[160px]`} value={verdictSel[c._id]?.outcome || "guilty"} onChange={(v) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), outcome: v } }))}>
@@ -324,6 +325,7 @@ export default function CourtCases({ division }) {
                   <input className={INPUT} placeholder="Verdict note (optional)" value={verdictSel[c._id]?.note || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), note: e.target.value } }))} />
                   <button onClick={() => recordVerdict(c)} disabled={busyId === c._id} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">Record verdict</button>
                 </div>
+                </div>}
                 </>}
               </div>
             )}
@@ -389,7 +391,13 @@ export default function CourtCases({ division }) {
         <Select value={statusFilter} onChange={setStatusFilter} className={`${INPUT} w-auto min-w-[140px]`}><option value="all">All statuses</option><option value="filed">Filed</option><option value="scheduled">Scheduled</option><option value="in_hearing">In hearing</option><option value="deliberating">Deliberating</option><option value="decided">Decided</option></Select>
       </div>
       {createOpen && (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setCreateOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="file-case-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl shadow-black/60">
+          <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-zinc-900/95 px-5 py-4 backdrop-blur">
+            <div><h3 id="file-case-title" className="font-bold text-white">File a court case</h3><p className="mt-1 text-xs text-zinc-400">Create a case record for this division.</p></div>
+            <button type="button" onClick={() => setCreateOpen(false)} aria-label="Close case filing" className="rounded-lg border border-white/10 bg-white/5 p-2 text-zinc-300 hover:bg-white/10"><X size={16} /></button>
+          </header>
+          <div className="space-y-3 p-5">
           <div className="grid gap-2 sm:grid-cols-2">
             <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.robloxUsername || "" })); }}>
               <option value="">Select defendant (CAD character) *</option>
@@ -401,7 +409,9 @@ export default function CourtCases({ division }) {
           <datalist id="arkansas-court-charge-suggestions">{CHARGE_SUGGESTIONS.map((charge) => <option key={charge} value={charge} />)}</datalist>
           <p className="text-[11px] text-zinc-500">Charge names link to Arkansas Code sections. The exact offense and grading depend on facts; use the current code and your server’s RP sentencing rules. <a href={ARKANSAS_CODE_SOURCE} target="_blank" rel="noopener noreferrer" className="font-bold text-amber-300 underline">Arkansas Legislature code reference</a>.</p>
           <input className={INPUT} placeholder="Summary / arrest notes (optional)" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} />
-          <button onClick={createCase} className={BTN_SM}>File case</button>
+          <div className="flex justify-end gap-2 border-t border-white/10 pt-4"><button type="button" onClick={() => setCreateOpen(false)} className={BTN_GHOST}>Cancel</button><button onClick={createCase} className={BTN_SM}>File case</button></div>
+          </div>
+        </section>
         </div>
       )}
       {loading ? (

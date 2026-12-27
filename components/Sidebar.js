@@ -126,14 +126,20 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     ]},
     { id: "cad", label: "Whitelisted Roleplay", items: [
       { name: "Whitelisted Roleplay", kind: "group", icon: Siren, roles: EVERYONE, children: [
-        { name: "CAD Board", href: "/cad", icon: Siren },
-        { name: "MDT", href: "/cad/mdt", icon: Smartphone },
-        { name: "Court", href: "/court", icon: Gavel },
+        { name: "Civilian", kind: "label" },
         { name: "Jobs & Licenses", href: "/licenses", icon: CreditCard },
         { name: "Businesses", href: "/businesses", icon: Store },
         { name: "Bank", href: "/bank", icon: Landmark },
-        { name: "Map History", href: "/map-history", icon: MapIcon },
+        { name: "Law", kind: "label" },
+        { name: "Court", href: "/court", icon: Gavel },
         { name: "District Attorney", href: "/district-attorney", icon: Scale },
+        { name: "Law Enforcement", kind: "label" },
+        { name: "Dispatch Center", href: "/cad", icon: Siren },
+        { name: "MDT", href: "/cad/mdt", icon: Smartphone },
+        { name: "Records & Map History", href: "/map-history", icon: MapIcon },
+        { name: "Fire / EMS / DOT", kind: "label" },
+        { name: "Fire / EMS & DOT Board", href: "/cad", icon: Radio },
+        { name: "WL Admin", href: "/cad/admin", icon: Settings, flag: (u) => !!u?.isDeptAdmin || ["management", "ownership", "administration"].includes(u?.role) },
       ]},
     ]},
     { id: "community", label: "Community", items: [
@@ -321,6 +327,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
           {open && (
             <div className="ml-4 mt-1 space-y-0.5 border-l border-white/10 pl-2">
               {t.children.map((c) => {
+                if (c.flag && !c.flag(user)) return null;
+                if (c.kind === "label") return <p key={c.name} className="px-3 pt-3 pb-1 text-[9px] font-extrabold uppercase tracking-[0.18em] text-zinc-600">{c.name}</p>;
                 const ca = childActive(c);
                 return (
                   <Link
