@@ -4,6 +4,7 @@ import { Scale, User, FileText, Upload, Trash2, FileImage, File } from "lucide-r
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction } from "@/lib/dialog";
 import { getSuggestion } from "@/lib/arkansasLaw";
+import Select from "@/components/Select";
 
 const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none focus:border-violet-500/50 placeholder:text-zinc-600";
 
@@ -110,13 +111,13 @@ export default function CourtVerdict({ warrant, charge, onLogged }) {
         <input value={data.defense} onChange={(e) => setData({ ...data, defense: e.target.value })} placeholder="Defense attorney" className={INPUT} />
         <input value={data.defendant} onChange={(e) => setData({ ...data, defendant: e.target.value })} placeholder="Defendant" className={INPUT} />
       </div>
-      <select value={data.outcome} onChange={(e) => setData({ ...data, outcome: e.target.value })} className={INPUT}>
+      <Select value={data.outcome} onChange={(value) => setData({ ...data, outcome: value })} buttonClassName="!bg-[#09090b] !border-zinc-800 !rounded-lg !px-2 !py-1.5 !text-xs focus:!border-violet-500/50">
         <option value="">Verdict outcome...</option>
         <option value="guilty">Guilty</option>
         <option value="not_guilty">Not guilty</option>
         <option value="dismissed">Dismissed</option>
         <option value="plea_deal">Plea deal</option>
-      </select>
+      </Select>
       <div className="flex gap-2 items-center">
         <input value={data.sentence} onChange={(e) => setData({ ...data, sentence: e.target.value })} placeholder="Sentence (minutes)" className={`${INPUT} flex-1`} />
       </div>

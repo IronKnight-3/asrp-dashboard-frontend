@@ -4,6 +4,7 @@ import { Users, UserPlus, Check, X, Scale, Vote } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import Select from "@/components/Select";
 
 export default function JurySelection({ division }) {
   const [cases, setCases] = useState([]);
@@ -135,7 +136,7 @@ export default function JurySelection({ division }) {
                         );
                       })}
                     </div>
-                    {myJuryNames.length > 0 && <div className="flex flex-wrap items-center gap-2"><select value={myJuryName} onChange={(e) => setMyJuryName(e.target.value)} className="rounded-lg border border-zinc-700 bg-[#09090b] px-2 py-1 text-xs text-white">{myJuryNames.map((name) => <option key={name}>{name}</option>)}</select>{c.jury.includes(myJuryName) ? <><button onClick={() => castVote(c, "guilty")} className="px-2 py-1 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[10px] font-bold">Guilty</button><button onClick={() => castVote(c, "not_guilty")} className="px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[10px] font-bold">Not guilty</button></> : <span className="text-zinc-500 text-[11px]">Only listed jurors can vote.</span>}</div>}
+                    {myJuryNames.length > 0 && <div className="flex flex-wrap items-center gap-2"><Select value={myJuryName} onChange={setMyJuryName} className="w-44" buttonClassName="!rounded-lg !px-2 !py-1 !text-xs">{myJuryNames.map((name) => <option key={name}>{name}</option>)}</Select>{c.jury.includes(myJuryName) ? <><button onClick={() => castVote(c, "guilty")} className="px-2 py-1 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[10px] font-bold">Guilty</button><button onClick={() => castVote(c, "not_guilty")} className="px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[10px] font-bold">Not guilty</button></> : <span className="text-zinc-500 text-[11px]">Only listed jurors can vote.</span>}</div>}
                     <div className="text-[11px] text-zinc-400">
                       Tally: <span className="text-red-300 font-bold">{t.guilty} guilty</span> · <span className="text-emerald-300 font-bold">{t.notGuilty} not guilty</span> · {t.total}/{t.needed} voted
                     </div>

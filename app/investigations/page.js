@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/dialog";
+import Select from "@/components/Select";
 
 // Investigations - every open and past investigation with its result.
 // Files are only ever created by an "Investigation" staff infraction, so
@@ -120,10 +121,10 @@ function ResultModal({ open, onClose, onPick, busy, ranks }) {
         {chosen === "demotion" && (
           <div className="mt-3">
             <label className="text-zinc-400 text-xs font-bold uppercase tracking-wider">New rank</label>
-            <select value={newRankId} onChange={(e) => setNewRankId(e.target.value)} className={`${INPUT} mt-1`}>
+            <Select value={newRankId} onChange={setNewRankId} className="mt-1">
               <option value="">Select a rank…</option>
               {(ranks || []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
+            </Select>
           </div>
         )}
         {chosen === "termination" && (
@@ -307,11 +308,11 @@ export default function InvestigationsPage() {
         {/* Controls */}
         {isStaff && isOpen && (
           <div className="flex flex-wrap gap-2 border-t border-zinc-800/60 pt-3">
-            <select value={inv.progress} onChange={(e) => patchFile(inv._id, { progress: e.target.value })} className="bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
+            <Select value={inv.progress} onChange={(value) => patchFile(inv._id, { progress: value })} className="w-48" buttonClassName="!rounded-lg !px-2 !py-1.5 !text-xs">
               <option value="investigating">Investigating</option>
               <option value="on-break">Taking a break</option>
               <option value="choosing-result">Choosing result</option>
-            </select>
+            </Select>
             <button onClick={() => setModalFor(inv._id)} className={BTN_RED}><Scale className="w-3.5 h-3.5" /> Choose results</button>
           </div>
         )}

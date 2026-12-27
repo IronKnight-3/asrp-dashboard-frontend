@@ -903,12 +903,12 @@ export default function MdtPage() {
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Gavel className="w-3.5 h-3.5 text-rose-400" /> WARRANT FOR "{(checkQ.trim() || "...").toUpperCase()}"</span>
-                                <select value={warrantType} onChange={(e) => setWarrantType(e.target.value)} className={`${INPUT} !w-[150px]`}>
+                                <Select value={warrantType} onChange={setWarrantType} className="w-[150px]" buttonClassName="!rounded-lg !px-2.5 !py-2 !text-xs">
                                   <option value="arrest">Arrest warrant</option>
                                   <option value="search">Search warrant</option>
                                   <option value="bench">Bench warrant</option>
                                   <option value="failure_to_appear">Failure to appear</option>
-                                </select>
+                                </Select>
                                 <input value={warrantReason} onChange={(e) => setWarrantReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") issueWarrantMdt(); }} placeholder="Reason (e.g. Failure to appear)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                 <button onClick={issueWarrantMdt} disabled={!checkQ.trim()} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-400/50 bg-red-600/80 hover:bg-red-500 active:scale-[0.97] transition-all text-white font-mono text-[11px] font-extrabold tracking-widest px-3 py-2.5 disabled:opacity-50 cursor-pointer shrink-0">ISSUE WARRANT</button>
                               </div>
@@ -924,9 +924,9 @@ export default function MdtPage() {
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 inline-flex items-center gap-1.5"><Siren className="w-3.5 h-3.5 text-blue-400" /> LOG ARREST - "{(checkQ.trim() || "...").toUpperCase()}"</span>
                                   {(checkRes?.characters || []).length > 1 && (
-                                    <select value={arrestCharIdx} onChange={(e) => setArrestCharIdx(Number(e.target.value))} className={`${INPUT} !w-[180px]`}>
+                                    <Select value={arrestCharIdx} onChange={(value) => setArrestCharIdx(Number(value))} className="w-[180px]" buttonClassName="!rounded-lg !px-2.5 !py-2 !text-xs">
                                       {checkRes.characters.map((c, i) => <option key={i} value={i}>{c.callsign} · {c.name}</option>)}
-                                    </select>
+                                    </Select>
                                   )}
                                   <input value={arrestCharge} onChange={(e) => setArrestCharge(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") logArrestMdt(); }} placeholder="Charge (e.g. Reckless driving)" className={`${INPUT} flex-1 min-w-[140px]`} />
                                   <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} !w-[150px]`} />

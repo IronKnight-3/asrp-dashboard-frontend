@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { X, Scale, CheckCircle2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
+import Select from "@/components/Select";
 
 const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
 const OUTCOME_LABEL = { guilty: "Guilty", not_guilty: "Not guilty", dismissed: "Dismissed" };
@@ -249,7 +250,7 @@ export default function CourtHearingScreen({ c, cadJob: cadJobProp, viewerRole =
               ) : (
                 isJudge ? <form onSubmit={(e) => { e.preventDefault(); submitVerdict(); }} className="space-y-3 rounded-xl border border-rose-400/15 bg-rose-500/5 p-4">
                   <p className="text-sm font-bold text-white">Record the court’s ruling</p>
-                  <label className="block space-y-1"><span className="text-[11px] font-bold text-zinc-400">Outcome</span><select value={verdict.outcome} onChange={(e) => setVerdict({ ...verdict, outcome: e.target.value })} className={INPUT}><option value="guilty">Guilty</option><option value="not_guilty">Not guilty</option><option value="dismissed">Dismissed</option></select></label>
+                  <label className="block space-y-1"><span className="text-[11px] font-bold text-zinc-400">Outcome</span><Select value={verdict.outcome} onChange={(value) => setVerdict({ ...verdict, outcome: value })} buttonClassName="!bg-zinc-900/60 !border-zinc-700 !rounded-lg !px-3 !py-2.5 focus:!border-amber-500/60"><option value="guilty">Guilty</option><option value="not_guilty">Not guilty</option><option value="dismissed">Dismissed</option></Select></label>
                   <div className="grid grid-cols-3 gap-2"><label className="space-y-1"><span className="text-[11px] text-zinc-400">Jail minutes · max 12</span><input inputMode="numeric" value={verdict.sentenceMinutes} onChange={(e) => setVerdict({ ...verdict, sentenceMinutes: e.target.value.replace(/[^\d]/g, "").slice(0, 2) })} className={INPUT} /></label><label className="space-y-1"><span className="text-[11px] text-zinc-400">Fine ($)</span><input inputMode="numeric" value={verdict.fineAmount} onChange={(e) => setVerdict({ ...verdict, fineAmount: e.target.value.replace(/[^\d]/g, "").slice(0, 9) })} className={INPUT} /></label><label className="space-y-1"><span className="text-[11px] text-zinc-400">License points</span><input inputMode="numeric" value={verdict.licensePoints} onChange={(e) => setVerdict({ ...verdict, licensePoints: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} className={INPUT} /></label></div>
                   <textarea rows={3} maxLength={1000} value={verdict.note} onChange={(e) => setVerdict({ ...verdict, note: e.target.value })} placeholder="Ruling notes for the case record" className={INPUT} />
                   <button disabled={verdictBusy} className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><CheckCircle2 size={15} />{verdictBusy ? "Recording..." : "Record verdict"}</button>

@@ -399,10 +399,10 @@ export default function CourtCases({ division }) {
           </header>
           <div className="space-y-3 p-5">
           <div className="grid gap-2 sm:grid-cols-2">
-            <select className={INPUT} value={draft.defendantName} onChange={(e) => { const c = characters.find((x) => x.name === e.target.value); setDraft((d) => ({ ...d, defendantName: e.target.value, robloxId: c?.robloxUsername || "" })); }}>
+            <Select className="w-full" buttonClassName="!bg-zinc-900/60 !border-zinc-700 !rounded-lg !px-3 !py-2.5 focus:!border-amber-500/60" value={draft.defendantName} onChange={(value) => { const c = characters.find((x) => x.name === value); setDraft((d) => ({ ...d, defendantName: value, robloxId: c?.robloxUsername || "" })); }} placeholder="Select defendant (CAD character) *">
               <option value="">Select defendant (CAD character) *</option>
               {characters.map((c) => <option key={c.discordId + c.name} value={c.name}>{c.label || c.name}</option>)}
-            </select>
+            </Select>
             <input className={INPUT} placeholder="Defendant Roblox username (optional)" value={draft.robloxId} onChange={(e) => setDraft((d) => ({ ...d, robloxId: e.target.value }))} />
           </div>
           <input className={INPUT} list="arkansas-court-charge-suggestions" placeholder="Arkansas charges — comma separated; type to see statute suggestions" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
