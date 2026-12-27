@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FileText, Printer, Copy, Clock, Scale } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
@@ -10,7 +10,7 @@ export default function CourtTranscripts({ division }) {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));
@@ -20,9 +20,9 @@ export default function CourtTranscripts({ division }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [division]);
 
-  useEffect(() => { load(); }, [division, load]);
+  useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
 
   function generateTranscript(c) {

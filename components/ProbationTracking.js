@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Shield, AlertTriangle, Check, Clock, User, Calendar } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
@@ -9,7 +9,7 @@ export default function ProbationTracking({ division }) {
   const [probations, setProbations] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/cad/probation?division=${division}`);
       const d = await res.json().catch(() => ({}));
@@ -19,9 +19,9 @@ export default function ProbationTracking({ division }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [division]);
 
-  useEffect(() => { load(); }, [division, load]);
+  useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
 
   async function flagViolation(p) {

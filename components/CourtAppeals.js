@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Scale, Gavel, Check, X, FileText } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
@@ -9,7 +9,7 @@ export default function CourtAppeals({ division }) {
   const [appeals, setAppeals] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));
@@ -20,9 +20,9 @@ export default function CourtAppeals({ division }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [division]);
 
-  useEffect(() => { load(); }, [division, load]);
+  useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
 
   async function reviewAppeal(c, decision) {

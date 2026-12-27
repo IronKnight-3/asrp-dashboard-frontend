@@ -242,7 +242,7 @@ export default function CourtCases({ division }) {
             )}
             {!decided && staffView && (
               <div className="space-y-4 rounded-lg border border-zinc-700 bg-zinc-900/40 p-4">
-                <h4 className="text-zinc-200 text-xs font-bold tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Assign court team (required before hearing)</h4>
+                <h4 className="text-zinc-200 text-xs font-bold tracking-widest uppercase" >Assign court team (required before hearing)</h4>
                 {people && people.judges.length === 0 && <p className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05] p-2 text-[11px] text-amber-800">No Judge job is approved yet. Have the person apply for the civilian Judge job on <a href="/licenses" className="font-bold underline">Licenses</a>, then approve the application; they will appear here.</p>}
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex-1 min-w-[160px]">
@@ -297,7 +297,7 @@ export default function CourtCases({ division }) {
               </div>
             )}
             <div>
-              <h4 className="text-zinc-300 text-xs font-bold mb-2 tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Evidence ({(c.evidence || []).length})</h4>
+              <h4 className="text-zinc-300 text-xs font-bold mb-2 tracking-widest uppercase" >Evidence ({(c.evidence || []).length})</h4>
               {(c.evidence || []).length === 0 ? <p className="text-zinc-600 text-xs italic">No evidence attached.</p> : (
                 <div className="space-y-1">
                   {(c.evidence || []).map((e, i) => (
@@ -316,7 +316,7 @@ export default function CourtCases({ division }) {
               </div>
             </div>
             <div>
-              <h4 className="text-zinc-300 text-xs font-bold mb-2 tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Victim statements ({(c.victimStatements || []).length})</h4>
+              <h4 className="text-zinc-300 text-xs font-bold mb-2 tracking-widest uppercase" >Victim statements ({(c.victimStatements || []).length})</h4>
               {(c.victimStatements || []).length === 0 ? <p className="text-zinc-600 text-xs italic">No victim statements.</p> : (
                 <div className="space-y-1">
                   {(c.victimStatements || []).map((v, i) => (
@@ -337,7 +337,7 @@ export default function CourtCases({ division }) {
 
   const groupSection = (title, list, empty) => (
     <div className="space-y-2">
-      <h3 className="text-zinc-300 text-xs font-bold tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>{title} ({list.length})</h3>
+      <h3 className="text-zinc-300 text-xs font-bold tracking-widest uppercase" >{title} ({list.length})</h3>
       {list.length === 0 ? <p className="text-zinc-600 text-xs italic">{empty}</p> : list.map(caseCard)}
     </div>
   );
@@ -345,13 +345,13 @@ export default function CourtCases({ division }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-zinc-100 font-bold text-sm tracking-widest uppercase flex items-center gap-2" style={{ fontFamily: "Georgia, serif" }}><Briefcase size={16} className="text-amber-400" /> Court cases</h2>
+        <h2 className="text-zinc-100 font-bold text-sm tracking-widest uppercase flex items-center gap-2" ><Briefcase size={16} className="text-amber-400" /> Court cases</h2>
         <button onClick={() => setCreateOpen((v) => !v)} className={BTN_SM}>
           {createOpen ? <X size={13} /> : <Plus size={13} />} {createOpen ? "Close" : "File case"}
         </button>
       </div>
       <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05] px-3 py-2 text-[11px] text-zinc-300">
-        Court roster: {people ? `${people.judges.length} judge(s), ${people.prosecutors.length} DA staff, ${people.lawyers.length} lawyer(s)` : "loading"}. Assignments are made on each case below. <a href="/licenses" className="font-bold text-amber-700 underline">Apply or approve civilian court jobs in Licenses</a>.
+        Court roster: {people ? `${people.judges.length} judge(s), ${people.prosecutors.length} DA staff, ${people.lawyers.length} lawyer(s)` : "loading"}. Assignments are made on each case below. <a href="/licenses" className="font-bold text-amber-300 underline">Apply or approve civilian court jobs in Licenses</a>.
       </div>
       <div className="flex flex-wrap gap-2">
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search case number, defendant, judge, or charge" className={`${INPUT} min-w-[240px] flex-1`} />
@@ -368,7 +368,7 @@ export default function CourtCases({ division }) {
           </div>
           <input className={INPUT} list="arkansas-court-charge-suggestions" placeholder="Arkansas charges — comma separated; type to see statute suggestions" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
           <datalist id="arkansas-court-charge-suggestions">{CHARGE_SUGGESTIONS.map((charge) => <option key={charge} value={charge} />)}</datalist>
-          <p className="text-[11px] text-zinc-500">Charge names link to Arkansas Code sections. The exact offense and grading depend on facts; use the current code and your server’s RP sentencing rules. <a href={ARKANSAS_CODE_SOURCE} target="_blank" rel="noopener noreferrer" className="font-bold text-amber-700 underline">Arkansas Legislature code reference</a>.</p>
+          <p className="text-[11px] text-zinc-500">Charge names link to Arkansas Code sections. The exact offense and grading depend on facts; use the current code and your server’s RP sentencing rules. <a href={ARKANSAS_CODE_SOURCE} target="_blank" rel="noopener noreferrer" className="font-bold text-amber-300 underline">Arkansas Legislature code reference</a>.</p>
           <input className={INPUT} placeholder="Summary / arrest notes (optional)" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} />
           <button onClick={createCase} className={BTN_SM}>File case</button>
         </div>

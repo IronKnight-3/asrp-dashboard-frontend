@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FileText, Clock, Check, X, AlertTriangle, Calendar } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
@@ -24,7 +24,7 @@ export default function MyWarrants({ division }) {
   const [warrants, setWarrants] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/cad/warrants?division=${division}`);
       if (res.status === 404) { setWarrants([]); return; }
@@ -35,9 +35,9 @@ export default function MyWarrants({ division }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [division]);
 
-  useEffect(() => { load(); }, [division, load]);
+  useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
 
   return (

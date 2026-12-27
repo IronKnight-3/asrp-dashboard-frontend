@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Calendar, Scale, Clock } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
@@ -9,7 +9,7 @@ export default function CourtCalendar({ division }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const [crimRes, civilRes] = await Promise.all([
         apiFetch(`/api/cad/cases?division=${division}`).then((r) => r.json()).catch(() => ({})),
@@ -29,9 +29,9 @@ export default function CourtCalendar({ division }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [division]);
 
-  useEffect(() => { load(); }, [division, load]);
+  useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
 
   const now = new Date();
