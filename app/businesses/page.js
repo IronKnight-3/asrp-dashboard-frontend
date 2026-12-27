@@ -19,15 +19,25 @@ export default function BusinessesPage() {
   const [mine, setMine] = useState([]);
   const [pending, setPending] = useState([]);
   const [isStaff, setIsStaff] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ businessName: "", type: "shop", description: "", location: "", robloxName: "", characterName: "" });
 
   async function load() {
-    const d = await apiFetch("/api/businesses?status=active").then((r) => r.json()).catch(() => ({}));
-    setList(d.businesses || []);
-    const m = await apiFetch("/api/businesses/mine").then((r) => r.json()).catch(() => ({}));
-    setMine(m.businesses || []);
+    setLoadError("");
+    try {
+      const [active, mineData] = await Promise.all([
+        apiFetch("/api/businesses?status=active").then((r) => r.json()),
+        apiFetch("/api/businesses/mine").then((r) => r.json()),
+      ]);
+      if (active.error || mineData.error) throw new Error(active.error || mineData.error);
+      setList(Array.isArray(active.businesses) ? active.businesses : []);
+      setMine(Array.isArray(mineData.businesses) ? mineData.businesses : []);
+    } catch (error) {
+      setLoadError(error.message || "Could not load businesses. Try again.");
+    } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
   useAutoRefresh(["economy"], () => {
@@ -54,7 +64,8 @@ export default function BusinessesPage() {
       notify("Business application sent - staff will review it. Approval grants your characters the Business Owner job.");
       setForm({ businessName: "", type: "shop", description: "", location: "", robloxName: "", characterName: "" });
       load();
-    } finally { setBusy(false); }
+    } catch (error) { notify(error.message || "Could not submit the business application.", "error"); }
+    finally { setBusy(false); }
   }
 
   async function review(b, status) {
@@ -196,8 +207,12 @@ export default function BusinessesPage() {
             <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3.5" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search businesses, owners, locations..." className={`${INPUT} pl-9`} />
           </div>
-          {filtered.length === 0 ? (
-            <p className="text-zinc-500 text-sm italic">No businesses listed yet - be the first to apply.</p>
+          {loadError ? (
+            <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-200"><p>{loadError}</p><button type="button" onClick={load} className="mt-2 text-xs font-bold underline">Try again</button></div>
+          ) : loading ? (
+            <p className="text-zinc-500 text-sm">Loading businesses...</p>
+          ) : filtered.length === 0 ? (
+            <p className="text-zinc-500 text-sm italic">{q.trim() ? "No businesses match your search." : "No businesses listed yet - be the first to apply."}</p>
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
               {filtered.map((b) => <BusinessCard key={b._id} b={b} manageable={myIds.has(b._id)} />)}
