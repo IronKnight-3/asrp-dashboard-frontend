@@ -1084,7 +1084,9 @@ export default function CadPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+    <div className="relative max-w-[1480px] mx-auto overflow-hidden rounded-none border-0 bg-[#090b0f] px-3 py-4 shadow-[0_28px_90px_-40px_rgba(0,0,0,0.9)] sm:my-5 sm:rounded-2xl sm:border sm:border-zinc-800 sm:px-5 sm:py-5">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-rose-500/[0.055] via-transparent to-transparent" />
+      <div className="relative space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
@@ -1092,8 +1094,8 @@ export default function CadPage() {
             <Siren className="w-5 h-5 text-rose-400" />
           </span>
           <div>
-            <h1 className="text-xl font-bold text-white leading-tight">CAD - Computer Aided Dispatch</h1>
-            <p className="text-xs text-zinc-400">Live dispatch boards · ER:LC calls sync in automatically</p>
+            <h1 className="font-mono text-lg font-extrabold uppercase tracking-[0.12em] text-white leading-tight sm:text-xl">Dispatch Center</h1>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">CAD live operations · ER:LC calls sync automatically</p>
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -1944,6 +1946,7 @@ export default function CadPage() {
           </div>
         </details>
       )}
+      </div>
     </div>
   );
 }
