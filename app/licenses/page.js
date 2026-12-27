@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CreditCard, Check, X, Clock, Send } from "lucide-react";
+import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
 import { notify } from "@/lib/dialog";
@@ -46,7 +47,7 @@ export default function LicensesPage() {
   const [loadError, setLoadError] = useState("");
   const [jobApps, setJobApps] = useState([]);
   const [heldJobs, setHeldJobs] = useState([]);
-  const [jobForm, setJobForm] = useState({ job: "judge", robloxName: "", characterName: "", reason: "" });
+  const [jobForm, setJobForm] = useState({ job: "judge", characterId: "", robloxName: "", reason: "" });
   const [jobBusy, setJobBusy] = useState(false);
 
   const load = () => {
@@ -93,18 +94,19 @@ export default function LicensesPage() {
   function loadJobs() {
     apiFetch("/api/jobs/mine")
       .then((r) => r.json())
-      .then((d) => { if (!d.error) { setJobApps(d.applications || []); setHeldJobs(d.characters || []); } })
+      .then((d) => { if (!d.error) { const chars = d.characters || []; setJobApps(d.applications || []); setHeldJobs(chars); setJobForm((current) => ({ ...current, characterId: chars.some((c) => String(c._id) === String(current.characterId)) ? current.characterId : String(chars.find((c) => c.division === "civ")?._id || "") })); } })
       .catch(() => {});
   }
   async function submitJob(e) {
     e.preventDefault();
+    if (!jobForm.characterId) return notify("Choose a civilian CAD character for this job application.", "error");
     setJobBusy(true);
     try {
       const res = await apiFetch("/api/jobs", { method: "POST", body: JSON.stringify(jobForm) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
       notify("Job application sent - staff will review it and DM you the decision.");
-      setJobForm({ job: "judge", robloxName: "", characterName: "", reason: "" });
+      setJobForm({ job: "judge", characterId: "", robloxName: "", reason: "" });
       loadJobs();
     } catch (err) { notify(err.message || "Failed to submit.", "error"); }
     finally { setJobBusy(false); }
@@ -215,11 +217,11 @@ export default function LicensesPage() {
 
       <div className="card p-5 space-y-4">
         <h2 className="text-white font-extrabold">Civilian jobs</h2>
-        <p className="text-zinc-500 text-xs">Approved jobs show on your civilian CAD character(s). <span className="text-zinc-300 font-bold">Judges</span> sign or deny warrants requested by LEO from the Civilian CAD.</p>
+        <p className="text-zinc-500 text-xs">Apply for a role on one selected civilian CAD character. <span className="text-zinc-300 font-bold">Judges</span> sign or deny warrants requested by LEO from the Civilian CAD.</p>
         {heldJobs.filter((c) => c.job).length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {heldJobs.filter((c) => c.job).map((c) => (
-              <span key={c._id || c.callsign} className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{c.callsign} · {(JOBS.find((j) => j.key === c.job) || {}).label || AUTO_JOB_LABELS[c.job] || c.job}<button onClick={async () => { if (!(await confirmAction({ title: `Quit job?`, message: `Quit ${(JOBS.find((j) => j.key === c.job) || {}).label || c.job} on ${c.callsign}?`, confirmText: "Quit", danger: true }))) return; const d = await apiFetch("/api/jobs/quit", { method: "POST", body: JSON.stringify({ job: c.job }) }).then((r) => r.json()).catch((e) => ({ error: e.message })); if (d.error) return notify(d.error, "error"); notify("Resigned from job."); loadJobs(); }} className="ml-1 text-rose-400 hover:text-rose-200 cursor-pointer font-extrabold" title="Quit job">×</button></span>
+              <span key={c._id || c.callsign} className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5">{c.name || c.callsign} · {(JOBS.find((j) => j.key === c.job) || {}).label || AUTO_JOB_LABELS[c.job] || c.job}<button onClick={async () => { if (!(await confirmAction({ title: `Quit job?`, message: `Quit ${(JOBS.find((j) => j.key === c.job) || {}).label || c.job} on ${c.name || c.callsign}?`, confirmText: "Quit", danger: true }))) return; const d = await apiFetch("/api/jobs/quit", { method: "POST", body: JSON.stringify({ job: c.job, characterId: c._id }) }).then((r) => r.json()).catch((e) => ({ error: e.message })); if (d.error) return notify(d.error, "error"); notify("Resigned from job."); loadJobs(); }} className="ml-1 text-rose-400 hover:text-rose-200 cursor-pointer font-extrabold" title="Quit job">×</button></span>
             ))}
           </div>
         )}
@@ -231,13 +233,12 @@ export default function LicensesPage() {
             </button>
           ))}
         </div>
+        {heldJobs.some((c) => c.division === "civ") ? (
+          <label className="block space-y-1.5"><span className="text-xs font-bold text-zinc-300">Apply using civilian character</span><Select value={jobForm.characterId} onChange={(v) => setJobForm({ ...jobForm, characterId: v })} className={INPUT}><option value="">Choose a character...</option>{heldJobs.filter((c) => c.division === "civ").map((c) => <option key={c._id} value={c._id}>{c.name} · {c.callsign}{c.job ? ` · ${c.job.replace(/_/g, " ")}` : ""}</option>)}</Select><span className="block text-[11px] text-zinc-500">Approval will assign the job only to this character.</span></label>
+        ) : <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-zinc-300">Create a civilian character in CAD before applying for a civilian job. <Link href="/cad" className="font-bold text-amber-300 underline">Open CAD</Link></div>}
         <form onSubmit={submitJob} className="space-y-3">
-          <div className="grid sm:grid-cols-2 gap-3">
-            <input value={jobForm.robloxName} onChange={(e) => setJobForm({ ...jobForm, robloxName: e.target.value })} placeholder="Roblox username" className={INPUT} />
-            <input value={jobForm.characterName} onChange={(e) => setJobForm({ ...jobForm, characterName: e.target.value })} placeholder="RP character name (optional)" className={INPUT} />
-          </div>
-          <textarea value={jobForm.reason} onChange={(e) => setJobForm({ ...jobForm, reason: e.target.value })} placeholder="Why this job? Any RP experience/background..." rows={3} className={INPUT} />
-          <button disabled={jobBusy} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {jobBusy ? "Submitting..." : `Apply for ${(JOBS.find((j) => j.key === jobForm.job) || {}).label || "job"}`}</button>
+          <label className="block space-y-1.5"><span className="text-xs font-bold text-zinc-300">Why are you applying? <span className="font-normal text-zinc-500">(optional)</span></span><textarea value={jobForm.reason} onChange={(e) => setJobForm({ ...jobForm, reason: e.target.value })} placeholder="Share your roleplay background or plans for this role..." rows={3} maxLength={1000} className={INPUT} /></label>
+          <button disabled={jobBusy || !jobForm.characterId} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"><Send className="w-4 h-4" /> {jobBusy ? "Submitting..." : `Apply for ${(JOBS.find((j) => j.key === jobForm.job) || {}).label || "job"}`}</button>
         </form>
         {jobApps.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-white/5">
@@ -245,7 +246,7 @@ export default function LicensesPage() {
             {jobApps.map((a) => (
               <div key={a._id} className="flex flex-wrap items-center gap-2 bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5">
                 <span className="text-white text-sm font-bold">{(JOBS.find((j) => j.key === a.job) || {}).label || a.job}</span>
-                <span className="text-zinc-500 text-xs">{a.robloxName || "-"} · {new Date(a.createdAt).toLocaleDateString()}</span>
+                <span className="text-zinc-500 text-xs">{a.characterName ? `${a.characterName} · ` : ""}{a.robloxName || "-"} · {new Date(a.createdAt).toLocaleDateString()}</span>
                 {a.status === "denied" && a.denyReason && <span className="w-full text-red-300 text-xs">Denied: {a.denyReason}</span>}
                 <span className={`ml-auto inline-flex items-center gap-1 text-[11px] font-bold uppercase rounded-full border px-2 py-0.5 ${STATUS_STYLES[a.status] || STATUS_STYLES.pending}`}>{a.status === "approved" ? <Check className="w-3 h-3" /> : a.status === "denied" ? <X className="w-3 h-3" /> : <Clock className="w-3 h-3" />} {a.status}</span>
               </div>

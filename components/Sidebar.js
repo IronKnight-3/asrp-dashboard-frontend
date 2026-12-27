@@ -72,9 +72,8 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   useEffect(() => {
     const read = () => setHash(window.location.hash || "");
     read();
-    const iv = setInterval(read, 300);
     window.addEventListener("hashchange", read);
-    return () => { clearInterval(iv); window.removeEventListener("hashchange", read); };
+    return () => window.removeEventListener("hashchange", read);
   }, []);
   // Pending-review badges: Management queue (mgmt) + Discord Staff count
   // (user reports + ban requests) for DS viewers. Both are DS-owned -
@@ -124,16 +123,16 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     { id: "main", label: null, items: [
       { name: "Dashboard", href: "/", icon: Home, roles: STAFF },
       { name: "Play", href: "/play", icon: Gamepad2, roles: EVERYONE },
+      { name: "Court", href: "/court", icon: Gavel, roles: EVERYONE },
+      { name: "Jobs & Licenses", href: "/licenses", icon: CreditCard, roles: EVERYONE },
     ]},
     { id: "cad", label: "CAD System", items: [
       { name: "CAD", kind: "group", icon: Siren, roles: EVERYONE, children: [
         { name: "CAD Board", href: "/cad", icon: Siren },
         { name: "MDT", href: "/cad/mdt", icon: Smartphone },
-        { name: "Licenses", href: "/licenses", icon: CreditCard },
         { name: "Businesses", href: "/businesses", icon: Store },
         { name: "Bank", href: "/bank", icon: Landmark },
         { name: "Map History", href: "/map-history", icon: MapIcon },
-        { name: "Court", href: "/court", icon: Gavel },
         { name: "District Attorney", href: "/district-attorney", icon: Scale },
         { name: "CAD Admin", href: "/cad/admin", icon: Settings },
       ]},
