@@ -267,6 +267,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     return (role && t.roles && t.roles.includes(role)) || (t.flag && t.flag(user));
   };
   const childActive = (c) => {
+    if (!c?.href) return false;
     const idx = c.href.indexOf("#");
     const base = idx >= 0 ? c.href.slice(0, idx) : c.href;
     const h = idx >= 0 ? c.href.slice(idx) : "";
@@ -281,7 +282,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
     setHash(id ? `#${id}` : "");
     if (id) { try { window.dispatchEvent(new CustomEvent("aksrp:nav-hash", { detail: id })); } catch {} }
   };
-  const groupActive = (g) => g.children.some((c) => pathname === c.href.split("#")[0]);
+  const groupActive = (g) => (g.children || []).some((c) => c?.href && pathname === c.href.split("#")[0]);
   const isOpen = (g) => openGroups[g.name] ?? groupActive(g);
 
   const linkCls = (active) => `flex items-center ${collapsed ? "justify-center px-0" : "gap-3 px-3"} py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 group ${
@@ -292,17 +293,18 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
 
   const renderItem = (t) => {
     if (t.kind === "group") {
-      if (!t.children?.length) return null;
+      const links = (t.children || []).filter((child) => child?.href);
+      if (!links.length) return null;
       const active = groupActive(t);
       if (collapsed) {
         return (
           <div key={t.name} className="space-y-1">
-            <Link href={t.children[0].href} title={t.name} onClick={() => navHash(t.children[0].href)} className={`${linkCls(active)} relative`}>
+            <Link href={links[0].href} title={t.name} onClick={() => navHash(links[0].href)} className={`${linkCls(active)} relative`}>
               <t.icon className={`w-4 h-4 shrink-0 ${active ? "text-rose-400" : "text-zinc-500"}`} />
               {t.name === "Management" && pendingCounts?.total > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`${pendingCounts.total} pending reviews`}>{pendingCounts.total > 99 ? "99+" : pendingCounts.total}</span>}
               {t.name === "Discord Staff" && pendingCounts?.dsTotal > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center" title={`Discord Staff pending - ${pendingCounts.userReports || 0} user report(s), ${pendingCounts.banRequests || 0} ban request(s)`}>{pendingCounts.dsTotal > 99 ? "99+" : pendingCounts.dsTotal}</span>}
             </Link>
-            {t.children.map((c) => (
+            {links.map((c) => (
               <Link key={c.name} href={c.href} title={c.name} onClick={() => navHash(c.href)} className={`flex items-center justify-center py-1.5 rounded-lg transition-all ${childActive(c) ? "bg-rose-500/10 text-rose-300" : "text-zinc-500 hover:text-zinc-100 hover:bg-white/5"}`}>
                 <c.icon className="w-3.5 h-3.5 shrink-0" />
               </Link>
