@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Briefcase, Scale, User, Check, X, FileText, DollarSign } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAutoRefresh } from "@/lib/realtime";
@@ -10,22 +10,26 @@ const INPUT = "w-full bg-[#09090b] border border-zinc-800 rounded-xl px-3 py-2 t
 export default function DistrictAttorney({ division }) {
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [selectedCase, setSelectedCase] = useState(null);
   const [pleaOffer, setPleaOffer] = useState({ charge: "", sentence: "", fine: "" });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}&da=true`);
       const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.error) throw new Error(d.error || "Could not load DA cases.");
+      setLoadError("");
       setCases(Array.isArray(d.cases) ? d.cases : (Array.isArray(d) ? d : []));
-    } catch {
+    } catch (e) {
+      setLoadError(e.message || "Could not load DA cases.");
       setCases([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [division]);
 
-  useEffect(() => { load(); }, [division, load]);
+  useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
 
   async function fileCharges(c) {
@@ -75,6 +79,8 @@ export default function DistrictAttorney({ division }) {
 
       {loading ? (
         <p className="text-zinc-500 text-sm italic">Loading DA cases...</p>
+      ) : loadError ? (
+        <p className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05] p-3 text-sm text-amber-800">This workspace is for approved District Attorney and DA staff CAD jobs. Apply on Licenses and have staff approve the job. <a href="/licenses" className="font-bold underline">Open Licenses</a>.</p>
       ) : cases.length === 0 ? (
         <p className="text-zinc-500 text-sm italic">No cases assigned to the DA. Cases appear here when LEO files charges.</p>
       ) : (

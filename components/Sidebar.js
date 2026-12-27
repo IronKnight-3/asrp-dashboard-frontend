@@ -134,6 +134,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Bank", href: "/bank", icon: Landmark },
         { name: "Map History", href: "/map-history", icon: MapIcon },
         { name: "Court", href: "/court", icon: Gavel },
+        { name: "District Attorney", href: "/district-attorney", icon: Scale },
         { name: "CAD Admin", href: "/cad/admin", icon: Settings },
       ]},
       { name: "Department Administration", href: "/department-admin", icon: Building2, roles: [], flag: (u) => !!u?.isDeptAdmin },

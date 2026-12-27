@@ -6,6 +6,7 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction } from "@/lib/dialog";
 import OwnerGate from "@/components/OwnerGate";
 import { useOwnerLogin } from "@/lib/ownerLogin";
+import TargetedDataWipe from "@/components/TargetedDataWipe";
 
 const INPUT = "w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-rose-500/50";
 const BTN = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.95] disabled:opacity-50";
@@ -285,6 +286,7 @@ const APPLICATION_TYPE_OPTIONS = [
                     <button onClick={wipeAll} disabled={wiping} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.97] disabled:opacity-50">{wiping ? "Wiping..." : "Wipe everything"}</button>
         </div>
       </div>
+      <TargetedDataWipe password={wipePassword} />
 
       <div className="sticky bottom-4 flex items-center justify-between gap-3 bg-[#18181b]/90 backdrop-blur border border-zinc-800 rounded-2xl px-4 py-3 shadow-2xl">
         <p className="text-zinc-500 text-xs">Changes apply in the bot within ~30 seconds of saving.</p>

@@ -209,7 +209,7 @@ export default function CivilCourt({ division }) {
               </div>
             )}
 
-            {!decided && (
+            {!decided && staffView && (
               <div className="space-y-2">
                 {people && (
                   <div className="flex flex-wrap gap-2 items-center">

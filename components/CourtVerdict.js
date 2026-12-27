@@ -31,10 +31,6 @@ export default function CourtVerdict({ warrant, charge, onLogged }) {
     }
   }, [open, warrant?._id]);
 
-  function autoSentence() {
-    if (sug) setData((d) => ({ ...d, sentence: String(Math.round((sug.minMonths + sug.maxMonths) / 2)) }));
-  }
-
   async function logVerdict() {
     if (!data.outcome) { notify("Select a verdict outcome.", "error"); return; }
     const minutes = Math.max(0, Math.round(Number(data.sentence) || 0));
@@ -123,9 +119,8 @@ export default function CourtVerdict({ warrant, charge, onLogged }) {
       </select>
       <div className="flex gap-2 items-center">
         <input value={data.sentence} onChange={(e) => setData({ ...data, sentence: e.target.value })} placeholder="Sentence (minutes)" className={`${INPUT} flex-1`} />
-        {sug && <button onClick={autoSentence} className="px-2 py-1.5 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[10px] font-bold whitespace-nowrap">Auto (Ark. law)</button>}
       </div>
-      {sug && <p className="text-[10px] text-violet-300">Ark. {sug.statute} · {sug.class} · Range: {sug.minMonths}-{sug.maxMonths}m · Fine up to ${sug.fine.toLocaleString()}</p>}
+      {sug && <p className="text-[10px] text-violet-300">Arkansas Code § {sug.statute}. This citation is a reference; confirm the offense elements and current grading before sentencing.</p>}
       <textarea value={data.evidence} onChange={(e) => setData({ ...data, evidence: e.target.value })} placeholder="Evidence & notes (text)" rows={3} className={INPUT} />
 
       {/* File upload */}

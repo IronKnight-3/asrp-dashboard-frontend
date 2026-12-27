@@ -20,14 +20,11 @@ const CHARGES = [...new Map(ARKANSAS_CHARGES.map((item) => [item.charge, `${item
 export default function CourtPage() {
   const [cadJob, setCadJob] = useState(null);
   useEffect(() => { try { const r = localStorage.getItem("aksrp-cad-character"); if (r) setCadJob(JSON.parse(r)?.job || null); } catch {} }, []);
-  const isStaff = cadJob === "judge" || cadJob === "district_attorney" || cadJob === "das_office" || cadJob === "lawyer";
-  const isDA = cadJob === "district_attorney" || cadJob === "das_office";
-  const isJudge = cadJob === "judge";
   const canSeeTranscripts = cadJob === "judge" || cadJob === "lawyer" || cadJob === "district_attorney" || cadJob === "das_office";
   const [pending, setPending] = useState([]);
-  const [history, setHistory] = useState([]);
   const [notJudge, setNotJudge] = useState(false);
   const [courtInSession, setCourtInSession] = useState(false);
+  const [canManageCourt, setCanManageCourt] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState({});
   const [division, setDivision] = useState("le");
@@ -37,16 +34,15 @@ export default function CourtPage() {
   const load = async (div = division) => {
     setLoading(true);
     try {
-      const [p, h, b] = await Promise.all([
+      const [p, b] = await Promise.all([
         apiFetch(`/api/cad/warrants/pending?division=${div}`).then((r) => r.json()).catch(() => ({})),
-        apiFetch(`/api/cad/warrants?division=${div}&status=history`).then((r) => r.json()).catch(() => ({})),
         apiFetch(`/api/cad/court/backlog?division=${div}`).then((r) => r.json()).catch(() => ({})),
       ]);
       const session = await apiFetch(`/api/cad/court/session?division=${div}`).then((r) => r.json()).catch(() => ({}));
       setCourtInSession(!!session.active);
+      setCanManageCourt(!!session.canManage);
       if (p.error || b.error) { setNotJudge(true); setPending([]); setBacklog(null); }
       else { setNotJudge(false); setPending(p.warrants || []); setBacklog(b); }
-      setHistory(h.warrants || []);
     } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, [division]);
@@ -153,9 +149,9 @@ export default function CourtPage() {
                 </Select>
               </label>
               <div className="flex gap-2">
-                <button onClick={toggleCourtSession} className={`inline-flex items-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-bold transition ${courtInSession ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-100" : "border-white/15 bg-white/5 text-blue-100/75 hover:bg-white/10"}`}>
+                {canManageCourt && <button onClick={toggleCourtSession} className={`inline-flex items-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-bold transition ${courtInSession ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-100" : "border-white/15 bg-white/5 text-blue-100/75 hover:bg-white/10"}`}>
                   {courtInSession ? <><span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" /> Session in progress · End</> : <><Scale className="w-4 h-4 text-[#e2c98e]" /> Open court session</>}
-                </button>
+                </button>}
                 <button onClick={() => load()} aria-label="Refresh court docket" className="px-3 py-2.5 rounded-lg bg-[#1d3a59] hover:bg-[#294b6c] border border-[#47617a] text-white transition"><RefreshCw className="w-4 h-4" /></button>
               </div>
             </div>
@@ -168,8 +164,9 @@ export default function CourtPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
         <>
+            {notJudge && <div className="rounded-lg border border-[#d8d0c0] bg-[#fffdf8] px-4 py-3 text-xs text-[#526276]">Warrant review and session controls are limited to judges and court management. Court staff assignments are shown inside each case. Apply for Judge or DA civilian jobs in <a href="/licenses" className="font-bold text-[#765522] underline">Licenses</a>.</div>}
             {pending.length > 0 && (
-              <div className="rounded-xl border border-[#d8d0c0] bg-[#fffdf8] shadow-sm p-5 space-y-3">
+              <div className="court-content rounded-xl border border-[#d8d0c0] bg-[#fffdf8] shadow-sm p-5 space-y-3">
                 <h2 className="text-[#193653] font-bold text-sm tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Warrant applications awaiting review ({pending.length})</h2>
                 {pending.map((w) => (
                   <div key={w._id} className="bg-zinc-900/40 border border-red-500/30 rounded-lg p-4 space-y-2">
@@ -194,7 +191,7 @@ export default function CourtPage() {
             )}
 
             {backlog && (
-              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-5 space-y-3">
+              <div className="court-content bg-zinc-900/60 border border-zinc-800 rounded-xl p-5 space-y-3">
                 <h2 className="text-zinc-200 font-bold text-sm tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Backlog</h2>
                 <div className="flex flex-wrap gap-1.5">
                   <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-zinc-800 text-zinc-200">Pending {backlog.counts?.pending ?? 0}</span>

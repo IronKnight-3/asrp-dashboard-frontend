@@ -7,30 +7,28 @@ export default function ApiStatusGate({ children }) {
 
   useEffect(() => {
     let cancelled = false;
-    let observedDown = false;
-
+    const currentUrl = new URL(window.location.href);
+    const returnedFromWake = currentUrl.searchParams.get("__apiWoke") === "1";
+    if (returnedFromWake) {
+      currentUrl.searchParams.delete("__apiWoke");
+      window.history.replaceState(window.history.state, "", currentUrl.toString());
+    }
+    let requestedBrowserWake = returnedFromWake;
     const ping = async () => {
       try {
         const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 60000);
+        const t = setTimeout(() => controller.abort(), 12000);
         const res = await fetch(API_URL + "/api/public/changelog", {
           signal: controller.signal,
           mode: "cors",
+          cache: "no-store",
         });
         clearTimeout(t);
+        // Blitz returns 503 + X-Blitz-Gate: asleep while the free app boots.
+        // This is a real browser request, which is the wake signal Blitz accepts.
         if (!res.ok) return false;
         const data = await res.json().catch(() => null);
         return !!data;
-      } catch {
-        // The cross-origin CORS read can be blocked (the API only allows
-        // specific frontend origins). Fall back to a reachability check:
-        // a no-cors fetch resolves (opaque) as long as the server answered.
-      }
-      try {
-        const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 60000);
-        await fetch(API_URL + "/api/public/changelog", { signal: controller.signal, mode: "no-cors" });
-        return true;
       } catch {
         return false;
       }
@@ -38,22 +36,23 @@ export default function ApiStatusGate({ children }) {
 
     const run = async () => {
       while (!cancelled) {
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 60; i++) {
           if (cancelled) return;
           const ok = await ping();
           if (cancelled) return;
           if (ok) {
             try { localStorage.setItem("aksrp-api-up", "1"); } catch {}
             setReady(true);
-            if (observedDown) {
-              // The API was asleep when this page loaded. Reload so the
-              // app picks up the live API again.
-              window.location.reload();
-            }
             return;
           }
-          observedDown = true;
-          await new Promise((r) => setTimeout(r, 5000));
+          if (!requestedBrowserWake) {
+            requestedBrowserWake = true;
+            const returnTo = new URL(window.location.href);
+            returnTo.searchParams.delete("__apiWoke");
+            window.location.replace(`${API_URL}/api/public/wake?returnTo=${encodeURIComponent(returnTo.toString())}`);
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 3000));
         }
         if (cancelled) return;
         await new Promise((r) => setTimeout(r, 5000));
@@ -73,7 +72,7 @@ export default function ApiStatusGate({ children }) {
         <img src="/logo.svg" alt="Arkansas State Roleplay" className="w-16 h-16 mx-auto mb-4 rounded-2xl" />
         <h1 className="text-2xl font-extrabold tracking-tight">Server is waking up</h1>
         <p className="text-zinc-400 text-sm mt-2 leading-relaxed">
-          The API is currently offline or starting up. This page will automatically reload once it's back.
+          Opening this page has asked Blitz to wake the API. This screen will continue checking until the API responds.
         </p>
         <div className="mt-6">
           <div className="w-48 h-1.5 bg-zinc-800 rounded-full overflow-hidden mx-auto">

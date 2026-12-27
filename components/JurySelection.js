@@ -8,15 +8,21 @@ import { notify, confirmAction, promptAction } from "@/lib/dialog";
 export default function JurySelection({ division }) {
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [juryManageCaseIds, setJuryManageCaseIds] = useState([]);
+  const [myJuryNames, setMyJuryNames] = useState([]);
+  const [myJuryName, setMyJuryName] = useState("");
   const [selectedCase, setSelectedCase] = useState(null);
   const [jurorName, setJurorName] = useState("");
-  const [votingJuror, setVotingJuror] = useState("");
 
   const load = async () => {
     try {
       const res = await apiFetch(`/api/cad/cases?division=${division}`);
       const d = await res.json().catch(() => ({}));
       setCases(d.cases || []);
+      setJuryManageCaseIds(Array.isArray(d.juryManageCaseIds) ? d.juryManageCaseIds : []);
+      const names = Array.isArray(d.myJuryNames) ? d.myJuryNames : [];
+      setMyJuryNames(names);
+      setMyJuryName((old) => names.includes(old) ? old : names[0] || "");
     } catch {
       setCases([]);
     } finally {
@@ -51,12 +57,13 @@ export default function JurySelection({ division }) {
     } catch (e) { notify(e.message || "Failed.", "error"); }
   }
 
-  async function castVote(c, juror, vote) {
+  async function castVote(c, vote) {
+    if (!myJuryName) return notify("Choose a civilian CAD character to vote.", "error");
     try {
-      const res = await apiFetch(`/api/cad/cases/${c._id}/jury/vote`, { method: "PATCH", body: JSON.stringify({ jurorName: juror, vote }) });
+      const res = await apiFetch(`/api/cad/cases/${c._id}/jury/vote`, { method: "PATCH", body: JSON.stringify({ jurorName: myJuryName, vote }) });
       const d = await res.json().catch(() => ({}));
       if (d.error) return notify(d.error, "error");
-      notify(`${juror} voted ${vote.replace("_", " ")}.`);
+      notify(`Your vote was recorded: ${vote.replace("_", " ")}.`);
       load();
     } catch (e) { notify(e.message || "Failed.", "error"); }
   }
@@ -73,7 +80,8 @@ export default function JurySelection({ division }) {
       <h3 className="text-white text-sm font-extrabold flex items-center gap-2">
         <Users size={16} className="text-violet-400" /> Jury selection &amp; deliberation
       </h3>
-      <p className="text-zinc-500 text-xs">Select jurors for major cases (6+). Finalize to lock the panel, then jurors vote during deliberation.</p>
+      <p className="text-zinc-500 text-xs">A judge selects at least six civilian CAD characters and locks the panel. Each juror signs in with their own account to cast one vote.</p>
+      {juryManageCaseIds.length === 0 && <p className="text-amber-700 text-xs">Jury selection is available to the assigned judge and court management. Jurors can vote on a finalized panel using their own CAD character.</p>}
       {loading ? (
         <p className="text-zinc-500 text-sm italic">Loading cases...</p>
       ) : cases.length === 0 ? (
@@ -92,7 +100,7 @@ export default function JurySelection({ division }) {
 
                 {!c.juryFinalized && (
                   <>
-                    {selectedCase?._id === c._id ? (
+                    {juryManageCaseIds.includes(c._id) && selectedCase?._id === c._id ? (
                       <div className="space-y-2">
                         <div className="flex gap-2">
                           <input value={jurorName} onChange={(e) => setJurorName(e.target.value)} placeholder="Juror name (civilian)" className="flex-1 bg-[#09090b] border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500/50" />
@@ -109,9 +117,9 @@ export default function JurySelection({ division }) {
                           <button onClick={() => finalizeJury(c)} className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-bold">Finalize jury ({(c.jury || []).length} members)</button>
                         )}
                       </div>
-                    ) : (
+                    ) : juryManageCaseIds.includes(c._id) ? (
                       <button onClick={() => setSelectedCase(c)} className="px-3 py-1.5 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold">Select jurors</button>
-                    )}
+                    ) : <p className="text-zinc-500 text-[11px]">A judge has not finalized a jury panel for this case.</p>}
                   </>
                 )}
 
@@ -127,18 +135,7 @@ export default function JurySelection({ division }) {
                         );
                       })}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <select value={votingJuror} onChange={(e) => setVotingJuror(e.target.value)} className="bg-[#09090b] border border-zinc-800 rounded-lg px-2 py-1 text-white text-xs">
-                        <option value="">Select juror to vote...</option>
-                        {(c.jury || []).map((j) => <option key={j} value={j}>{j}</option>)}
-                      </select>
-                      {votingJuror && (
-                        <>
-                          <button onClick={() => castVote(c, votingJuror, "guilty")} className="px-2 py-1 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[10px] font-bold">Guilty</button>
-                          <button onClick={() => castVote(c, votingJuror, "not_guilty")} className="px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[10px] font-bold">Not guilty</button>
-                        </>
-                      )}
-                    </div>
+                    {myJuryNames.length > 0 && <div className="flex flex-wrap items-center gap-2"><select value={myJuryName} onChange={(e) => setMyJuryName(e.target.value)} className="rounded-lg border border-zinc-700 bg-[#09090b] px-2 py-1 text-xs text-white">{myJuryNames.map((name) => <option key={name}>{name}</option>)}</select>{c.jury.includes(myJuryName) ? <><button onClick={() => castVote(c, "guilty")} className="px-2 py-1 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[10px] font-bold">Guilty</button><button onClick={() => castVote(c, "not_guilty")} className="px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[10px] font-bold">Not guilty</button></> : <span className="text-zinc-500 text-[11px]">Only listed jurors can vote.</span>}</div>}
                     <div className="text-[11px] text-zinc-400">
                       Tally: <span className="text-red-300 font-bold">{t.guilty} guilty</span> · <span className="text-emerald-300 font-bold">{t.notGuilty} not guilty</span> · {t.total}/{t.needed} voted
                     </div>

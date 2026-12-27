@@ -7,7 +7,7 @@ import { useAutoRefresh } from "@/lib/realtime";
 import { notify, confirmAction, promptAction } from "@/lib/dialog";
 
 import Select from "@/components/Select";
-import { ARKANSAS_CHARGES } from "@/lib/arkansasLaw";
+import { ARKANSAS_CHARGES, ARKANSAS_CODE_SOURCE } from "@/lib/arkansasLaw";
 const INPUT = "w-full bg-zinc-900/60 border border-zinc-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500/60 placeholder:text-zinc-500";
 const BTN_SM = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold transition disabled:opacity-50";
 const BTN_GHOST = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-[11px] font-bold transition disabled:opacity-50";
@@ -23,6 +23,7 @@ const fmt = (d) => (d ? new Date(d).toLocaleString() : "-");
 export default function CourtCases({ division }) {
   const [cases, setCases] = useState([]);
   const [staffView, setStaffView] = useState(false);
+  const [presideCaseIds, setPresideCaseIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
   const [people, setPeople] = useState(null);
@@ -35,21 +36,25 @@ export default function CourtCases({ division }) {
   const [verdictSel, setVerdictSel] = useState({});
   const [busyId, setBusyId] = useState("");
   const [hearingScreen, setHearingScreen] = useState(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const load = useCallback(async () => {
     try {
-      const res = await apiFetch(`/api/cad/cases?division=${division}`);
+      const params = new URLSearchParams({ division, q: query, status: statusFilter });
+      const res = await apiFetch(`/api/cad/cases?${params}`);
       const d = await res.json().catch(() => ({}));
       if (d.error) throw new Error(d.error);
       setCases(Array.isArray(d.cases) ? d.cases : []);
       setStaffView(!!d.staffView);
+      setPresideCaseIds(Array.isArray(d.presideCaseIds) ? d.presideCaseIds : []);
     } catch {
       setCases([]);
       setStaffView(false);
     } finally {
       setLoading(false);
     }
-  }, [division]);
+  }, [division, query, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
   useAutoRefresh(["court"], load, 30000);
@@ -235,33 +240,37 @@ export default function CourtCases({ division }) {
                 {c.verdict.fineAmount ? ` · $${Number(c.verdict.fineAmount).toLocaleString()} fine` : ""}
               </div>
             )}
-             {!decided && (
+            {!decided && staffView && (
               <div className="space-y-4 rounded-lg border border-zinc-700 bg-zinc-900/40 p-4">
-                <h4 className="text-zinc-200 text-xs font-bold tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Assignments (required before hearing)</h4>
+                <h4 className="text-zinc-200 text-xs font-bold tracking-widest uppercase" style={{ fontFamily: "Georgia, serif" }}>Assign court team (required before hearing)</h4>
+                {people && people.judges.length === 0 && <p className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05] p-2 text-[11px] text-amber-800">No Judge job is approved yet. Have the person apply for the civilian Judge job on <a href="/licenses" className="font-bold underline">Licenses</a>, then approve the application; they will appear here.</p>}
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex-1 min-w-[160px]">
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Judge *</label>
                     <Select className={INPUT} value={assignSel[c._id]?.judgeId ?? c.judgeId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), judgeId: v } }))}>
                       <option value="">Unassigned</option>
-                      {(people.judges || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
+                      {(people?.judges || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
                     </Select>
                   </div>
                   <div className="flex-1 min-w-[160px]">
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Lawyer</label>
                     <Select className={INPUT} value={assignSel[c._id]?.lawyerId ?? c.lawyerId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), lawyerId: v } }))}>
                       <option value="">Unassigned</option>
-                      {(people.lawyers || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
+                      {(people?.lawyers || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
                     </Select>
                   </div>
                   <div className="flex-1 min-w-[160px]">
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Prosecutor *</label>
                     <Select className={INPUT} value={assignSel[c._id]?.prosecutorId ?? c.prosecutorId ?? ""} onChange={(v) => setAssignSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), prosecutorId: v } }))}>
                       <option value="">Unassigned</option>
-                      {(people.prosecutors || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
+                      {(people?.prosecutors || []).map((p) => <option key={p.discordId} value={p.discordId}>{p.name}</option>)}
                     </Select>
                   </div>
                   <button onClick={() => applyAssign(c)} disabled={busyId === c._id} className={BTN_SM}><UserCheck size={13} /> Assign</button>
                 </div>
+                {!hasJudge && <p className="text-red-700 text-[11px]">A judge must be assigned before a hearing can be scheduled.</p>}
+                {!hasProsecutor && <p className="text-red-700 text-[11px]">A prosecutor must be assigned before a hearing can be scheduled.</p>}
+                {presideCaseIds.includes(c._id) && <>
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex-1 min-w-[200px]">
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Hearing date &amp; time</label>
@@ -270,8 +279,6 @@ export default function CourtCases({ division }) {
                   <button onClick={() => setHearing(c, false)} disabled={busyId === c._id} className={BTN_SM}>Set hearing (auto-starts session)</button>
                   {c.hearingAt && <button onClick={() => setHearing(c, true)} disabled={busyId === c._id} className={BTN_GHOST}>Clear</button>}
                 </div>
-                {!hasJudge && <p className="text-red-400 text-[11px]">⚠ A judge must be assigned before setting a hearing.</p>}
-                {!hasProsecutor && <p className="text-red-400 text-[11px]">⚠ A prosecutor must be assigned before setting a hearing.</p>}
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">
                     <Select className={`${INPUT} max-w-[160px]`} value={verdictSel[c._id]?.outcome || "guilty"} onChange={(v) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), outcome: v } }))}>
@@ -286,6 +293,7 @@ export default function CourtCases({ division }) {
                   <input className={INPUT} placeholder="Verdict note (optional)" value={verdictSel[c._id]?.note || ""} onChange={(e) => setVerdictSel((m) => ({ ...m, [c._id]: { ...(m[c._id] || {}), note: e.target.value } }))} />
                   <button onClick={() => recordVerdict(c)} disabled={busyId === c._id} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold">Record verdict</button>
                 </div>
+                </>}
               </div>
             )}
             <div>
@@ -342,6 +350,13 @@ export default function CourtCases({ division }) {
           {createOpen ? <X size={13} /> : <Plus size={13} />} {createOpen ? "Close" : "File case"}
         </button>
       </div>
+      <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05] px-3 py-2 text-[11px] text-zinc-300">
+        Court roster: {people ? `${people.judges.length} judge(s), ${people.prosecutors.length} DA staff, ${people.lawyers.length} lawyer(s)` : "loading"}. Assignments are made on each case below. <a href="/licenses" className="font-bold text-amber-700 underline">Apply or approve civilian court jobs in Licenses</a>.
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search case number, defendant, judge, or charge" className={`${INPUT} min-w-[240px] flex-1`} />
+        <Select value={statusFilter} onChange={setStatusFilter} className={`${INPUT} w-auto min-w-[140px]`}><option value="all">All statuses</option><option value="filed">Filed</option><option value="scheduled">Scheduled</option><option value="in_hearing">In hearing</option><option value="deliberating">Deliberating</option><option value="decided">Decided</option></Select>
+      </div>
       {createOpen && (
         <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
@@ -353,7 +368,7 @@ export default function CourtCases({ division }) {
           </div>
           <input className={INPUT} list="arkansas-court-charge-suggestions" placeholder="Arkansas charges — comma separated; type to see statute suggestions" value={draft.charges} onChange={(e) => setDraft((d) => ({ ...d, charges: e.target.value }))} />
           <datalist id="arkansas-court-charge-suggestions">{CHARGE_SUGGESTIONS.map((charge) => <option key={charge} value={charge} />)}</datalist>
-          <p className="text-[11px] text-zinc-500">Suggested citations are for roleplay reference. Follow your server’s court and sentencing rules.</p>
+          <p className="text-[11px] text-zinc-500">Charge names link to Arkansas Code sections. The exact offense and grading depend on facts; use the current code and your server’s RP sentencing rules. <a href={ARKANSAS_CODE_SOURCE} target="_blank" rel="noopener noreferrer" className="font-bold text-amber-700 underline">Arkansas Legislature code reference</a>.</p>
           <input className={INPUT} placeholder="Summary / arrest notes (optional)" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} />
           <button onClick={createCase} className={BTN_SM}>File case</button>
         </div>
@@ -362,9 +377,10 @@ export default function CourtCases({ division }) {
         <p className="text-zinc-500 text-sm italic">Loading cases...</p>
       ) : (
         <>
-          {groupSection("Upcoming hearings", groups.upcoming, "No hearings scheduled.")}
+          {cases.length === 0 && <p className="text-zinc-500 text-sm italic">{staffView ? "No cases match this docket and filter. New filings will appear here." : "You do not have a case on this docket. File a case or contact court staff if you need access."}</p>}
+          {cases.length > 0 && <>{groupSection("Upcoming hearings", groups.upcoming, "No hearings scheduled.")}
           {groupSection("Open cases", groups.open, "No open cases.")}
-          {groupSection("Decided", groups.decided, "Nothing decided yet.")}
+          {groupSection("Decided", groups.decided, "Nothing decided yet.")}</>}
         </>
       )}
       {hearingScreen && <CourtHearingScreen c={hearingScreen} cadJob={null} onClose={() => setHearingScreen(null)} onRefresh={load} />}
