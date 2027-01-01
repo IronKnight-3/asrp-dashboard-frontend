@@ -254,8 +254,9 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
   // flagged item (Department Administration) additionally requires its
   // flag, so nothing leaks to plain members.
   const MEMBER_ALLOWED = new Set(["Play", "CAD", "Department Administration", "Suggestions", "Appeals & User Reports", "Report Player", "Giveaways", "Changelog"]);
-  const devPathOk = (href) => !user?.isDeveloper || user?.isServerOwner || devCanVisitPath(user?.devPermissions, (href || "/").split("#")[0] || "/");
+  const devPathOk = (href) => user?.isServerOwner || !user?.isDeveloper || devCanVisitPath(user?.devPermissions, (href || "/").split("#")[0] || "/");
   const itemVisible = (t) => {
+    if (user?.isServerOwner) return true;
     if (!devPathOk(t.href)) return false;
     if (role === "member" || role === "trainee") {
       // Members see only the allowlist. Trainees (real: member role +
