@@ -117,6 +117,7 @@ export default function CadPage() {
   const seenPanicIdsRef = useRef(globalSeenPanicIds);
   const [units, setUnits] = useState([]);
   const [showClosed, setShowClosed] = useState(false);
+  const [mapModalOpen, setMapModalOpen] = useState(false);
 
   // Character session (cadToken kept in localStorage)
   const [session, setSession] = useState(null); // { token, character }
@@ -1119,6 +1120,42 @@ export default function CadPage() {
     );
   }
 
+  if (isDispatch && !session) {
+    return (
+      <div className="relative max-w-[900px] mx-auto overflow-hidden rounded-2xl border border-white/15 bg-black/60 px-5 py-6 shadow-[0_28px_90px_-40px_rgba(0,0,0,0.9)] sm:my-5">
+        <h1 className="font-mono text-xl font-extrabold uppercase tracking-[0.12em] text-white">Dispatch Center</h1>
+        <p className="mt-1 text-xs text-zinc-400 font-mono uppercase tracking-[0.12em]">Log in with your CAD character to access dispatch.</p>
+        <div className="mt-5 rounded-xl border border-white/10 bg-black/40 p-4">
+          <h2 className="text-white font-bold flex items-center gap-2"><User className="w-4 h-4 text-rose-400" /> My CAD Characters</h2>
+          {chars.filter((c) => !c.isMirror).length === 0 ? (
+            <p className="text-sm text-zinc-400 mt-2">No characters yet. Create one on the CAD Overview page.</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {chars.filter((c) => !c.isMirror).map((c) => (
+                <li key={c._id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm text-white font-medium truncate">{c.callsign} · {c.name}</div>
+                    <div className="text-[11px] text-zinc-500">{DIV_LABELS[c.division]}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); loginCharacter(); }}>
+            <Select value={loginCharId} onChange={(v) => setLoginCharId(v)} className="flex-1 min-w-[160px] rounded-lg bg-black/40 border border-white/15 px-3 py-2 text-sm text-zinc-100">
+              <option value="">Select character...</option>
+              {chars.filter((c) => !c.isMirror).map((c) => <option key={c._id} value={c._id}>{c.callsign} · {c.name} ({DIV_LABELS[c.division]})</option>)}
+            </Select>
+            <input value={loginPin} onChange={(e) => setLoginPin(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} inputMode="numeric" type="password" placeholder="PIN" className="w-28 rounded-lg bg-black/40 border border-white/15 px-3 py-2 text-sm text-zinc-100" />
+            <button disabled={loggingIn} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50">
+              <LogIn className="w-4 h-4" /> {loggingIn ? "Logging in..." : "Log in"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative max-w-[1480px] mx-auto overflow-hidden rounded-none border-0 bg-[#090b0f] px-3 py-4 shadow-[0_28px_90px_-40px_rgba(0,0,0,0.9)] sm:my-5 sm:rounded-2xl sm:border sm:border-zinc-800 sm:px-5 sm:py-5">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-rose-500/[0.055] via-transparent to-transparent" />
@@ -1192,7 +1229,7 @@ export default function CadPage() {
         <section className="rounded-2xl border border-rose-500/20 bg-zinc-950/75 p-4 shadow-inner shadow-rose-950/10 sm:p-5" aria-label="Dispatch overview">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1"><p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-rose-300">Live operations</p><h2 className="mt-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-white"><Radio className="h-4 w-4 text-rose-400" /> {DIV_LABELS[tab]} dispatch overview</h2></div>
-            <button type="button" onClick={() => document.getElementById("dispatch-live-map")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-rose-500/40 hover:text-white">Open live map</button>
+            <button type="button" onClick={() => setMapModalOpen(true)} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-rose-500/40 hover:text-white">Open live map</button>
           </div>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {[
@@ -1428,9 +1465,9 @@ export default function CadPage() {
               {units.map((u) => <option key={u._id} value={u._id}>{u.callsign} ({u.available ? "available" : "busy"})</option>)}
             </Select>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="space-y-1 max-h-40 overflow-y-auto">
             {(codes?.codes || []).map((c) => (
-              <button key={c.code} onClick={() => handleTenCode(c.code, "button")} className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] text-zinc-200" title={c.meaning}><span className="font-mono font-bold text-rose-300">{c.code}</span> {c.meaning}</button>
+              <p key={c.code} className="text-[11px] text-zinc-400"><span className="font-mono font-bold text-rose-300">{c.code}</span> — {c.meaning}</p>
             ))}
           </div>
           {radioLog.length > 0 && (
@@ -1649,7 +1686,7 @@ export default function CadPage() {
       )}
 
       {/* Jail (LEO board) */}
-      {tab === "le" && (
+      {!isDispatch && tab === "le" && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
           <h2 className="text-white font-extrabold flex items-center gap-2"><Shield className="w-4 h-4 text-rose-400" /> Jail - in custody · max 12 min</h2>
           <div className="flex flex-wrap gap-2">
@@ -2026,5 +2063,19 @@ export default function CadPage() {
       </>}
       </div>
     </div>
+
+    {mapModalOpen && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMapModalOpen(false)}>
+        <div className="relative w-full max-w-5xl rounded-2xl border border-white/15 bg-zinc-950 p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-mono text-sm font-bold uppercase tracking-[0.12em] text-white">Live Map</h2>
+            <button onClick={() => setMapModalOpen(false)} className="rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/10">Close</button>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-black/40 p-2">
+            <img src={CAD_MAP_SRC} alt="ERLC map" className="w-full h-auto rounded-lg" />
+          </div>
+        </div>
+      </div>
+    )}
   );
 }

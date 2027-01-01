@@ -157,7 +157,6 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
         { name: "Handbook", href: "/staff#handbook", icon: BookOpen },
       ]},
       { name: "My Staff", href: "/my-staff", icon: UserCheck, roles: STAFF },
-      { name: "Department Administration", href: "/department-admin", icon: Building2, roles: [], flag: (u) => !!u?.isDeptAdmin },
       { name: "Trainings", kind: "group", icon: GraduationCap, roles: [], flag: (u) => !!u?.canAccessTrainings || u?.role === "management" || u?.role === "ownership", children: [
         { name: "Trainings", href: "/trainings#trainings", icon: Megaphone },
         { name: "Manage Trainings", href: "/trainings#manage", icon: GraduationCap, flag: (u) => !!u?.isTrainer },
