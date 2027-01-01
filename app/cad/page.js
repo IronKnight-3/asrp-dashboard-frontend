@@ -118,6 +118,7 @@ export default function CadPage() {
   const [units, setUnits] = useState([]);
   const [showClosed, setShowClosed] = useState(false);
   const [mapModalOpen, setMapModalOpen] = useState(false);
+  const [dispatchSubTab, setDispatchSubTab] = useState('overview');
 
   // Character session (cadToken kept in localStorage)
   const [session, setSession] = useState(null); // { token, character }
@@ -1224,6 +1225,14 @@ export default function CadPage() {
       )}
 
       {fireEmsDenied && <div role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">{isDot ? "DOT Operations requires an approved DOT CAD role." : "Fire & EMS Operations requires an approved Fire/EMS CAD role."} Ask a department administrator to assign your role in WL Admin.</div>}
+
+      {isDispatch && tab && tab !== "civmine" && (
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/40 p-2">
+          {['overview','calls','units','map','radio','records','tencodes'].map((t) => (
+            <button key={t} onClick={() => setDispatchSubTab(t)} className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider ${dispatchSubTab === t ? 'bg-rose-600 text-white' : 'bg-black/40 text-zinc-300 hover:bg-white/10'}`}>{t}</button>
+          ))}
+        </div>
+      )}
 
       {!isOverview && tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && (
         <section className="rounded-2xl border border-rose-500/20 bg-zinc-950/75 p-4 shadow-inner shadow-rose-950/10 sm:p-5" aria-label="Dispatch overview">
