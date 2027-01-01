@@ -1266,6 +1266,20 @@ export default function CadPage() {
               <p className="mt-2 text-[10px] text-zinc-600">Unit positions and call pins are shown on the ER:LC map below.</p>
             </div>
           </div>
+          <div className="mt-3 grid gap-2 md:grid-cols-3">
+            <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
+              <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Active calls</p>
+              {activeCalls.length ? activeCalls.slice(0, 6).map((c) => <p key={c._id} className="text-xs text-zinc-200 truncate">{c.type} · {c.location || "-"}</p>) : <p className="text-xs italic text-zinc-600">No active calls.</p>}
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
+              <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Active units</p>
+              {units.length ? units.slice(0, 8).map((u) => <p key={u._id} className="text-xs text-zinc-200 truncate">{u.callsign} · {u.available ? "10-8" : "10-7"}</p>) : <p className="text-xs italic text-zinc-600">No units.</p>}
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
+              <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Assigned calls</p>
+              {activeCalls.filter((c) => c.assignedCallsign).length ? activeCalls.filter((c) => c.assignedCallsign).slice(0, 6).map((c) => <p key={c._id} className="text-xs text-zinc-200 truncate">{c.assignedCallsign} → {c.type}</p>) : <p className="text-xs italic text-zinc-600">None assigned.</p>}
+            </div>
+          </div>
           <form onSubmit={(e) => { e.preventDefault(); createDispatchCall(); }} className="mt-3 grid gap-2 rounded-xl border border-rose-500/15 bg-black/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500"><span>Call type</span><Select required value={newCall.callType} onChange={(v) => setNewCall({ ...newCall, callType: v })} className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"><option value="">Select incident</option>{(codes?.callTypes || []).filter((t) => t.division === tab || t.type === "Other").map((t) => <option key={`${t.division}-${t.type}`} value={t.type}>{t.code10 ? `${t.code10} · ` : ""}{t.type}</option>)}</Select></label>
             <label className="space-y-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500"><span>Location / postal</span><input value={newCall.location} onChange={(e) => setNewCall({ ...newCall, location: e.target.value })} placeholder="Street, postal, or landmark" className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600" /></label>
