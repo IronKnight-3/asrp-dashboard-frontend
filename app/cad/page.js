@@ -1237,7 +1237,7 @@ export default function CadPage() {
 
       {isDispatch && tab && tab !== "civmine" && (
         <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/40 p-2">
-          {['overview','calls','units','map','radio','records','tencodes'].map((t) => (
+          {['overview','calls','units','radio','records','tencodes'].map((t) => (
             <button key={t} onClick={() => setDispatchSubTab(t)} className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider ${dispatchSubTab === t ? 'bg-rose-600 text-white' : 'bg-black/40 text-zinc-300 hover:bg-white/10'}`}>{t}</button>
           ))}
         </div>
