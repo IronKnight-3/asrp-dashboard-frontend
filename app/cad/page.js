@@ -1854,6 +1854,7 @@ export default function CadPage() {
           <div className="flex flex-wrap gap-2">
             <input value={checkQ} onChange={(e) => setCheckQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runCheck(); }} placeholder="Name, callsign or Roblox username..." className={`${INPUT} max-w-sm`} />
             <button onClick={runCheck} className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Run check</button>
+            <button onClick={() => { setCheckRes(null); setCheckQ(""); }} className="px-3 py-2 rounded-lg border border-white/15 bg-black/40 text-zinc-200 text-xs font-bold hover:bg-white/10">Clear</button>
           </div>
           {checkRes && (
             <div className="space-y-2 text-sm">
