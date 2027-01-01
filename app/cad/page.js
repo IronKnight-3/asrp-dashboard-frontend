@@ -1123,7 +1123,7 @@ export default function CadPage() {
 
   if (isDispatch && !session) {
     return (
-      <div className="relative max-w-[900px] mx-auto overflow-hidden rounded-2xl border border-white/15 bg-black/60 px-5 py-6 shadow-[0_28px_90px_-40px_rgba(0,0,0,0.9)] sm:my-5">
+      <div className="relative w-full max-w-3xl mx-auto rounded-2xl border border-white/15 bg-black/60 px-5 py-6 shadow-[0_28px_90px_-40px_rgba(0,0,0,0.9)] sm:my-5">
         <h1 className="font-mono text-xl font-extrabold uppercase tracking-[0.12em] text-white">Dispatch Center</h1>
         <p className="mt-1 text-xs text-zinc-400 font-mono uppercase tracking-[0.12em]">Log in with your CAD character to access dispatch.</p>
         <div className="mt-5 rounded-xl border border-white/10 bg-black/40 p-4">
