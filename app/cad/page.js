@@ -1306,7 +1306,9 @@ export default function CadPage() {
               <div className="text-sm text-zinc-300">
                 Logged in as <span className="text-white font-medium">{session.character.callsign} · {session.character.name}</span> ({DIV_LABELS[session.character.division]})
               </div>
-              {session.character.division !== "civ" ? (
+              {isDispatch ? (
+                <p className="text-xs text-zinc-500">Dispatch mode - availability is managed by units on the board.</p>
+              ) : session.character.division !== "civ" ? (
                 <>
                 <button onClick={toggleAvailability} className={`w-full rounded-lg px-3 py-2 text-sm font-medium ${session.character.available ? "bg-zinc-800 border border-zinc-700 text-zinc-200 hover:bg-zinc-700" : "bg-emerald-600 text-white hover:bg-emerald-500"}`}>
                   {session.character.available ? "Go Unavailable (off duty)" : "Go Available (take calls)"}
@@ -1393,7 +1395,9 @@ export default function CadPage() {
       {tab && (!isDispatch || dispatchSubTab === 'calls') && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><PhoneCall className="w-4 h-4 text-rose-400" /> New Call</h2>
-          {session ? (
+          {serverUp === false ? (
+            <p className="text-sm text-red-300 mt-2">ER:LC server is offline - dispatch is paused.</p>
+          ) : session ? (
             <form className="mt-3 grid sm:grid-cols-2 lg:grid-cols-5 gap-2" onSubmit={(e) => { e.preventDefault(); createCall(); }}>
               <Select value={newCall.callType} onChange={(v) => setNewCall({ ...newCall, callType: v })} className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100">
                 <option value="">Call type...</option>
