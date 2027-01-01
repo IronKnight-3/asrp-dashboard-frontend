@@ -1739,7 +1739,7 @@ export default function CadPage() {
       )}
 
       {/* Live map */}
-      {tab && tab !== "civmine" && (
+      {tab && tab !== "civmine" && !isDispatch && (
         <div id="dispatch-live-map" className="scroll-mt-24 rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2">
           <h2 className="text-white font-extrabold flex items-center gap-2"><MapPin className="w-4 h-4 text-rose-400" /> Live map - {DIV_LABELS[tab]}</h2>
           <p className="text-[11px] text-zinc-400">
