@@ -1573,7 +1573,7 @@ export default function CadPage() {
           ) : (
             <p className="text-zinc-500 text-xs">Restricted - footage is only visible to {bcState.minLevel != null ? `ranks level ${bcState.minLevel}+ in this division` : "department heads and management"}.{bcState.recordings?.length ? ` ${bcState.recordings.length} recording(s) on file.` : ""}</p>
           ))}
-          {bcState?.canView && bcQueue && (
+          {bcState?.canView && bcQueue && !isDispatch && (
             <div className="border-t border-white/10 pt-3 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-white text-sm font-extrabold flex items-center gap-1.5 flex-1"><Eye className="w-4 h-4 text-rose-400" /> Review queue</p>
