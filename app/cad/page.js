@@ -1234,7 +1234,7 @@ export default function CadPage() {
         </div>
       )}
 
-      {!isOverview && tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && (
+      {!isOverview && tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && (!isDispatch || dispatchSubTab === 'overview') && (
         <section className="rounded-2xl border border-rose-500/20 bg-zinc-950/75 p-4 shadow-inner shadow-rose-950/10 sm:p-5" aria-label="Dispatch overview">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1"><p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-rose-300">Live operations</p><h2 className="mt-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-white"><Radio className="h-4 w-4 text-rose-400" /> {DIV_LABELS[tab]} dispatch overview</h2></div>
