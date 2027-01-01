@@ -175,6 +175,7 @@ export default function CadPage() {
 
   // ── Radio / VC ten-codes ──
   const [radioLog, setRadioLog] = useState([]);
+  const [unitCallouts, setUnitCallouts] = useState({});
   const [radioLoc, setRadioLoc] = useState("");
   const [radioUnitId, setRadioUnitId] = useState("");
   const [listening, setListening] = useState(false);
@@ -216,6 +217,7 @@ export default function CadPage() {
       if (!radioUnitId) { notify(`${code} heard - pick a unit above first to set them ${code === "10-8" ? "in service" : "out of service"}.`); return; }
       const d = await j("/api/cad/radio/availability", { method: "POST", body: JSON.stringify({ characterId: radioUnitId, available: code === "10-8" }) });
       if (d.error) { notify(d.error); return; }
+      setUnitCallouts((prev) => ({ ...prev, [radioUnitId]: code }));
       notify(`${code}: unit ${code === "10-8" ? "in service" : "out of service"}${d.autoAssigned ? " - auto-assigned a pending call" : ""}.`);
       loadBoard(div);
     }
@@ -1273,7 +1275,7 @@ export default function CadPage() {
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
               <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Active units</p>
-              {units.length ? units.slice(0, 8).map((u) => <p key={u._id} className="text-xs text-zinc-200 truncate">{u.callsign} · {u.available ? "10-8" : "10-7"}</p>) : <p className="text-xs italic text-zinc-600">No units.</p>}
+              {units.length ? units.slice(0, 8).map((u) => <p key={u._id} className="text-xs text-zinc-200 truncate">{u.callsign} · {unitCallouts[u._id] || (u.available ? "10-8" : "10-7")} · {u.activeCalls || 0} calls</p>) : <p className="text-xs italic text-zinc-600">No units.</p>}
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
               <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Assigned calls</p>
