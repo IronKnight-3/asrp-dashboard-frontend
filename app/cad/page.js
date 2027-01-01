@@ -1269,7 +1269,7 @@ export default function CadPage() {
           <div className="mt-3 grid gap-2 md:grid-cols-3">
             <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
               <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Active calls</p>
-              {activeCalls.length ? activeCalls.slice(0, 6).map((c) => <p key={c._id} className="text-xs text-zinc-200 truncate">{c.type} · {c.location || "-"}</p>) : <p className="text-xs italic text-zinc-600">No active calls.</p>}
+              {activeCalls.length ? activeCalls.slice(0, 6).map((c) => <p key={c._id} className="text-xs text-zinc-200 truncate"><span className={`font-mono font-bold ${Number(c.priority) === 1 ? 'text-red-300' : Number(c.priority) === 2 ? 'text-amber-300' : 'text-zinc-400'}`}>{P_LABELS[Number(c.priority) || 3]?.split(' · ')[0] || 'P3'}</span> {c.type || 'Call'} · {c.location || '-'}{c.assignedCallsign ? ` · ${c.assignedCallsign}` : ''}</p>) : <p className="text-xs italic text-zinc-600">No active calls.</p>}
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-zinc-900/50 p-3">
               <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Active units</p>
