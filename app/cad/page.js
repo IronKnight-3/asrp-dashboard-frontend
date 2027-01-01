@@ -1368,7 +1368,7 @@ export default function CadPage() {
       )}
 
       {/* Bounty board */}
-      {session && (
+      {session && !isDispatch && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-rose-400" /> Bounty board</h2>
           <p className="text-xs text-zinc-500 mt-1">Civilians escrow bank money on wanted players (by Roblox username). Whoever jails them in CAD collects the payout. Cancel anytime for a full refund.</p>

@@ -125,7 +125,7 @@ export default function Sidebar({ user, collapsed = false, onToggleCollapse = nu
       { name: "Play", href: "/play", icon: Gamepad2, roles: EVERYONE },
     ]},
     { id: "cad", label: "Whitelisted Roleplay", items: [
-      { name: "Whitelisted Roleplay", kind: "group", icon: Siren, roles: EVERYONE, children: [
+      { name: "Whitelisted Roleplay", kind: "group", icon: Siren, roles: [], flag: (u) => !!u?.hasCadAccess || !!u?.isDeptAdmin, children: [
         { name: "Overview", href: "/cad", icon: Home },
         { name: "Civilian", kind: "label" },
         { name: "Jobs & Licenses", href: "/licenses", icon: CreditCard },

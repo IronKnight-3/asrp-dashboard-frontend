@@ -128,7 +128,7 @@ export default function AppShell({ children }) {
         setWebBlocked(!!data.webBlocked);
         if (!data.user) { setUser(null); setLoading(false); return; }
         const actualRole = data.role || null;
-        let merged = { ...data.user, role: actualRole, devPermissions: data.devPermissions || null, devRankId: data.devRankId || null, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, isTrainer: !!data.isTrainer, webControl: data.webControl || null };
+        let merged = { ...data.user, role: actualRole, devPermissions: data.devPermissions || null, devRankId: data.devRankId || null, isMember: data.isMember, isServerOwner: data.isServerOwner, canViewDiscordStaff: data.canViewDiscordStaff, canReviewAppeals: data.canReviewAppeals, highRankAccess: data.highRankAccess, canAccessTrainings: !!data.canAccessTrainings, isTrainer: !!data.isTrainer, hasCadAccess: !!data.hasCadAccess, webControl: data.webControl || null };
         // Role preview (Administration → Role Preview): Administration /
         // Ownership can visually preview the site as another tier. Visual
         // only - the API still enforces the real role server-side.
