@@ -1874,6 +1874,8 @@ export default function CadPage() {
             </div>
           )}
           <p className="text-zinc-500 text-[11px]">Officer-issued warrants go to a <span className="text-zinc-300 font-bold">judge</span> (Civilian CAD job) for signature before they flag. Department heads and management sign instantly.</p>
+          {!isDispatch && (
+            <>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-zinc-300">Issue fine to "{checkQ || "..."}"</span>
             <input value={fineAmt} onChange={(e) => setFineAmt(e.target.value.replace(/[^\d]/g, "").slice(0, 9))} inputMode="numeric" placeholder="$ amount" className={`${INPUT} max-w-[130px]`} />
@@ -1899,6 +1901,8 @@ export default function CadPage() {
               <input value={arrestMins} onChange={(e) => setArrestMins(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} inputMode="numeric" placeholder="Jail min (0 = log only)" className={`${INPUT} max-w-[160px]`} />
               <button onClick={logArrest} disabled={arresting} className="px-3 py-2 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/40 text-blue-300 text-xs font-bold disabled:opacity-50">{arresting ? "Logging..." : "Log arrest"}</button>
             </div>
+          )}
+            </>
           )}
           {(flags.warrants || []).length > 0 && (
             <div className="space-y-1.5">
