@@ -1235,15 +1235,7 @@ export default function CadPage() {
 
       {fireEmsDenied && <div role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">{isDot ? "DOT Operations requires an approved DOT CAD role." : "Fire & EMS Operations requires an approved Fire/EMS CAD role."} Ask a department administrator to assign your role in WL Admin.</div>}
 
-      {isDispatch && tab && tab !== "civmine" && (
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/40 p-2">
-          {['overview','calls','units','radio','records','tencodes'].map((t) => (
-            <button key={t} onClick={() => setDispatchSubTab(t)} className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider ${dispatchSubTab === t ? 'bg-rose-600 text-white' : 'bg-black/40 text-zinc-300 hover:bg-white/10'}`}>{t}</button>
-          ))}
-        </div>
-      )}
-
-      {!isOverview && tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && (!isDispatch || dispatchSubTab === 'overview') && (
+      {!isOverview && tab && tab !== "civmine" && (access?.isMgmt || (access?.headOf || []).includes(tab) || (access?.dispatchOf || []).includes(tab)) && true && (
         <section className="rounded-2xl border border-rose-500/20 bg-zinc-950/75 p-4 shadow-inner shadow-rose-950/10 sm:p-5" aria-label="Dispatch overview">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1"><p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-rose-300">Live operations</p><h2 className="mt-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-white"><Radio className="h-4 w-4 text-rose-400" /> {DIV_LABELS[tab]} dispatch overview</h2></div>
@@ -1408,7 +1400,7 @@ export default function CadPage() {
       )}
 
       {/* New call */}
-      {tab && (!isDispatch || dispatchSubTab === 'calls') && (
+      {tab && true && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><PhoneCall className="w-4 h-4 text-rose-400" /> New Call</h2>
           {serverUp === false ? (
@@ -1468,7 +1460,7 @@ export default function CadPage() {
       )}
 
       {/* Units */}
-      {tab && tab !== "civmine" && units.length > 0 && (!isDispatch || dispatchSubTab === 'units') && (
+      {tab && tab !== "civmine" && units.length > 0 && true && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white text-sm">Units on {DIV_LABELS[tab]} board</h2>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -1485,7 +1477,7 @@ export default function CadPage() {
       )}
 
       {/* Radio / VC ten-codes */}
-      {tab && tab !== "civmine" && (!isDispatch || dispatchSubTab === 'radio') && (
+      {tab && tab !== "civmine" && true && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-white font-extrabold flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Radio - VC ten-codes</h2>
@@ -1850,7 +1842,7 @@ export default function CadPage() {
       )}
 
       {/* Record check / warrants */}
-      {tab && tab !== "civmine" && (!isDispatch || dispatchSubTab === 'records') && (
+      {tab && tab !== "civmine" && true && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
           <h2 className="text-white font-extrabold flex items-center gap-2"><Search className="w-4 h-4 text-rose-400" /> Record check - warrants &amp; BOLOs</h2>
           <div className="flex flex-wrap gap-2">
@@ -2090,7 +2082,7 @@ export default function CadPage() {
       )}
 
       {/* 10-codes reference */}
-      {tabCodes.length > 0 && (!isDispatch || dispatchSubTab === 'tencodes') && (
+      {tabCodes.length > 0 && true && (
         <details className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <summary className="cursor-pointer text-sm font-semibold text-white flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Arkansas 10-Codes - {DIV_LABELS[tab]}</summary>
           <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5">
