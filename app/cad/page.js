@@ -1503,7 +1503,7 @@ export default function CadPage() {
               {radioLog.map((l, i) => (<p key={i} className="text-[11px] text-zinc-400"><span className="text-zinc-600 font-mono">{l.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span> {l.text}</p>))}
             </div>
           )}
-          {radioLog.length > 0 && <button onClick={() => setRadioLog([])} className="rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/10">Acknowledge all</button>
+          {radioLog.length > 0 && <button onClick={() => setRadioLog([])} className="rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/10">Acknowledge all</button>}
         </div>
       )}
 
