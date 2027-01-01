@@ -506,6 +506,13 @@ export default function CadPage() {
     if (!div || div === "civmine" || !checkQ.trim()) return;
     const d = await j(`/api/cad/check?division=${div}&q=${encodeURIComponent(checkQ.trim())}`);
     if (d.error) return notify(d.error);
+    // Pull any call notes/timeline entries for this subject so dispatch
+    // can see what officers logged on the MDT.
+    try {
+      const cd = await j(`/api/cad/calls?subjectName=${encodeURIComponent(checkQ.trim())}`);
+      const notes = (cd.calls || []).flatMap((c) => (c.timeline || []).filter((t) => t.text).map((t) => ({ callId: c._id, type: c.type, at: t.at, by: t.by, text: t.text })));
+      d.callNotes = notes;
+    } catch { d.callNotes = []; }
     setCheckRes(d);
   }
   async function issueBolo() {
@@ -1841,6 +1848,8 @@ export default function CadPage() {
               ))}
               {(checkRes.sentences || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Jail history:</p>}
               {(checkRes.sentences || []).map((s, i) => <p key={`s${i}`} className="text-zinc-400 text-xs">{s.status === "serving" ? "Serving" : "Released"} - {s.charge || "No charge listed"} ({s.durationMin}m{s.releasedAt ? ` · out ${new Date(s.releasedAt).toLocaleDateString()}` : ""})</p>)}
+              {(checkRes.callNotes || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Call notes:</p>}
+              {(checkRes.callNotes || []).map((n, i) => <p key={`cn${i}`} className="text-zinc-400 text-xs">{n.type || "Call"} · {n.by || "-"}{n.at ? ` · ${new Date(n.at).toLocaleString()}` : ""}: {n.text}</p>)}
               {(checkRes.arrests || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Arrest history:</p>}
               {(checkRes.arrests || []).map((a, i) => <p key={`a${i}`} className="text-zinc-400 text-xs">Arrested - {a.charge} ({a.minutes > 0 ? `${a.minutes}m jail` : "log only"}{a.arrestedByName ? ` · by ${a.arrestedByName}` : ""}{a.createdAt ? ` · ${new Date(a.createdAt).toLocaleDateString()}` : ""})</p>)}
               {(checkRes.reports || []).length > 0 && <p className="text-zinc-300 text-xs font-bold pt-1">Call reports:</p>}
