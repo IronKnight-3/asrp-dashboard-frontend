@@ -1383,7 +1383,7 @@ export default function CadPage() {
       )}
 
       {/* New call */}
-      {tab && (
+      {tab && (!isDispatch || dispatchSubTab === 'calls') && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white flex items-center gap-2"><PhoneCall className="w-4 h-4 text-rose-400" /> New Call</h2>
           {session ? (
@@ -1441,7 +1441,7 @@ export default function CadPage() {
       )}
 
       {/* Units */}
-      {tab && tab !== "civmine" && units.length > 0 && (
+      {tab && tab !== "civmine" && units.length > 0 && (!isDispatch || dispatchSubTab === 'units') && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <h2 className="font-semibold text-white text-sm">Units on {DIV_LABELS[tab]} board</h2>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -1458,7 +1458,7 @@ export default function CadPage() {
       )}
 
       {/* Radio / VC ten-codes */}
-      {tab && tab !== "civmine" && (
+      {tab && tab !== "civmine" && (!isDispatch || dispatchSubTab === 'radio') && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-white font-extrabold flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Radio - VC ten-codes</h2>
@@ -1822,7 +1822,7 @@ export default function CadPage() {
       )}
 
       {/* Record check / warrants */}
-      {tab && tab !== "civmine" && (
+      {tab && tab !== "civmine" && (!isDispatch || dispatchSubTab === 'records') && (
         <div className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-3">
           <h2 className="text-white font-extrabold flex items-center gap-2"><Search className="w-4 h-4 text-rose-400" /> Record check - warrants &amp; BOLOs</h2>
           <div className="flex flex-wrap gap-2">
@@ -2059,7 +2059,7 @@ export default function CadPage() {
       )}
 
       {/* 10-codes reference */}
-      {tabCodes.length > 0 && (
+      {tabCodes.length > 0 && (!isDispatch || dispatchSubTab === 'tencodes') && (
         <details className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
           <summary className="cursor-pointer text-sm font-semibold text-white flex items-center gap-2"><Radio className="w-4 h-4 text-rose-400" /> Arkansas 10-Codes - {DIV_LABELS[tab]}</summary>
           <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5">
@@ -2070,8 +2070,6 @@ export default function CadPage() {
         </details>
       )}
       </>}
-      </div>
-    </div>
 
     {mapModalOpen && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMapModalOpen(false)}>
@@ -2086,5 +2084,7 @@ export default function CadPage() {
         </div>
       </div>
     )}
+      </div>
+    </div>
   );
 }
